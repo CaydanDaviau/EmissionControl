@@ -231,6 +231,7 @@ body.guest .dbg,body.guest #tsB{display:none}
 <button id="mpHost">CREATE</button></div>
 <div id="mpLog" class="mpw" style="font-size:12px;min-height:40px;white-space:pre-wrap"></div>
 <button id="mpPing" style="display:none">PING</button><button id="mpLeave" style="display:none">LEAVE ROOM</button><button id="mpBack">BACK</button></div>
+<div class="ov" id="endOv" style="z-index:19;background:rgba(0,0,0,.72)"><h1 id="endT"></h1><div id="endS" style="font-size:13px;color:#aaa;text-align:center;line-height:1.6"></div><button id="endNext"></button><button id="endHide">VIEW MAP</button><button id="endLeave"></button></div>
 <div class="ov" id="room" style="justify-content:flex-start;overflow:auto;padding:18px 0;gap:10px"><h1 id="rmTitle" style="font-size:20px;margin:0"></h1><div id="rmInfo" style="font-size:12px;color:#aaa"></div>
 <div id="rmBody" style="width:300px;display:flex;flex-direction:column;gap:10px"></div>
 <button id="rmStart" style="display:none;width:300px">START NOW (temporary)</button><button id="rmLeave" style="width:300px">LEAVE ROOM</button></div>
@@ -656,10 +657,31 @@ function applyView(v){
   ship.fixes.length=0; for(const f of v.fixes) ship.fixes.push({id:f.id,emId:f.emId,marker:true,seen:true,tracked:true,identified:true,cls:"unk",q:1,px:f.px,py:f.py,t:f.t,esmNo:f.esmNo});
   const ms=new Set(); missiles.length=0; for(const m of v.missiles){ ms.add(m.uid); let g=gM.get(m.uid); if(!g){ g={uid:m.uid}; gM.set(m.uid,g); } gSet(g,m.x,m.y,m.hdg,m.state==='dead'?0:m.spd); Object.assign(g,{n:m.n,lbl:m.lbl,side:m.side,w:m.w,state:m.state||undefined,tid:m.atMe?"own":m.tid,tx:m.tx===null?undefined:m.tx,ty:m.ty===null?undefined:m.ty}); missiles.push(g); } for(const u of [...gM.keys()]) if(!ms.has(u)) gM.delete(u);
   if(document.activeElement!==$("hdgIn")) $("hdgIn").value=pad3(ship.ordHdg);
+  endCheck(v);
 }
+// ---- match end: the world freezes (sim), every screen shows the result; the host starts the next round from the room ----
+let endShown=false, endHidden=false;
+function endCheck(v){ const ov=v.over, inRoom=$("room").classList.contains("show");
+  if(!ov){ endShown=false; endHidden=false; $("endOv").classList.remove("show"); return; }
+  if(endShown||endHidden||inRoom) return; endShown=true;
+  const nm=t=>t==="blue"?"TEAM A":"TEAM B", mine=v.team, other=mine==="blue"?"red":"blue", host=!remote&&mpS&&mpS.role==="host", off=!remote&&!mpS;
+  $("endT").textContent=ov.winner==="draw"?"DRAW":v.spec?nm(ov.winner)+" WINS":ov.winner===mine?"VICTORY":"DEFEAT"; $("endT").style.color=ov.winner==="draw"||v.spec?"#fff":ov.winner===mine?"#3fbf8a":"#ff4a4a";
+  const cnt=t=>"ships lost "+ov.sunk[t]+"/"+ov.total[t];
+  $("endS").textContent=v.spec?nm("blue")+": "+cnt("blue")+"  \u00b7  "+nm("red")+": "+cnt("red"):(off?"Your team: ":"Your team ("+nm(mine)+"): ")+cnt(mine)+"  \u00b7  Enemy: "+cnt(other);
+  const nx=$("endNext"); nx.style.display=host||off?"":"none"; nx.textContent=off?"RESTART":"NEXT ROUND"; $("endLeave").textContent=off?"MENU":"LEAVE"; if(!host&&!off) $("endS").textContent+="\nWaiting for the host to start the next round...";
+  $("endOv").classList.add("show"); }
+$("endHide").onclick=()=>{ endHidden=true; $("endOv").classList.remove("show"); };
+$("endNext").onclick=()=>{ if(!remote&&!mpS){ try{ sessionStorage.setItem("emcon.spgo","1"); }catch(e){} location.reload(); } else nextRound(); };
+$("endLeave").onclick=()=>{ if(mpS){ try{ mpS.close(); }catch(e){} try{ sessionStorage.setItem("emcon.mp","Left the room."); }catch(e){} } location.reload(); };
+function nextRound(){ // host: back to the room with everyone (mid-match joiners included) to rearrange teams/ships, then START builds a fresh match
+  if(!mpS||mpS.role!=="host"||!mpRoom) return;
+  for(const id of mpOpen) Lobby.add(mpRoom,id,mpNames[id]||"Player"); mpRun=false; rmErr="";
+  $("endOv").classList.remove("show"); roomSend(); roomRender(Lobby.view(mpRoom,"host")); }
+let gFresh=false;
 function guestView(v,ts){ gTs=ts===undefined?1:ts;
-  const first=!remote; remote=true; $("room").classList.remove("show"); if(first){ ship.trk={}; gC.clear(); gA.clear(); wMissiles.length=0; } // drop the track records of the local game: the shadow contacts get their own
+  const first=!remote, fresh=first||gFresh; gFresh=false; remote=true; if(first) $("room").classList.remove("show"); if(fresh){ ship.trk={}; gC.clear(); gA.clear(); gM.clear(); wMissiles.length=0; S.sel=null; msel=null; bannerT=0; defMsg=""; ship.linkMsg=""; } // drop the track records of the local game: the shadow contacts get their own
   applyView(v);
+  if(fresh&&!first){ seenHit=ship.hitSeq; seenStrike=ship.strikeSeq||0; applyDmg(); sensUi(); }
   if(first){ document.body.classList.add("guest"); $("mp").classList.remove("show"); showMenu(false); document.body.classList.remove("pre"); $("startB").style.display=""; $("aiDbg").style.display="none"; seenHit=ship.hitSeq; seenStrike=ship.strikeSeq||0; ui(); sensUi(); applyDmg(); }
 }
 function guestCmd(o){ const a=Object.assign({},o), now=performance.now(); delete a.type;
@@ -673,7 +695,7 @@ setInterval(()=>{ if(!mpS||mpS.role!=="host") return; const r=Sim.drain(mpInbox,
 setInterval(()=>{ if(!mpS||mpS.role!=="host"||!mpRun) return; mpTick++; for(const id of mpOpen) mpS.send(id,{t:"view",tick:mpTick,ts:S.paused?0:TS[S.ts],v:viewOf(id)}); },500);
 const mpH={ onStatus:mpLog, onPeer:(id,n,s)=>{ if(n) mpNames[id]=n; n=n||mpNames[id]||"Player"; if(s==="open"){ mpOpen.add(id); if(mpRoom&&!mpRun){ Lobby.add(mpRoom,id,n); roomSend(); roomRender(Lobby.view(mpRoom,"host")); } $("mpPing").style.display=""; $("mpLeave").style.display=""; } if(s==="closed"){ mpOpen.delete(id); { const u=Sim.unitOf(WORLD,id); if(u) Sim.dropPlayer(u,id); }; if(mpRoom){ Lobby.remove(mpRoom,id); roomSend(); roomRender(Lobby.view(mpRoom,"host")); } }
   mpLog((mpS&&mpS.role==="host"?"Room "+mpS.code+"\nPlayers connected: "+mpOpen.size+"\nPress BACK, then START to run the game.":id+": "+s)); },
-  onMsg:(from,m)=>{ if(mpS&&mpS.role==="host"){ if(m&&m.t==="cmd") Sim.enqueue(mpInbox,from,m); else if(m&&m.t==="rm"&&mpRoom&&!mpRun){ const r=Lobby.act(mpRoom,from,m.act); if(!r.ok) mpS.send(from,{t:"rmerr",msg:r.msg}); roomSend(); roomRender(Lobby.view(mpRoom,"host")); } } else if(m.t==="room") roomRender(m.room); else if(m.t==="rmerr"){ rmErr=m.msg; if(rmLast) roomRender(rmLast); } else if(m.t==="start"){ $("room").classList.remove("show"); } else if(m.t==="view") guestView(m.v,m.ts); else if(m.t==="err") guestErr(m.msg,m.seq); else if(m.t==="ack") guestAck(m); }, onRtt:(id,ms)=>mpLog("Ping "+id+": "+ms+" ms"), onEnd:r=>{ if(remote){ try{ sessionStorage.setItem("emcon.mp","Disconnected: "+r); }catch(e){} location.reload(); return; } mpLog("Disconnected: "+r); mpS=null; mpOpen.clear(); $("mpPing").style.display="none"; $("mpLeave").style.display="none"; } };
+  onMsg:(from,m)=>{ if(mpS&&mpS.role==="host"){ if(m&&m.t==="cmd") Sim.enqueue(mpInbox,from,m); else if(m&&m.t==="rm"&&mpRoom&&!mpRun){ const r=Lobby.act(mpRoom,from,m.act); if(!r.ok) mpS.send(from,{t:"rmerr",msg:r.msg}); roomSend(); roomRender(Lobby.view(mpRoom,"host")); } } else if(m.t==="room") roomRender(m.room); else if(m.t==="rmerr"){ rmErr=m.msg; if(rmLast) roomRender(rmLast); } else if(m.t==="start"){ $("room").classList.remove("show"); gFresh=true; } else if(m.t==="view") guestView(m.v,m.ts); else if(m.t==="err") guestErr(m.msg,m.seq); else if(m.t==="ack") guestAck(m); }, onRtt:(id,ms)=>mpLog("Ping "+id+": "+ms+" ms"), onEnd:r=>{ if(remote){ try{ sessionStorage.setItem("emcon.mp","Disconnected: "+r); }catch(e){} location.reload(); return; } mpLog("Disconnected: "+r); mpS=null; mpOpen.clear(); $("mpPing").style.display="none"; $("mpLeave").style.display="none"; } };
 const mpName=()=>$("mpName").value.trim()||"Player";
 $("mpBack").onclick=()=>{ $("mp").classList.remove("show"); $("menu").classList.add("show"); };
 try{ const m=sessionStorage.getItem("emcon.mp"); if(m){ sessionStorage.removeItem("emcon.mp"); mpLog(m); $("menu").classList.remove("show"); $("mp").classList.add("show"); } }catch(e){}
@@ -730,7 +752,7 @@ function roomCrew(rm,host){ const body=$("rmBody"), me=rm.you, nameOf=id=>{ cons
     body.appendChild(sec); } }
 function shipSelShow(rm){ const sh=rmShip.pid?rm.players.find(p=>p.id===rmShip.pid)||{}:rm.ships[rmShip.team][rmShip.idx], el=$("ssList"); el.innerHTML=""; for(const t of Lobby.SHIP_TYPES){ const b=document.createElement("button"); b.style.width="260px"; b.textContent=t.name; b.classList.toggle("on",t.id===sh.type); b.onclick=()=>{ roomAct(rmShip.pid?{a:"ptype",id:rmShip.pid,type:t.id}:{a:"type",team:rmShip.team,ship:rmShip.idx,type:t.id}); $("shipSel").classList.remove("show"); }; el.appendChild(b); } $("shipSel").classList.add("show"); }
 $("ssBack").onclick=()=>$("shipSel").classList.remove("show");
-function roomRender(rm){ rmLast=rm; $("mp").classList.remove("show"); $("room").classList.add("show"); const host=mpS&&mpS.role==="host";
+function roomRender(rm){ rmLast=rm; endShown=false; endHidden=false; $("endOv").classList.remove("show"); $("mp").classList.remove("show"); $("room").classList.add("show"); const host=mpS&&mpS.role==="host";
   $("rmTitle").textContent=rm.name; $("rmInfo").textContent=(rm.mode==="solo"?"Solo ship":"Crew")+" \u00b7 "+(rm.pvp==="pve"?"PvE":"PvP")+" \u00b7 "+rm.players.length+"/"+rm.max+" players"+(rm.mode==="solo"?" \u00b7 max "+Lobby.cap(rm)+" per team":"");
   const body=$("rmBody"); body.innerHTML=""; if(rm.mode==="crew"){ if(host&&rmSel&&!rm.players.some(p=>p.id===rmSel)) rmSel=null; roomCrew(rm,host); $("rmInfo").textContent+=host?(rmSel?" \u00b7 tap a free slot to place the selected player":" \u00b7 tap a player, then a free slot"):""; if(rmErr) $("rmInfo").textContent+=" \u00b7 \u26a0 "+rmErr; $("rmStart").style.display=host?"":"none"; return; }
   for(const [t,label] of [["A","TEAM A"],["S","SPECTATORS"],["B","TEAM B"]]){ const ps=rm.players.filter(p=>p.team===t), sec=document.createElement("div"); sec.className="rsec"; const h=document.createElement("h3"); h.innerHTML="<span></span><span></span>"; h.children[0].textContent=label; h.children[1].textContent=ps.length; sec.appendChild(h);
@@ -766,12 +788,12 @@ function applyDmg(){ const hd=i=>!ship.holds||ship.holds[i]; // stations you do 
   $("navPage").classList.toggle("navnot",!hd(0)); $("sensPage").classList.toggle("nothold",!hd(1)&&!ship.dead[1]); $("wpnPage").classList.toggle("nothold",!hd(2)&&!ship.dead[2]); $("defPage").classList.toggle("nothold",!hd(3)&&!ship.dead[3]);
   $("sensPage").classList.toggle("dead",ship.dead[1]); $("wpnPage").classList.toggle("dead",ship.dead[2]);
   $("defPage").classList.toggle("dead",ship.dead[3]); $("navPage").classList.toggle("navdead",ship.dead[0]); }
-$("dbgR").onclick=()=>{ Sim.resetShip(wShip); wShip.radar.on=true; wMissiles.length=0; wShip.fixes.length=0; for(const a of wAllies) Sim.resetAlly(a,a.x,a.y); ship.linkMsg=""; for(const c of wContacts) if(c.ai) Sim.resetEnemy(c); pumpView(); msel=null; defMsg=""; bannerT=0; applyDmg(); sensUi(); };
+$("dbgR").onclick=()=>{ WORLD.over=null; Sim.resetShip(wShip); wShip.radar.on=true; wMissiles.length=0; wShip.fixes.length=0; for(const a of wAllies) Sim.resetAlly(a,a.x,a.y); ship.linkMsg=""; for(const c of wContacts) if(c.ai) Sim.resetEnemy(c); pumpView(); msel=null; defMsg=""; bannerT=0; applyDmg(); sensUi(); };
 
 // ---- loop ----
 let last=performance.now(), lastView=0;
 const specUnit=()=>WORLD.units.find(u=>u.ctl==="human"&&!u.sunk)||WORLD.units.find(u=>u.ctl==="human")||WORLD.units[0]; // a spectator watches the first live human ship (view only)
-function viewOf(pid){ const u=Sim.unitOf(WORLD,pid); return u?Sim.viewFor(WORLD.units,wMissiles,u,pid):Sim.viewFor(WORLD.units,wMissiles,specUnit(),pid,true); }
+function viewOf(pid){ const u=Sim.unitOf(WORLD,pid), v=u?Sim.viewFor(WORLD.units,wMissiles,u,pid):Sim.viewFor(WORLD.units,wMissiles,specUnit(),pid,true); v.over=WORLD.over||null; return v; }
 function pumpView(){ if(remote) return; gTs=S.paused?0:TS[S.ts]; applyView(viewOf(localPid)); }
 function frame(t){
   const rdt=Math.min(0.1,(t-last)/1000); last=t; let sdt=rdt*TS[S.ts]; // rdt = real time (radar), sdt = scaled (ship motion)

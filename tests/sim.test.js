@@ -853,3 +853,15 @@ test("SAM default target rule is team-based (red ship vs missile whose side is h
   const blue = Sim.newShip(); blue.team = "blue";
   assert.match(Sim.launchSam(blue, [Object.assign({}, m, { uid: 8 })], 8), /Select a live/, "own-team missile is not a valid SAM target");
 });
+
+test("match end: world freezes once a team has no ship afloat; draw if both go down; one-team worlds never end", () => {
+  const L = require("../lobby.js"), r = L.newRoom({ name: "R", mode: "solo", max: 4 }, "host", "H"); L.add(r, "g1", "G"); L.move(r, "host", "A"); L.move(r, "g1", "B");
+  const W = Sim.newWorld(Sim.buildMatch(r, 5)); Sim.stepWorld(W, 0.1, 0.1); assert.equal(W.over, null, "running");
+  const blue = W.units.filter(u => u.team === "blue"), red = W.units.filter(u => u.team === "red");
+  for (const u of red.slice(1)) u.sunk = true; Sim.stepWorld(W, 0.1, 0.1); assert.equal(W.over, null, "one red ship still afloat");
+  red[0].sunk = true; Sim.stepWorld(W, 0.1, 0.1); assert.equal(W.over.winner, "blue"); assert.deepEqual(W.over.sunk, { blue: 0, red: red.length }); assert.equal(W.over.total.blue, blue.length);
+  const x = blue[0].x, y = blue[0].y; blue[0].ordSpd = 15; Sim.stepWorld(W, 0.1, 5); assert.equal(blue[0].x, x); assert.equal(blue[0].y, y, "frozen after the end");
+  const W2 = Sim.newWorld(Sim.buildMatch(r, 5)); for (const u of W2.units) u.sunk = true; Sim.stepWorld(W2, 0.1, 0.1); assert.equal(W2.over.winner, "draw");
+  const W3 = Sim.newWorld({ units: W2.units.filter(u => u.team === "blue").map(u => Object.assign(u, { sunk: true })) }); Sim.stepWorld(W3, 0.1, 0.1); assert.equal(W3.over, null);
+  assert.equal(Sim.viewFor(W.units, [], W.ref, "host", true).spec, true);
+});
