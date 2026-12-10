@@ -94,6 +94,7 @@ tr.sel{background:#2a2f33}
 #room .rsec{border:1px solid var(--dim);padding:8px}#room .rsec h3{margin:0 0 6px;font-size:12px;letter-spacing:2px;font-weight:normal;color:#aaa;display:flex;justify-content:space-between}#room .rp{display:flex;justify-content:space-between;align-items:center;padding:4px 0;font-size:14px;color:#ddd}#room .rp button{width:auto;padding:5px 14px;margin-left:6px;font-size:13px}#room .rp .me{color:#3fbf8a}#room .shp{border:1px solid #2a2d30;margin-top:6px;padding:6px;background:#0c0d0e}#room .shp .sh{display:flex;justify-content:space-between;gap:8px;font-size:12px;color:#ccc;margin-bottom:4px}#room .slot{display:flex;justify-content:space-between;align-items:center;padding:4px 6px;font-size:13px;color:#ddd;border:1px solid transparent}#room .slot.free{color:#666}#room .slot.tap{border:1px dashed #3fbf8a;color:#3fbf8a;cursor:pointer}#room .slot.sel{background:var(--act);border-color:#3fbf8a}#room .roles{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}#room .roles button,#room .ctl button{width:auto;padding:5px 8px;font-size:11px}#room .ctl{display:flex;gap:4px;margin-top:6px;flex-wrap:wrap}#room .ready{color:#3fbf8a}#room .none{font-size:12px;color:#666}
 #mp .rm{border:1px solid var(--dim);padding:9px;font-size:13px;color:#ddd;cursor:pointer}#mp .rm .rh{display:flex;justify-content:space-between}#mp .rm .rd{margin-top:8px;font-size:12px;color:#aaa;display:flex;flex-direction:column;gap:6px;cursor:default}.ov .stnrow button{flex:1;width:auto;padding:9px 0;font-size:11px}
 #navDeadSec{display:none;color:#ff4a4a;letter-spacing:2px;text-align:center}.navdead #navDeadSec{display:block}
+#specBar{position:absolute;left:0;right:0;top:4px;display:none;justify-content:center;align-items:center;gap:10px;z-index:11;color:#ffd83a;font-size:12px;letter-spacing:1px;text-shadow:0 0 4px #000;pointer-events:none}#specBar button{width:auto;padding:6px 14px;pointer-events:auto}
 #banner{position:absolute;left:0;right:0;bottom:6px;text-align:center;pointer-events:none;z-index:10;color:#ff4a4a;font-weight:bold;font-size:15px;text-shadow:0 0 4px #000;display:none}
 .ov button.dbg{width:220px;padding:9px;font-size:12px;color:var(--dim);border-style:dashed}
 body.guest .dbg,body.guest #tsB{display:none}
@@ -118,7 +119,7 @@ body.guest .dbg,body.guest #tsB{display:none}
     <div id="pages">
       <div class="page active" id="pg0">
         <div id="navPage" style="display:flex;flex:1;min-width:0;min-height:0">
-          <div id="scopeWrap"><canvas id="cv"></canvas><div id="banner"></div></div>
+          <div id="scopeWrap"><canvas id="cv"></canvas><div id="banner"></div><div id="specBar"><button id="specPrev">&#9664;</button><span id="specT"></span><button id="specNext">&#9654;</button></div></div>
           <div id="side">
             <div class="stRow"><button class="stb" data-d="-1">&lsaquo;</button><button id="tHead">TRACKS: <span id="tcount">0</span> ▾</button><button class="stb" data-d="1">&rsaquo;</button></div>
             <div id="tList"><table>
@@ -636,7 +637,11 @@ $("menuB").onclick=()=>showMenu(true);
 let mpS=null; const mpLog=s=>{ $("mpLog").textContent=s; };
 const mpNames={}; let mpRun=false, mpRoom=null, mpSeq=0, mpTick=0; const mpInbox=Sim.newInbox(), mpOpen=new Set();
 // ---- guest: the real UI runs on shadow objects (ship / contacts / missiles / ally) filled from the host's filtered view; every action goes to the host as a cmd message ----
+let specId=null;
+function specCheck(v){ $("specBar").style.display=v.spec?"flex":"none"; const w=v.watch; if(w) $("specT").textContent="WATCHING "+w.name+" \u00b7 "+w.who+(v.own.sunk?" \u00b7 SUNK":"");
+  const id=v.spec?v.id:null, changed=id!==specId&&specId!==null&&id!==null; specId=id; return changed; }
 function applyView(v){
+  const switched=specCheck(v); if(switched){ ship.trk={}; gC.clear(); gA.clear(); gM.clear(); S.sel=null; msel=null; bannerT=0; defMsg=""; ship.linkMsg=""; }
   const o=v.own, oh=ship.ordHdg, os=ship.ordSpd, now=performance.now();
   gSet(ship,o.x,o.y,o.hdg,o.spd); Object.assign(ship,{ordHdg:o.ordHdg,ordSpd:o.ordSpd,dead:o.dead,sunk:!!o.sunk,wreck:!!o.wreck,holds:o.holds,link:o.link,loadout:o.loadout,fire:o.fire,fireMsg:o.fireMsg,hitMsg:o.hitMsg,hitSeq:o.hitSeq,strikeMsg:o.strikeMsg,strikeSeq:o.strikeSeq});
   if(now<gHold.hdg) ship.ordHdg=oh; if(now<gHold.spd) ship.ordSpd=os; // an order just sent stays shown until the host's view catches up
@@ -658,6 +663,7 @@ function applyView(v){
   ship.fixes.length=0; for(const f of v.fixes) ship.fixes.push({id:f.id,emId:f.emId,marker:true,seen:true,tracked:true,identified:true,cls:"unk",q:1,px:f.px,py:f.py,t:f.t,esmNo:f.esmNo});
   const ms=new Set(); missiles.length=0; for(const m of v.missiles){ ms.add(m.uid); let g=gM.get(m.uid); if(!g){ g={uid:m.uid}; gM.set(m.uid,g); } gSet(g,m.x,m.y,m.hdg,m.state==='dead'?0:m.spd); Object.assign(g,{n:m.n,lbl:m.lbl,side:m.side,w:m.w,state:m.state||undefined,tid:m.atMe?"own":m.tid,tx:m.tx===null?undefined:m.tx,ty:m.ty===null?undefined:m.ty}); missiles.push(g); } for(const u of [...gM.keys()]) if(!ms.has(u)) gM.delete(u);
   if(document.activeElement!==$("hdgIn")) $("hdgIn").value=pad3(ship.ordHdg);
+  if(switched){ seenHit=ship.hitSeq; seenStrike=ship.strikeSeq||0; applyDmg(); sensUi(); }
   endCheck(v);
 }
 // ---- match end: the world freezes (sim), every screen shows the result; the host starts the next round from the room ----
@@ -696,7 +702,7 @@ setInterval(()=>{ if(!mpS||mpS.role!=="host") return; const r=Sim.drain(mpInbox,
 setInterval(()=>{ if(!mpS||mpS.role!=="host"||!mpRun) return; mpTick++; for(const id of mpOpen) mpS.send(id,{t:"view",tick:mpTick,ts:S.paused?0:TS[S.ts],v:viewOf(id)}); },500);
 const mpH={ onStatus:mpLog, onPeer:(id,n,s)=>{ if(n) mpNames[id]=n; n=n||mpNames[id]||"Player"; if(s==="open"){ mpOpen.add(id); if(mpRoom&&!mpRun){ Lobby.add(mpRoom,id,n); roomSend(); roomRender(Lobby.view(mpRoom,"host")); } $("mpPing").style.display=""; $("mpLeave").style.display=""; } if(s==="closed"){ mpOpen.delete(id); { const u=Sim.unitOf(WORLD,id); if(u) Sim.dropPlayer(u,id); }; if(mpRoom){ if(Lobby.find(mpRoom,id)) Lobby.cancelCount(mpRoom,n+" disconnected."); Lobby.remove(mpRoom,id); roomSend(); roomRender(Lobby.view(mpRoom,"host")); } }
   mpLog((mpS&&mpS.role==="host"?"Room "+mpS.code+"\nPlayers connected: "+mpOpen.size+"\nPress BACK, then START to run the game.":id+": "+s)); },
-  onMsg:(from,m)=>{ if(mpS&&mpS.role==="host"){ if(m&&m.t==="cmd") Sim.enqueue(mpInbox,from,m); else if(m&&m.t==="rm"&&mpRoom&&!mpRun){ const r=Lobby.act(mpRoom,from,m.act); if(r.ok) Lobby.cancelCount(mpRoom,(mpNames[from]||"a player")+" changed the setup."); if(!r.ok) mpS.send(from,{t:"rmerr",msg:r.msg}); roomSend(); roomRender(Lobby.view(mpRoom,"host")); } } else if(m.t==="room") roomRender(m.room); else if(m.t==="rmerr"){ rmErr=m.msg; if(rmLast) roomRender(rmLast); } else if(m.t==="start"){ $("room").classList.remove("show"); gFresh=true; } else if(m.t==="view") guestView(m.v,m.ts); else if(m.t==="err") guestErr(m.msg,m.seq); else if(m.t==="ack") guestAck(m); }, onRtt:(id,ms)=>mpLog("Ping "+id+": "+ms+" ms"), onEnd:r=>{ if(remote){ try{ sessionStorage.setItem("emcon.mp","Disconnected: "+r); }catch(e){} location.reload(); return; } mpLog("Disconnected: "+r); mpS=null; mpOpen.clear(); $("mpPing").style.display="none"; $("mpLeave").style.display="none"; } };
+  onMsg:(from,m)=>{ if(mpS&&mpS.role==="host"){ if(m&&m.t==="cmd") Sim.enqueue(mpInbox,from,m); else if(m&&m.t==="spec"&&mpRun){ specStep(from,m.d); mpS.send(from,{t:"view",tick:mpTick,ts:S.paused?0:TS[S.ts],v:viewOf(from)}); } else if(m&&m.t==="rm"&&mpRoom&&!mpRun){ const r=Lobby.act(mpRoom,from,m.act); if(r.ok) Lobby.cancelCount(mpRoom,(mpNames[from]||"a player")+" changed the setup."); if(!r.ok) mpS.send(from,{t:"rmerr",msg:r.msg}); roomSend(); roomRender(Lobby.view(mpRoom,"host")); } } else if(m.t==="room") roomRender(m.room); else if(m.t==="rmerr"){ rmErr=m.msg; if(rmLast) roomRender(rmLast); } else if(m.t==="start"){ $("room").classList.remove("show"); gFresh=true; } else if(m.t==="view") guestView(m.v,m.ts); else if(m.t==="err") guestErr(m.msg,m.seq); else if(m.t==="ack") guestAck(m); }, onRtt:(id,ms)=>mpLog("Ping "+id+": "+ms+" ms"), onEnd:r=>{ if(remote){ try{ sessionStorage.setItem("emcon.mp","Disconnected: "+r); }catch(e){} location.reload(); return; } mpLog("Disconnected: "+r); mpS=null; mpOpen.clear(); $("mpPing").style.display="none"; $("mpLeave").style.display="none"; } };
 const mpName=()=>$("mpName").value.trim()||"Player";
 $("mpBack").onclick=()=>{ $("mp").classList.remove("show"); $("menu").classList.add("show"); };
 try{ const m=sessionStorage.getItem("emcon.mp"); if(m){ sessionStorage.removeItem("emcon.mp"); mpLog(m); $("menu").classList.remove("show"); $("mp").classList.add("show"); } }catch(e){}
@@ -771,7 +777,7 @@ function roomRender(rm){ rmLast=rm; roomStatus(rm,mpS&&mpS.role==="host"); endSh
 function startMatch(){ // the host's server builds the match from the room; every player (host included) then plays through viewOf(pid)
   if(mpRoom.mode==="crew") Lobby.autoRoles(mpRoom,Math.random);
   const match=Sim.buildMatch(mpRoom,Date.now()%1e9), hu=Sim.unitOf({units:match.units},"host"), hum=match.units.filter(u=>u.ctl==="human");
-  wMissiles.length=0; WORLD=Sim.newWorld(match,wMissiles,hu||hum[0]); wShip=WORLD.ref; wContacts=WORLD.units.filter(u=>u.team!==wShip.team); wAllies=WORLD.units.filter(u=>u!==wShip&&u.team===wShip.team); localPid="host";
+  specSel.clear(); wMissiles.length=0; WORLD=Sim.newWorld(match,wMissiles,hu||hum[0]); wShip=WORLD.ref; wContacts=WORLD.units.filter(u=>u.team!==wShip.team); wAllies=WORLD.units.filter(u=>u!==wShip&&u.team===wShip.team); localPid="host";
   ship.trk={}; ship.fixes.length=0; ship.linkMsg=""; gC.clear(); gA.clear(); gM.clear(); contacts.length=0; allies.length=0; missiles.length=0; S.sel=null; msel=null; bannerT=0; defMsg=""; remote=false;
   pumpView(); seenHit=ship.hitSeq||0; seenStrike=ship.strikeSeq||0; applyDmg(); sensUi();
   mpRun=true; mpS.meta(true); for(const id of mpOpen) mpS.send(id,{t:"start"}); $("room").classList.remove("show"); $("startB").click(); }
@@ -800,8 +806,13 @@ $("dbgR").onclick=()=>{ WORLD.over=null; Sim.resetShip(wShip); wShip.radar.on=tr
 
 // ---- loop ----
 let last=performance.now(), lastView=0;
-const specUnit=()=>WORLD.units.find(u=>u.ctl==="human"&&!u.sunk)||WORLD.units.find(u=>u.ctl==="human")||WORLD.units[0]; // a spectator watches the first live human ship (view only)
-function viewOf(pid){ const u=Sim.unitOf(WORLD,pid), v=u?Sim.viewFor(WORLD.units,wMissiles,u,pid):Sim.viewFor(WORLD.units,wMissiles,specUnit(),pid,true); v.over=WORLD.over||null; return v; }
+const specUnit=()=>WORLD.units.find(u=>u.ctl==="human"&&!u.sunk)||WORLD.units.find(u=>!u.sunk)||WORLD.units[0], specSel=new Map(); // spectators (view only) start on the first live human ship, then cycle through any ship
+const specPick=pid=>{ let u=specSel.get(pid); if(!WORLD.units.includes(u)) specSel.set(pid,u=specUnit()); return u; };
+function specStep(pid,d){ if(Sim.unitOf(WORLD,pid)) return; const U=WORLD.units, n=U.length, step=d<0?n-1:1; let i=U.indexOf(specPick(pid)); for(let k=0;k<n;k++){ i=(i+step)%n; if(!U[i].sunk) break; } specSel.set(pid,U[i]); }
+const watchInfo=u=>({name:String(u.id===undefined?"OWN":u.id).toUpperCase(),who:u.ai?"AI":(u.pids||[]).map(id=>id==="host"?mpName():mpNames[id]||"Player").join(", ")});
+const specGo=d=>{ if(remote){ if(mpS) mpS.send("host",{t:"spec",d}); } else { specStep(localPid,d); pumpView(); } };
+$("specPrev").onclick=()=>specGo(-1); $("specNext").onclick=()=>specGo(1);
+function viewOf(pid){ const u=Sim.unitOf(WORLD,pid), w=u?null:specPick(pid), v=u?Sim.viewFor(WORLD.units,wMissiles,u,pid):Sim.viewFor(WORLD.units,wMissiles,w,pid,true); if(w) v.watch=watchInfo(w); v.over=WORLD.over||null; return v; }
 function pumpView(){ if(remote) return; gTs=S.paused?0:TS[S.ts]; applyView(viewOf(localPid)); }
 function frame(t){
   const rdt=Math.min(0.1,(t-last)/1000); last=t; let sdt=rdt*TS[S.ts]; // rdt = real time (radar), sdt = scaled (ship motion)

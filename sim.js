@@ -616,7 +616,14 @@
     }
   }
   // ---- crew + filtered view (network prerequisites) ----
-  function dropPlayer(u, pid) { if (u.seats) u.seats = u.seats.map(s => s.filter(p => p !== pid)); } // a disconnected player gives up every seat
+  function dropPlayer(u, pid) { if (u.seats) u.seats = u.seats.map(s => s.filter(p => p !== pid)); // a disconnected player gives up every seat; the last one leaving hands the ship to the AI
+    if (!u.pids || !u.pids.includes(pid)) return; u.pids = u.pids.filter(p => p !== pid); if (!u.pids.length && !u.sunk) aiTakeover(u); }
+  function aiTakeover(u) { // a human ship becomes an AI ship where it is: same damage, ammo and tracks; patrol box toward the other team
+    const x = u.x, y = u.y, d = u.team === "blue" ? 1 : -1;
+    const a = newAi((u.rng.seed ^ 0x6a09) | 0, [[x, y + 14 * d], [x + 10, y + 14 * d], [x + 10, y], [x - 10, y], [x - 10, y + 14 * d]]);
+    for (const k in u.trk || {}) a.trk[k] = Object.assign(newTrk(), u.trk[k], { idActive: false, known: u.trk[k].identified ? "host" : null, lk: false });
+    u.ai = a; u.ctl = "ai"; u.side = "enemy"; u.emit = u.emit || { name: u.team === "blue" ? "AN/SPY-1D" : "Type 346B", range: CFG.RADAR.RANGE }; u.emitting = !!(u.radar && u.radar.on);
+    u.holds = null; u.fire = null; u.fireMsg = ""; }
   const seatsOf = (u, pid) => [0, 1, 2, 3].map(i => !u.seats || u.seats[i].includes(pid)); // which stations player pid may use on unit u (no seats yet = all)
   // viewFor(units, missiles, viewer, pid): the ONLY data a client receives (plain JSON, never ground truth): own ship state, the viewer's own track table
   // (last detected positions, no real positions, RCS or hidden side), the viewer's FIX markers, and the missiles it may know about

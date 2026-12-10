@@ -875,3 +875,13 @@ test("start countdown: needs a player on a team, ticks 5 s, cancellable, force s
   L.startCount(r); const t = [1, 2, 3, 4, 5].map(() => L.tickCount(r)); assert.deepEqual(t, [false, false, false, false, true]); assert.equal(L.cancelCount(r, "late"), false);
   L.act(r, "host", { a: "ready", team: "A", ship: 0, on: true }); assert.equal(L.view(r, "host").waiting, 0); L.unready(r); assert.equal(L.view(r, "host").waiting, 1);
 });
+
+test("leaver: the ship turns AI only when its whole crew is gone, then fights and can be watched", () => {
+  const L = require("../lobby.js"), r = L.newRoom({ name: "x", mode: "crew" }, "host", "H"); L.add(r, "g1", "A"); L.add(r, "g2", "B");
+  L.act(r, "host", { a: "assign", id: "g1", team: "B", ship: 0 }); L.act(r, "host", { a: "assign", id: "g2", team: "B", ship: 0 }); L.act(r, "host", { a: "assign", id: "host", team: "A", ship: 0 }); L.autoRoles(r, () => 0.3);
+  const m = Sim.buildMatch(r, 5), W = Sim.newWorld(m, [], Sim.unitOf({ units: m.units }, "host")), u = Sim.unitOf(W, "g1");
+  Sim.dropPlayer(u, "g1"); assert.equal(u.ctl, "human"); Sim.dropPlayer(u, "g2"); assert.equal(u.ctl, "ai"); assert.deepEqual(u.pids, []); assert.equal(Sim.unitOf(W, "g2"), null);
+  const x = u.x, y = u.y; run(dt => Sim.stepWorld(W, dt, dt), 120, 0.5); assert.ok(Math.hypot(u.x - x, u.y - y) > 0.3, "patrols");
+  assert.equal(Sim.viewFor(W.units, W.missiles, u, "s", true).team, "red");
+  const h = Sim.unitOf(W, "host"); Sim.dropPlayer(h, "host"); run(dt => Sim.stepWorld(W, dt, dt), 60, 0.5); assert.equal(h.ctl, "ai", "the reference ship can be taken over too");
+});
