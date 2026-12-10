@@ -29,6 +29,7 @@
     };
     S.ping = peer => { const dc = S.dcs[peer]; if (dc && dc.readyState === "open") dc.send(JSON.stringify({ t: "ping", ts: performance.now() })); };
     S.send = (peer, o) => { const dc = S.dcs[peer]; if (dc && dc.readyState === "open") dc.send(JSON.stringify(o)); };
+    S.meta = started => sendWs({ t: "meta", started }); // host only: marks the room "match in progress" in the public list
     S.close = () => { clearInterval(S.hb); try { S.ws && S.ws.close(); } catch (e) {} Object.values(S.pcs).forEach(p => { try { p.close(); } catch (e) {} }); S.pcs = {}; S.dcs = {}; };
 
     S.open = (wsUrl) => new Promise((res, rej) => {

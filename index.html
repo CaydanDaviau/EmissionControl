@@ -233,8 +233,9 @@ body.guest .dbg,body.guest #tsB{display:none}
 <button id="mpPing" style="display:none">PING</button><button id="mpLeave" style="display:none">LEAVE ROOM</button><button id="mpBack">BACK</button></div>
 <div class="ov" id="endOv" style="z-index:19;background:rgba(0,0,0,.72)"><h1 id="endT"></h1><div id="endS" style="font-size:13px;color:#aaa;text-align:center;line-height:1.6"></div><button id="endNext"></button><button id="endHide">VIEW MAP</button><button id="endLeave"></button></div>
 <div class="ov" id="room" style="justify-content:flex-start;overflow:auto;padding:18px 0;gap:10px"><h1 id="rmTitle" style="font-size:20px;margin:0"></h1><div id="rmInfo" style="font-size:12px;color:#aaa"></div>
+<div id="rmCount" style="display:none;color:#ffd83a;font-size:18px;letter-spacing:3px"></div>
 <div id="rmBody" style="width:300px;display:flex;flex-direction:column;gap:10px"></div>
-<button id="rmStart" style="display:none;width:300px">START NOW (temporary)</button><button id="rmLeave" style="width:300px">LEAVE ROOM</button></div>
+<button id="rmStart" style="display:none;width:300px">START</button><button id="rmLeave" style="width:300px">LEAVE ROOM</button></div>
 <div class="ov" id="sp" style="justify-content:flex-start;overflow:auto;padding:18px 0;gap:10px"><h1>SINGLEPLAYER</h1>
 <div class="spw"><div class="spr"><span>Your team (you + AI)</span><span class="spst"><button id="spADec" class="sps">-</button><b id="spA"></b><button id="spAInc" class="sps">+</button></span></div>
 <div class="spr"><span>Enemy team (AI)</span><span class="spst"><button id="spBDec" class="sps">-</button><b id="spB2"></b><button id="spBInc" class="sps">+</button></span></div>
@@ -675,7 +676,7 @@ $("endNext").onclick=()=>{ if(!remote&&!mpS){ try{ sessionStorage.setItem("emcon
 $("endLeave").onclick=()=>{ if(mpS){ try{ mpS.close(); }catch(e){} try{ sessionStorage.setItem("emcon.mp","Left the room."); }catch(e){} } location.reload(); };
 function nextRound(){ // host: back to the room with everyone (mid-match joiners included) to rearrange teams/ships, then START builds a fresh match
   if(!mpS||mpS.role!=="host"||!mpRoom) return;
-  for(const id of mpOpen) Lobby.add(mpRoom,id,mpNames[id]||"Player"); mpRun=false; rmErr="";
+  for(const id of mpOpen) Lobby.add(mpRoom,id,mpNames[id]||"Player"); mpRun=false; rmErr=""; Lobby.unready(mpRoom); mpS.meta(false);
   $("endOv").classList.remove("show"); roomSend(); roomRender(Lobby.view(mpRoom,"host")); }
 let gFresh=false;
 function guestView(v,ts){ gTs=ts===undefined?1:ts;
@@ -693,9 +694,9 @@ function guestErr(msg,seq){ guestAck({seq,msg}); $("banner").style.color="#ffd83
 const mpCmd=(type,args)=>{ if(mpS&&mpS.role==="guest") mpS.send("host",{t:"cmd",seq:++mpSeq,type,args}); };
 setInterval(()=>{ if(!mpS||mpS.role!=="host") return; const r=Sim.drain(mpInbox,pid=>Sim.unitOf(WORLD,pid),wCtx); for(const x of r) mpS.send(x.pid,x.reply); },100);
 setInterval(()=>{ if(!mpS||mpS.role!=="host"||!mpRun) return; mpTick++; for(const id of mpOpen) mpS.send(id,{t:"view",tick:mpTick,ts:S.paused?0:TS[S.ts],v:viewOf(id)}); },500);
-const mpH={ onStatus:mpLog, onPeer:(id,n,s)=>{ if(n) mpNames[id]=n; n=n||mpNames[id]||"Player"; if(s==="open"){ mpOpen.add(id); if(mpRoom&&!mpRun){ Lobby.add(mpRoom,id,n); roomSend(); roomRender(Lobby.view(mpRoom,"host")); } $("mpPing").style.display=""; $("mpLeave").style.display=""; } if(s==="closed"){ mpOpen.delete(id); { const u=Sim.unitOf(WORLD,id); if(u) Sim.dropPlayer(u,id); }; if(mpRoom){ Lobby.remove(mpRoom,id); roomSend(); roomRender(Lobby.view(mpRoom,"host")); } }
+const mpH={ onStatus:mpLog, onPeer:(id,n,s)=>{ if(n) mpNames[id]=n; n=n||mpNames[id]||"Player"; if(s==="open"){ mpOpen.add(id); if(mpRoom&&!mpRun){ Lobby.add(mpRoom,id,n); roomSend(); roomRender(Lobby.view(mpRoom,"host")); } $("mpPing").style.display=""; $("mpLeave").style.display=""; } if(s==="closed"){ mpOpen.delete(id); { const u=Sim.unitOf(WORLD,id); if(u) Sim.dropPlayer(u,id); }; if(mpRoom){ if(Lobby.find(mpRoom,id)) Lobby.cancelCount(mpRoom,n+" disconnected."); Lobby.remove(mpRoom,id); roomSend(); roomRender(Lobby.view(mpRoom,"host")); } }
   mpLog((mpS&&mpS.role==="host"?"Room "+mpS.code+"\nPlayers connected: "+mpOpen.size+"\nPress BACK, then START to run the game.":id+": "+s)); },
-  onMsg:(from,m)=>{ if(mpS&&mpS.role==="host"){ if(m&&m.t==="cmd") Sim.enqueue(mpInbox,from,m); else if(m&&m.t==="rm"&&mpRoom&&!mpRun){ const r=Lobby.act(mpRoom,from,m.act); if(!r.ok) mpS.send(from,{t:"rmerr",msg:r.msg}); roomSend(); roomRender(Lobby.view(mpRoom,"host")); } } else if(m.t==="room") roomRender(m.room); else if(m.t==="rmerr"){ rmErr=m.msg; if(rmLast) roomRender(rmLast); } else if(m.t==="start"){ $("room").classList.remove("show"); gFresh=true; } else if(m.t==="view") guestView(m.v,m.ts); else if(m.t==="err") guestErr(m.msg,m.seq); else if(m.t==="ack") guestAck(m); }, onRtt:(id,ms)=>mpLog("Ping "+id+": "+ms+" ms"), onEnd:r=>{ if(remote){ try{ sessionStorage.setItem("emcon.mp","Disconnected: "+r); }catch(e){} location.reload(); return; } mpLog("Disconnected: "+r); mpS=null; mpOpen.clear(); $("mpPing").style.display="none"; $("mpLeave").style.display="none"; } };
+  onMsg:(from,m)=>{ if(mpS&&mpS.role==="host"){ if(m&&m.t==="cmd") Sim.enqueue(mpInbox,from,m); else if(m&&m.t==="rm"&&mpRoom&&!mpRun){ const r=Lobby.act(mpRoom,from,m.act); if(r.ok) Lobby.cancelCount(mpRoom,(mpNames[from]||"a player")+" changed the setup."); if(!r.ok) mpS.send(from,{t:"rmerr",msg:r.msg}); roomSend(); roomRender(Lobby.view(mpRoom,"host")); } } else if(m.t==="room") roomRender(m.room); else if(m.t==="rmerr"){ rmErr=m.msg; if(rmLast) roomRender(rmLast); } else if(m.t==="start"){ $("room").classList.remove("show"); gFresh=true; } else if(m.t==="view") guestView(m.v,m.ts); else if(m.t==="err") guestErr(m.msg,m.seq); else if(m.t==="ack") guestAck(m); }, onRtt:(id,ms)=>mpLog("Ping "+id+": "+ms+" ms"), onEnd:r=>{ if(remote){ try{ sessionStorage.setItem("emcon.mp","Disconnected: "+r); }catch(e){} location.reload(); return; } mpLog("Disconnected: "+r); mpS=null; mpOpen.clear(); $("mpPing").style.display="none"; $("mpLeave").style.display="none"; } };
 const mpName=()=>$("mpName").value.trim()||"Player";
 $("mpBack").onclick=()=>{ $("mp").classList.remove("show"); $("menu").classList.add("show"); };
 try{ const m=sessionStorage.getItem("emcon.mp"); if(m){ sessionStorage.removeItem("emcon.mp"); mpLog(m); $("menu").classList.remove("show"); $("mp").classList.add("show"); } }catch(e){}
@@ -721,9 +722,9 @@ async function mpRefresh(){ const el=$("mpRooms"); el.textContent="Loading..."; 
 $("mpList").onclick=mpRefresh;
 // ---- room screen (before the match): Team A | Spectators | Team B; the host moves players with the arrows ----
 const roomSend=()=>{ if(mpS&&mpS.role==="host"&&mpRoom) for(const id of mpOpen) mpS.send(id,{t:"room",room:Lobby.view(mpRoom,id)}); };
-function roomMove(id,to){ const r=Lobby.move(mpRoom,id,to); rmErr=r.ok?"":r.msg; if(!r.ok){ roomRender(Lobby.view(mpRoom,"host")); return; } roomSend(); roomRender(Lobby.view(mpRoom,"host")); }
+function roomMove(id,to){ const r=Lobby.move(mpRoom,id,to); if(r.ok) Lobby.cancelCount(mpRoom,"the host changed the setup."); rmErr=r.ok?"":r.msg; if(!r.ok){ roomRender(Lobby.view(mpRoom,"host")); return; } roomSend(); roomRender(Lobby.view(mpRoom,"host")); }
 let rmSel=null, rmShip=null, rmLast=null, rmErr=""; const SVGSHIP='<svg width="22" height="10" viewBox="0 0 22 10" style="vertical-align:middle"><path d="M0 4h18l4 2-4 4H4z" fill="currentColor"/></svg> ';
-function roomAct(a){ if(mpS&&mpS.role==="host"&&mpRoom){ const r=Lobby.act(mpRoom,"host",a); rmErr=r.ok?"":r.msg; roomSend(); roomRender(Lobby.view(mpRoom,"host")); } else if(mpS) mpS.send("host",{t:"rm",act:a}); }
+function roomAct(a){ if(mpS&&mpS.role==="host"&&mpRoom){ const r=Lobby.act(mpRoom,"host",a); if(r.ok) Lobby.cancelCount(mpRoom,"the host changed the setup."); rmErr=r.ok?"":r.msg; roomSend(); roomRender(Lobby.view(mpRoom,"host")); } else if(mpS) mpS.send("host",{t:"rm",act:a}); }
 function roomCrew(rm,host){ const body=$("rmBody"), me=rm.you, nameOf=id=>{ const p=rm.players.find(q=>q.id===id); return p?p.name:"auto"; };
   const spec=rm.players.filter(p=>p.team==="S"), selP=rm.players.find(p=>p.id===rmSel);
   const mkSec=(label,count)=>{ const sec=document.createElement("div"); sec.className="rsec"; const h=document.createElement("h3"); h.innerHTML="<span></span><span></span>"; h.children[0].textContent=label; h.children[1].textContent=count; sec.appendChild(h); return sec; };
@@ -752,9 +753,12 @@ function roomCrew(rm,host){ const body=$("rmBody"), me=rm.you, nameOf=id=>{ cons
     body.appendChild(sec); } }
 function shipSelShow(rm){ const sh=rmShip.pid?rm.players.find(p=>p.id===rmShip.pid)||{}:rm.ships[rmShip.team][rmShip.idx], el=$("ssList"); el.innerHTML=""; for(const t of Lobby.SHIP_TYPES){ const b=document.createElement("button"); b.style.width="260px"; b.textContent=t.name; b.classList.toggle("on",t.id===sh.type); b.onclick=()=>{ roomAct(rmShip.pid?{a:"ptype",id:rmShip.pid,type:t.id}:{a:"type",team:rmShip.team,ship:rmShip.idx,type:t.id}); $("shipSel").classList.remove("show"); }; el.appendChild(b); } $("shipSel").classList.add("show"); }
 $("ssBack").onclick=()=>$("shipSel").classList.remove("show");
-function roomRender(rm){ rmLast=rm; endShown=false; endHidden=false; $("endOv").classList.remove("show"); $("mp").classList.remove("show"); $("room").classList.add("show"); const host=mpS&&mpS.role==="host";
+function roomStatus(rm,host){ const counting=rm.count!=null, c=$("rmCount"), b=$("rmStart");
+  c.textContent=counting?"STARTING IN "+rm.count:rm.note; c.style.display=c.textContent?"":"none"; c.style.fontSize=counting?"18px":"12px";
+  b.style.display=host?"":"none"; b.textContent=counting?"CANCEL START":rm.waiting?"FORCE START ("+rm.waiting+(rm.waiting===1?" ship":" ships")+" not ready)":"START"; }
+function roomRender(rm){ rmLast=rm; roomStatus(rm,mpS&&mpS.role==="host"); endShown=false; endHidden=false; $("endOv").classList.remove("show"); $("mp").classList.remove("show"); $("room").classList.add("show"); const host=mpS&&mpS.role==="host";
   $("rmTitle").textContent=rm.name; $("rmInfo").textContent=(rm.mode==="solo"?"Solo ship":"Crew")+" \u00b7 "+(rm.pvp==="pve"?"PvE":"PvP")+" \u00b7 "+rm.players.length+"/"+rm.max+" players"+(rm.mode==="solo"?" \u00b7 max "+Lobby.cap(rm)+" per team":"");
-  const body=$("rmBody"); body.innerHTML=""; if(rm.mode==="crew"){ if(host&&rmSel&&!rm.players.some(p=>p.id===rmSel)) rmSel=null; roomCrew(rm,host); $("rmInfo").textContent+=host?(rmSel?" \u00b7 tap a free slot to place the selected player":" \u00b7 tap a player, then a free slot"):""; if(rmErr) $("rmInfo").textContent+=" \u00b7 \u26a0 "+rmErr; $("rmStart").style.display=host?"":"none"; return; }
+  const body=$("rmBody"); body.innerHTML=""; if(rm.mode==="crew"){ if(host&&rmSel&&!rm.players.some(p=>p.id===rmSel)) rmSel=null; roomCrew(rm,host); $("rmInfo").textContent+=host?(rmSel?" \u00b7 tap a free slot to place the selected player":" \u00b7 tap a player, then a free slot"):""; if(rmErr) $("rmInfo").textContent+=" \u00b7 \u26a0 "+rmErr; return; }
   for(const [t,label] of [["A","TEAM A"],["S","SPECTATORS"],["B","TEAM B"]]){ const ps=rm.players.filter(p=>p.team===t), sec=document.createElement("div"); sec.className="rsec"; const h=document.createElement("h3"); h.innerHTML="<span></span><span></span>"; h.children[0].textContent=label; h.children[1].textContent=ps.length; sec.appendChild(h);
     if(!ps.length){ const n=document.createElement("div"); n.className="none"; n.textContent=t==="S"?"Nobody waiting":"Empty slots are filled by AI ships"; sec.appendChild(n); }
     for(const p of ps){ const row=document.createElement("div"); row.className="rp"; const nm=document.createElement("span"); nm.textContent=p.name+(p.id==="host"?" (host)":""); if(p.id===rm.you) nm.className="me"; row.appendChild(nm);
@@ -763,17 +767,21 @@ function roomRender(rm){ rmLast=rm; endShown=false; endHidden=false; $("endOv").
         if(t==="S"){ mk("\u25c0","A"); mk("\u25b6","B"); } else mk(t==="A"?"\u25b6":"\u25c0","S"); row.appendChild(bx); }
       sec.appendChild(row); }
     body.appendChild(sec); }
-  if(rmErr) $("rmInfo").textContent+=" \u00b7 \u26a0 "+rmErr; $("rmStart").style.display=host?"":"none"; }
+  if(rmErr) $("rmInfo").textContent+=" \u00b7 \u26a0 "+rmErr; }
 function startMatch(){ // the host's server builds the match from the room; every player (host included) then plays through viewOf(pid)
   if(mpRoom.mode==="crew") Lobby.autoRoles(mpRoom,Math.random);
-  if(!mpRoom.players.some(p=>p.team==="A"||p.team==="B")){ rmErr="Put at least one player on a team."; roomRender(Lobby.view(mpRoom,"host")); return; }
   const match=Sim.buildMatch(mpRoom,Date.now()%1e9), hu=Sim.unitOf({units:match.units},"host"), hum=match.units.filter(u=>u.ctl==="human");
   wMissiles.length=0; WORLD=Sim.newWorld(match,wMissiles,hu||hum[0]); wShip=WORLD.ref; wContacts=WORLD.units.filter(u=>u.team!==wShip.team); wAllies=WORLD.units.filter(u=>u!==wShip&&u.team===wShip.team); localPid="host";
   ship.trk={}; ship.fixes.length=0; ship.linkMsg=""; gC.clear(); gA.clear(); gM.clear(); contacts.length=0; allies.length=0; missiles.length=0; S.sel=null; msel=null; bannerT=0; defMsg=""; remote=false;
   pumpView(); seenHit=ship.hitSeq||0; seenStrike=ship.strikeSeq||0; applyDmg(); sensUi();
-  mpRun=true; for(const id of mpOpen) mpS.send(id,{t:"start"}); $("room").classList.remove("show"); $("startB").click(); }
-$("rmStart").onclick=()=>{ if(!mpS||mpS.role!=="host"||!mpRoom) return; startMatch(); }; // temporary: slice 4 replaces this with the 5 s countdown
-$("rmLeave").onclick=()=>{ if(mpS){ mpS.close(); mpS=null; } if(remote||!mpRoom){ try{ sessionStorage.setItem("emcon.mp","Left the room."); }catch(e){} location.reload(); return; } mpRoom=null; mpRun=false; mpOpen.clear(); $("room").classList.remove("show"); $("mp").classList.add("show"); mpLog("Left the room."); };
+  mpRun=true; mpS.meta(true); for(const id of mpOpen) mpS.send(id,{t:"start"}); $("room").classList.remove("show"); $("startB").click(); }
+let cdT=null; const roomPush=()=>{ roomSend(); roomRender(Lobby.view(mpRoom,"host")); };
+$("rmStart").onclick=()=>{ if(!mpS||mpS.role!=="host"||!mpRoom||mpRun) return; clearInterval(cdT);
+  if(Lobby.cancelCount(mpRoom,"by the host.")){ roomPush(); return; }
+  const r=Lobby.startCount(mpRoom); rmErr=r.ok?"":r.msg; roomPush(); if(!r.ok) return;
+  const room=mpRoom; cdT=setInterval(()=>{ if(!mpS||mpS.role!=="host"||mpRoom!==room||room.count==null){ clearInterval(cdT); return; }
+    if(Lobby.tickCount(room)){ clearInterval(cdT); startMatch(); } else roomPush(); },1000); };
+$("rmLeave").onclick=()=>{ clearInterval(cdT); if(mpS){ mpS.close(); mpS=null; } if(remote||!mpRoom){ try{ sessionStorage.setItem("emcon.mp","Left the room."); }catch(e){} location.reload(); return; } mpRoom=null; mpRun=false; mpOpen.clear(); $("room").classList.remove("show"); $("mp").classList.add("show"); mpLog("Left the room."); };
 async function mpJoinBy(o){ if(mpS) mpS.close(); mpLog("Joining..."); try{ mpS=await Net.joinBy(Object.assign({player:mpName()},o),mpH); mpLog("In room "+mpS.code+"\nConnecting to host..."); }catch(e){ mpErr(e); } }
 $("mpJoin").onclick=()=>{ const n=$("mpJName").value.trim(); if(!n){ mpLog("Enter the room name."); return; } mpJoinBy({name:n,password:$("mpJPw").value}); };
 $("mpHost").onclick=async()=>{ const n=$("mpCName").value.trim(); if(!n){ mpLog("Enter a room name."); return; } if(mpS) mpS.close(); mpLog("Creating room..."); try{ mpRun=false; mpS=await Net.host({name:n,password:$("mpCPw").value,mode:MPC.mode,pvp:MPC.pvp,public:MPC.pub,max:MPC.max,scenario:$("mpCMap").value,player:mpName()},mpH); mpLog("Room \""+n+"\" created."); mpRoom=Lobby.newRoom({name:n,mode:MPC.mode,pvp:MPC.pvp,max:MPC.max,scenario:$("mpCMap").value},"host",mpName()); roomRender(Lobby.view(mpRoom,"host")); }catch(e){ mpErr(e); } };

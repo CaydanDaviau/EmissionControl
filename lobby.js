@@ -41,7 +41,14 @@
     }
     return NO("Unknown action.");
   }
-  const view = (r, you) => ({ name: r.name, mode: r.mode, pvp: r.pvp, max: r.max, scenario: r.scenario, you, players: r.players.map(p => ({ id: p.id, name: p.name, team: p.team, ship: p.ship, at: p.at || 0, type: p.type || SHIP_TYPES[0].id })), ships: r.ships ? { A: r.ships.A.map(s => ({ ...s, roles: s.roles.slice() })), B: r.ships.B.map(s => ({ ...s, roles: s.roles.slice() })) } : null });
-  const api = { newRoom, cap, add, remove, move, view, find, act, autoRoles, crewOf, SHIP_TYPES, ROLES, CREW, MAX_SHIPS };
+  // ---- start countdown (the host drives the 1 s ticks): r.count = seconds left or null, r.note = why it was cancelled ----
+  const COUNT = 5;
+  const waiting = r => r.ships ? ["A", "B"].reduce((n, t) => n + r.ships[t].filter((sh, i) => crewOf(r, t, i).length && !sh.ready).length, 0) : 0; // crewed ships not ready yet (host can force)
+  function startCount(r) { if (!r.players.some(p => p.team === "A" || p.team === "B")) return { ok: false, msg: "Put at least one player on a team." }; r.count = COUNT; r.note = ""; return { ok: true }; }
+  const cancelCount = (r, why) => { if (r.count == null) return false; r.count = null; r.note = "Start cancelled: " + why; return true; };
+  const tickCount = r => { if (r.count == null) return false; if (--r.count > 0) return false; r.count = null; return true; }; // true = start the match now
+  const unready = r => { if (r.ships) for (const t of ["A", "B"]) r.ships[t].forEach(s => { s.ready = false; }); r.note = ""; };
+  const view = (r, you) => ({ count: r.count == null ? null : r.count, note: r.note || "", waiting: waiting(r),  name: r.name, mode: r.mode, pvp: r.pvp, max: r.max, scenario: r.scenario, you, players: r.players.map(p => ({ id: p.id, name: p.name, team: p.team, ship: p.ship, at: p.at || 0, type: p.type || SHIP_TYPES[0].id })), ships: r.ships ? { A: r.ships.A.map(s => ({ ...s, roles: s.roles.slice() })), B: r.ships.B.map(s => ({ ...s, roles: s.roles.slice() })) } : null });
+  const api = { newRoom, cap, add, remove, move, view, find, act, autoRoles, crewOf, COUNT, waiting, startCount, cancelCount, tickCount, unready, SHIP_TYPES, ROLES, CREW, MAX_SHIPS };
   if (typeof module !== "undefined" && module.exports) module.exports = api; else root.Lobby = api;
 })(typeof self !== "undefined" ? self : this);

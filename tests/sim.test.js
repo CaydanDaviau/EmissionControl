@@ -865,3 +865,13 @@ test("match end: world freezes once a team has no ship afloat; draw if both go d
   const W3 = Sim.newWorld({ units: W2.units.filter(u => u.team === "blue").map(u => Object.assign(u, { sunk: true })) }); Sim.stepWorld(W3, 0.1, 0.1); assert.equal(W3.over, null);
   assert.equal(Sim.viewFor(W.units, [], W.ref, "host", true).spec, true);
 });
+
+test("start countdown: needs a player on a team, ticks 5 s, cancellable, force start counts unready ships", () => {
+  const L = require("../lobby.js"), r = L.newRoom({ name: "x", mode: "crew" }, "host", "H");
+  assert.equal(L.startCount(r).ok, false); assert.equal(r.count, undefined);
+  L.act(r, "host", { a: "assign", id: "host", team: "A", ship: 0 }); assert.equal(L.view(r, "host").waiting, 1);
+  assert.ok(L.startCount(r).ok); assert.equal(L.view(r, "host").count, 5);
+  assert.ok(L.cancelCount(r, "test")); assert.equal(L.tickCount(r), false); assert.equal(L.view(r, "host").note, "Start cancelled: test");
+  L.startCount(r); const t = [1, 2, 3, 4, 5].map(() => L.tickCount(r)); assert.deepEqual(t, [false, false, false, false, true]); assert.equal(L.cancelCount(r, "late"), false);
+  L.act(r, "host", { a: "ready", team: "A", ship: 0, on: true }); assert.equal(L.view(r, "host").waiting, 0); L.unready(r); assert.equal(L.view(r, "host").waiting, 1);
+});
