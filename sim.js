@@ -17,7 +17,8 @@
     // Identify: needs a continuous radar track (real time, like all sensors). Takes longer at long range and for low-RCS (stealthy) contacts. Track lost = reset to 0.
     // Weapons (game data; per-ship loadouts later). range nm, speed kt, turn deg/s
     WEAPONS: { ssm: { name: "SSM", model: "RGM-84", range: 70, speed: 408, turn: 10, dmg: "SSM", seeker: 5 },
-      asm: { name: "ASM", model: "LRASM", range: 150, speed: 602, turn: 8, dmg: "ASM", seeker: 10 } },
+      asm: { name: "ASM", model: "LRASM", range: 150, speed: 602, turn: 8, dmg: "ASM", seeker: 10 },
+      tor: { name: "TORP", model: "Mk 48", range: 10, speed: 55, turn: 6, dmg: "ASM", seeker: 2 } }, // short-range, slow; behaviour vs defenses still to come
     // Damage is per station (index 0..3 = NAVIGATION, SENSORS, WEAPONS, DEFENSE). second = chance a hit destroys a 2nd station; nav = can hit NAVIGATION.
     // Ship is destroyed when 1 or fewer stations are left. Destroyed ship decelerates by DRIFT_DECEL (kt/s), then stays as a wreck.
     DAMAGE: { P_HIT: 0.9, DRIFT_DECEL: 1, DEBUG_DIST: 20, SSM: { second: 0.15, nav: false }, ASM: { second: 0.55, nav: true } },
@@ -36,8 +37,9 @@
   const norm = a => ((a % 360) + 360) % 360;
   const diff = (to, from) => { const d = norm(to - from); return d > 180 ? d - 360 : d; };
 
-  function newDef() { return { decoy: CFG.DEFENSE.DECOY.AMMO, sam: CFG.DEFENSE.SAM.AMMO, cd: 0, samCd: 0, ciws: null, ciwsOn: null, ecm: false, sams: [] }; } // defense state shared by every unit; ciws = manual target uid (null = auto), ciwsOn = uid engaged now; sams = pending intercepts
-  const newLoadout = () => [{ w: "ssm", ammo: 8 }, { w: "asm", ammo: 4 }]; // missiles per weapon id; every unit carries one
+  function newDef(lo) { lo = lo || {}; return { decoy: lo.decoy != null ? lo.decoy : CFG.DEFENSE.DECOY.AMMO, sam: lo.sam != null ? lo.sam : CFG.DEFENSE.SAM.AMMO, lrsam: lo.lrsam || 0, cd: 0, samCd: 0, ciws: null, ciwsOn: null, ecm: false, sams: [] }; } // defense state shared by every unit; ciws = manual target uid (null = auto), ciwsOn = uid engaged now; sams = pending intercepts
+  const newLoadout = lo => { lo = lo || {}; const L = [{ w: "ssm", ammo: lo.ssm != null ? lo.ssm : 8 }, { w: "asm", ammo: lo.asm != null ? lo.asm : 4 }]; if (lo.tor > 0) L.push({ w: "tor", ammo: lo.tor }); return L; }; // lo = the picked loadout (counts per item); ssm/asm slots always exist (the AI reads them)
+  const applyLoad = (u, lo) => { u.lo = lo || null; u.loadout = newLoadout(lo); u.def = newDef(lo); }; // missiles per weapon id; every unit carries one
   const slotOf = (u, w) => u.loadout.find(l => l.w === w);
   function initUnit(u, team, ctl, seed) { u.loadout = newLoadout(); u.team = team; u.ctl = ctl; u.rng = { seed: seed | 0 }; u.dead = [false, false, false, false]; u.sunk = false; u.wreck = false; u.ecm = false; u.fire = null; u.fireMsg = ""; u.def = newDef(); u.radar = ctl === "human" ? (u.radar || newRadar(seed)) : newRadar(seed ^ 0x2545); u.esmS = newEsm(seed ^ 0x5bd1); if (u.ordSpd === undefined) { u.ordSpd = u.spd || 0; u.ordHdg = u.hdg || 0; } return u; } // ctl = "human" | "ai": who issues this unit's commands
   function newShip() { return initUnit({ fixes: [], linkMsg: "", rel: "host", x: 0, y: 0, hdg: 0, spd: 0, ordHdg: 0, ordSpd: 0,
@@ -331,7 +333,7 @@
     ++ship.nEnemy;
     missiles.push({ uid: ++ship.uid, n: ship.nEnemy, lbl: "H" + ship.nEnemy, side: "enemy", w, tid: "own", x: ship.x + Math.sin(a) * d, y: ship.y + Math.cos(a) * d, hdg: norm(b + 180), spd: W.speed, fuel: W.range });
   }
-  function resetShip(ship) { ship.def = newDef(); ship.loadout = newLoadout(); ship.ecm = false;
+  function resetShip(ship) { ship.def = newDef(ship.lo); ship.loadout = newLoadout(ship.lo); ship.ecm = false;
     ship.dead = [false, false, false, false]; ship.link = false; ship.radar.on = true; ship.holds = null; ship.sunk = false; ship.wreck = false; ship.fire = null; ship.fireMsg = ""; ship.hitMsg = ""; }
   function stepMissiles(missiles, contacts, dt, ship, ally, extra) { // scaled dt. Targets are found by key (tid: "own" = the local human ship, an id for any other unit); extra = further units (other human ships). A human shooter's missile follows its live track; an AI shooter's flies to the last known point (tx/ty) until its seeker finds the real unit
     const units = [ship, ally].concat(contacts || [], extra || []).filter(Boolean), byK = k => units.find(u => keyOf(u) === k), isHum = u => !!u && u.ctl === "human";
@@ -491,11 +493,11 @@
       c.x = x; c.y = y; c.hdg = t === "A" ? 0 : 180; c.ordHdg = c.hdg; c.type = type; c.pids = []; c.ai = newAi((seed | 0) + out.length * 131 + 11, adv ? [[x, -y], [x + 10, -y], [x + 10, 0], [x - 10, 0], [x - 10, -y]] : [[x, y + 14 * d], [x + 10, y + 14 * d], [x + 10, y + 2 * d], [x - 10, y + 2 * d], [x - 10, y + 14 * d]]); initUnit(c, TEAM[t], "ai", (seed | 0) + out.length * 137 + 13); return c; };
     for (const t of ["A", "B"]) {
       const list = [];
-      if (room.mode === "crew") room.ships[t].forEach((sh, i) => { const pids = room.players.filter(p => p.team === t && p.ship === i).map(p => p.id); list.push({ type: sh.type, pids, roles: sh.roles }); });
-      else { for (const p of room.players.filter(p => p.team === t)) list.push({ type: p.type, pids: [p.id], roles: null }); const need = (room.counts && room.counts[t] != null ? room.counts[t] : Math.ceil(room.max / 2)) - list.length; for (let i = 0; i < need; i++) list.push({ type: "ddg51", pids: [], roles: null }); }
+      if (room.mode === "crew") room.ships[t].forEach((sh, i) => { const pids = room.players.filter(p => p.team === t && p.ship === i).map(p => p.id); list.push({ type: sh.type, pids, roles: sh.roles, load: sh.load }); });
+      else { for (const p of room.players.filter(p => p.team === t)) list.push({ type: p.type, pids: [p.id], roles: null, load: p.load }); const need = (room.counts && room.counts[t] != null ? room.counts[t] : Math.ceil(room.max / 2)) - list.length; for (let i = 0; i < need; i++) list.push({ type: "ddg51", pids: [], roles: null }); }
       list.forEach((e, k) => { const id = t.toLowerCase() + (k + 1);
         const u = e.pids.length ? mkHuman(id, t, e.type, e.pids, i => (e.roles ? (e.roles[i] ? [e.roles[i]] : []) : e.pids.slice())) : mkAi(id, t, e.type, k, list.length);
-        if (u.ctl === "human") place(u, t, k, list.length); out.push({ id, team: t, type: e.type, pids: e.pids.slice(), unit: u }); }); }
+        applyLoad(u, e.load); if (u.ctl === "human") place(u, t, k, list.length); out.push({ id, team: t, type: e.type, pids: e.pids.slice(), unit: u }); }); }
     if (room.land) for (const { unit: u } of out) { u.land = true; const d = u.team === "blue" ? -1 : 1; while (onLand(u.x, u.y)) u.y += d; } // spawns stay in water
     let goal = null;
     if (g && g.type === "key") { // mark the key ship: the picked player's, else a random crewed ship of the defenders, else their first AI ship
@@ -757,6 +759,6 @@
     return out;
   }
   const unitOf = (W, pid) => W.units.find(u => u.pids && u.pids.includes(pid)) || null; // the unit a connected player crews (null = spectator / unknown)
-  const api = { ECHO, echoView, THERM, heatView, aiThermal, CLUTTER, LAND, MAP_ORIGIN, onLand, masked, matchStatus, goalView, teamLinkStep, newWorld, stepWorld, buildMatch, offlineScenario, newInbox, enqueue, drain, unitOf, dropPlayer, seatsOf, viewFor, linkShare, command, trkOf, reloadStep, newTrk, toggleLink, newAlly, resetAlly, allyStep, stepUnit, launchMissile, rays, fixStep, aiFixStep, initEnemy, resetEnemy, aiDefStep, aiSamMove, allyDefStep, allySamMove, resetAi, aiIdTime, aiFireStep, newAi, aiStep, ciwsStep, ecmStep, toggleEcm, deployDecoy, launchSam, setCiws, stepDefense, reap, defCheck, CFG, norm, diff, newShip, step, newRadar, newContact, pDetect, radarStep, setTag, stepContact, newEsm, pEsm, esmStep, startIdentify, cancelIdentify, identifyStep, identifyTime, fireCheck, startFire, cancelFire, fireStep, stepMissiles, hitShip, debugMissile, resetShip, STN };
+  const api = { applyLoad, newLoadout, ECHO, echoView, THERM, heatView, aiThermal, CLUTTER, LAND, MAP_ORIGIN, onLand, masked, matchStatus, goalView, teamLinkStep, newWorld, stepWorld, buildMatch, offlineScenario, newInbox, enqueue, drain, unitOf, dropPlayer, seatsOf, viewFor, linkShare, command, trkOf, reloadStep, newTrk, toggleLink, newAlly, resetAlly, allyStep, stepUnit, launchMissile, rays, fixStep, aiFixStep, initEnemy, resetEnemy, aiDefStep, aiSamMove, allyDefStep, allySamMove, resetAi, aiIdTime, aiFireStep, newAi, aiStep, ciwsStep, ecmStep, toggleEcm, deployDecoy, launchSam, setCiws, stepDefense, reap, defCheck, CFG, norm, diff, newShip, step, newRadar, newContact, pDetect, radarStep, setTag, stepContact, newEsm, pEsm, esmStep, startIdentify, cancelIdentify, identifyStep, identifyTime, fireCheck, startFire, cancelFire, fireStep, stepMissiles, hitShip, debugMissile, resetShip, STN };
   if (typeof module !== "undefined" && module.exports) module.exports = api; else root.Sim = api;
 })(typeof self !== "undefined" ? self : this);
