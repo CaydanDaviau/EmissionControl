@@ -922,3 +922,9 @@ test("passive radar echoes: anonymous, shadowed by islands (thermal is not)", ()
   assert.ok(!near(Sim.echoView([me, foe], [], me), foe)); assert.ok(near(Sim.heatView([me, foe], [], me), foe)); assert.ok(near(Sim.echoView([me, open], [], me), open));
   assert.deepEqual(Object.keys(Sim.echoView([me, open], [], me)[0]).sort(), ["i", "q", "s", "x", "y"]);
 });
+
+test("game speed: room setting, host only, 1/5/15/25", () => {
+  const L = require("../lobby.js"), r = L.newRoom({ name: "x" }, "host", "H");
+  assert.equal(L.view(r, "host").speed, 1); assert.equal(L.act(r, "g1", { a: "speed", v: 5 }).ok, false); assert.equal(L.act(r, "host", { a: "speed", v: 20 }).ok, false);
+  assert.ok(L.act(r, "host", { a: "speed", v: 25 }).ok); assert.equal(L.view(r, "g1").speed, 25); assert.equal(L.nextSpeed(25), 1);
+});

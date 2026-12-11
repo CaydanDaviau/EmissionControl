@@ -102,7 +102,7 @@ tr.sel{background:#2a2f33}
 #specBar{position:absolute;left:0;right:0;top:4px;display:none;justify-content:center;align-items:center;gap:10px;z-index:11;color:#ffd83a;font-size:12px;letter-spacing:1px;text-shadow:0 0 4px #000;pointer-events:none}#specBar button{width:auto;padding:6px 14px;pointer-events:auto}
 #banner{position:absolute;left:0;right:0;bottom:6px;text-align:center;pointer-events:none;z-index:10;color:#ff4a4a;font-weight:bold;font-size:15px;text-shadow:0 0 4px #000;display:none}
 .ov button.dbg{width:220px;padding:9px;font-size:12px;color:var(--dim);border-style:dashed}
-body.guest .dbg,body.guest #tsB{display:none}
+body.guest .dbg{display:none}
 @media (max-width:760px){
   #navPage{flex-direction:column}
   #scopeWrap{flex:none;height:min(100vw,305px)}
@@ -170,7 +170,6 @@ body.guest .dbg,body.guest #tsB{display:none}
                 <span class="lbl" style="min-width:0">Labels</span><button id="labB">On</button>
                 <span class="lbl" style="min-width:0">Grid</span><button id="gridB">On</button>
               </div>
-              <div class="row"><span class="lbl">Time</span><button id="tsB">1x</button></div>
             </div>
           </div>
         </div>
@@ -250,6 +249,7 @@ body.guest .dbg,body.guest #tsB{display:none}
 <div class="spr"><span>Enemy team (AI)</span><span class="spst"><button id="spBDec" class="sps">-</button><b id="spB2"></b><button id="spBInc" class="sps">+</button></span></div>
 <div class="spr"><span>Map</span><select id="spMap" class="spi"><option value="default">Aegean: eastern Cyclades</option></select></div>
 <div class="spr"><span>Ship</span><button id="spShip" class="sps"></button></div>
+<div class="spr"><span>Game speed</span><button id="spSpeed" class="sps"></button></div>
 <button id="spGo">START</button><button id="spBack">BACK</button></div></div>
 <div class="ov" id="shipSel"><h1 style="font-size:20px">SELECT SHIP</h1><div id="ssList" style="width:260px;display:flex;flex-direction:column;gap:8px"></div><button id="ssLoad" disabled style="width:260px;opacity:.4">LOADOUT (soon)</button><button id="ssBack" style="width:260px">BACK</button></div>
 <div class="ov" id="settings"><h1>SETTINGS</h1><div class="row"><span class="lbl">Radar sweep</span><button id="sweepB" style="width:100px">On</button></div><button id="backB">BACK</button></div>
@@ -278,10 +278,10 @@ document.querySelectorAll(".stb").forEach(b=>b.onclick=()=>showStation(stIdx+Num
 
 // ---- state ----
 const RANGES=[5,10,20,40,70,100,150,200,300];
-const TS=[1,5,20];
 const missiles=[]; // missiles in flight (shared with the world)
 let SPO={a:2,b:2,ship:"ddg51"}; try{ Object.assign(SPO,JSON.parse(localStorage.getItem("emcon.spopt")||"{}")); }catch(e){} SPO.a=Math.max(1,Math.min(5,SPO.a|0||2)); SPO.b=Math.max(1,Math.min(5,SPO.b|0||2));
-const room0=Lobby.newRoom({name:"offline",mode:"solo",max:10},"me","Player"); Lobby.move(room0,"me","A"); room0.counts={A:SPO.a,B:SPO.b}; room0.land=true; room0.players[0].type=SPO.ship; // offline = a solo room on Open sea: you + (a-1) AI allies vs b AI enemies (singleplayer options screen)
+const room0=Lobby.newRoom({name:"offline",mode:"solo",max:10},"me","Player"); Lobby.move(room0,"me","A"); room0.counts={A:SPO.a,B:SPO.b}; room0.land=true; room0.players[0].type=SPO.ship; SPO.speed=Lobby.speedOf(SPO.speed); let speed=SPO.speed; // game speed of the running match (offline: singleplayer option, host: room setting)
+ // offline = a solo room on Open sea: you + (a-1) AI allies vs b AI enemies (singleplayer options screen)
 const wMissiles=[]; let WORLD=Sim.newWorld(Sim.offlineScenario(Sim.buildMatch(room0,20261114)),wMissiles), wShip=WORLD.ref; delete wShip.seats; // SERVER side: the world (sim). The UI never touches these; it reads views of it (below)
 let wContacts=WORLD.units.filter(u=>u.team!==wShip.team), wAllies=WORLD.units.filter(u=>u!==wShip&&u.team===wShip.team), localPid="me"; // localPid = the host player's id in the room
 const ship=Sim.newShip(); // CLIENT side: shadow objects the UI reads, filled from viewFor (same code for the host's own screen and for guests)
@@ -291,7 +291,7 @@ const contacts=[], allies=[], gA=new Map(), drawAllies=()=>allies, all=()=>aim?c
 const cid=v=>/^\d+$/.test(String(v))?+v:v, lbl=c=>c.marker?"AIM":/^\d+$/.test(String(c.id))?String(c.id).padStart(4,"0"):String(c.id).toUpperCase(); 
 const radar=ship.radar, esm=ship.esmS;
 let sweepOn=true; try{ sweepOn=localStorage.getItem("emcon.sweep")!=="0"; }catch(e){}
-const S={paused:true,ri:4,rings:true,labels:true,grid:true,sel:null,hup:false,ts:0,ws:null};
+const S={paused:true,ri:4,rings:true,labels:true,grid:true,sel:null,hup:false,ws:null};
 let blink=0,seenHit=0,seenStrike=0,bannerT=0,msel=null,defMsg=""; // msel = selected incoming missile uid
 let remote=false, gFoeSams=[]; // remote = a guest in someone else's room (the local world is not stepped)
 const gHold={hdg:0,spd:0}, gC=new Map(), gPend={}, gM=new Map(); let gTs=1; // gTs = host time scale (0 = paused); gM = guest missile objects by uid (kept so they move smoothly)
@@ -513,8 +513,8 @@ function draw(){
   // own ship: white square + short heading line (red while sinking), permanent red X once the wreck has stopped
   if(ship.wreck){ g.strokeStyle="#ff4a4a"; g.lineWidth=2.5; g.beginPath(); g.moveTo(cx-9,cy-9); g.lineTo(cx+9,cy+9); g.moveTo(cx+9,cy-9); g.lineTo(cx-9,cy+9); g.stroke(); }
   else { const a=A(ship.hdg); g.strokeStyle=ship.sunk?"#ff4a4a":"#fff"; g.lineWidth=1.6;
-    g.strokeRect(cx-5,cy-5,10,10);
-    g.beginPath(); g.moveTo(cx,cy); g.lineTo(cx+Math.cos(a)*20,cy+Math.sin(a)*20); g.stroke(); }
+    g.strokeRect(cx-7,cy-7,14,14);
+    g.beginPath(); g.moveTo(cx,cy); g.lineTo(cx+Math.cos(a)*24,cy+Math.sin(a)*24); g.stroke(); }
   if(ship.sunk){ g.fillStyle="#ff4a4a"; g.font="bold 12px monospace"; g.textAlign="center"; g.textBaseline="middle"; g.fillText(ship.wreck?"WRECK":"SHIP DESTROYED",cx,cy-24); }
 }
 
@@ -538,7 +538,6 @@ function ui(){
   $("labB").textContent=S.labels?"On":"Off"; $("labB").classList.toggle("off",!S.labels);
   $("gridB").textContent=S.grid?"On":"Off"; $("gridB").classList.toggle("off",!S.grid);
   $("orient").textContent=S.hup?"HEADING UP":"NORTH UP";
-  $("tsB").textContent=TS[S.ts]+"x";
   fillTable();
 }
 function sensUi(){
@@ -702,7 +701,6 @@ $("srm").onclick=$("rm").onclick; $("srp").onclick=$("rp").onclick;
 $("ringsB").onclick=()=>{S.rings=!S.rings;ui();};
 $("labB").onclick=()=>{S.labels=!S.labels;ui();};
 $("gridB").onclick=()=>{S.grid=!S.grid;ui();};
-$("tsB").onclick=()=>{S.ts=(S.ts+1)%TS.length;ui();};
 
 cv.addEventListener("pointerdown",e=>{
   const r=cv.getBoundingClientRect(), mx=e.clientX-r.left, my=e.clientY-r.top;
@@ -720,7 +718,8 @@ function showMenu(on){ S.paused=on; $("menu").classList.toggle("show",on); }
 function sweepUi(){ $("sweepB").textContent=sweepOn?"On":"Off"; $("sweepB").classList.toggle("off",!sweepOn); }
 $("startB").onclick=()=>{ document.body.classList.remove("pre"); $("startB").style.display=""; showMenu(false); }; // RESUME (hidden until a game is running)
 try{ if(sessionStorage.getItem("emcon.spgo")){ sessionStorage.removeItem("emcon.spgo"); $("startB").click(); } }catch(e){} // a singleplayer START reloads the page with the chosen options and goes straight into the game
-function spUi(){ $("spA").textContent=SPO.a; $("spB2").textContent=SPO.b; const t=Lobby.SHIP_TYPES.find(x=>x.id===SPO.ship); $("spShip").textContent=t?t.name:SPO.ship; }
+function spUi(){ $("spA").textContent=SPO.a; $("spB2").textContent=SPO.b; const t=Lobby.SHIP_TYPES.find(x=>x.id===SPO.ship); $("spShip").textContent=t?t.name:SPO.ship; $("spSpeed").textContent=SPO.speed+"x"; }
+$("spSpeed").onclick=()=>{ SPO.speed=Lobby.nextSpeed(SPO.speed); spUi(); };
 $("spB").onclick=()=>{ $("menu").classList.remove("show"); $("sp").classList.add("show"); spUi(); };
 $("spBack").onclick=()=>{ $("sp").classList.remove("show"); $("menu").classList.add("show"); };
 for(const [id,k,d] of [["spADec","a",-1],["spAInc","a",1],["spBDec","b",-1],["spBInc","b",1]]) $(id).onclick=()=>{ SPO[k]=Math.max(1,Math.min(5,SPO[k]+d)); spUi(); };
@@ -791,10 +790,10 @@ function guestErr(msg,seq){ guestAck({seq,msg}); $("banner").style.color="#ffd83
 
 const mpCmd=(type,args)=>{ if(mpS&&mpS.role==="guest") mpS.send("host",{t:"cmd",seq:++mpSeq,type,args}); };
 setInterval(()=>{ if(!mpS||mpS.role!=="host") return; const r=Sim.drain(mpInbox,pid=>Sim.unitOf(WORLD,pid),wCtx); for(const x of r) mpS.send(x.pid,x.reply); },100);
-setInterval(()=>{ if(!mpS||mpS.role!=="host"||!mpRun) return; mpTick++; for(const id of mpOpen) mpS.send(id,{t:"view",tick:mpTick,ts:S.paused?0:TS[S.ts],v:viewOf(id)}); },500);
+setInterval(()=>{ if(!mpS||mpS.role!=="host"||!mpRun) return; mpTick++; for(const id of mpOpen) mpS.send(id,{t:"view",tick:mpTick,ts:S.paused?0:speed,v:viewOf(id)}); },500);
 const mpH={ onStatus:mpLog, onPeer:(id,n,s)=>{ if(n) mpNames[id]=n; n=n||mpNames[id]||"Player"; if(s==="open"){ mpOpen.add(id); if(mpRoom&&!mpRun){ Lobby.add(mpRoom,id,n); roomSend(); roomRender(Lobby.view(mpRoom,"host")); } $("mpPing").style.display=""; $("mpLeave").style.display=""; } if(s==="closed"){ mpOpen.delete(id); { const u=Sim.unitOf(WORLD,id); if(u) Sim.dropPlayer(u,id); }; if(mpRoom){ if(Lobby.find(mpRoom,id)) Lobby.cancelCount(mpRoom,n+" disconnected."); Lobby.remove(mpRoom,id); roomSend(); roomRender(Lobby.view(mpRoom,"host")); } }
   mpLog((mpS&&mpS.role==="host"?"Room "+mpS.code+"\nPlayers connected: "+mpOpen.size+"\nPress BACK, then START to run the game.":id+": "+s)); },
-  onMsg:(from,m)=>{ if(mpS&&mpS.role==="host"){ if(m&&m.t==="cmd") Sim.enqueue(mpInbox,from,m); else if(m&&m.t==="spec"&&mpRun){ specStep(from,m.d); mpS.send(from,{t:"view",tick:mpTick,ts:S.paused?0:TS[S.ts],v:viewOf(from)}); } else if(m&&m.t==="rm"&&mpRoom&&!mpRun){ const r=Lobby.act(mpRoom,from,m.act); if(r.ok) Lobby.cancelCount(mpRoom,(mpNames[from]||"a player")+" changed the setup."); if(!r.ok) mpS.send(from,{t:"rmerr",msg:r.msg}); roomSend(); roomRender(Lobby.view(mpRoom,"host")); } } else if(m.t==="room") roomRender(m.room); else if(m.t==="rmerr"){ rmErr=m.msg; if(rmLast) roomRender(rmLast); } else if(m.t==="start"){ $("room").classList.remove("show"); gFresh=true; } else if(m.t==="view") guestView(m.v,m.ts); else if(m.t==="err") guestErr(m.msg,m.seq); else if(m.t==="ack") guestAck(m); }, onRtt:(id,ms)=>mpLog("Ping "+id+": "+ms+" ms"), onEnd:r=>{ if(remote){ try{ sessionStorage.setItem("emcon.mp","Disconnected: "+r); }catch(e){} location.reload(); return; } mpLog("Disconnected: "+r); mpS=null; mpOpen.clear(); $("mpPing").style.display="none"; $("mpLeave").style.display="none"; } };
+  onMsg:(from,m)=>{ if(mpS&&mpS.role==="host"){ if(m&&m.t==="cmd") Sim.enqueue(mpInbox,from,m); else if(m&&m.t==="spec"&&mpRun){ specStep(from,m.d); mpS.send(from,{t:"view",tick:mpTick,ts:S.paused?0:speed,v:viewOf(from)}); } else if(m&&m.t==="rm"&&mpRoom&&!mpRun){ const r=Lobby.act(mpRoom,from,m.act); if(r.ok) Lobby.cancelCount(mpRoom,(mpNames[from]||"a player")+" changed the setup."); if(!r.ok) mpS.send(from,{t:"rmerr",msg:r.msg}); roomSend(); roomRender(Lobby.view(mpRoom,"host")); } } else if(m.t==="room") roomRender(m.room); else if(m.t==="rmerr"){ rmErr=m.msg; if(rmLast) roomRender(rmLast); } else if(m.t==="start"){ $("room").classList.remove("show"); gFresh=true; } else if(m.t==="view") guestView(m.v,m.ts); else if(m.t==="err") guestErr(m.msg,m.seq); else if(m.t==="ack") guestAck(m); }, onRtt:(id,ms)=>mpLog("Ping "+id+": "+ms+" ms"), onEnd:r=>{ if(remote){ try{ sessionStorage.setItem("emcon.mp","Disconnected: "+r); }catch(e){} location.reload(); return; } mpLog("Disconnected: "+r); mpS=null; mpOpen.clear(); $("mpPing").style.display="none"; $("mpLeave").style.display="none"; } };
 const mpName=()=>$("mpName").value.trim()||"Player";
 $("mpBack").onclick=()=>{ $("mp").classList.remove("show"); $("menu").classList.add("show"); };
 try{ const m=sessionStorage.getItem("emcon.mp"); if(m){ sessionStorage.removeItem("emcon.mp"); mpLog(m); $("menu").classList.remove("show"); $("mp").classList.add("show"); } }catch(e){}
@@ -857,8 +856,8 @@ function roomStatus(rm,host){ const counting=rm.count!=null, c=$("rmCount"), b=$
   c.textContent=counting?"STARTING IN "+rm.count:rm.note; c.style.display=c.textContent?"":"none"; c.style.fontSize=counting?"18px":"12px";
   b.style.display=host?"":"none"; b.textContent=counting?"CANCEL START":rm.waiting?"FORCE START ("+rm.waiting+(rm.waiting===1?" ship":" ships")+" not ready)":"START"; }
 function roomRender(rm){ rmLast=rm; roomStatus(rm,mpS&&mpS.role==="host"); endShown=false; endHidden=false; $("endOv").classList.remove("show"); $("mp").classList.remove("show"); $("room").classList.add("show"); const host=mpS&&mpS.role==="host";
-  $("rmTitle").textContent=rm.name; $("rmInfo").textContent=(rm.mode==="solo"?"Solo ship":"Crew")+" \u00b7 "+(rm.pvp==="pve"?"PvE":"PvP")+" \u00b7 "+rm.players.length+"/"+rm.max+" players"+(rm.mode==="solo"?" \u00b7 max "+Lobby.cap(rm)+" per team":"");
-  const body=$("rmBody"), scroll=body.scrollTop; body.innerHTML=""; requestAnimationFrame(()=>{ body.scrollTop=scroll; }); if(rm.mode==="crew"){ if(host&&rmSel&&!rm.players.some(p=>p.id===rmSel)) rmSel=null; roomCrew(rm,host); $("rmInfo").textContent+=host?(rmSel?" \u00b7 tap a free slot to place the selected player":" \u00b7 tap a player, then a free slot"):""; if(rmErr) $("rmInfo").textContent+=" \u00b7 \u26a0 "+rmErr; return; }
+  $("rmTitle").textContent=rm.name; $("rmInfo").textContent=(rm.mode==="solo"?"Solo ship":"Crew")+" \u00b7 "+(rm.pvp==="pve"?"PvE":"PvP")+" \u00b7 "+rm.players.length+"/"+rm.max+" players"+(rm.mode==="solo"?" \u00b7 max "+Lobby.cap(rm)+" per team":"")+(host?"":" \u00b7 speed "+rm.speed+"x");
+  const body=$("rmBody"), scroll=body.scrollTop; body.innerHTML=""; requestAnimationFrame(()=>{ body.scrollTop=scroll; }); if(host){ const b=document.createElement("button"); b.textContent="GAME SPEED: "+rm.speed+"x"; b.onclick=()=>roomAct({a:"speed",v:Lobby.nextSpeed(rm.speed)}); body.appendChild(b); } if(rm.mode==="crew"){ if(host&&rmSel&&!rm.players.some(p=>p.id===rmSel)) rmSel=null; roomCrew(rm,host); $("rmInfo").textContent+=host?(rmSel?" \u00b7 tap a free slot to place the selected player":" \u00b7 tap a player, then a free slot"):""; if(rmErr) $("rmInfo").textContent+=" \u00b7 \u26a0 "+rmErr; return; }
   for(const [t,label] of [["A","TEAM A"],["S","SPECTATORS"],["B","TEAM B"]]){ const ps=rm.players.filter(p=>p.team===t), sec=document.createElement("div"); sec.className="rsec"; const h=document.createElement("h3"); h.innerHTML="<span></span><span></span>"; h.children[0].textContent=label; h.children[1].textContent=ps.length; sec.appendChild(h);
     if(!ps.length){ const n=document.createElement("div"); n.className="none"; n.textContent=t==="S"?"Nobody waiting":"Empty slots are filled by AI ships"; sec.appendChild(n); }
     for(const p of ps){ const row=document.createElement("div"); row.className="rp"; const nm=document.createElement("span"); nm.textContent=p.name+(p.id==="host"?" (host)":""); if(p.id===rm.you) nm.className="me"; row.appendChild(nm);
@@ -870,7 +869,7 @@ function roomRender(rm){ rmLast=rm; roomStatus(rm,mpS&&mpS.role==="host"); endSh
   if(rmErr) $("rmInfo").textContent+=" \u00b7 \u26a0 "+rmErr; }
 function startMatch(){ // the host's server builds the match from the room; every player (host included) then plays through viewOf(pid)
   if(mpRoom.mode==="crew") Lobby.autoRoles(mpRoom,Math.random);
-  mpRoom.land=true; const match=Sim.buildMatch(mpRoom,Date.now()%1e9), hu=Sim.unitOf({units:match.units},"host"), hum=match.units.filter(u=>u.ctl==="human");
+  speed=Lobby.speedOf(mpRoom.speed); mpRoom.land=true; const match=Sim.buildMatch(mpRoom,Date.now()%1e9), hu=Sim.unitOf({units:match.units},"host"), hum=match.units.filter(u=>u.ctl==="human");
   specSel.clear(); wMissiles.length=0; WORLD=Sim.newWorld(match,wMissiles,hu||hum[0]); wShip=WORLD.ref; wContacts=WORLD.units.filter(u=>u.team!==wShip.team); wAllies=WORLD.units.filter(u=>u!==wShip&&u.team===wShip.team); localPid="host";
   ship.trk={}; aim=null; ship.fixes.length=0; ship.linkMsg=""; gC.clear(); gA.clear(); gM.clear(); contacts.length=0; allies.length=0; missiles.length=0; S.sel=null; msel=null; bannerT=0; defMsg=""; remote=false;
   pumpView(); seenHit=ship.hitSeq||0; seenStrike=ship.strikeSeq||0; applyDmg(); sensUi();
@@ -907,9 +906,9 @@ const watchInfo=u=>({name:String(u.id===undefined?"OWN":u.id).toUpperCase(),who:
 const specGo=d=>{ if(remote){ if(mpS) mpS.send("host",{t:"spec",d}); } else { specStep(localPid,d); pumpView(); } };
 $("specPrev").onclick=()=>specGo(-1); $("specNext").onclick=()=>specGo(1);
 function viewOf(pid){ const u=Sim.unitOf(WORLD,pid), w=u?null:specPick(pid), v=u?Sim.viewFor(WORLD.units,wMissiles,u,pid):Sim.viewFor(WORLD.units,wMissiles,w,pid,true); if(w) v.watch=watchInfo(w); v.over=WORLD.over||null; return v; }
-function pumpView(){ if(remote) return; gTs=S.paused?0:TS[S.ts]; applyView(viewOf(localPid)); }
+function pumpView(){ if(remote) return; gTs=S.paused?0:speed; applyView(viewOf(localPid)); }
 function frame(t){
-  const rdt=Math.min(0.1,(t-last)/1000); last=t; let sdt=rdt*TS[S.ts]; // rdt = real time (radar), sdt = scaled (ship motion)
+  const rdt=Math.min(0.1,(t-last)/1000); last=t; let sdt=rdt*speed; // rdt = real time (radar), sdt = scaled (ship motion)
   if(!S.paused&&!remote) Sim.stepWorld(WORLD,rdt,sdt); // SERVER: one unit list: motion (scaled dt), AI, sensors, defense, missiles, team LINK/FIX
   if(!remote&&t-lastView>=100){ lastView=t; pumpView(); } // CLIENT: the host's own screen reads the same filtered view a guest gets (10 Hz, eased between)
   { for(const a of allies) gMove(a,rdt,a.wreck); gMove(ship,rdt,ship.sunk&&ship.wreck); for(const m of missiles) gMove(m,rdt); const sd=Sim.CFG.DEFENSE.SAM.SPEED*rdt*gTs/3600; for(const q of ship.def.sams.concat(allies.flatMap(a=>a.def.sams),gFoeSams)){ const r=(q.hdg||0)*Math.PI/180; q.x+=Math.sin(r)*sd; q.y+=Math.cos(r)*sd; } radar.ang=Sim.norm(radar.ang+360/Sim.CFG.RADAR.PERIOD*rdt); radar.t+=rdt; esm.t+=rdt; for(const a of allies) a.esmS.t+=rdt; if(ship.fire) ship.fire.t=Math.max(0,ship.fire.t-rdt); ship.def.cd=Math.max(0,ship.def.cd-rdt); } // between views the clocks keep running (every view overwrites them with the host's)
