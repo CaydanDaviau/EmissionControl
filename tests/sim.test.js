@@ -915,3 +915,10 @@ test("thermal: anonymous blobs through islands, none for open sea or dead sensor
   me.dead[1] = true; assert.deepEqual(Sim.heatView([me, foe], [], me), []); assert.deepEqual(Sim.heatView([foe], [], Sim.newShip()), []);
   const c = { x: 0, y: 40, team: "blue", ai: Sim.newAi(5, null) }; let b = null; for (let i = 0; i < 60 && b === null; i++) b = Sim.aiThermal(c, [foe], [], 1); assert.ok(b !== null);
 });
+
+test("passive radar echoes: anonymous, shadowed by islands (thermal is not)", () => {
+  const mk = (x, y) => { const s = Sim.newShip(); s.land = true; s.x = x; s.y = y; return s; }, near = (h, f) => h.some(q => Math.hypot(q.x - f.x, q.y - f.y) < 0.6);
+  const l = Sim.LAND.find(k => k.name === "Naxos"), y = (l.box[1] + l.box[3]) / 2, me = mk(l.box[0] - 3, y), foe = mk(l.box[2] + 3, y), open = mk(l.box[0] - 3, y + 25);
+  assert.ok(!near(Sim.echoView([me, foe], [], me), foe)); assert.ok(near(Sim.heatView([me, foe], [], me), foe)); assert.ok(near(Sim.echoView([me, open], [], me), open));
+  assert.deepEqual(Object.keys(Sim.echoView([me, open], [], me)[0]).sort(), ["i", "q", "s", "x", "y"]);
+});

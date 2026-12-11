@@ -93,12 +93,10 @@ tr.sel{background:#2a2f33}
 #sp .spw{width:280px;display:flex;flex-direction:column;gap:12px}#sp .spw>button{width:100%}#sp .spr{display:flex;justify-content:space-between;align-items:center;font-size:13px;color:#ccc;gap:8px}#sp .spst{display:flex;gap:10px;align-items:center}#sp button.sps{width:auto;padding:8px 12px;font-size:12px}#sp .spi{width:55%;box-sizing:border-box;padding:8px;background:#0c0d0e;color:#ddd;border:1px solid var(--dim);font-size:12px}
 #room .rsec{border:1px solid var(--dim);padding:8px}#room .rsec h3{margin:0 0 6px;font-size:12px;letter-spacing:2px;font-weight:normal;color:#aaa;display:flex;justify-content:space-between}#room .rp{display:flex;justify-content:space-between;align-items:center;padding:4px 0;font-size:14px;color:#ddd}#room .rp button{width:auto;padding:5px 14px;margin-left:6px;font-size:13px}#room .rp .me{color:#3fbf8a}#room .shp{border:1px solid #2a2d30;margin-top:6px;padding:6px;background:#0c0d0e}#room .shp .sh{display:flex;justify-content:space-between;gap:8px;font-size:12px;color:#ccc;margin-bottom:4px}#room .slot{display:flex;justify-content:space-between;align-items:center;padding:4px 6px;font-size:13px;color:#ddd;border:1px solid transparent}#room .slot.free{color:#666}#room .slot.tap{border:1px dashed #3fbf8a;color:#3fbf8a;cursor:pointer}#room .slot.sel{background:var(--act);border-color:#3fbf8a}#room .roles{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}#room .roles button,#room .ctl button{width:auto;padding:5px 8px;font-size:11px}#room .ctl{display:flex;gap:4px;margin-top:6px;flex-wrap:wrap}#room .ready{color:#3fbf8a}#room .none{font-size:12px;color:#666}
 @media (orientation:landscape){#room #rmBody{width:min(96%,960px)!important;flex-direction:row!important;align-items:flex-start}#room .rsec{flex:1;min-width:0}#room .rp{flex-wrap:wrap;gap:4px}}
-#scopeWrap #viewB{display:none}#sensPage #viewB{display:block}
 #sensPage #scopeWrap,#wpnPage #scopeWrap{flex:none;height:min(100vw,305px,70vh)}
 #mp .rm{border:1px solid var(--dim);padding:9px;font-size:13px;color:#ddd;cursor:pointer}#mp .rm .rh{display:flex;justify-content:space-between}#mp .rm .rd{margin-top:8px;font-size:12px;color:#aaa;display:flex;flex-direction:column;gap:6px;cursor:default}.ov .stnrow button{flex:1;width:auto;padding:9px 0;font-size:11px}
 #navDeadSec{display:none;color:#ff4a4a;letter-spacing:2px;text-align:center}.navdead #navDeadSec{display:block}
 #specBar{position:absolute;left:0;right:0;top:4px;display:none;justify-content:center;align-items:center;gap:10px;z-index:11;color:#ffd83a;font-size:12px;letter-spacing:1px;text-shadow:0 0 4px #000;pointer-events:none}#specBar button{width:auto;padding:6px 14px;pointer-events:auto}
-#scopeWrap #viewB{position:absolute;left:4px;bottom:4px;width:auto;padding:6px 9px;font-size:11px;z-index:11}
 #banner{position:absolute;left:0;right:0;bottom:6px;text-align:center;pointer-events:none;z-index:10;color:#ff4a4a;font-weight:bold;font-size:15px;text-shadow:0 0 4px #000;display:none}
 .ov button.dbg{width:220px;padding:9px;font-size:12px;color:var(--dim);border-style:dashed}
 body.guest .dbg,body.guest #tsB{display:none}
@@ -123,7 +121,7 @@ body.guest .dbg,body.guest #tsB{display:none}
     <div id="pages">
       <div class="page active" id="pg0">
         <div id="navPage" style="display:flex;flex:1;min-width:0;min-height:0">
-          <div id="scopeWrap"><canvas id="cv"></canvas><div id="banner"></div><button id="viewB">VIEW: RADAR</button><div id="specBar"><button id="specPrev">&#9664;</button><span id="specT"></span><button id="specNext">&#9654;</button></div></div>
+          <div id="scopeWrap"><canvas id="cv"></canvas><div id="banner"></div><div id="specBar"><button id="specPrev">&#9664;</button><span id="specT"></span><button id="specNext">&#9654;</button></div></div>
           <div id="side">
             <div class="stRow"><button class="stb" data-d="-1">&lsaquo;</button><button id="tHead">TRACKS: <span id="tcount">0</span> ▾</button><button class="stb" data-d="1">&rsaquo;</button></div>
             <div id="tList"><table>
@@ -178,6 +176,9 @@ body.guest .dbg,body.guest #tsB{display:none}
         <div id="sensPage">
           <div class="stRow"><button class="stb" data-d="-1">&lsaquo;</button><div class="stc">SENSORS</div><button class="stb" data-d="1">&rsaquo;</button></div>
           <div class="sec">
+            <h5>VIEW</h5>
+            <div class="row"><button id="v0" class="on" style="flex:1">ACTIVE</button><button id="v1" style="flex:1">PASSIVE</button><button id="v2" style="flex:1">THERMAL</button></div>
+            <div class="row"><span style="flex:1">Range</span><button id="srm">-</button><span id="srv" style="min-width:64px;text-align:center"></span><button id="srp">+</button></div>
             <h5>SENSORS</h5>
             <div class="row"><button id="radB" style="flex:1"></button></div>
             <div class="row"><button id="esmB" style="flex:1"></button></div>
@@ -315,8 +316,8 @@ function proj(c,G,px,rot){ // contact -> screen
   return {x:G.cx+Math.sin(b)*r*px, y:G.cy-Math.cos(b)*r*px};
 }
 
-let heat=[], therm=false; const thermOn=()=>therm&&stIdx===1; // thermal view: SENSORS page only, only this player's screen
-$("viewB").onclick=()=>{ therm=!therm; $("viewB").textContent="VIEW: "+(therm?"THERMAL":"RADAR"); $("viewB").classList.toggle("on",therm); };
+let heat=[], echo=[], view=0; const altView=()=>stIdx===1?view:0; // 0 active radar, 1 passive radar, 2 thermal: SENSORS page only, only this player's screen
+[0,1,2].forEach(n=>$("v"+n).onclick=()=>{ view=n; [0,1,2].forEach(k=>$("v"+k).classList.toggle("on",k===n)); });
 const noise=(a,b)=>{ const v=Math.sin(a*12.9898+b*78.233)*43758.5453; return v-Math.floor(v); };
 const thC=document.createElement("canvas"), thG=thC.getContext("2d"); let thKey="";
 // one ragged fragment: an uneven polygon
@@ -324,10 +325,48 @@ function frag(c,x,y,r,seed){ c.beginPath(); const n=5+Math.floor(noise(seed,1)*4
 const green=(i,al)=>"rgba("+Math.round(30+150*i*i)+","+Math.round(100+150*i)+","+Math.round(40+130*i*i)+","+al.toFixed(2)+")";
 // the picture is expensive, so it is drawn off screen a few times a second and only copied to the scope each frame
 function drawThermal(G,range,px,rot){
-  const now=performance.now(), f=Math.floor(now/400), key=[f,W,H,range,Math.round(rot),aim?aim.px+","+aim.py:"",ship.dead[1]].join("|");
-  if(key!==thKey){ thKey=key; const k=Math.min(dpr,1.5); if(thC.width!==Math.round(W*k)||thC.height!==Math.round(H*k)){ thC.width=Math.round(W*k); thC.height=Math.round(H*k); } thG.setTransform(k,0,0,k,0,0); thG.clearRect(0,0,W,H); paintThermal(thG,G,range,px,rot,f); }
+  const now=performance.now(), f=Math.floor(now/400), key=[altView(),f,W,H,range,Math.round(rot),aim?aim.px+","+aim.py:"",ship.dead[1]].join("|");
+  if(key!==thKey){ thKey=key; const k=Math.min(dpr,1.5); if(thC.width!==Math.round(W*k)||thC.height!==Math.round(H*k)){ thC.width=Math.round(W*k); thC.height=Math.round(H*k); } thG.setTransform(k,0,0,k,0,0); thG.clearRect(0,0,W,H); (altView()===1?paintPassive:paintThermal)(thG,G,range,px,rot,f); }
   g.drawImage(thC,0,0,W,H);
+  if(altView()===1&&!ship.dead[1]) sweepShade(G,rot);
 }
+// passive radar: echoes as coloured cells, like a weather radar
+const WX=["#12406e","#1673b8","#18a558","#8fd12f","#f2d21f","#f28c1f","#e23b2e"], CELL=3.5;
+function paintPassive(c,G,range,px,rot,f){
+  const cx=G.cx, cy=G.cy, R=G.R, A=b=>(b-rot-90)*Math.PI/180, at=(x,y)=>{ const dx=x-ship.x, dy=y-ship.y, b=Math.atan2(dx,dy)-rot*Math.PI/180, r=Math.hypot(dx,dy)*px; return [cx+Math.sin(b)*r,cy-Math.cos(b)*r]; };
+  c.save(); c.beginPath(); c.arc(cx,cy,R,0,6.283); c.fillStyle="#04080f"; c.fill(); c.clip();
+  if(ship.dead[1]){ c.restore(); c.fillStyle="#ff4a4a"; c.font="12px monospace"; c.textAlign="center"; c.fillText("SENSORS DESTROYED",cx,cy-20); return; }
+  const cells=new Map(), put=(x,y,v)=>{ const i=Math.round(x/CELL), j=Math.round(y/CELL), k=i*4096+j; if(!(cells.get(k)>=v)) cells.set(k,v); };
+  for(let n=0;n<170;n++){ const r=Math.pow(noise(n,f>>2),1.6)*R, a=noise(n+7,f>>2)*6.283; put(cx+Math.cos(a)*r,cy+Math.sin(a)*r,0.02+0.2*noise(n,f)); } // sea clutter, thicker close in
+  // one echo: cells piled around the point, spread wider across the beam the farther it is
+  const blot=(x,y,size,i,seed)=>{ const dist=Math.hypot(x-cx,y-cy), a=Math.atan2(y-cy,x-cx)+Math.PI/2, ux=Math.cos(a), uy=Math.sin(a), wide=1+1.6*Math.min(1,dist/R), n=6+Math.floor(size*size/5);
+    for(let m=0;m<n;m++){ const u=(noise(seed,m)+noise(m,seed+1)-1)*size*wide, v=(noise(seed+2,m)+noise(m,seed+3)-1)*size*0.7, near=1-Math.min(1,Math.hypot(u/wide,v)/size);
+      put(x+ux*u-uy*v,y+uy*u+ux*v,i*(0.35+0.65*near)*(0.8+0.4*noise(seed+m,f>>2))); } };
+  if(ship.land) Sim.LAND.forEach((L,li)=>L.p.forEach((q,i)=>{ const s=L.p[(i+1)%L.p.length], n=Math.max(1,Math.round(Math.hypot(s[0]-q[0],s[1]-q[1])/0.8));
+    for(let m=0;m<n;m++){ const t=m/n, x=q[0]+(s[0]-q[0])*t, y=q[1]+(s[1]-q[1])*t, dx=ship.x-x, dy=ship.y-y, d=Math.hypot(dx,dy)||1;
+      if(d>Sim.ECHO.RANGE||Sim.masked(ship,{x:x+dx/d*0.15,y:y+dy/d*0.15})) continue; // only shores in line of sight echo
+      const [sx,sy]=at(x,y); blot(sx,sy,Math.max(4,0.9*px),0.45+0.55*noise(li*31+i,m),li*997+i*37+m); } }));
+  for(const q of echo){ const [x,y]=at(q.x,q.y); blot(x,y,Math.max(5,q.s*px*1.1),q.i,q.q); }
+  for(const [k,v] of cells){ const i=Math.round(k/4096), j=k-i*4096; c.fillStyle=WX[Math.min(WX.length-1,Math.floor(v*WX.length))]; c.fillRect(i*CELL-CELL/2,j*CELL-CELL/2,CELL,CELL); }
+  scopeMarks(c,G,range,px,rot,at,"rgba(170,200,240,.25)","#8fb4dd");
+  c.restore(); scopeRim(c,G,rot,"#8fb4dd");
+}
+// the beam turning: freshly passed returns are bright, older ones fade until the next pass
+function sweepShade(G,rot){ if(!g.createConicGradient) return; const a=(performance.now()/4000%1)*6.283, gr=g.createConicGradient(a,G.cx,G.cy);
+  gr.addColorStop(0,"rgba(4,8,15,.6)"); gr.addColorStop(0.97,"rgba(4,8,15,0)"); gr.addColorStop(1,"rgba(4,8,15,0)");
+  g.fillStyle=gr; g.beginPath(); g.arc(G.cx,G.cy,G.R,0,6.283); g.fill();
+  g.strokeStyle="rgba(150,220,255,.7)"; g.lineWidth=1; g.beginPath(); g.moveTo(G.cx,G.cy); g.lineTo(G.cx+Math.cos(a)*G.R,G.cy+Math.sin(a)*G.R); g.stroke(); }
+function scopeMarks(c,G,range,px,rot,at,ring,ink){
+  const cx=G.cx, cy=G.cy, R=G.R, A=b=>(b-rot-90)*Math.PI/180, st=niceStep(range);
+  c.strokeStyle=ring; c.lineWidth=1; c.fillStyle=ink; c.font="11px monospace"; c.textAlign="left"; c.textBaseline="middle";
+  for(let r=st;r<range-st*0.05;r+=st){ c.beginPath(); c.arc(cx,cy,r*px,0,6.283); c.stroke(); c.fillText(r%1?r.toFixed(1):r,cx+4,cy-r*px-6); }
+  if(aim){ const [x,y]=at(aim.px,aim.py); c.strokeStyle="#fff"; c.beginPath(); c.moveTo(x-8,y); c.lineTo(x+8,y); c.moveTo(x,y-8); c.lineTo(x,y+8); c.stroke();
+    c.fillStyle="#fff"; c.fillText("BRG "+pad3(Sim.norm(Math.atan2(aim.px-ship.x,aim.py-ship.y)*180/Math.PI))+"  RNG "+Math.hypot(aim.px-ship.x,aim.py-ship.y).toFixed(1),6,12); }
+  const a=A(ship.hdg); c.strokeStyle="#fff"; c.beginPath(); c.moveTo(cx,cy); c.lineTo(cx+Math.cos(a)*18,cy+Math.sin(a)*18); c.stroke(); c.strokeRect(cx-3,cy-3,6,6);
+}
+function scopeRim(c,G,rot,ink){ c.strokeStyle=ink; c.fillStyle=ink; c.textAlign="center"; c.textBaseline="middle"; c.font="11px monospace";
+  c.beginPath(); c.arc(G.cx,G.cy,G.R,0,6.283); c.stroke();
+  for(let d=0;d<360;d+=30){ const a=(d-rot-90)*Math.PI/180; c.fillText(String(d),G.cx+Math.cos(a)*(G.R+15),G.cy+Math.sin(a)*(G.R+15)); } }
 function paintThermal(c,G,range,px,rot,f){
   const cx=G.cx, cy=G.cy, R=G.R, A=b=>(b-rot-90)*Math.PI/180, at=(x,y)=>{ const dx=x-ship.x, dy=y-ship.y, b=Math.atan2(dx,dy)-rot*Math.PI/180, r=Math.hypot(dx,dy)*px; return [cx+Math.sin(b)*r,cy-Math.cos(b)*r]; };
   c.save(); c.beginPath(); c.arc(cx,cy,R,0,6.283); c.fillStyle="#031204"; c.fill(); c.clip();
@@ -346,21 +385,15 @@ function paintThermal(c,G,range,px,rot,f){
     for(let m=0;m<n;m++){ const u=(noise(seed,m+11)-0.5)*size*(1.6+1.6*far), v=(noise(m+23,seed)-0.5)*size*(0.7+far*noise(seed,m)), i=Math.max(0.1,Math.min(1,q.i*(0.55+0.8*noise(seed+m,f>>1))));
       c.fillStyle=green(i,0.4+0.5*i); frag(c,x+ux*u-uy*v,y+uy*u+ux*v,Math.max(1.2,size*(0.14+0.3*noise(m,seed+3))*(1-0.3*far)),seed+m*17); }
     if(q.k){ c.strokeStyle="rgba(230,255,230,.8)"; c.lineWidth=1.5; for(let m=0;m<7;m++){ const b=m*0.9+f; c.beginPath(); c.moveTo(x,y); c.lineTo(x+Math.cos(b)*size*2,y+Math.sin(b)*size*2); c.stroke(); } } }
-  c.strokeStyle="rgba(190,255,200,.28)"; c.lineWidth=1; const st=niceStep(range); c.fillStyle="#6fcf85"; c.font="11px monospace"; c.textAlign="left"; c.textBaseline="middle";
-  for(let r=st;r<range-st*0.05;r+=st){ c.beginPath(); c.arc(cx,cy,r*px,0,6.283); c.stroke(); c.fillText(r%1?r.toFixed(1):r,cx+4,cy-r*px-6); }
-  if(aim){ const [x,y]=at(aim.px,aim.py); c.strokeStyle="#fff"; c.beginPath(); c.moveTo(x-8,y); c.lineTo(x+8,y); c.moveTo(x,y-8); c.lineTo(x,y+8); c.stroke();
-    c.fillStyle="#fff"; c.fillText("BRG "+pad3(Sim.norm(Math.atan2(aim.px-ship.x,aim.py-ship.y)*180/Math.PI))+"  RNG "+Math.hypot(aim.px-ship.x,aim.py-ship.y).toFixed(1),6,12); }
-  { const a=A(ship.hdg); c.strokeStyle="#fff"; c.beginPath(); c.moveTo(cx,cy); c.lineTo(cx+Math.cos(a)*18,cy+Math.sin(a)*18); c.stroke(); c.strokeRect(cx-3,cy-3,6,6); }
-  c.restore(); c.strokeStyle="#6fcf85"; c.fillStyle="#6fcf85"; c.textAlign="center"; c.textBaseline="middle";
-  c.beginPath(); c.arc(cx,cy,R,0,6.283); c.stroke();
-  for(let d=0;d<360;d+=30){ const a=A(d); c.fillText(String(d),cx+Math.cos(a)*(R+15),cy+Math.sin(a)*(R+15)); }
+  scopeMarks(c,G,range,px,rot,at,"rgba(190,255,200,.28)","#6fcf85");
+  c.restore(); scopeRim(c,G,rot,"#6fcf85");
 }
 function draw(){
   g.setTransform(dpr,0,0,dpr,0,0); g.clearRect(0,0,W,H);
   const G=scopeGeom(), cx=G.cx, cy=G.cy, R=G.R; if(R<40) return;
   const range=RANGES[S.ri], px=R/range, rot=S.hup?ship.hdg:0;
   const A=b=>(b-rot-90)*Math.PI/180; // true bearing -> canvas angle
-  if(thermOn()){ drawThermal(G,range,px,rot); return; }
+  if(altView()){ drawThermal(G,range,px,rot); return; }
 
   g.strokeStyle="#7d8488"; g.lineWidth=1; g.beginPath(); g.arc(cx,cy,R,0,Math.PI*2); g.stroke();
   g.fillStyle="#9aa1a5"; g.font="11px monospace"; g.textAlign="center"; g.textBaseline="middle";
@@ -476,7 +509,7 @@ function hud(){
     $(id).classList.toggle("on",ship.ordSpd===v);
 }
 function ui(){
-  $("rv").textContent=RANGES[S.ri]+" NM";
+  $("rv").textContent=$("srv").textContent=RANGES[S.ri]+" NM";
   $("ringsB").textContent=S.rings?"On · "+niceStep(RANGES[S.ri]):"Off"; $("ringsB").classList.toggle("off",!S.rings);
   $("labB").textContent=S.labels?"On":"Off"; $("labB").classList.toggle("off",!S.labels);
   $("gridB").textContent=S.grid?"On":"Off"; $("gridB").classList.toggle("off",!S.grid);
@@ -641,6 +674,7 @@ hin.addEventListener("blur",commitHdg);
 $("orient").onclick=()=>{S.hup=!S.hup;ui();};
 $("rm").onclick=()=>{S.ri=Math.max(0,S.ri-1);ui();};
 $("rp").onclick=()=>{S.ri=Math.min(RANGES.length-1,S.ri+1);ui();};
+$("srm").onclick=$("rm").onclick; $("srp").onclick=$("rp").onclick;
 $("ringsB").onclick=()=>{S.rings=!S.rings;ui();};
 $("labB").onclick=()=>{S.labels=!S.labels;ui();};
 $("gridB").onclick=()=>{S.grid=!S.grid;ui();};
@@ -650,10 +684,10 @@ cv.addEventListener("pointerdown",e=>{
   const r=cv.getBoundingClientRect(), mx=e.clientX-r.left, my=e.clientY-r.top;
   const G=scopeGeom(), range=RANGES[S.ri], px=G.R/range, rot=S.hup?ship.hdg:0;
   let best=null,bd=22;
-  for(const c of thermOn()?[]:all()){ if(!TK(c).seen||c.sunk||rng(c)>range) continue; const p=proj(c,G,px,rot), d=Math.hypot(p.x-mx,p.y-my); if(d<bd){bd=d;best=c;} }
+  for(const c of altView()?[]:all()){ if(!TK(c).seen||c.sunk||rng(c)>range) continue; const p=proj(c,G,px,rot), d=Math.hypot(p.x-mx,p.y-my); if(d<bd){bd=d;best=c;} }
   const sx=mx-G.cx, sy=G.cy-my;
-  if(!best&&(stIdx===2||thermOn())&&Math.hypot(sx,sy)<=G.R){ const b=Math.atan2(sx,sy)+rot*Math.PI/180, d=Math.hypot(sx,sy)/px; aim={id:"AIM",marker:true,seen:true,tracked:true,identified:true,cls:"unk",q:1,t:99,px:ship.x+Math.sin(b)*d,py:ship.y+Math.cos(b)*d}; S.sel="AIM"; wpnRefresh(); return; }
-  if(thermOn()) return;
+  if(!best&&(stIdx===2||altView())&&Math.hypot(sx,sy)<=G.R){ const b=Math.atan2(sx,sy)+rot*Math.PI/180, d=Math.hypot(sx,sy)/px; aim={id:"AIM",marker:true,seen:true,tracked:true,identified:true,cls:"unk",q:1,t:99,px:ship.x+Math.sin(b)*d,py:ship.y+Math.cos(b)*d}; S.sel="AIM"; wpnRefresh(); return; }
+  if(altView()) return;
   S.sel=best?best.id:null; fillTable();
 });
 
@@ -681,7 +715,7 @@ function applyView(v){
   gSet(ship,o.x,o.y,o.hdg,o.spd); Object.assign(ship,{ordHdg:o.ordHdg,ordSpd:o.ordSpd,dead:o.dead,sunk:!!o.sunk,wreck:!!o.wreck,holds:o.holds,link:o.link,loadout:o.loadout,fire:o.fire,fireMsg:o.fireMsg,hitMsg:o.hitMsg,hitSeq:o.hitSeq,strikeMsg:o.strikeMsg,strikeSeq:o.strikeSeq});
   if(now<gHold.hdg) ship.ordHdg=oh; if(now<gHold.spd) ship.ordSpd=os; // an order just sent stays shown until the host's view catches up
   Object.assign(ship.def,{decoy:o.def.decoy,sam:o.def.sam,cd:o.def.cd,samCd:o.def.samCd,ciws:o.def.ciws,ciwsOn:o.def.ciwsOn,ecm:o.ecm});
-  radar.on=o.radarOn; ship.esmOn=o.esmOn; ship.land=v.land; heat=v.heat||[]; // clocks: blend toward the host's value instead of snapping (the local clock drifts a little between views, a snap made the sweep jump back and forth)
+  radar.on=o.radarOn; ship.esmOn=o.esmOn; ship.land=v.land; heat=v.heat||[]; echo=v.echo||[]; // clocks: blend toward the host's value instead of snapping (the local clock drifts a little between views, a snap made the sweep jump back and forth)
   const e=((o.radar.ang-radar.ang+540)%360)-180; radar.ang=Math.abs(e)>60?o.radar.ang:Sim.norm(radar.ang+e*0.3);
   const bl=(a,b)=>Math.abs(b-a)>2?b:a+(b-a)*0.3; radar.t=bl(radar.t,o.radar.t); esm.t=bl(esm.t,o.esmT);
   const fs=new Set(); for(const fr of v.friends){ fs.add(fr.id); let a=gA.get(fr.id); if(!a){ a=Sim.newAlly(1e6,1e6); a.id=fr.id; gA.set(fr.id,a); }
