@@ -37,7 +37,7 @@
   const norm = a => ((a % 360) + 360) % 360;
   const diff = (to, from) => { const d = norm(to - from); return d > 180 ? d - 360 : d; };
 
-  function newDef(lo) { lo = lo || {}; return { decoy: lo.decoy != null ? lo.decoy : CFG.DEFENSE.DECOY.AMMO, sam: lo.sam != null ? lo.sam : CFG.DEFENSE.SAM.AMMO, lrsam: lo.lrsam || 0, cd: 0, samCd: 0, ciws: null, ciwsOn: null, ecm: false, sams: [] }; } // defense state shared by every unit; ciws = manual target uid (null = auto), ciwsOn = uid engaged now; sams = pending intercepts
+  function newDef(lo) { lo = lo || {}; return { decoy: lo.decoy != null ? lo.decoy : CFG.DEFENSE.DECOY.AMMO, sam: lo.sam != null ? lo.sam : CFG.DEFENSE.SAM.AMMO, lrsam: lo.lrsam || 0, cd: 0, samCd: 0, lrCd: 0, ciws: null, ciwsOn: null, ecm: false, sams: [] }; } // defense state shared by every unit; ciws = manual target uid (null = auto), ciwsOn = uid engaged now; sams = pending intercepts
   const newLoadout = lo => { lo = lo || {}; const L = [{ w: "ssm", ammo: lo.ssm != null ? lo.ssm : 8 }, { w: "asm", ammo: lo.asm != null ? lo.asm : 4 }]; if (lo.tor > 0) L.push({ w: "tor", ammo: lo.tor }); return L; }; // lo = the picked loadout (counts per item); ssm/asm slots always exist (the AI reads them)
   const applyLoad = (u, lo) => { u.lo = lo || null; u.loadout = newLoadout(lo); u.def = newDef(lo); }; // missiles per weapon id; every unit carries one
   const slotOf = (u, w) => u.loadout.find(l => l.w === w);
@@ -390,14 +390,14 @@
     const D = CFG.DEFENSE.DECOY, df = ship.def, why = defCheck(ship), hit = mine || (m => !m.state && hostileTo(ship, m) && m.tid === keyOf(ship));
     if (why) return why; if (df.decoy <= 0) return "No decoys left."; if (df.cd > 0) return "Decoy reloading: " + Math.ceil(df.cd) + " s.";
     df.decoy--; df.cd = D.CD; let n = 0, near = 0;
-    for (const m of missiles) if (hit(m) && mdist(ship, m) <= D.RANGE) { near++; if (rand(ship.rng) < D.P) { seduce(ship, m, "decoy"); n++; } } // only missiles inside RANGE can be seduced
+    for (const m of missiles) if (hit(m) && mdist(ship, m) <= D.RANGE) { near++; if (rand(ship.rng) < D.P * (m.w === "tor" ? 0.5 : 1)) { seduce(ship, m, "decoy"); n++; } } // only missiles inside RANGE can be seduced
     return n ? "Decoy deployed: " + n + " missile(s) seduced." : near ? "Decoy deployed: no effect." : "Decoy deployed: no missile within " + D.RANGE + " NM.";
   }
-  function launchSam(ship, missiles, uid, mine) { // mine(m) = which missiles may be engaged (default: any live enemy missile)
-    const S = CFG.DEFENSE.SAM, m = missiles.find(k => k.uid === uid), why = defCheck(ship), ok = mine || (k => !k.state && hostileTo(ship, k));
-    if (why) return why; if (!m || !ok(m)) return "Select a live incoming missile."; if (ship.def.sam <= 0) return "No SAM ammo."; if ((ship.def.samCd || 0) > 0) return "SAM reloading: " + Math.ceil(ship.def.samCd) + " s.";
-    const d = mdist(ship, m); if (d > S.RANGE) return "Out of SAM range: " + d.toFixed(1) + " / " + S.RANGE + " NM.";
-    ship.def.sam--; ship.def.samCd = S.RELOAD; ship.def.sams.push({ uid, x: ship.x, y: ship.y, hdg: norm(Math.atan2(m.x - ship.x, m.y - ship.y) * 180 / Math.PI) }); return "SAM launched.";
+  function launchSam(ship, missiles, uid, mine, lr) { // mine(m) = which missiles may be engaged (default: any live enemy missile)
+    const S = lr ? CFG.DEFENSE.LRSAM : CFG.DEFENSE.SAM, nm = lr ? "Long-range SAM" : "SAM", m = missiles.find(k => k.uid === uid), why = defCheck(ship), ok = mine || (k => !k.state && hostileTo(ship, k));
+    if (why) return why; if (!m || !ok(m)) return "Select a live incoming missile."; if (m.w === "tor") return "A SAM cannot engage a torpedo."; if ((lr ? ship.def.lrsam : ship.def.sam) <= 0) return "No " + nm + " ammo."; if (((lr ? ship.def.lrCd : ship.def.samCd) || 0) > 0) return nm + " reloading: " + Math.ceil(lr ? ship.def.lrCd : ship.def.samCd) + " s.";
+    const d = mdist(ship, m); if (d > S.RANGE) return "Out of " + nm + " range: " + d.toFixed(1) + " / " + S.RANGE + " NM.";
+    if (lr) { ship.def.lrsam--; ship.def.lrCd = S.RELOAD; } else { ship.def.sam--; ship.def.samCd = S.RELOAD; } ship.def.sams.push({ uid, lr: !!lr, x: ship.x, y: ship.y, hdg: norm(Math.atan2(m.x - ship.x, m.y - ship.y) * 180 / Math.PI) }); return nm + " launched.";
   }
   function setCiws(ship, uid) { ship.def.ciws = uid == null ? null : uid; } // manual target (even out of range) disables auto
   function stepDefense(ship, missiles, dt) { // SCALED dt: only SAM flight speed (time button affects speeds only)
@@ -405,13 +405,13 @@
     if (ship.dead[3]) { df.ciwsOn = null; df.ecm = false; ship.def.sams.length = 0; return; }
     for (let i = ship.def.sams.length - 1; i >= 0; i--) { const q = ship.def.sams[i], m = missiles.find(k => k.uid === q.uid); // SAM flies straight at its target
       if (!m || m.state) { ship.def.sams.splice(i, 1); continue; }
-      const dx = m.x - q.x, dy = m.y - q.y, dd = Math.hypot(dx, dy), mv = S.SAM.SPEED * dt / 3600; q.hdg = norm(Math.atan2(dx, dy) * 180 / Math.PI);
-      if (dd <= mv + 0.3) { ship.def.sams.splice(i, 1); if (rand(ship.rng) < S.SAM.P) { m.state = "dead"; m.dieT = S.X_TIME; } continue; }
+      const dx = m.x - q.x, dy = m.y - q.y, dd = Math.hypot(dx, dy), SS = q.lr ? S.LRSAM : S.SAM, mv = SS.SPEED * dt / 3600; q.hdg = norm(Math.atan2(dx, dy) * 180 / Math.PI);
+      if (dd <= mv + 0.3) { ship.def.sams.splice(i, 1); if (rand(ship.rng) < SS.P) { m.state = "dead"; m.dieT = S.X_TIME; } continue; }
       q.x += dx / dd * mv; q.y += dy / dd * mv; }
   }
-  function reloadStep(u, dt) { u.def.cd = Math.max(0, u.def.cd - dt); u.def.samCd = Math.max(0, (u.def.samCd || 0) - dt); } // decoy and SAM reload timers (real dt)
+  function reloadStep(u, dt) { u.def.cd = Math.max(0, u.def.cd - dt); u.def.samCd = Math.max(0, (u.def.samCd || 0) - dt); u.def.lrCd = Math.max(0, (u.def.lrCd || 0) - dt); } // decoy and SAM reload timers (real dt)
   function ciwsStep(ship, missiles, dt, mine, noReload) { // REAL dt: decoy reload and CIWS rolls are not sped up by the time button. mine(m) = missiles it may shoot at (default: live enemy missiles)
-    const df = ship.def, S = CFG.DEFENSE, ok = mine || (k => !k.state && hostileTo(ship, k)); if (!noReload) reloadStep(ship, dt);
+    const df = ship.def, S = CFG.DEFENSE, ok0 = mine || (k => !k.state && hostileTo(ship, k)), ok = k => k.w !== "tor" && ok0(k); if (!noReload) reloadStep(ship, dt); // CIWS cannot engage torpedoes
     if (ship.dead[3]) { df.ciwsOn = null; return; }
     let tg = null;
     if (df.ciws != null) { tg = missiles.find(k => k.uid === df.ciws && ok(k)); if (!tg) df.ciws = null; } // manual target gone: back to auto
@@ -421,7 +421,7 @@
   }
   function ecmStep(ship, missiles, dt, mine) { // REAL-time dt (not the Time button): jamming chance per real second. mine(m) = which missiles it jams (default: live and aimed at the player ship)
     const S = CFG.DEFENSE; if (!ship.def.ecm || ship.dead[3]) return;
-    for (const m of missiles) if (!m.state && (mine ? mine(m) : hostileTo(ship, m) && m.tid === keyOf(ship)) && mdist(ship, m) <= S.ECM.RANGE) { const key = "j" + keyOf(ship); m.rolled = m.rolled || {}; if (m.rolled[key]) continue; m.rolled[key] = 1; if (rand(ship.rng) < S.ECM.P) seduce(ship, m, "jam"); } // one roll per missile
+    for (const m of missiles) if (m.w !== "tor" && !m.state && (mine ? mine(m) : hostileTo(ship, m) && m.tid === keyOf(ship)) && mdist(ship, m) <= S.ECM.RANGE) { const key = "j" + keyOf(ship); m.rolled = m.rolled || {}; if (m.rolled[key]) continue; m.rolled[key] = 1; if (rand(ship.rng) < S.ECM.P) seduce(ship, m, "jam"); } // one roll per missile
   }
   function reap(missiles, dt) { for (let i = missiles.length - 1; i >= 0; i--) { const m = missiles[i]; if (m.state === "dead" && (m.dieT -= dt) <= 0) missiles.splice(i, 1); } } // real dt
   // ---- LINK, ally, ESM fixes ----
@@ -463,15 +463,16 @@
     reloadStep(c, dt); c.ecm = false;
     if (c.sunk || c.dead[3]) { df.sams.length = 0; df.ecm = false; df.ciwsOn = null; return; }
     const th = []; // our missiles aimed at it, inside SAM range, after its 2-5 s reaction delay
-    for (const m of missiles) { if (m.state || !mine(m)) continue;
-      const d = Math.hypot(m.x - c.x, m.y - c.y); if (d > S.SAM.RANGE) continue;
+    for (const m of missiles) { if (m.state || !mine(m) || m.w === "tor") continue; // no SAM for torpedoes
+      const d = Math.hypot(m.x - c.x, m.y - c.y); if (d > (df.lrsam > 0 ? S.LRSAM.RANGE : S.SAM.RANGE)) continue;
       if (m.aiT === undefined) m.aiT = A.REACT_MIN + rand(c.rng) * (A.REACT_MAX - A.REACT_MIN);
       if (m.aiT > 0) { m.aiT -= dt; continue; }
       th.push({ m, d }); }
     th.sort((a, b) => (b.m.w === "asm") - (a.m.w === "asm") || a.d - b.d);
     // the AI only decides; the actions are the same commands (and the same code) as the player's. Decoy, ECM and CIWS act on SSMs only; `mine` limits every command to the missiles it decided on
     const set = new Set(th.map(k => k.m)), ssmSet = new Set(th.filter(k => k.m.w === "ssm").map(k => k.m)), ctx = { radar: AI_RADAR, contacts: [], missiles }, cmd = (o, mine) => command(c, o, Object.assign({ mine }, ctx));
-    for (const { m } of th) if (df.samCd <= 0 && !df.sams.some(q => q.uid === m.uid) && df.sam > 0) cmd({ type: "launch_sam", uid: m.uid }, k => set.has(k) && !k.state); // SAMs: ASMs first (sorted), then SSMs while ammo lasts
+    for (const { m } of th) if (df.lrsam > 0 && df.lrCd <= 0 && m.w === "asm" && !df.sams.some(q => q.uid === m.uid)) cmd({ type: "launch_sam", uid: m.uid, lr: true }, k => set.has(k) && !k.state); // long-range SAM first, at ASMs
+    for (const { m } of th) if (Math.hypot(m.x - c.x, m.y - c.y) <= S.SAM.RANGE && df.samCd <= 0 && !df.sams.some(q => q.uid === m.uid) && df.sam > 0) cmd({ type: "launch_sam", uid: m.uid }, k => set.has(k) && !k.state); // SAMs: ASMs first (sorted), then SSMs while ammo lasts
     const ssm = th.filter(k => k.m.w === "ssm");
     if (df.cd <= 0 && df.decoy > 0 && ssm.some(k => !k.m.state && k.d <= S.DECOY.RANGE)) cmd({ type: "deploy_decoy" }, k => ssmSet.has(k) && !k.state);
     const jm = ssm.some(k => !k.m.state && k.d <= S.ECM.RANGE); cmd({ type: "ecm", on: jm });
@@ -701,7 +702,7 @@
       case "cancel_fire": cancelFire(u); return R(true);
       case "ecm": { if (cmd.on !== undefined && !!u.def.ecm === !!cmd.on) return R(true); const m = toggleEcm(u, emcon); return R(!/unavailable/.test(m), m); } // on: true/false = set instead of toggle
       case "deploy_decoy": { const m = deployDecoy(u, ctx.missiles, ctx.mine); return R(/^Decoy deployed/.test(m), m); }
-      case "launch_sam": { const m = launchSam(u, ctx.missiles, cmd.uid, ctx.mine); return R(m === "SAM launched.", m); }
+      case "launch_sam": { const m = launchSam(u, ctx.missiles, cmd.uid, ctx.mine, !!cmd.lr); return R(/ launched\.$/.test(m), m); }
       case "ciws": setCiws(u, cmd.uid == null ? null : cmd.uid); return R(true);
     }
   }
@@ -735,9 +736,9 @@
     for (const u of units) { if (u === v) continue; const mine = u.team === v.team;
       if (mine) friends.push({ id: keyOf(u), x: r1(u.x), y: r1(u.y), hdg: r1(u.hdg), spd: r1(u.spd || 0), sunk: !!u.sunk, wreck: !!u.wreck, et: r1(u.esmS ? u.esmS.t : 0), sensDead: !!(u.dead && u.dead[1]) });
       for (const q of (u.def && u.def.sams) || []) { if (!mine && Math.hypot(q.x - v.x, q.y - v.y) > CFG.RADAR.HORIZON) continue; sams.push({ x: r1(q.x), y: r1(q.y), hdg: r1(q.hdg || 0), mine }); } }
-    for (const q of v.def.sams || []) sams.push({ x: r1(q.x), y: r1(q.y), hdg: r1(q.hdg || 0), mine: true, own: true, uid: q.uid });
+    for (const q of v.def.sams || []) sams.push({ x: r1(q.x), y: r1(q.y), hdg: r1(q.hdg || 0), mine: true, own: true, uid: q.uid, lr: !!q.lr });
     return { heat: heatView(units, missiles, v), echo: echoView(units, missiles, v), id: me, team: v.team, land: !!v.land, spec: !!spec, friends, sams, own: { x: r1(v.x), y: r1(v.y), hdg: r1(v.hdg), spd: r1(v.spd), ordHdg: r1(v.ordHdg || 0), ordSpd: v.ordSpd || 0, dead: v.dead.slice(), sunk: v.sunk, wreck: v.wreck, holds: spec ? [false, false, false, false] : pid != null ? seatsOf(v, pid) : (v.holds ? v.holds.slice() : [true, true, true, true]), radarOn: !!(v.radar && v.radar.on), ecm: !!v.def.ecm, link: !!v.link, esmOn: !v.esmOff,
-      loadout: v.loadout.map(l => ({ w: l.w, ammo: l.ammo })), def: { decoy: v.def.decoy, sam: v.def.sam, cd: r1(v.def.cd), samCd: r1(v.def.samCd), ciws: v.def.ciws, ciwsOn: v.def.ciwsOn }, fire: v.fire ? { slot: v.fire.slot, tid: v.fire.tid, t: r1(v.fire.t) } : null, fireMsg: v.fireMsg || "", hitMsg: v.hitMsg || "", hitSeq: v.hitSeq || 0, strikeMsg: v.strikeMsg || "", strikeSeq: v.strikeSeq || 0,
+      loadout: v.loadout.map(l => ({ w: l.w, ammo: l.ammo })), def: { decoy: v.def.decoy, sam: v.def.sam, lrsam: v.def.lrsam || 0, lrCd: r1(v.def.lrCd || 0), cd: r1(v.def.cd), samCd: r1(v.def.samCd), ciws: v.def.ciws, ciwsOn: v.def.ciwsOn }, fire: v.fire ? { slot: v.fire.slot, tid: v.fire.tid, t: r1(v.fire.t) } : null, fireMsg: v.fireMsg || "", hitMsg: v.hitMsg || "", hitSeq: v.hitSeq || 0, strikeMsg: v.strikeMsg || "", strikeSeq: v.strikeSeq || 0,
       radar: { ang: r1((v.radar && v.radar.ang) || 0), t: r1((v.radar && v.radar.t) || 0) }, esmT: r1(v.esmS ? v.esmS.t : 0), allyEsmT: fr ? r1(fr.esmS.t) : 0 },
       tracks, missiles: ms };
   }

@@ -955,3 +955,14 @@ test("loadout: budget, host/captain rules, applied to the unit (counts, torpedo 
   assert.deepEqual(u.loadout.map(l => [l.w, l.ammo]), [["ssm", 4], ["asm", 4], ["tor", 4]]); assert.equal(u.def.lrsam, 2); assert.equal(u.def.sam, 16); assert.equal(a.loadout.length, 2);
   u.loadout[0].ammo = 0; Sim.resetShip(u); assert.equal(u.loadout[0].ammo, 4, "reset keeps the pick");
 });
+
+test("long-range SAM: 30% alone, own reload, own ammo; torpedoes: no SAM/CIWS/ECM, decoy halved", () => {
+  const D = Sim.CFG.DEFENSE, s = Sim.newShip(); s.def.lrsam = 2; const mkm = (w, uid) => ({ uid, n: uid, w, side: "enemy", team: "red", tid: "own", x: 0, y: 20, hdg: 180, spd: 400, fuel: 50 });
+  const m = mkm("asm", 1), t = mkm("tor", 2), ms = [m, t];
+  assert.equal(Sim.launchSam(s, ms, 1, null, true), "Long-range SAM launched."); assert.equal(s.def.lrsam, 1); assert.equal(s.def.lrCd, D.LRSAM.RELOAD); assert.ok(s.def.sams[0].lr);
+  assert.equal(Sim.launchSam(s, ms, 1, null, false), "SAM launched.", "normal SAM has its own reload"); assert.ok(/reloading/.test(Sim.launchSam(s, ms, 1, null, true)));
+  assert.ok(/torpedo/.test(Sim.launchSam(s, ms, 2, null, false)));
+  t.x = 0; t.y = 0.5; s.def.ecm = true; run(dt => { Sim.ciwsStep(s, ms, dt); Sim.ecmStep(s, ms, dt); }, 60, 0.5); assert.ok(!t.state, "CIWS and ECM ignore torpedoes");
+  let hits = 0; const P = D.LRSAM.P; for (let i = 0; i < 400; i++) { const sh = Sim.newShip(); sh.rng = { seed: i + 1 }; sh.def.lrsam = 1; const mm = mkm("asm", 1); mm.y = 1; Sim.launchSam(sh, [mm], 1, null, true); run(dt => Sim.stepDefense(sh, [mm], dt), 5, 0.5); if (mm.state === "dead") hits++; }
+  assert.ok(Math.abs(hits / 400 - P) < 0.08, "about 30%: " + hits);
+});
