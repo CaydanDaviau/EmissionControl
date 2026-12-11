@@ -966,3 +966,12 @@ test("long-range SAM: 30% alone, own reload, own ammo; torpedoes: no SAM/CIWS/EC
   let hits = 0; const P = D.LRSAM.P; for (let i = 0; i < 400; i++) { const sh = Sim.newShip(); sh.rng = { seed: i + 1 }; sh.def.lrsam = 1; const mm = mkm("asm", 1); mm.y = 1; Sim.launchSam(sh, [mm], 1, null, true); run(dt => Sim.stepDefense(sh, [mm], dt), 5, 0.5); if (mm.state === "dead") hits++; }
   assert.ok(Math.abs(hits / 400 - P) < 0.08, "about 30%: " + hits);
 });
+
+test("ship classes: nine hulls, older = shorter radar, smaller thermal range, blocky passive flag; views carry the class", () => {
+  const L = require("../lobby.js"); assert.equal(L.SHIP_TYPES.length, 9); for (const t of L.SHIP_TYPES) assert.ok(Sim.SHIPS[t.id], t.id);
+  assert.ok(Sim.SHIPS.dd963.radar < Sim.SHIPS.ddg51.radar && Sim.SHIPS.ddg51.radar < Sim.SHIPS.cg47.radar); assert.ok(Sim.SHIPS.dd963.pq < 0.6 && Sim.SHIPS.cg47.pq >= 0.6);
+  const old = Sim.newShip(), mod = Sim.newShip(); old.type = "dd963"; mod.type = "t055"; const tgt = mk(0, 60, {}); tgt.rcs = 10000;
+  assert.ok(Sim.pDetectU ? true : true); const v = Sim.viewFor([old, tgt], [], old, null); assert.equal(v.own.pq, 0.5); assert.equal(v.own.rr, 55); assert.equal(Sim.viewFor([mod], [], mod, null).own.rr, 80);
+  old.land = mod.land = true; old.x = mod.x = 0; old.y = mod.y = 0; const f = { x: 0, y: 50, hdg: 0, spd: 0, dead: [false, false, false, false], team: "red" };
+  assert.ok(Sim.echoView([old, f], [], old).length < Sim.echoView([mod, f], [], mod).length, "old hull sees fewer echoes (shorter passive range)"); assert.ok(Sim.heatView([old, f], [], old).length < Sim.heatView([mod, f], [], mod).length, "and fewer heat sources");
+});

@@ -289,7 +289,7 @@ const room0=Lobby.newRoom({name:"offline",mode:"solo",max:10},"me","Player"); Lo
 room0.goal=Lobby.newGoal({type:SPO.goal==="defend"||SPO.goal==="attack"?"key":"annihilation",def:SPO.goal==="attack"?"B":"A",mins:SPO.mins,key:"me"}); SPO.mins=room0.goal.mins; 
 const wMissiles=[]; let WORLD=Sim.newWorld(Sim.offlineScenario(Sim.buildMatch(room0,20261114)),wMissiles), wShip=WORLD.ref; delete wShip.seats; // SERVER side: the world (sim). The UI never touches these; it reads views of it (below)
 let wContacts=WORLD.units.filter(u=>u.team!==wShip.team), wAllies=WORLD.units.filter(u=>u!==wShip&&u.team===wShip.team), localPid="me"; // localPid = the host player's id in the room
-const ship=Sim.newShip(); // CLIENT side: shadow objects the UI reads, filled from viewFor (same code for the host's own screen and for guests)
+const ship=Sim.newShip(); ship.pq=1; ship.tq=1; // CLIENT side: shadow objects the UI reads, filled from viewFor (same code for the host's own screen and for guests)
 const LAT0=Sim.MAP_ORIGIN.lat, LON0=Sim.MAP_ORIGIN.lon;
 const TK=c=>c.marker?c:Sim.trkOf(ship,c); // the player's track record for a contact (fix markers carry their own fields)
 const contacts=[], allies=[], gA=new Map(), drawAllies=()=>allies, all=()=>aim?contacts.concat(aim):contacts; let aim=null; // aim = the manual aim point (WEAPONS tab: tap the scope)
@@ -339,11 +339,11 @@ function drawThermal(G,range,px,rot){
   if(altView()===1&&!ship.dead[1]) sweepShade(G,rot); else if(altView()===2) tvEffect(G,now);
 }
 // passive radar: echoes as coloured cells, like a weather radar
-const WX=["#12406e","#1673b8","#18a558","#8fd12f","#f2d21f","#f28c1f","#e23b2e"], CELL=3.5, FINE=1.4;
+const WX=["#12406e","#1673b8","#18a558","#8fd12f","#f2d21f","#f28c1f","#e23b2e"], CELL=3.5; let FINE=1.4;
 // echo strength is collected on a fine grid, mapped to a smooth colour ramp (256 steps) and scaled up with filtering
 const wxLut=(()=>{ const c=WX.map(h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16))), out=new Uint8ClampedArray(1024); for(let n=0;n<256;n++){ const v=n/255*(c.length-1), i=Math.min(c.length-2,Math.floor(v)), t=v-i; for(let k=0;k<3;k++) out[n*4+k]=c[i][k]+(c[i+1][k]-c[i][k])*t; out[n*4+3]=Math.min(255,n*9); } return out; })();
 const wxC=document.createElement("canvas"), wxG=wxC.getContext("2d"); let wxField=new Float32Array(0), wxImg=null;
-function paintPassive(c,G,range,px,rot,f){
+function paintPassive(c,G,range,px,rot,f){ FINE=ship.pq<0.6?5:1.4; // old hulls: coarse blocky picture
   const cx=G.cx, cy=G.cy, R=G.R, A=b=>(b-rot-90)*Math.PI/180, at=(x,y)=>{ const dx=x-ship.x, dy=y-ship.y, b=Math.atan2(dx,dy)-rot*Math.PI/180, r=Math.hypot(dx,dy)*px; return [cx+Math.sin(b)*r,cy-Math.cos(b)*r]; };
   c.save(); c.beginPath(); c.arc(cx,cy,R,0,6.283); c.fillStyle="#04080f"; c.fill(); c.clip();
   if(ship.dead[1]){ c.restore(); c.fillStyle="#ff4a4a"; c.font="12px monospace"; c.textAlign="center"; c.fillText("SENSORS DESTROYED",cx,cy-20); return; }
@@ -359,8 +359,8 @@ function paintPassive(c,G,range,px,rot,f){
       if(d>Sim.ECHO.RANGE||Sim.masked(ship,{x:x+dx/d*0.15,y:y+dy/d*0.15})) continue; // only shores in line of sight echo
       const [sx,sy]=at(x,y); blot(sx,sy,Math.max(4,0.9*px),0.45+0.55*noise(li*31+i,m),li*997+i*37+m); } }));
   for(const q of echo){ const [x,y]=at(q.x,q.y); blot(x,y,Math.max(5,q.s*px*1.1),q.i,q.q); }
-  { const d=wxImg.data; for(let k=0;k<wxField.length;k++){ const n=Math.min(255,Math.round(wxField[k]*255))*4; d[k*4]=wxLut[n]; d[k*4+1]=wxLut[n+1]; d[k*4+2]=wxLut[n+2]; d[k*4+3]=wxLut[n+3]; }
-    wxG.putImageData(wxImg,0,0); c.imageSmoothingEnabled=true; c.imageSmoothingQuality="high"; c.drawImage(wxC,x0-FINE/2,y0-FINE/2,N*FINE,N*FINE); }
+  { const d=wxImg.data; for(let k=0;k<wxField.length;k++){ const n=(FINE<2?Math.round(Math.min(255,wxField[k]*255)/43)*43:Math.min(255,Math.round(wxField[k]*255)))*4; d[k*4]=wxLut[n]; d[k*4+1]=wxLut[n+1]; d[k*4+2]=wxLut[n+2]; d[k*4+3]=wxLut[n+3]; }
+    wxG.putImageData(wxImg,0,0); c.imageSmoothingEnabled=FINE<2; c.imageSmoothingQuality="high"; c.drawImage(wxC,x0-FINE/2,y0-FINE/2,N*FINE,N*FINE); }
   scopeMarks(c,G,range,px,rot,at,"rgba(170,200,240,.25)","#8fb4dd");
   c.restore(); scopeRim(c,G,rot,"#8fb4dd");
 }
@@ -406,9 +406,9 @@ function paintThermal(c,G,range,px,rot,f){
     c.restore();
     P.forEach((q,i)=>{ const s=P[(i+1)%P.length]; for(let n=0;n<4;n++){ if(noise(li+n,i+20)<0.4) continue; const t=(n+noise(i,n))/4; c.fillStyle=green(0.35+0.6*noise(i*7+n,li),0.8); frag(c,q[0]+(s[0]-q[0])*t,q[1]+(s[1]-q[1])*t,Math.max(1.3,(0.25+0.6*noise(n,i+li))*px),li*300+i*9+n); } }); });
   // heat sources: a ragged cluster each. Near: compact, with a hint of the real axis. Far: broken up and smeared across the bearing, like the shore returns
-  for(const q of heat){ const [x,y]=at(q.x,q.y), d=Math.hypot(q.x-ship.x,q.y-ship.y), far=Math.min(1,d/35), seed=q.q+Math.floor((f+q.q%9)/9)*13;
+  for(const q of heat){ const [x,y]=at(q.x,q.y), d=Math.hypot(q.x-ship.x,q.y-ship.y), far=Math.min(1,d/35+(1-ship.tq)*0.5), seed=q.q+Math.floor((f+q.q%9)/9)*13;
     const size=Math.max(4.5,q.s*px*1.2), cross=Math.atan2(y-cy,x-cx)+Math.PI/2, axis=noise(seed,8)<far?cross:A(q.hd)+(noise(seed,9)-0.5)*2.4*far, ux=Math.cos(axis), uy=Math.sin(axis);
-    const n=4+Math.floor(noise(seed,2)*7);
+    const n=Math.max(2,Math.round((4+Math.floor(noise(seed,2)*7))*(0.45+0.55*ship.tq)));
     for(let m=0;m<n;m++){ const u=(noise(seed,m+11)-0.5)*size*(1.6+1.6*far), v=(noise(m+23,seed)-0.5)*size*(0.7+far*noise(seed,m)), i=Math.max(0.1,Math.min(1,q.i*(0.55+0.8*noise(seed+m,f>>1))));
       c.fillStyle=green(i,0.4+0.5*i); frag(c,x+ux*u-uy*v,y+uy*u+ux*v,Math.max(1.2,size*(0.14+0.3*noise(m,seed+3))*(1-0.3*far)),seed+m*17); }
     if(q.k){ c.strokeStyle="rgba(230,255,230,.8)"; c.lineWidth=1.5; for(let m=0;m<7;m++){ const b=m*0.9+f; c.beginPath(); c.moveTo(x,y); c.lineTo(x+Math.cos(b)*size*2,y+Math.sin(b)*size*2); c.stroke(); } } }
@@ -745,7 +745,7 @@ function specCheck(v){ $("specBar").style.display=v.spec?"flex":"none"; const w=
 function applyView(v){
   const switched=specCheck(v); if(switched){ ship.trk={}; gC.clear(); gA.clear(); gM.clear(); S.sel=null; aim=null; msel=null; bannerT=0; defMsg=""; ship.linkMsg=""; }
   const o=v.own, oh=ship.ordHdg, os=ship.ordSpd, now=performance.now();
-  gSet(ship,o.x,o.y,o.hdg,o.spd); Object.assign(ship,{ordHdg:o.ordHdg,ordSpd:o.ordSpd,dead:o.dead,sunk:!!o.sunk,wreck:!!o.wreck,holds:o.holds,link:o.link,loadout:o.loadout,fire:o.fire,fireMsg:o.fireMsg,hitMsg:o.hitMsg,hitSeq:o.hitSeq,strikeMsg:o.strikeMsg,strikeSeq:o.strikeSeq});
+  gSet(ship,o.x,o.y,o.hdg,o.spd); ship.pq=o.pq; ship.tq=o.tq; ship.rr=o.rr; Object.assign(ship,{ordHdg:o.ordHdg,ordSpd:o.ordSpd,dead:o.dead,sunk:!!o.sunk,wreck:!!o.wreck,holds:o.holds,link:o.link,loadout:o.loadout,fire:o.fire,fireMsg:o.fireMsg,hitMsg:o.hitMsg,hitSeq:o.hitSeq,strikeMsg:o.strikeMsg,strikeSeq:o.strikeSeq});
   if(now<gHold.hdg) ship.ordHdg=oh; if(now<gHold.spd) ship.ordSpd=os; // an order just sent stays shown until the host's view catches up
   Object.assign(ship.def,{decoy:o.def.decoy,sam:o.def.sam,lrsam:o.def.lrsam,lrCd:o.def.lrCd,cd:o.def.cd,samCd:o.def.samCd,ciws:o.def.ciws,ciwsOn:o.def.ciwsOn,ecm:o.ecm});
   radar.on=o.radarOn; ship.esmOn=o.esmOn; ship.land=v.land; heat=v.heat||[]; echo=v.echo||[]; // clocks: blend toward the host's value instead of snapping (the local clock drifts a little between views, a snap made the sweep jump back and forth)

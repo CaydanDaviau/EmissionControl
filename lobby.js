@@ -1,6 +1,8 @@
 // Room (pre-match) state: players and teams. Pure and DOM-free; the host owns it and broadcasts {t:"room"} to guests. Teams: "A", "S" (spectators), "B".
 (function (root) {
-  const SHIP_TYPES = [{ id: "ddg51", name: "Arleigh Burke (DDG-51)" }]; // more as units get added
+  const SHIP_TYPES = [{ id: "ddg51", name: "US \u00b7 Arleigh Burke (DDG-51)" }, { id: "dd963", name: "US \u00b7 Spruance (DD-963)" }, { id: "cg47", name: "US \u00b7 Ticonderoga (CG-47)" },
+    { id: "pr956", name: "RU \u00b7 Sovremenny (Pr. 956)" }, { id: "pr11551", name: "RU \u00b7 Udaloy II (Pr. 1155.1)" }, { id: "pr1164", name: "RU \u00b7 Slava (Pr. 1164)" },
+    { id: "t052c", name: "CN \u00b7 Type 052C" }, { id: "t052d", name: "CN \u00b7 Type 052D" }, { id: "t055", name: "CN \u00b7 Type 055" }]; // stats: Sim.SHIPS
   const ROLES = ["BRIDGE", "SENSORS", "WEAPONS", "DEFENSE"]; // = station index 0..3
   const CREW = 4, MAX_SHIPS = 8;
   const mkShip = () => ({ type: SHIP_TYPES[0].id, cap: null, roles: [null, null, null, null], ready: false });
