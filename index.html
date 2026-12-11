@@ -97,6 +97,7 @@ tr.sel{background:#2a2f33}
 #mp .rm{border:1px solid var(--dim);padding:9px;font-size:13px;color:#ddd;cursor:pointer}#mp .rm .rh{display:flex;justify-content:space-between}#mp .rm .rd{margin-top:8px;font-size:12px;color:#aaa;display:flex;flex-direction:column;gap:6px;cursor:default}.ov .stnrow button{flex:1;width:auto;padding:9px 0;font-size:11px}
 #navDeadSec{display:none;color:#ff4a4a;letter-spacing:2px;text-align:center}.navdead #navDeadSec{display:block}
 #specBar{position:absolute;left:0;right:0;top:4px;display:none;justify-content:center;align-items:center;gap:10px;z-index:11;color:#ffd83a;font-size:12px;letter-spacing:1px;text-shadow:0 0 4px #000;pointer-events:none}#specBar button{width:auto;padding:6px 14px;pointer-events:auto}
+#scopeWrap #viewB{position:absolute;left:4px;bottom:4px;width:auto;padding:6px 9px;font-size:11px;z-index:11}
 #banner{position:absolute;left:0;right:0;bottom:6px;text-align:center;pointer-events:none;z-index:10;color:#ff4a4a;font-weight:bold;font-size:15px;text-shadow:0 0 4px #000;display:none}
 .ov button.dbg{width:220px;padding:9px;font-size:12px;color:var(--dim);border-style:dashed}
 body.guest .dbg,body.guest #tsB{display:none}
@@ -121,7 +122,7 @@ body.guest .dbg,body.guest #tsB{display:none}
     <div id="pages">
       <div class="page active" id="pg0">
         <div id="navPage" style="display:flex;flex:1;min-width:0;min-height:0">
-          <div id="scopeWrap"><canvas id="cv"></canvas><div id="banner"></div><div id="specBar"><button id="specPrev">&#9664;</button><span id="specT"></span><button id="specNext">&#9654;</button></div></div>
+          <div id="scopeWrap"><canvas id="cv"></canvas><div id="banner"></div><button id="viewB">VIEW: RADAR</button><div id="specBar"><button id="specPrev">&#9664;</button><span id="specT"></span><button id="specNext">&#9654;</button></div></div>
           <div id="side">
             <div class="stRow"><button class="stb" data-d="-1">&lsaquo;</button><button id="tHead">TRACKS: <span id="tcount">0</span> ▾</button><button class="stb" data-d="1">&rsaquo;</button></div>
             <div id="tList"><table>
@@ -313,11 +314,40 @@ function proj(c,G,px,rot){ // contact -> screen
   return {x:G.cx+Math.sin(b)*r*px, y:G.cy-Math.cos(b)*r*px};
 }
 
+let heat=[], therm=false; // thermal view: only this player's screen changes
+$("viewB").onclick=()=>{ therm=!therm; $("viewB").textContent="VIEW: "+(therm?"THERMAL":"RADAR"); $("viewB").classList.toggle("on",therm); };
+const noise=(a,b)=>{ const v=Math.sin(a*12.9898+b*78.233)*43758.5453; return v-Math.floor(v); };
+function drawThermal(G,range,px,rot){
+  const cx=G.cx, cy=G.cy, R=G.R, A=b=>(b-rot-90)*Math.PI/180, at=(x,y)=>{ const dx=x-ship.x, dy=y-ship.y, b=Math.atan2(dx,dy)-rot*Math.PI/180, r=Math.hypot(dx,dy)*px; return [cx+Math.sin(b)*r,cy-Math.cos(b)*r]; };
+  g.save(); g.beginPath(); g.arc(cx,cy,R,0,Math.PI*2); g.fillStyle="#031204"; g.fill(); g.clip();
+  const f=Math.floor(performance.now()/350); // grain
+  for(let n=0;n<420;n++){ const r=Math.pow(noise(n,f),0.8)*R, a=noise(n+7,f)*6.283; g.fillStyle="rgba(40,"+(110+Math.floor(noise(n,3)*100))+",50,"+(0.12+0.35*noise(n+3,f)*(1-r/R)).toFixed(2)+")"; g.fillRect(cx+Math.cos(a)*r,cy+Math.sin(a)*r,2,2); }
+  if(ship.dead[1]){ g.restore(); g.fillStyle="#ff4a4a"; g.textAlign="center"; g.fillText("SENSORS DESTROYED",cx,cy-20); return; }
+  if(ship.land) Sim.LAND.forEach((L,li)=>{ const P=L.p.map(q=>at(q[0],q[1])); // terrain: mottled warm patches, brighter on some shores
+    g.save(); g.beginPath(); P.forEach(q=>g.lineTo(q[0],q[1])); g.closePath(); g.fillStyle="rgba(20,110,30,.55)"; g.fill(); g.clip();
+    const w=L.box[2]-L.box[0], h=L.box[3]-L.box[1];
+    for(let n=0;n<45;n++){ const [x,y]=at(L.box[0]+w*noise(li,n),L.box[1]+h*noise(n,li+9)); g.fillStyle="rgba("+(n%9?"40,170,55,":"170,255,180,")+(0.2+0.45*noise(n,li+4)).toFixed(2)+")"; g.beginPath(); g.ellipse(x,y,(0.4+1.4*noise(n,5))*px,(0.2+0.6*noise(n,6))*px,noise(n,li)*3.14,0,6.283); g.fill(); }
+    g.restore();
+    P.forEach((q,i)=>{ if(noise(li,i+20)<0.45) return; const s=P[(i+1)%P.length]; g.strokeStyle="rgba(110,235,130,"+(0.35+0.4*noise(i,li)).toFixed(2)+")"; g.lineWidth=2; g.beginPath(); g.moveTo(q[0],q[1]); g.lineTo(s[0],s[1]); g.stroke(); }); });
+  for(const q of heat){ const [x,y]=at(q.x,q.y), len=Math.max(3,q.s*px*1.1), a=A(q.hd);
+    const gr=g.createRadialGradient(x,y,0,x,y,len*1.8); gr.addColorStop(0,"rgba(120,255,140,"+(0.55*q.i).toFixed(2)+")"); gr.addColorStop(1,"rgba(40,200,70,0)");
+    g.fillStyle=gr; g.beginPath(); g.arc(x,y,len*1.8,0,6.283); g.fill();
+    g.fillStyle="rgba("+(q.i>0.7?"225,255,225,":"110,230,125,")+Math.min(1,q.i+0.15).toFixed(2)+")"; g.beginPath(); g.ellipse(x,y,len,Math.max(1.8,len*0.4),a,0,6.283); g.fill();
+    if(q.k){ g.strokeStyle="rgba(230,255,230,.8)"; g.lineWidth=1.5; for(let n=0;n<7;n++){ const b=n*0.9+f; g.beginPath(); g.moveTo(x,y); g.lineTo(x+Math.cos(b)*len*2,y+Math.sin(b)*len*2); g.stroke(); } } }
+  g.strokeStyle="rgba(190,255,200,.28)"; g.lineWidth=1; const st=niceStep(range); g.fillStyle="#6fcf85"; g.font="11px monospace"; g.textAlign="left";
+  for(let r=st;r<range-st*0.05;r+=st){ g.beginPath(); g.arc(cx,cy,r*px,0,6.283); g.stroke(); g.fillText(r%1?r.toFixed(1):r,cx+4,cy-r*px-6); }
+  if(aim){ const [x,y]=at(aim.px,aim.py); g.strokeStyle="#fff"; g.beginPath(); g.moveTo(x-8,y); g.lineTo(x+8,y); g.moveTo(x,y-8); g.lineTo(x,y+8); g.stroke(); }
+  { const a=A(ship.hdg); g.strokeStyle="#fff"; g.beginPath(); g.moveTo(cx,cy); g.lineTo(cx+Math.cos(a)*18,cy+Math.sin(a)*18); g.stroke(); g.strokeRect(cx-3,cy-3,6,6); }
+  g.restore(); g.strokeStyle="#6fcf85"; g.fillStyle="#6fcf85"; g.textAlign="center"; g.textBaseline="middle";
+  g.beginPath(); g.arc(cx,cy,R,0,6.283); g.stroke();
+  for(let d=0;d<360;d+=30){ const a=A(d); g.fillText(String(d),cx+Math.cos(a)*(R+15),cy+Math.sin(a)*(R+15)); }
+}
 function draw(){
   g.setTransform(dpr,0,0,dpr,0,0); g.clearRect(0,0,W,H);
   const G=scopeGeom(), cx=G.cx, cy=G.cy, R=G.R; if(R<40) return;
   const range=RANGES[S.ri], px=R/range, rot=S.hup?ship.hdg:0;
   const A=b=>(b-rot-90)*Math.PI/180; // true bearing -> canvas angle
+  if(therm){ drawThermal(G,range,px,rot); return; }
 
   g.strokeStyle="#7d8488"; g.lineWidth=1; g.beginPath(); g.arc(cx,cy,R,0,Math.PI*2); g.stroke();
   g.fillStyle="#9aa1a5"; g.font="11px monospace"; g.textAlign="center"; g.textBaseline="middle";
@@ -607,9 +637,10 @@ cv.addEventListener("pointerdown",e=>{
   const r=cv.getBoundingClientRect(), mx=e.clientX-r.left, my=e.clientY-r.top;
   const G=scopeGeom(), range=RANGES[S.ri], px=G.R/range, rot=S.hup?ship.hdg:0;
   let best=null,bd=22;
-  for(const c of all()){ if(!TK(c).seen||c.sunk||rng(c)>range) continue; const p=proj(c,G,px,rot), d=Math.hypot(p.x-mx,p.y-my); if(d<bd){bd=d;best=c;} }
+  for(const c of therm?[]:all()){ if(!TK(c).seen||c.sunk||rng(c)>range) continue; const p=proj(c,G,px,rot), d=Math.hypot(p.x-mx,p.y-my); if(d<bd){bd=d;best=c;} }
   const sx=mx-G.cx, sy=G.cy-my;
   if(!best&&stIdx===2&&Math.hypot(sx,sy)<=G.R){ const b=Math.atan2(sx,sy)+rot*Math.PI/180, d=Math.hypot(sx,sy)/px; aim={id:"AIM",marker:true,seen:true,tracked:true,identified:true,cls:"unk",q:1,t:99,px:ship.x+Math.sin(b)*d,py:ship.y+Math.cos(b)*d}; S.sel="AIM"; wpnRefresh(); return; }
+  if(therm) return;
   S.sel=best?best.id:null; fillTable();
 });
 
@@ -637,7 +668,7 @@ function applyView(v){
   gSet(ship,o.x,o.y,o.hdg,o.spd); Object.assign(ship,{ordHdg:o.ordHdg,ordSpd:o.ordSpd,dead:o.dead,sunk:!!o.sunk,wreck:!!o.wreck,holds:o.holds,link:o.link,loadout:o.loadout,fire:o.fire,fireMsg:o.fireMsg,hitMsg:o.hitMsg,hitSeq:o.hitSeq,strikeMsg:o.strikeMsg,strikeSeq:o.strikeSeq});
   if(now<gHold.hdg) ship.ordHdg=oh; if(now<gHold.spd) ship.ordSpd=os; // an order just sent stays shown until the host's view catches up
   Object.assign(ship.def,{decoy:o.def.decoy,sam:o.def.sam,cd:o.def.cd,samCd:o.def.samCd,ciws:o.def.ciws,ciwsOn:o.def.ciwsOn,ecm:o.ecm});
-  radar.on=o.radarOn; ship.esmOn=o.esmOn; ship.land=v.land; // clocks: blend toward the host's value instead of snapping (the local clock drifts a little between views, a snap made the sweep jump back and forth)
+  radar.on=o.radarOn; ship.esmOn=o.esmOn; ship.land=v.land; heat=v.heat||[]; // clocks: blend toward the host's value instead of snapping (the local clock drifts a little between views, a snap made the sweep jump back and forth)
   const e=((o.radar.ang-radar.ang+540)%360)-180; radar.ang=Math.abs(e)>60?o.radar.ang:Sim.norm(radar.ang+e*0.3);
   const bl=(a,b)=>Math.abs(b-a)>2?b:a+(b-a)*0.3; radar.t=bl(radar.t,o.radar.t); esm.t=bl(esm.t,o.esmT);
   const fs=new Set(); for(const fr of v.friends){ fs.add(fr.id); let a=gA.get(fr.id); if(!a){ a=Sim.newAlly(1e6,1e6); a.id=fr.id; gA.set(fr.id,a); }

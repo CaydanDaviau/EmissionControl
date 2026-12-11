@@ -905,3 +905,13 @@ test("Aegean islands: block radar line of sight, stop ships, spawns in water; AI
   const ai = m.units.filter(u => u.ai), p0 = ai.map(u => [u.x, u.y]); run(dt => Sim.stepWorld(W, 0.5, 10), 100, 0.5);
   ai.forEach((u, i) => { assert.ok(!Sim.onLand(u.x, u.y)); assert.ok(u.sunk || Math.hypot(u.x - p0[i][0], u.y - p0[i][1]) > 1, "not stuck"); });
 });
+
+test("thermal: anonymous blobs through islands, none for open sea or dead sensors, launch flash; AI notices heat", () => {
+  const mk = (x, y) => { const s = Sim.newShip(); s.land = true; s.x = x; s.y = y; return s; };
+  const me = mk(0, 40), foe = mk(0, 20); foe.team = "red"; foe.spd = 20;
+  const near = (h, x, y) => h.some(q => Math.hypot(q.x - x, q.y - y) < 1);
+  const h = Sim.heatView([me, foe], [], me); assert.ok(near(h, 0, 20)); assert.deepEqual(Object.keys(h[0]).sort(), ["hd", "i", "k", "s", "x", "y"]);
+  const m = { uid: 1, w: "ssm", x: 5, y: 30, hdg: 0, fuel: Sim.CFG.WEAPONS.ssm.range }; assert.ok(Sim.heatView([me], [m], me).some(q => q.k === 1));
+  me.dead[1] = true; assert.deepEqual(Sim.heatView([me, foe], [], me), []); assert.deepEqual(Sim.heatView([foe], [], Sim.newShip()), []);
+  const c = { x: 0, y: 40, team: "blue", ai: Sim.newAi(5, null) }; let b = null; for (let i = 0; i < 60 && b === null; i++) b = Sim.aiThermal(c, [foe], [], 1); assert.ok(b !== null);
+});
