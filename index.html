@@ -93,7 +93,8 @@ tr.sel{background:#2a2f33}
 #sp .spw{width:280px;display:flex;flex-direction:column;gap:12px}#sp .spw>button{width:100%}#sp .spr{display:flex;justify-content:space-between;align-items:center;font-size:13px;color:#ccc;gap:8px}#sp .spst{display:flex;gap:10px;align-items:center}#sp button.sps{width:auto;padding:8px 12px;font-size:12px}#sp .spi{width:55%;box-sizing:border-box;padding:8px;background:#0c0d0e;color:#ddd;border:1px solid var(--dim);font-size:12px}
 #room .rsec{border:1px solid var(--dim);padding:8px}#room .rsec h3{margin:0 0 6px;font-size:12px;letter-spacing:2px;font-weight:normal;color:#aaa;display:flex;justify-content:space-between}#room .rp{display:flex;justify-content:space-between;align-items:center;padding:4px 0;font-size:14px;color:#ddd}#room .rp button{width:auto;padding:5px 14px;margin-left:6px;font-size:13px}#room .rp .me{color:#3fbf8a}#room .shp{border:1px solid #2a2d30;margin-top:6px;padding:6px;background:#0c0d0e}#room .shp .sh{display:flex;justify-content:space-between;gap:8px;font-size:12px;color:#ccc;margin-bottom:4px}#room .slot{display:flex;justify-content:space-between;align-items:center;padding:4px 6px;font-size:13px;color:#ddd;border:1px solid transparent}#room .slot.free{color:#666}#room .slot.tap{border:1px dashed #3fbf8a;color:#3fbf8a;cursor:pointer}#room .slot.sel{background:var(--act);border-color:#3fbf8a}#room .roles{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}#room .roles button,#room .ctl button{width:auto;padding:5px 8px;font-size:11px}#room .ctl{display:flex;gap:4px;margin-top:6px;flex-wrap:wrap}#room .ready{color:#3fbf8a}#room .none{font-size:12px;color:#666}
 @media (orientation:landscape){#room #rmBody{width:min(96%,960px)!important;flex-direction:row!important;align-items:flex-start}#room .rsec{flex:1;min-width:0}#room .rp{flex-wrap:wrap;gap:4px}}
-#wpnPage #scopeWrap{flex:none;height:min(100vw,305px,70vh)}
+#scopeWrap #viewB{display:none}#sensPage #viewB{display:block}
+#sensPage #scopeWrap,#wpnPage #scopeWrap{flex:none;height:min(100vw,305px,70vh)}
 #mp .rm{border:1px solid var(--dim);padding:9px;font-size:13px;color:#ddd;cursor:pointer}#mp .rm .rh{display:flex;justify-content:space-between}#mp .rm .rd{margin-top:8px;font-size:12px;color:#aaa;display:flex;flex-direction:column;gap:6px;cursor:default}.ov .stnrow button{flex:1;width:auto;padding:9px 0;font-size:11px}
 #navDeadSec{display:none;color:#ff4a4a;letter-spacing:2px;text-align:center}.navdead #navDeadSec{display:block}
 #specBar{position:absolute;left:0;right:0;top:4px;display:none;justify-content:center;align-items:center;gap:10px;z-index:11;color:#ffd83a;font-size:12px;letter-spacing:1px;text-shadow:0 0 4px #000;pointer-events:none}#specBar button{width:auto;padding:6px 14px;pointer-events:auto}
@@ -266,7 +267,7 @@ function showStation(i){
   stIdx=(i+STATIONS.length)%STATIONS.length;
   STATIONS.forEach((_,k)=>$("pg"+k).classList.toggle("active",k===stIdx));
   $("stName").textContent=STATIONS[stIdx];
-  const sw=$("scopeWrap"); if(stIdx===2) $("wpnPage").insertBefore(sw,$("wpnPage").children[1]); else if(sw.parentNode!==$("navPage")) $("navPage").prepend(sw); // one scope: the weapons station borrows it to aim
+  const sw=$("scopeWrap"); if(stIdx===1||stIdx===2){ const pg=$(stIdx===1?"sensPage":"wpnPage"); pg.insertBefore(sw,pg.children[1]); } else if(sw.parentNode!==$("navPage")) $("navPage").prepend(sw); // one scope: sensors and weapons borrow it
   resize();
 }
 document.querySelectorAll(".stb").forEach(b=>b.onclick=()=>showStation(stIdx+Number(b.dataset.d)));
@@ -314,40 +315,52 @@ function proj(c,G,px,rot){ // contact -> screen
   return {x:G.cx+Math.sin(b)*r*px, y:G.cy-Math.cos(b)*r*px};
 }
 
-let heat=[], therm=false; // thermal view: only this player's screen changes
+let heat=[], therm=false; const thermOn=()=>therm&&stIdx===1; // thermal view: SENSORS page only, only this player's screen
 $("viewB").onclick=()=>{ therm=!therm; $("viewB").textContent="VIEW: "+(therm?"THERMAL":"RADAR"); $("viewB").classList.toggle("on",therm); };
 const noise=(a,b)=>{ const v=Math.sin(a*12.9898+b*78.233)*43758.5453; return v-Math.floor(v); };
+const thC=document.createElement("canvas"), thG=thC.getContext("2d"); let thKey="";
+// one ragged fragment: an uneven polygon
+function frag(c,x,y,r,seed){ c.beginPath(); const n=5+Math.floor(noise(seed,1)*4); for(let i=0;i<n;i++){ const a=(i+0.7*noise(seed,i+2))/n*6.283, q=r*(0.35+1.1*noise(i,seed)); c.lineTo(x+Math.cos(a)*q,y+Math.sin(a)*q); } c.closePath(); c.fill(); }
+const green=(i,al)=>"rgba("+Math.round(30+150*i*i)+","+Math.round(100+150*i)+","+Math.round(40+130*i*i)+","+al.toFixed(2)+")";
+// the picture is expensive, so it is drawn off screen a few times a second and only copied to the scope each frame
 function drawThermal(G,range,px,rot){
+  const now=performance.now(), f=Math.floor(now/400), key=[f,W,H,range,Math.round(rot),aim?aim.px+","+aim.py:"",ship.dead[1]].join("|");
+  if(key!==thKey){ thKey=key; const k=Math.min(dpr,1.5); if(thC.width!==Math.round(W*k)||thC.height!==Math.round(H*k)){ thC.width=Math.round(W*k); thC.height=Math.round(H*k); } thG.setTransform(k,0,0,k,0,0); thG.clearRect(0,0,W,H); paintThermal(thG,G,range,px,rot,f); }
+  g.drawImage(thC,0,0,W,H);
+}
+function paintThermal(c,G,range,px,rot,f){
   const cx=G.cx, cy=G.cy, R=G.R, A=b=>(b-rot-90)*Math.PI/180, at=(x,y)=>{ const dx=x-ship.x, dy=y-ship.y, b=Math.atan2(dx,dy)-rot*Math.PI/180, r=Math.hypot(dx,dy)*px; return [cx+Math.sin(b)*r,cy-Math.cos(b)*r]; };
-  g.save(); g.beginPath(); g.arc(cx,cy,R,0,Math.PI*2); g.fillStyle="#031204"; g.fill(); g.clip();
-  const f=Math.floor(performance.now()/350); // grain
-  for(let n=0;n<420;n++){ const r=Math.pow(noise(n,f),0.8)*R, a=noise(n+7,f)*6.283; g.fillStyle="rgba(40,"+(110+Math.floor(noise(n,3)*100))+",50,"+(0.12+0.35*noise(n+3,f)*(1-r/R)).toFixed(2)+")"; g.fillRect(cx+Math.cos(a)*r,cy+Math.sin(a)*r,2,2); }
-  if(ship.dead[1]){ g.restore(); g.fillStyle="#ff4a4a"; g.textAlign="center"; g.fillText("SENSORS DESTROYED",cx,cy-20); return; }
-  if(ship.land) Sim.LAND.forEach((L,li)=>{ const P=L.p.map(q=>at(q[0],q[1])); // terrain: mottled warm patches, brighter on some shores
-    g.save(); g.beginPath(); P.forEach(q=>g.lineTo(q[0],q[1])); g.closePath(); g.fillStyle="rgba(20,110,30,.55)"; g.fill(); g.clip();
+  c.save(); c.beginPath(); c.arc(cx,cy,R,0,6.283); c.fillStyle="#031204"; c.fill(); c.clip();
+  for(let n=0;n<260;n++){ const r=Math.pow(noise(n,f),0.8)*R, a=noise(n+7,f)*6.283; c.fillStyle=green(noise(n,3)*0.5,0.15+0.4*noise(n+3,f)*(1-r/R)); c.fillRect(cx+Math.cos(a)*r,cy+Math.sin(a)*r,1+3*noise(n,f+1),1+2*noise(f,n)); }
+  if(ship.dead[1]){ c.restore(); c.fillStyle="#ff4a4a"; c.font="12px monospace"; c.textAlign="center"; c.fillText("SENSORS DESTROYED",cx,cy-20); return; }
+  if(ship.land) Sim.LAND.forEach((L,li)=>{ const P=L.p.map(q=>at(q[0],q[1])); // terrain: broken patches inside, ragged shores (the same fragments as every other return)
     const w=L.box[2]-L.box[0], h=L.box[3]-L.box[1];
-    for(let n=0;n<45;n++){ const [x,y]=at(L.box[0]+w*noise(li,n),L.box[1]+h*noise(n,li+9)); g.fillStyle="rgba("+(n%9?"40,170,55,":"170,255,180,")+(0.2+0.45*noise(n,li+4)).toFixed(2)+")"; g.beginPath(); g.ellipse(x,y,(0.4+1.4*noise(n,5))*px,(0.2+0.6*noise(n,6))*px,noise(n,li)*3.14,0,6.283); g.fill(); }
-    g.restore();
-    P.forEach((q,i)=>{ if(noise(li,i+20)<0.45) return; const s=P[(i+1)%P.length]; g.strokeStyle="rgba(110,235,130,"+(0.35+0.4*noise(i,li)).toFixed(2)+")"; g.lineWidth=2; g.beginPath(); g.moveTo(q[0],q[1]); g.lineTo(s[0],s[1]); g.stroke(); }); });
-  for(const q of heat){ const [x,y]=at(q.x,q.y), len=Math.max(3,q.s*px*1.1), a=A(q.hd);
-    const gr=g.createRadialGradient(x,y,0,x,y,len*1.8); gr.addColorStop(0,"rgba(120,255,140,"+(0.55*q.i).toFixed(2)+")"); gr.addColorStop(1,"rgba(40,200,70,0)");
-    g.fillStyle=gr; g.beginPath(); g.arc(x,y,len*1.8,0,6.283); g.fill();
-    g.fillStyle="rgba("+(q.i>0.7?"225,255,225,":"110,230,125,")+Math.min(1,q.i+0.15).toFixed(2)+")"; g.beginPath(); g.ellipse(x,y,len,Math.max(1.8,len*0.4),a,0,6.283); g.fill();
-    if(q.k){ g.strokeStyle="rgba(230,255,230,.8)"; g.lineWidth=1.5; for(let n=0;n<7;n++){ const b=n*0.9+f; g.beginPath(); g.moveTo(x,y); g.lineTo(x+Math.cos(b)*len*2,y+Math.sin(b)*len*2); g.stroke(); } } }
-  g.strokeStyle="rgba(190,255,200,.28)"; g.lineWidth=1; const st=niceStep(range); g.fillStyle="#6fcf85"; g.font="11px monospace"; g.textAlign="left";
-  for(let r=st;r<range-st*0.05;r+=st){ g.beginPath(); g.arc(cx,cy,r*px,0,6.283); g.stroke(); g.fillText(r%1?r.toFixed(1):r,cx+4,cy-r*px-6); }
-  if(aim){ const [x,y]=at(aim.px,aim.py); g.strokeStyle="#fff"; g.beginPath(); g.moveTo(x-8,y); g.lineTo(x+8,y); g.moveTo(x,y-8); g.lineTo(x,y+8); g.stroke(); }
-  { const a=A(ship.hdg); g.strokeStyle="#fff"; g.beginPath(); g.moveTo(cx,cy); g.lineTo(cx+Math.cos(a)*18,cy+Math.sin(a)*18); g.stroke(); g.strokeRect(cx-3,cy-3,6,6); }
-  g.restore(); g.strokeStyle="#6fcf85"; g.fillStyle="#6fcf85"; g.textAlign="center"; g.textBaseline="middle";
-  g.beginPath(); g.arc(cx,cy,R,0,6.283); g.stroke();
-  for(let d=0;d<360;d+=30){ const a=A(d); g.fillText(String(d),cx+Math.cos(a)*(R+15),cy+Math.sin(a)*(R+15)); }
+    c.save(); c.beginPath(); P.forEach(q=>c.lineTo(q[0],q[1])); c.closePath(); c.fillStyle=green(0.15,0.4); c.fill(); c.clip();
+    for(let n=0;n<28;n++){ const [x,y]=at(L.box[0]+w*noise(li,n),L.box[1]+h*noise(n,li+9)); c.fillStyle=green(0.2+0.5*noise(n,li+4),0.65); frag(c,x,y,Math.max(1.5,(0.3+1.1*noise(n,5))*px),li*50+n); }
+    c.restore();
+    P.forEach((q,i)=>{ const s=P[(i+1)%P.length]; for(let n=0;n<4;n++){ if(noise(li+n,i+20)<0.4) continue; const t=(n+noise(i,n))/4; c.fillStyle=green(0.35+0.6*noise(i*7+n,li),0.8); frag(c,q[0]+(s[0]-q[0])*t,q[1]+(s[1]-q[1])*t,Math.max(1.3,(0.25+0.6*noise(n,i+li))*px),li*300+i*9+n); } }); });
+  // heat sources: a ragged cluster each. Near: compact, with a hint of the real axis. Far: broken up and smeared across the bearing, like the shore returns
+  for(const q of heat){ const [x,y]=at(q.x,q.y), d=Math.hypot(q.x-ship.x,q.y-ship.y), far=Math.min(1,d/35), seed=q.q+Math.floor((f+q.q%9)/9)*13;
+    const size=Math.max(4.5,q.s*px*1.2), cross=Math.atan2(y-cy,x-cx)+Math.PI/2, axis=noise(seed,8)<far?cross:A(q.hd)+(noise(seed,9)-0.5)*2.4*far, ux=Math.cos(axis), uy=Math.sin(axis);
+    const n=4+Math.floor(noise(seed,2)*7);
+    for(let m=0;m<n;m++){ const u=(noise(seed,m+11)-0.5)*size*(1.6+1.6*far), v=(noise(m+23,seed)-0.5)*size*(0.7+far*noise(seed,m)), i=Math.max(0.1,Math.min(1,q.i*(0.55+0.8*noise(seed+m,f>>1))));
+      c.fillStyle=green(i,0.4+0.5*i); frag(c,x+ux*u-uy*v,y+uy*u+ux*v,Math.max(1.2,size*(0.14+0.3*noise(m,seed+3))*(1-0.3*far)),seed+m*17); }
+    if(q.k){ c.strokeStyle="rgba(230,255,230,.8)"; c.lineWidth=1.5; for(let m=0;m<7;m++){ const b=m*0.9+f; c.beginPath(); c.moveTo(x,y); c.lineTo(x+Math.cos(b)*size*2,y+Math.sin(b)*size*2); c.stroke(); } } }
+  c.strokeStyle="rgba(190,255,200,.28)"; c.lineWidth=1; const st=niceStep(range); c.fillStyle="#6fcf85"; c.font="11px monospace"; c.textAlign="left"; c.textBaseline="middle";
+  for(let r=st;r<range-st*0.05;r+=st){ c.beginPath(); c.arc(cx,cy,r*px,0,6.283); c.stroke(); c.fillText(r%1?r.toFixed(1):r,cx+4,cy-r*px-6); }
+  if(aim){ const [x,y]=at(aim.px,aim.py); c.strokeStyle="#fff"; c.beginPath(); c.moveTo(x-8,y); c.lineTo(x+8,y); c.moveTo(x,y-8); c.lineTo(x,y+8); c.stroke();
+    c.fillStyle="#fff"; c.fillText("BRG "+pad3(Sim.norm(Math.atan2(aim.px-ship.x,aim.py-ship.y)*180/Math.PI))+"  RNG "+Math.hypot(aim.px-ship.x,aim.py-ship.y).toFixed(1),6,12); }
+  { const a=A(ship.hdg); c.strokeStyle="#fff"; c.beginPath(); c.moveTo(cx,cy); c.lineTo(cx+Math.cos(a)*18,cy+Math.sin(a)*18); c.stroke(); c.strokeRect(cx-3,cy-3,6,6); }
+  c.restore(); c.strokeStyle="#6fcf85"; c.fillStyle="#6fcf85"; c.textAlign="center"; c.textBaseline="middle";
+  c.beginPath(); c.arc(cx,cy,R,0,6.283); c.stroke();
+  for(let d=0;d<360;d+=30){ const a=A(d); c.fillText(String(d),cx+Math.cos(a)*(R+15),cy+Math.sin(a)*(R+15)); }
 }
 function draw(){
   g.setTransform(dpr,0,0,dpr,0,0); g.clearRect(0,0,W,H);
   const G=scopeGeom(), cx=G.cx, cy=G.cy, R=G.R; if(R<40) return;
   const range=RANGES[S.ri], px=R/range, rot=S.hup?ship.hdg:0;
   const A=b=>(b-rot-90)*Math.PI/180; // true bearing -> canvas angle
-  if(therm){ drawThermal(G,range,px,rot); return; }
+  if(thermOn()){ drawThermal(G,range,px,rot); return; }
 
   g.strokeStyle="#7d8488"; g.lineWidth=1; g.beginPath(); g.arc(cx,cy,R,0,Math.PI*2); g.stroke();
   g.fillStyle="#9aa1a5"; g.font="11px monospace"; g.textAlign="center"; g.textBaseline="middle";
@@ -637,10 +650,10 @@ cv.addEventListener("pointerdown",e=>{
   const r=cv.getBoundingClientRect(), mx=e.clientX-r.left, my=e.clientY-r.top;
   const G=scopeGeom(), range=RANGES[S.ri], px=G.R/range, rot=S.hup?ship.hdg:0;
   let best=null,bd=22;
-  for(const c of therm?[]:all()){ if(!TK(c).seen||c.sunk||rng(c)>range) continue; const p=proj(c,G,px,rot), d=Math.hypot(p.x-mx,p.y-my); if(d<bd){bd=d;best=c;} }
+  for(const c of thermOn()?[]:all()){ if(!TK(c).seen||c.sunk||rng(c)>range) continue; const p=proj(c,G,px,rot), d=Math.hypot(p.x-mx,p.y-my); if(d<bd){bd=d;best=c;} }
   const sx=mx-G.cx, sy=G.cy-my;
-  if(!best&&stIdx===2&&Math.hypot(sx,sy)<=G.R){ const b=Math.atan2(sx,sy)+rot*Math.PI/180, d=Math.hypot(sx,sy)/px; aim={id:"AIM",marker:true,seen:true,tracked:true,identified:true,cls:"unk",q:1,t:99,px:ship.x+Math.sin(b)*d,py:ship.y+Math.cos(b)*d}; S.sel="AIM"; wpnRefresh(); return; }
-  if(therm) return;
+  if(!best&&(stIdx===2||thermOn())&&Math.hypot(sx,sy)<=G.R){ const b=Math.atan2(sx,sy)+rot*Math.PI/180, d=Math.hypot(sx,sy)/px; aim={id:"AIM",marker:true,seen:true,tracked:true,identified:true,cls:"unk",q:1,t:99,px:ship.x+Math.sin(b)*d,py:ship.y+Math.cos(b)*d}; S.sel="AIM"; wpnRefresh(); return; }
+  if(thermOn()) return;
   S.sel=best?best.id:null; fillTable();
 });
 

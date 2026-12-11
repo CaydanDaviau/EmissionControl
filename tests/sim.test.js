@@ -910,7 +910,7 @@ test("thermal: anonymous blobs through islands, none for open sea or dead sensor
   const mk = (x, y) => { const s = Sim.newShip(); s.land = true; s.x = x; s.y = y; return s; };
   const me = mk(0, 40), foe = mk(0, 20); foe.team = "red"; foe.spd = 20;
   const near = (h, x, y) => h.some(q => Math.hypot(q.x - x, q.y - y) < 1);
-  const h = Sim.heatView([me, foe], [], me); assert.ok(near(h, 0, 20)); assert.deepEqual(Object.keys(h[0]).sort(), ["hd", "i", "k", "s", "x", "y"]);
+  const h = Sim.heatView([me, foe], [], me); assert.ok(near(h, 0, 20)); assert.deepEqual(Object.keys(h[0]).sort(), ["hd", "i", "k", "q", "s", "x", "y"]);
   const m = { uid: 1, w: "ssm", x: 5, y: 30, hdg: 0, fuel: Sim.CFG.WEAPONS.ssm.range }; assert.ok(Sim.heatView([me], [m], me).some(q => q.k === 1));
   me.dead[1] = true; assert.deepEqual(Sim.heatView([me, foe], [], me), []); assert.deepEqual(Sim.heatView([foe], [], Sim.newShip()), []);
   const c = { x: 0, y: 40, team: "blue", ai: Sim.newAi(5, null) }; let b = null; for (let i = 0; i < 60 && b === null; i++) b = Sim.aiThermal(c, [foe], [], 1); assert.ok(b !== null);

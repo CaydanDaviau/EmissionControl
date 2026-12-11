@@ -73,7 +73,7 @@
   // ---- thermal (passive IR picture): anonymous heat blobs only, no identity. Sees past islands, emits nothing. i = brightness 0..1, s = size in nm, hd = long axis, k = 1 launch flash
   const THERM = { RANGE: 45, MSL: 60, FLASH_NM: 1.5, JIT: 0.012 };
   const hash = (a, b) => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v); };
-  const CLUTTER = (() => { const out = []; for (let n = 1; out.length < 36; n++) { const x = (hash(n, 1) - 0.5) * 110, y = (hash(n, 2) - 0.5) * 100; if (!onLand(x, y)) out.push({ x, y, i: 0.25 + 0.4 * hash(n, 3), s: 0.5 + 0.7 * hash(n, 4), r: hash(n, 5) < 0.5 ? 0 : 1 + 2 * hash(n, 6), ph: hash(n, 7) * 6.28 }); } return out; })(); // warm rocks (still) and small craft (slow circles)
+  const CLUTTER = (() => { const out = []; for (let n = 1; out.length < 55; n++) { const x = (hash(n, 1) - 0.5) * 110, y = (hash(n, 2) - 0.5) * 100; if (!onLand(x, y)) out.push({ x, y, i: 0.35 + 0.55 * hash(n, 3), s: 0.6 + 1.1 * hash(n, 4), r: hash(n, 5) < 0.5 ? 0 : 1 + 2 * hash(n, 6), ph: hash(n, 7) * 6.28 }); } return out; })(); // warm rocks (still) and small craft (slow circles)
   const clutterAt = (c, t) => { const a = c.ph + (c.r ? t * 0.004 / c.r : 0); return { x: c.x + Math.cos(a) * c.r, y: c.y + Math.sin(a) * c.r, i: c.i, s: c.s, hd: c.r ? norm(-a * 180 / Math.PI) : c.ph * 57 }; };
   const shipHeat = f => f.sunk ? (f.wreck ? 0.3 : 0.9) : Math.min(1, 0.4 + 0.5 * Math.abs(f.spd || 0) / 30 + (f.dead && f.dead.some(Boolean) ? 0.2 : 0)); // faster or burning = hotter
   const flashing = m => !m.state && CFG.WEAPONS[m.w] && CFG.WEAPONS[m.w].range - m.fuel < THERM.FLASH_NM;
@@ -81,8 +81,8 @@
     if (!v.land || v.dead[1]) return [];
     const t = (v.radar && v.radar.t) || 0, tick = Math.floor(t / 2), out = [];
     const add = (b, range, n, k) => { const d = Math.hypot(b.x - v.x, b.y - v.y); if (d > range || d < 0.01) return; const j = d * THERM.JIT; // farther = fainter and less precise
-      out.push({ x: Math.round((b.x + (hash(n, tick) - 0.5) * j) * 100) / 100, y: Math.round((b.y + (hash(n + 0.5, tick) - 0.5) * j) * 100) / 100, i: Math.round(Math.max(0.12, b.i * (1 - 0.5 * d / range) * (0.85 + 0.3 * hash(n, t | 0))) * 100) / 100, s: b.s, hd: Math.round(b.hd || 0), k: k || 0 }); };
-    units.forEach((f, n) => { if (f !== v) add({ x: f.x, y: f.y, i: shipHeat(f), s: 1, hd: f.hdg }, THERM.RANGE, n + 1); });
+      out.push({ x: Math.round((b.x + (hash(n, tick) - 0.5) * j) * 100) / 100, y: Math.round((b.y + (hash(n + 0.5, tick) - 0.5) * j) * 100) / 100, i: Math.round(Math.max(0.12, b.i * (1 - 0.5 * d / range) * (0.85 + 0.3 * hash(n, t | 0))) * 100) / 100, s: b.s, hd: Math.round(b.hd || 0), k: k || 0, q: Math.floor(hash(n, 77) * 1e6) }); /* q = anonymous shape seed */ };
+    units.forEach((f, n) => { if (f !== v) add({ x: f.x, y: f.y, i: shipHeat(f), s: 0.8 + 0.6 * hash(n, 9), hd: f.hdg }, THERM.RANGE, n + 1); });
     CLUTTER.forEach((c, n) => add(clutterAt(c, t), THERM.RANGE, n + 101));
     for (const m of missiles) if (!m.state) add({ x: m.x, y: m.y, i: 1, s: flashing(m) ? 1.8 : 0.35, hd: m.hdg }, THERM.MSL, m.uid + 1001, flashing(m) ? 1 : 0);
     return out.sort((a, b) => a.x - b.x); // order says nothing about what a blob is
