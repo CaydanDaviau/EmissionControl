@@ -285,7 +285,7 @@
           const dd = k => Math.hypot(k.x - m.x, k.y - m.y), team = (S || ship || {}).team;
           const v = fixed ? units.filter(k => k.dead && !k.sunk && k.team !== team && dd(k) <= W.seeker).sort((a, b) => dd(a) - dd(b))[0] : (dd(T) <= W.seeker ? T : null);
           const r = v ? hitShip(v, W.dmg) : null; shooter.strikeSeq = (shooter.strikeSeq || 0) + 1;
-          shooter.strikeMsg = lbl + " > " + (fixed ? "FIX" : "TRK " + pad(T)) + res(r); }
+          shooter.strikeMsg = lbl + " > " + (fixed ? "AIM" : "TRK " + pad(T)) + res(r); }
         else if (!humanShot && fixed) { // AI shot at a FIX point: hits the nearest foe ship within the seeker, if any (nothing otherwise)
           const dd = k => Math.hypot(k.x - m.x, k.y - m.y), team = (S || {}).team, v = units.filter(k => k.dead && !k.sunk && k.team !== team && dd(k) <= W.seeker).sort((a, b) => dd(a) - dd(b))[0];
           if (v) { const r = hitShip(v, W.dmg); if (isHum(v)) { v.hitSeq = (v.hitSeq || 0) + 1; v.hitMsg = lbl + res(r); } else if (v.team === ship.team) { ship.hitSeq++; ship.hitMsg = lbl + " > " + keyOf(v) + res(r); } else { ship.strikeSeq = (ship.strikeSeq || 0) + 1; ship.strikeMsg = lbl + " > TRK " + pad(v) + res(r); } } }
@@ -470,7 +470,7 @@
     while (sdt > 0) { const h = Math.min(0.5, sdt); for (const u of U) stepUnit(u, h, ref); stepMissiles(M, rest, h, ref, null, []); for (const u of U) if (u.def) stepDefense(u, M, h); sdt -= h; }
     for (const u of U) { if (u.ai) { aiStep(u, ref, rdt, null, rest); aiFireStep(u, ref, M, rdt, null, rest); aiDefStep(u, M, rdt); continue; }
       const foes = foesOfU(u); if (u.dead[1]) u.radar.on = false;
-      radarSweep(u, u.radar, foes, rdt); if (!u.dead[1]) esmSweep(u, u.esmS, foes, rdt, "esm"); identifySweep(u, foes, rdt, u.radar.on);
+      radarSweep(u, u.radar, foes, rdt); if (!u.dead[1] && !u.esmOff) esmSweep(u, u.esmS, foes, rdt, "esm"); identifySweep(u, foes, rdt, u.radar.on);
       fireStep(u, foes.concat(u.fixes || []), M, rdt, ref); reloadStep(u, rdt); ecmStep(u, M, rdt); ciwsStep(u, M, rdt, m => !m.state && hostileTo(u, m), true); }
     teamLinkStep(W, rdt); reap(M, rdt);
     W.over = matchStatus(W) || null;
@@ -580,7 +580,7 @@
   // ---- command layer: every action a controller (the human UI now; a network client or the AI later) takes on a unit goes through command(unit, cmd, ctx) -> {ok, msg}.
   // cmd = {type, ...args}. ctx = {radar, contacts (incl. FIX markers), missiles}. The same validator for everyone: the owning station must be alive and, if the unit has `holds` (crew), held by the issuer.
   const AI_RADAR = { on: true }; // AI units are never in player EMCON for jamming/LINK rules (their radar duty cycle is separate)
-  const CMD_STN = { set_course: 0, set_speed: 0, emcon: 1, radar: 1, link: 1, identify: 1, cancel_identify: 1, tag: 1, fire: 2, cancel_fire: 2, ecm: 3, deploy_decoy: 3, launch_sam: 3, ciws: 3 }; // index into dead[] / STN
+  const CMD_STN = { set_course: 0, set_speed: 0, emcon: 1, radar: 1, link: 1, identify: 1, cancel_identify: 1, tag: 1, esm: 1, fire: 2, cancel_fire: 2, ecm: 3, deploy_decoy: 3, launch_sam: 3, ciws: 3 }; // index into dead[] / STN
   const STN_LONG = ["BRIDGE", "SENSORS", "WEAPONS", "DEFENSE"];
   function command(u, cmd, ctx) {
     const R = (ok, msg) => ({ ok, msg: msg || "" }), st = cmd && CMD_STN[cmd.type];
@@ -597,17 +597,18 @@
     if (u.dead[st]) return R(false, STN_LONG[st] + " destroyed.");
     if (!(ctx && ctx.pid != null) && u.holds && !u.holds[st]) return R(false, "You do not hold " + STN_LONG[st] + "."); // u.holds = the local (host/solo/AI) issuer's seats; network players are gated by u.seats below
     if (ctx && ctx.pid != null && u.seats && !u.seats[st].includes(ctx.pid)) return R(false, "You do not hold " + STN_LONG[st] + "."); // network issuer: unseated players (and unheld stations) are refused; no seats yet = solo, everything allowed
-    const rad = u.radar || ctx.radar, emcon = u.ctl === "human" && !rad.on && !u.dead[1], byId = (list, id) => list.find(k => k.id === id && !k.marker && !k.sunk);
+    const rad = u.radar || ctx.radar, emcon = false, byId = (list, id) => list.find(k => k.id === id && !k.marker && !k.sunk);
     switch (cmd.type) {
       case "set_course": { const v = +cmd.hdg; if (!isFinite(v)) return R(false, "Bad heading."); u.ordHdg = norm(v); return R(true); }
       case "set_speed": { const v = +cmd.kt; if (!isFinite(v)) return R(false, "Bad speed."); u.ordSpd = v; return R(true); }
       case "radar": rad.on = !!cmd.on; return R(true); // plain radar switch (AI duty cycle): no side effects on ECM / LINK
       case "emcon": rad.on = !cmd.on; if (cmd.on) { u.def.ecm = false; u.link = false; } return R(true); // EMCON on = radar silent; jamming and LINK are emissions, forced off
+      case "esm": u.esmOff = !cmd.on; if (u.esmOff) for (const r of Object.values(u.trk || {})) r.esm = null; return R(true); // passive receiver on/off
       case "link": { const m = toggleLink(u, emcon); return R(!/unavailable|destroyed/i.test(m), m); }
       case "identify": { const c = byId(ctx.contacts, cmd.id); if (!c || !c.seen) return R(false, "Select a contact."); return R(startIdent(trkOf(u, c))); }
       case "cancel_identify": { const c = byId(ctx.contacts, cmd.id); if (!c) return R(false); cancelIdentify(trkOf(u, c)); return R(true); }
       case "tag": { const c = byId(ctx.contacts, cmd.id); return R(!!c && setTag(c.marker ? c : trkOf(u, c), cmd.cls)); }
-      case "fire": { const c = ctx.contacts.find(k => k.id === cmd.id && k.seen && !k.sunk), why = fireCheck(u, cmd.slot, c); if (why) return R(false, why); return R(startFire(u, cmd.slot, c)); }
+      case "fire": { const aim = cmd.x !== undefined; if (aim && !(isFinite(cmd.x) && isFinite(cmd.y))) return R(false, "Bad aim point."); const c = aim ? { id: "AIM", marker: true, seen: true, tracked: true, px: +cmd.x, py: +cmd.y } : ctx.contacts.find(k => k.id === cmd.id && k.seen && !k.sunk), why = fireCheck(u, cmd.slot, c); if (why) return R(false, why); return R(startFire(u, cmd.slot, c)); }
       case "cancel_fire": cancelFire(u); return R(true);
       case "ecm": { if (cmd.on !== undefined && !!u.def.ecm === !!cmd.on) return R(true); const m = toggleEcm(u, emcon); return R(!/unavailable/.test(m), m); } // on: true/false = set instead of toggle
       case "deploy_decoy": { const m = deployDecoy(u, ctx.missiles, ctx.mine); return R(/^Decoy deployed/.test(m), m); }
@@ -623,7 +624,7 @@
     const a = newAi((u.rng.seed ^ 0x6a09) | 0, [[x, y + 14 * d], [x + 10, y + 14 * d], [x + 10, y], [x - 10, y], [x - 10, y + 14 * d]]);
     for (const k in u.trk || {}) a.trk[k] = Object.assign(newTrk(), u.trk[k], { idActive: false, known: u.trk[k].identified ? "host" : null, lk: false });
     u.ai = a; u.ctl = "ai"; u.side = "enemy"; u.emit = u.emit || { name: u.team === "blue" ? "AN/SPY-1D" : "Type 346B", range: CFG.RADAR.RANGE }; u.emitting = !!(u.radar && u.radar.on);
-    u.holds = null; u.fire = null; u.fireMsg = ""; }
+    u.holds = null; u.esmOff = false; u.fire = null; u.fireMsg = ""; }
   const seatsOf = (u, pid) => [0, 1, 2, 3].map(i => !u.seats || u.seats[i].includes(pid)); // which stations player pid may use on unit u (no seats yet = all)
   // viewFor(units, missiles, viewer, pid): the ONLY data a client receives (plain JSON, never ground truth): own ship state, the viewer's own track table
   // (last detected positions, no real positions, RCS or hidden side), the viewer's FIX markers, and the missiles it may know about
@@ -646,10 +647,10 @@
       if (mine) friends.push({ id: keyOf(u), x: r1(u.x), y: r1(u.y), hdg: r1(u.hdg), spd: r1(u.spd || 0), sunk: !!u.sunk, wreck: !!u.wreck, et: r1(u.esmS ? u.esmS.t : 0), sensDead: !!(u.dead && u.dead[1]) });
       for (const q of (u.def && u.def.sams) || []) { if (!mine && Math.hypot(q.x - v.x, q.y - v.y) > CFG.RADAR.HORIZON) continue; sams.push({ x: r1(q.x), y: r1(q.y), hdg: r1(q.hdg || 0), mine }); } }
     for (const q of v.def.sams || []) sams.push({ x: r1(q.x), y: r1(q.y), hdg: r1(q.hdg || 0), mine: true, own: true, uid: q.uid });
-    return { id: me, team: v.team, spec: !!spec, friends, sams, own: { x: r1(v.x), y: r1(v.y), hdg: r1(v.hdg), spd: r1(v.spd), ordHdg: r1(v.ordHdg || 0), ordSpd: v.ordSpd || 0, dead: v.dead.slice(), sunk: v.sunk, wreck: v.wreck, holds: spec ? [false, false, false, false] : pid != null ? seatsOf(v, pid) : (v.holds ? v.holds.slice() : [true, true, true, true]), radarOn: !!(v.radar && v.radar.on), ecm: !!v.def.ecm, link: !!v.link,
+    return { id: me, team: v.team, spec: !!spec, friends, sams, own: { x: r1(v.x), y: r1(v.y), hdg: r1(v.hdg), spd: r1(v.spd), ordHdg: r1(v.ordHdg || 0), ordSpd: v.ordSpd || 0, dead: v.dead.slice(), sunk: v.sunk, wreck: v.wreck, holds: spec ? [false, false, false, false] : pid != null ? seatsOf(v, pid) : (v.holds ? v.holds.slice() : [true, true, true, true]), radarOn: !!(v.radar && v.radar.on), ecm: !!v.def.ecm, link: !!v.link, esmOn: !v.esmOff,
       loadout: v.loadout.map(l => ({ w: l.w, ammo: l.ammo })), def: { decoy: v.def.decoy, sam: v.def.sam, cd: r1(v.def.cd), samCd: r1(v.def.samCd), ciws: v.def.ciws, ciwsOn: v.def.ciwsOn }, fire: v.fire ? { slot: v.fire.slot, tid: v.fire.tid, t: r1(v.fire.t) } : null, fireMsg: v.fireMsg || "", hitMsg: v.hitMsg || "", hitSeq: v.hitSeq || 0, strikeMsg: v.strikeMsg || "", strikeSeq: v.strikeSeq || 0,
       radar: { ang: r1((v.radar && v.radar.ang) || 0), t: r1((v.radar && v.radar.t) || 0) }, esmT: r1(v.esmS ? v.esmS.t : 0), allyEsmT: fr ? r1(fr.esmS.t) : 0 },
-      tracks, fixes: (v.fixes || []).map(f => ({ id: f.id, emId: f.emId, esmNo: f.esmNo, px: r1(f.px), py: r1(f.py), t: r1(f.t) })), missiles: ms };
+      tracks, missiles: ms };
   }
   // ---- command queue (network): clients send {t:"cmd", seq, type, args}; the host enqueues them and drains once per tick, in arrival order ----
   // Each player's seq must increase; a repeated/older seq is a retransmit: acked again, NOT executed twice. Replies: {t:"ack",seq[,dup]} or {t:"err",seq,msg}.

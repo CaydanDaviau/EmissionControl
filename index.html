@@ -93,6 +93,7 @@ tr.sel{background:#2a2f33}
 #sp .spw{width:280px;display:flex;flex-direction:column;gap:12px}#sp .spw>button{width:100%}#sp .spr{display:flex;justify-content:space-between;align-items:center;font-size:13px;color:#ccc;gap:8px}#sp .spst{display:flex;gap:10px;align-items:center}#sp button.sps{width:auto;padding:8px 12px;font-size:12px}#sp .spi{width:55%;box-sizing:border-box;padding:8px;background:#0c0d0e;color:#ddd;border:1px solid var(--dim);font-size:12px}
 #room .rsec{border:1px solid var(--dim);padding:8px}#room .rsec h3{margin:0 0 6px;font-size:12px;letter-spacing:2px;font-weight:normal;color:#aaa;display:flex;justify-content:space-between}#room .rp{display:flex;justify-content:space-between;align-items:center;padding:4px 0;font-size:14px;color:#ddd}#room .rp button{width:auto;padding:5px 14px;margin-left:6px;font-size:13px}#room .rp .me{color:#3fbf8a}#room .shp{border:1px solid #2a2d30;margin-top:6px;padding:6px;background:#0c0d0e}#room .shp .sh{display:flex;justify-content:space-between;gap:8px;font-size:12px;color:#ccc;margin-bottom:4px}#room .slot{display:flex;justify-content:space-between;align-items:center;padding:4px 6px;font-size:13px;color:#ddd;border:1px solid transparent}#room .slot.free{color:#666}#room .slot.tap{border:1px dashed #3fbf8a;color:#3fbf8a;cursor:pointer}#room .slot.sel{background:var(--act);border-color:#3fbf8a}#room .roles{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}#room .roles button,#room .ctl button{width:auto;padding:5px 8px;font-size:11px}#room .ctl{display:flex;gap:4px;margin-top:6px;flex-wrap:wrap}#room .ready{color:#3fbf8a}#room .none{font-size:12px;color:#666}
 @media (orientation:landscape){#room #rmBody{width:min(96%,960px)!important;flex-direction:row!important;align-items:flex-start}#room .rsec{flex:1;min-width:0}#room .rp{flex-wrap:wrap;gap:4px}}
+#wpnPage #scopeWrap{flex:none;height:min(100vw,305px,70vh)}
 #mp .rm{border:1px solid var(--dim);padding:9px;font-size:13px;color:#ddd;cursor:pointer}#mp .rm .rh{display:flex;justify-content:space-between}#mp .rm .rd{margin-top:8px;font-size:12px;color:#aaa;display:flex;flex-direction:column;gap:6px;cursor:default}.ov .stnrow button{flex:1;width:auto;padding:9px 0;font-size:11px}
 #navDeadSec{display:none;color:#ff4a4a;letter-spacing:2px;text-align:center}.navdead #navDeadSec{display:block}
 #specBar{position:absolute;left:0;right:0;top:4px;display:none;justify-content:center;align-items:center;gap:10px;z-index:11;color:#ffd83a;font-size:12px;letter-spacing:1px;text-shadow:0 0 4px #000;pointer-events:none}#specBar button{width:auto;padding:6px 14px;pointer-events:auto}
@@ -175,11 +176,12 @@ body.guest .dbg,body.guest #tsB{display:none}
         <div id="sensPage">
           <div class="stRow"><button class="stb" data-d="-1">&lsaquo;</button><div class="stc">SENSORS</div><button class="stb" data-d="1">&rsaquo;</button></div>
           <div class="sec">
-            <h5>EMCON</h5>
-            <div class="row"><button id="emconB" style="flex:1"></button></div>
-            <div class="note" id="emNote"></div>
+            <h5>SENSORS</h5>
+            <div class="row"><button id="radB" style="flex:1"></button></div>
+            <div class="row"><button id="esmB" style="flex:1"></button></div>
+            <div class="row"><button id="linkB" style="flex:1"></button></div>
+            <div class="note" id="linkNote"></div>
           </div>
-          <div class="sec"><h5>LINK</h5><div class="row"><button id="linkB" style="flex:1"></button></div><div class="note" id="linkNote"></div></div>
           <div class="sec">
             <h5>IDENTIFY</h5>
             <div id="idList"></div>
@@ -188,7 +190,6 @@ body.guest .dbg,body.guest #tsB{display:none}
             <div class="bar"><i id="idBar"></i></div>
             <div class="note" id="idNote"></div>
           </div>
-          <div class="sec"><h5>SENSORS</h5><div id="sensList"></div></div>
           <div class="sec"><h5>ESM CONTACTS</h5><div id="esmList"></div></div>
         </div>
       </div>
@@ -263,7 +264,9 @@ STATIONS.forEach((n,i)=>{ if(i<=3) return;
 function showStation(i){
   stIdx=(i+STATIONS.length)%STATIONS.length;
   STATIONS.forEach((_,k)=>$("pg"+k).classList.toggle("active",k===stIdx));
-  $("stName").textContent=STATIONS[stIdx]; resize();
+  $("stName").textContent=STATIONS[stIdx];
+  const sw=$("scopeWrap"); if(stIdx===2) $("wpnPage").insertBefore(sw,$("wpnPage").children[1]); else if(sw.parentNode!==$("navPage")) $("navPage").prepend(sw); // one scope: the weapons station borrows it to aim
+  resize();
 }
 document.querySelectorAll(".stb").forEach(b=>b.onclick=()=>showStation(stIdx+Number(b.dataset.d)));
 
@@ -278,8 +281,8 @@ let wContacts=WORLD.units.filter(u=>u.team!==wShip.team), wAllies=WORLD.units.fi
 const ship=Sim.newShip(); // CLIENT side: shadow objects the UI reads, filled from viewFor (same code for the host's own screen and for guests)
 const LAT0=41+11.295/60, LON0=21+26.496/60;
 const TK=c=>c.marker?c:Sim.trkOf(ship,c); // the player's track record for a contact (fix markers carry their own fields)
-const contacts=[], allies=[], gA=new Map(), drawAllies=()=>allies, all=()=>contacts.concat(ship.fixes); // ship.fixes = ESM crossing markers (5 s)
-const cid=v=>/^\d+$/.test(String(v))?+v:v, lbl=c=>c.marker?"FIX E"+TK(c).esmNo:/^\d+$/.test(String(c.id))?String(c.id).padStart(4,"0"):String(c.id).toUpperCase(); 
+const contacts=[], allies=[], gA=new Map(), drawAllies=()=>allies, all=()=>aim?contacts.concat(aim):contacts; let aim=null; // aim = the manual aim point (WEAPONS tab: tap the scope)
+const cid=v=>/^\d+$/.test(String(v))?+v:v, lbl=c=>c.marker?"AIM":/^\d+$/.test(String(c.id))?String(c.id).padStart(4,"0"):String(c.id).toUpperCase(); 
 const radar=ship.radar, esm=ship.esmS;
 let sweepOn=true; try{ sweepOn=localStorage.getItem("emcon.sweep")!=="0"; }catch(e){}
 const S={paused:true,ri:4,rings:true,labels:true,grid:true,sel:null,hup:false,ts:0,ws:null};
@@ -351,18 +354,6 @@ function draw(){
       for(let k=0;k<22;k++){ const a=A(radar.ang-k*2); g.strokeStyle="rgba(63,191,138,"+(0.55*(1-k/22)).toFixed(3)+")";
         g.beginPath(); g.moveTo(cx,cy); g.lineTo(cx+Math.cos(a)*L,cy+Math.sin(a)*L); g.stroke(); }
       g.restore(); } }
-  // ESM bearing lines (dashed violet, +/- sigma wedge)
-  for(const c of contacts){ if(!TK(c).esm) continue;
-    const a=A(TK(c).esm.brg), sg=Sim.CFG.ESM.SIGMA*Math.PI/180, f=Math.max(0.35,1-0.65*(esm.t-TK(c).esm.t)/Sim.CFG.ESM.HOLD);
-    g.save(); g.globalAlpha=f; g.fillStyle="rgba(179,136,255,.12)"; g.beginPath(); g.moveTo(cx,cy); g.arc(cx,cy,R,a-sg,a+sg); g.closePath(); g.fill();
-    g.strokeStyle="#b388ff"; g.lineWidth=1.2; g.setLineDash([7,5]); g.beginPath(); g.moveTo(cx,cy); g.lineTo(cx+Math.cos(a)*R,cy+Math.sin(a)*R); g.stroke(); g.setLineDash([]);
-    if(S.labels){ g.fillStyle="#b388ff"; g.textAlign="left"; g.textBaseline="middle"; g.fillText("E"+TK(c).esmNo+" "+c.emit.name,cx+Math.cos(a)*R*0.62+6,cy+Math.sin(a)*R*0.62); }
-    g.restore(); }
-  // ally ESM lines (white), only while LINK is on and the line crosses ours
-  if(ship.link) for(const c of contacts){ if(!TK(c).esm) continue; // white dashed lines: every linked ally's bearing that crosses ours (a FIX candidate)
-    for(const al of drawAllies()){ if(al.sunk||(al.dead&&al.dead[1])) continue; const e=(c.esmF||[]).find(q=>q.id===al.id); if(!e||!Sim.rays(ship.x,ship.y,TK(c).esm.brg,al.x,al.y,e.brg)) continue;
-      const dx=al.x-ship.x, dy=al.y-ship.y, b=Math.atan2(dx,dy)-rot*Math.PI/180, ax=cx+Math.sin(b)*Math.hypot(dx,dy)*px, ay=cy-Math.cos(b)*Math.hypot(dx,dy)*px, a=A(e.brg), f=Math.max(0.35,1-0.65*(al.esmS.t-e.t)/Sim.CFG.ESM.HOLD);
-      g.save(); g.globalAlpha=f; g.strokeStyle="#fff"; g.lineWidth=1.2; g.setLineDash([7,5]); g.beginPath(); g.moveTo(ax,ay); g.lineTo(ax+Math.cos(a)*R*2,ay+Math.sin(a)*R*2); g.stroke(); g.restore(); } }
   // contacts (only what the radar has seen)
   g.lineWidth=1.6;
   for(const c of all()){
@@ -446,31 +437,24 @@ function ui(){
   $("tsB").textContent=TS[S.ts]+"x";
   fillTable();
 }
-const SENSORS=[ // add new sensors here; each row shows name, model and live state
-  {name:"RADAR",model:"AN/SPY-1D",state:()=>radar.on?"EMITTING":"SILENT"},
-  {name:"ESM",model:"AN/SLQ-32",state:()=>"PASSIVE"},
-  {name:"LINK",model:"Link-16",state:()=>ship.link?"EMITTING":"OFF"} ];
 function sensUi(){
-  const eb=$("emconB"); eb.textContent=radar.on?"EMCON OFF  \u00b7  RADAR EMITTING":"EMCON ON  \u00b7  RADAR SILENT"; eb.classList.toggle("on",!radar.on);
-  $("emNote").textContent=radar.on?"Radar on: you can track radar contacts, but enemy ESM can hear you from far away."
-    :"Radar off: enemy ESM cannot hear you, but you are blind to radar contacts and existing tracks fade out.";
-  $("linkB").textContent="LINK  "+(ship.link?"ON":"OFF"); $("linkB").classList.toggle("on",!!ship.link);
-  $("linkNote").textContent=ship.linkMsg||"Shares tracks and ESM bearings with every linked friendly ship (AI allies always link): where two bearing lines cross, a FIX marker appears for 5 s and can be fired at. LINK emits: enemy ESM can hear it.";
-  $("sensList").innerHTML=SENSORS.map(x=>`<div class="srow"><span class="n">${x.name}</span><span>${x.model}</span><span class="s">${x.state()}</span></div>`).join("");
+  for(const [id,name,on] of [["radB","RADAR (active)",radar.on],["esmB","ESM (passive)",ship.esmOn!==false],["linkB","LINK",!!ship.link]]){ const b=$(id); b.textContent=name+"  "+(on?"ON":"OFF"); b.classList.toggle("on",on); }
+  $("linkNote").textContent=ship.linkMsg||"Radar and LINK emit: enemy ESM can hear you. ESM only listens.";
   const L=contacts.filter(c=>TK(c).esm).sort((a,b)=>TK(a).esmNo-TK(b).esmNo);
   identList();
   $("esmList").innerHTML=L.length?L.map(c=>{
     const near=TK(c).seen&&TK(c).tracked&&Math.abs(Sim.diff(brg(c),TK(c).esm.brg))<2*Sim.CFG.ESM.SIGMA;
-    return `<div class="esmr">E${TK(c).esmNo}  ${c.emit.name}  BRG ${pad3(TK(c).esm.brg)}\u00b1${Sim.CFG.ESM.SIGMA}${near?"  = TRK "+String(c.id).padStart(4,"0"):""}<div class="d">heard ${Math.round(esm.t-TK(c).esm.t)}s ago</div></div>`;
+    return `<div class="esmr">E${TK(c).esmNo}  ${c.emit.name}  BRG ${pad3(TK(c).esm.brg)}\u00b1${Sim.CFG.ESM.SIGMA}${near?"  = TRK "+String(c.id).padStart(4,"0"):""}<div class="d">heard ${Math.round(esm.t-TK(c).esm.t)}s ago${(c.esmF||[]).map(q=>" \u00b7 "+String(q.id).toUpperCase()+" hears "+pad3(q.brg)).join("")}</div></div>`;
   }).join(""):'<div class="note">No emitters heard.</div>';
 }
 const hInbox=Sim.newInbox(); let hSeq=0;
-const wCtx=u=>({radar:u.radar,contacts:WORLD.units.filter(f=>f.team!==u.team).concat(u.fixes||[]),missiles:wMissiles});
+const wCtx=u=>({radar:u.radar,contacts:WORLD.units.filter(f=>f.team!==u.team),missiles:wMissiles});
 function localCmd(o){ const a=Object.assign({},o); delete a.type; Sim.enqueue(hInbox,localPid,{t:"cmd",seq:++hSeq,type:o.type,args:a}); // the host player is a client of its own server: same queue, same seats, same validator as a guest
   const r=Sim.drain(hInbox,pid=>Sim.unitOf(WORLD,pid),wCtx)[0].reply; pumpView(); return {ok:r.t==="ack",msg:r.msg||""}; }
 const cmdr=o=>remote?guestCmd(o):localCmd(o); // every player action goes through the command layer: to the host for a remote guest, to the local server otherwise // every player action goes through the command layer (a guest sends it to the host instead)
 $("linkB").onclick=()=>{ ship.linkMsg=cmdr({type:"link"}).msg; sensUi(); };
-$("emconB").onclick=()=>{ cmdr({type:"emcon",on:radar.on}); sensUi(); }; // EMCON forces jamming and LINK off
+$("radB").onclick=()=>{ cmdr({type:"radar",on:!radar.on}); sensUi(); };
+$("esmB").onclick=()=>{ cmdr({type:"esm",on:ship.esmOn===false}); sensUi(); };
 const emcon=()=>!radar.on&&!ship.dead[1]; // radar silent by choice (a destroyed SENSORS station is not EMCON)
 // ---- identify (SENSORS tab) ----
 const IDN={unk:"NEUTRAL",ally:"ALLY",host:"HOSTILE"};
@@ -524,14 +508,14 @@ const wh={t:"",w:"",m:""};
 const mmss=sec=>Math.floor(sec/60)+":"+String(Math.floor(sec%60)).padStart(2,"0");
 function wpnList(){
   const slot=S.ws!=null?ship.loadout[S.ws]:null, WR=slot?Sim.CFG.WEAPONS[slot.w].range:0;
-  const L=all().filter(c=>TK(c).seen&&!c.sunk).sort((a,b)=>(a.marker?1:0)-(b.marker?1:0)||(a.marker?a.t-b.t:a.id-b.id));
+  const L=all().filter(c=>TK(c).seen&&!c.sunk).sort((a,b)=>(a.marker?1:0)-(b.marker?1:0)||a.id-b.id);
   const t=L.map(c=>{ const out=slot&&TK(c).tracked&&rng(c)>WR;
-    return `<div class="idr ${TK(c).cls}${TK(c).tracked?"":" lost"}${S.sel===c.id?" sel":""}" data-id="${c.id}"><span>${lbl(c)}</span><span>${c.marker?"FIX":TK(c).tracked?TAGN[TK(c).cls]:"--"}</span><span>${rng(c).toFixed(1)} NM</span><span class="s">${!TK(c).tracked?"LOST":out?"OUT OF RANGE":""}</span></div>`; }).join("")
-    ||'<div class="note" style="padding:6px">No contacts yet.</div>';
+    return `<div class="idr ${TK(c).cls}${TK(c).tracked?"":" lost"}${S.sel===c.id?" sel":""}" data-id="${c.id}"><span>${lbl(c)}</span><span>${c.marker?"MANUAL":TK(c).tracked?TAGN[TK(c).cls]:"--"}</span><span>${rng(c).toFixed(1)} NM</span><span class="s">${!TK(c).tracked?"LOST":out?"OUT OF RANGE":""}</span></div>`; }).join("")
+    ||'<div class="note" style="padding:6px">No contacts. Tap the scope to aim manually.</div>';
   const w=ship.loadout.map((l,i)=>{ const d=Sim.CFG.WEAPONS[l.w];
     return `<div class="wr${S.ws===i?" sel":""}" data-i="${i}"><span>${d.model}</span><span>${d.name}</span><span>${d.range} NM</span><span class="s am">${l.ammo}</span></div>`; }).join("");
   const m=missiles.filter(k=>k.side==="own").map(k=>{ const c=k.tid==="mk"?{px:k.tx,py:k.ty}:contacts.find(q=>q.id===k.tid); if(!c) return ""; const d=Math.hypot(TK(c).px-k.x,TK(c).py-k.y);
-    return `<div class="srow"><span class="n">M${k.n}</span><span>&rarr; ${k.tid==="mk"?"FIX":String(k.tid).padStart(4,"0")}</span><span class="s">${d.toFixed(1)} NM &middot; ETA ${mmss(d/k.spd*3600)}</span></div>`; }).join("")
+    return `<div class="srow"><span class="n">M${k.n}</span><span>&rarr; ${k.tid==="mk"?"AIM":String(k.tid).padStart(4,"0")}</span><span class="s">${d.toFixed(1)} NM &middot; ETA ${mmss(d/k.spd*3600)}</span></div>`; }).join("")
     ||'<div class="note">None in flight.</div>';
   if(t!==wh.t){ wh.t=t; $("wtList").innerHTML=t; }
   if(w!==wh.w){ wh.w=w; $("wList").innerHTML=w; }
@@ -539,7 +523,7 @@ function wpnList(){
 }
 function wpnPanel(){
   const c=all().find(k=>k.id===S.sel&&TK(k).seen&&!k.sunk), f=ship.fire, b=$("fireB"), why=Sim.fireCheck(ship,S.ws,c);
-  $("wtInfo").textContent=c?lbl(c)+"  BRG "+pad3(brg(c))+"  RNG "+rng(c).toFixed(1)+"  "+(c.marker?"ESM FIX":TK(c).tracked?"Q "+Math.round(TK(c).q*100)+"%":"LOST"):"No contact selected";
+  $("wtInfo").textContent=c?lbl(c)+"  BRG "+pad3(brg(c))+"  RNG "+rng(c).toFixed(1)+"  "+(c.marker?"tap the scope to move":TK(c).tracked?"Q "+Math.round(TK(c).q*100)+"%":"LOST"):"No contact selected";
   b.textContent=f?"ABORT  "+Math.ceil(f.t):"FIRE"; b.classList.toggle("cd",!!f); b.disabled=!f&&!!why;
   $("fireNote").textContent=f?"Launching in "+f.t.toFixed(1)+" s. Needs the radar track and range.":why?why:
     "Ready: "+Sim.CFG.WEAPONS[ship.loadout[S.ws].w].name+" at "+lbl(c)+". Launch has a "+Sim.CFG.WEAPON.COUNTDOWN+" s countdown.";
@@ -551,7 +535,7 @@ $("wtList").addEventListener("pointerdown",e=>{ const r=e.target.closest(".idr")
 $("wList").addEventListener("pointerdown",e=>{ const r=e.target.closest(".wr"); if(!r) return;
   const i=+r.dataset.i; S.ws=S.ws===i?null:i; wpnRefresh(); });
 $("fireB").onclick=()=>{ const c=all().find(k=>k.id===S.sel&&TK(k).seen&&!k.sunk);
-  cmdr(ship.fire?{type:"cancel_fire"}:{type:"fire",slot:S.ws,id:S.sel}); wpnPanel(); };
+  cmdr(ship.fire?{type:"cancel_fire"}:S.sel==="AIM"&&aim?{type:"fire",slot:S.ws,x:aim.px,y:aim.py}:{type:"fire",slot:S.ws,id:S.sel}); wpnPanel(); };
 
 // ---- defense (DEFENSE tab): incoming list, SAM, CIWS target, decoys ----
 const dh={m:""};
@@ -620,6 +604,8 @@ cv.addEventListener("pointerdown",e=>{
   const G=scopeGeom(), range=RANGES[S.ri], px=G.R/range, rot=S.hup?ship.hdg:0;
   let best=null,bd=22;
   for(const c of all()){ if(!TK(c).seen||c.sunk||rng(c)>range) continue; const p=proj(c,G,px,rot), d=Math.hypot(p.x-mx,p.y-my); if(d<bd){bd=d;best=c;} }
+  const sx=mx-G.cx, sy=G.cy-my;
+  if(!best&&stIdx===2&&Math.hypot(sx,sy)<=G.R){ const b=Math.atan2(sx,sy)+rot*Math.PI/180, d=Math.hypot(sx,sy)/px; aim={id:"AIM",marker:true,seen:true,tracked:true,identified:true,cls:"unk",q:1,t:99,px:ship.x+Math.sin(b)*d,py:ship.y+Math.cos(b)*d}; S.sel="AIM"; wpnRefresh(); return; }
   S.sel=best?best.id:null; fillTable();
 });
 
@@ -642,12 +628,12 @@ let specId=null;
 function specCheck(v){ $("specBar").style.display=v.spec?"flex":"none"; const w=v.watch; if(w) $("specT").textContent="WATCHING "+w.name+" \u00b7 "+w.who+(v.own.sunk?" \u00b7 SUNK":"");
   const id=v.spec?v.id:null, changed=id!==specId&&specId!==null&&id!==null; specId=id; return changed; }
 function applyView(v){
-  const switched=specCheck(v); if(switched){ ship.trk={}; gC.clear(); gA.clear(); gM.clear(); S.sel=null; msel=null; bannerT=0; defMsg=""; ship.linkMsg=""; }
+  const switched=specCheck(v); if(switched){ ship.trk={}; gC.clear(); gA.clear(); gM.clear(); S.sel=null; aim=null; msel=null; bannerT=0; defMsg=""; ship.linkMsg=""; }
   const o=v.own, oh=ship.ordHdg, os=ship.ordSpd, now=performance.now();
   gSet(ship,o.x,o.y,o.hdg,o.spd); Object.assign(ship,{ordHdg:o.ordHdg,ordSpd:o.ordSpd,dead:o.dead,sunk:!!o.sunk,wreck:!!o.wreck,holds:o.holds,link:o.link,loadout:o.loadout,fire:o.fire,fireMsg:o.fireMsg,hitMsg:o.hitMsg,hitSeq:o.hitSeq,strikeMsg:o.strikeMsg,strikeSeq:o.strikeSeq});
   if(now<gHold.hdg) ship.ordHdg=oh; if(now<gHold.spd) ship.ordSpd=os; // an order just sent stays shown until the host's view catches up
   Object.assign(ship.def,{decoy:o.def.decoy,sam:o.def.sam,cd:o.def.cd,samCd:o.def.samCd,ciws:o.def.ciws,ciwsOn:o.def.ciwsOn,ecm:o.ecm});
-  radar.on=o.radarOn; // clocks: blend toward the host's value instead of snapping (the local clock drifts a little between views, a snap made the sweep jump back and forth)
+  radar.on=o.radarOn; ship.esmOn=o.esmOn; // clocks: blend toward the host's value instead of snapping (the local clock drifts a little between views, a snap made the sweep jump back and forth)
   const e=((o.radar.ang-radar.ang+540)%360)-180; radar.ang=Math.abs(e)>60?o.radar.ang:Sim.norm(radar.ang+e*0.3);
   const bl=(a,b)=>Math.abs(b-a)>2?b:a+(b-a)*0.3; radar.t=bl(radar.t,o.radar.t); esm.t=bl(esm.t,o.esmT);
   const fs=new Set(); for(const fr of v.friends){ fs.add(fr.id); let a=gA.get(fr.id); if(!a){ a=Sim.newAlly(1e6,1e6); a.id=fr.id; gA.set(fr.id,a); }
@@ -661,7 +647,6 @@ function applyView(v){
     Object.assign(Sim.trkOf(ship,c),{seen:t.seen,tracked:t.tracked,q:t.q,px:t.px,py:t.py,lastHit:t.lastHit,cls:t.cls,identified:t.identified,idActive:t.idActive,idProg:t.idProg,idNote:t.idNote,esm:t.esm,esmNo:t.esmNo}); }
   for(const id of [...gC.keys()]) if(!seen.has(id)){ gC.delete(id); delete ship.trk[id]; }
   contacts.length=0; for(const c of [...gC.values()].sort((a,b)=>String(a.id).localeCompare(String(b.id),undefined,{numeric:true}))) contacts.push(c);
-  ship.fixes.length=0; for(const f of v.fixes) ship.fixes.push({id:f.id,emId:f.emId,marker:true,seen:true,tracked:true,identified:true,cls:"unk",q:1,px:f.px,py:f.py,t:f.t,esmNo:f.esmNo});
   const ms=new Set(); missiles.length=0; for(const m of v.missiles){ ms.add(m.uid); let g=gM.get(m.uid); if(!g){ g={uid:m.uid}; gM.set(m.uid,g); } gSet(g,m.x,m.y,m.hdg,m.state==='dead'?0:m.spd); Object.assign(g,{n:m.n,lbl:m.lbl,side:m.side,w:m.w,state:m.state||undefined,tid:m.atMe?"own":m.tid,tx:m.tx===null?undefined:m.tx,ty:m.ty===null?undefined:m.ty}); missiles.push(g); } for(const u of [...gM.keys()]) if(!ms.has(u)) gM.delete(u);
   if(document.activeElement!==$("hdgIn")) $("hdgIn").value=pad3(ship.ordHdg);
   if(switched){ seenHit=ship.hitSeq; seenStrike=ship.strikeSeq||0; applyDmg(); sensUi(); }
@@ -687,10 +672,10 @@ function nextRound(){ // host: back to the room with everyone (mid-match joiners
   $("endOv").classList.remove("show"); roomSend(); roomRender(Lobby.view(mpRoom,"host")); }
 let gFresh=false;
 function guestView(v,ts){ gTs=ts===undefined?1:ts;
-  const first=!remote, fresh=first||gFresh; gFresh=false; remote=true; if(first) $("room").classList.remove("show"); if(fresh){ ship.trk={}; gC.clear(); gA.clear(); gM.clear(); wMissiles.length=0; S.sel=null; msel=null; bannerT=0; defMsg=""; ship.linkMsg=""; } // drop the track records of the local game: the shadow contacts get their own
+  const first=!remote, fresh=first||gFresh; gFresh=false; remote=true; if(first) $("room").classList.remove("show"); if(fresh){ ship.trk={}; aim=null; gC.clear(); gA.clear(); gM.clear(); wMissiles.length=0; S.sel=null; msel=null; bannerT=0; defMsg=""; ship.linkMsg=""; } // drop the track records of the local game: the shadow contacts get their own
   applyView(v);
   if(fresh&&!first){ seenHit=ship.hitSeq; seenStrike=ship.strikeSeq||0; applyDmg(); sensUi(); }
-  if(first){ document.body.classList.add("guest"); $("mp").classList.remove("show"); showMenu(false); document.body.classList.remove("pre"); $("startB").style.display=""; $("aiDbg").style.display="none"; seenHit=ship.hitSeq; seenStrike=ship.strikeSeq||0; ui(); sensUi(); applyDmg(); }
+  if(first){ document.body.classList.add("guest"); $("mp").classList.remove("show"); showMenu(false); document.body.classList.remove("pre"); $("startB").style.display=""; seenHit=ship.hitSeq; seenStrike=ship.strikeSeq||0; ui(); sensUi(); applyDmg(); }
 }
 function guestCmd(o){ const a=Object.assign({},o), now=performance.now(); delete a.type;
   if(o.type==="set_course"&&isFinite(+o.hdg)){ ship.ordHdg=Sim.norm(+o.hdg); gHold.hdg=now+1200; } else if(o.type==="set_speed"&&isFinite(+o.kt)){ ship.ordSpd=+o.kt; gHold.spd=now+1200; }
@@ -779,7 +764,7 @@ function startMatch(){ // the host's server builds the match from the room; ever
   if(mpRoom.mode==="crew") Lobby.autoRoles(mpRoom,Math.random);
   const match=Sim.buildMatch(mpRoom,Date.now()%1e9), hu=Sim.unitOf({units:match.units},"host"), hum=match.units.filter(u=>u.ctl==="human");
   specSel.clear(); wMissiles.length=0; WORLD=Sim.newWorld(match,wMissiles,hu||hum[0]); wShip=WORLD.ref; wContacts=WORLD.units.filter(u=>u.team!==wShip.team); wAllies=WORLD.units.filter(u=>u!==wShip&&u.team===wShip.team); localPid="host";
-  ship.trk={}; ship.fixes.length=0; ship.linkMsg=""; gC.clear(); gA.clear(); gM.clear(); contacts.length=0; allies.length=0; missiles.length=0; S.sel=null; msel=null; bannerT=0; defMsg=""; remote=false;
+  ship.trk={}; aim=null; ship.fixes.length=0; ship.linkMsg=""; gC.clear(); gA.clear(); gM.clear(); contacts.length=0; allies.length=0; missiles.length=0; S.sel=null; msel=null; bannerT=0; defMsg=""; remote=false;
   pumpView(); seenHit=ship.hitSeq||0; seenStrike=ship.strikeSeq||0; applyDmg(); sensUi();
   mpRun=true; mpS.meta(true); for(const id of mpOpen) mpS.send(id,{t:"start"}); $("room").classList.remove("show"); $("startB").click(); }
 let cdT=null; const roomPush=()=>{ roomSend(); roomRender(Lobby.view(mpRoom,"host")); };
@@ -827,11 +812,7 @@ function frame(t){
   if(bannerT>0) bannerT-=rdt; $("banner").style.display=bannerT>0?"block":"none";
   hud(); draw(); if(stIdx===1) identPanel(); if(stIdx===2) wpnPanel(); if(stIdx===3) defPanel(); requestAnimationFrame(frame);
 }
-$("sensPage").insertAdjacentHTML("beforeend",'<div class="note" id="aiDbg" style="border-top:1px dashed #555;margin-top:8px;padding-top:6px"></div>');
-function aiDbg(){ $("aiDbg").innerHTML=wContacts.map(c=>dbgOne(c)).concat(wAllies.map(a=>dbgOne(a,"ALLY "+a.id))).join("<hr>"); }
-const slotOf=(c,w)=>c.loadout.find(l=>l.w===w);
-function dbgOne(c,lb){ const a=c.ai; return "DEBUG "+(lb||"ENEMY "+c.id)+(a.fix?" · FIX known"+(a.fix.host?" (hostile)":""):"")+"<br>Radar: "+(c.emitting?"ON":"off")+" ("+Math.round(a.t%60)+"/60 s)<br>Primary track: "+(a.tracks?Math.round(a.q*100)+"%":"no")+"<br>Hears emitters: "+(a.hears?"yes, BRG "+pad3(a.hears.brg):"no")+"<br>Range: "+Math.hypot(c.x-wShip.x,c.y-wShip.y).toFixed(1)+" nm<br>State: "+a.state+(a.known?" ("+a.known+")":"")+(a.state==="id"?" \u00b7 ID "+Math.round(a.idp*100)+"%":"")+(a.state==="inv"?" \u00b7 BRG "+pad3(a.hb):"")+"<br>Next launch in: "+Math.ceil(a.cd)+" s · SSM "+slotOf(c,"ssm").ammo+" · ASM "+slotOf(c,"asm").ammo+"<br>Stations: "+["NAV","SENS","WPN","DEF"].map((n,i)=>n+(c.dead[i]?" X":" ok")).join(" · ")+(c.sunk?" · DESTROYED":"")+"<br>Defense: SAM "+c.def.sam+" · decoy "+c.def.decoy+(c.ecm?" · ECM":""); }
-setInterval(()=>{ for(const f of [()=>{ if(!remote) aiDbg(); },fillTable,sensUi,wpnList,defList,applyDmg]) try{ f(); }catch(e){} },500); // one failing refresh must not stop the others
+setInterval(()=>{ for(const f of [fillTable,sensUi,wpnList,defList,applyDmg]) try{ f(); }catch(e){} },500); // one failing refresh must not stop the others
 pumpView(); resize(); ui(); sensUi(); identPanel(); wpnList(); wpnPanel(); defList(); defPanel(); requestAnimationFrame(frame);
 </script>
 </body>

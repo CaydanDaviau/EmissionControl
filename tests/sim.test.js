@@ -312,8 +312,8 @@ test("fix marker: both ESM lines fresh and crossing -> marker for 5 s, then gone
 test("firing at a fix: missile flies to the fixed point and hits only a ship within the seeker radius", () => {
   const s = Sim.newShip(), c = mkEn(30); Sim.CFG.DAMAGE.P_HIT = 1; const fx = { id: "F1", marker: true, tracked: true, seen: true, px: c.x, py: c.y, x: c.x, y: c.y };
   s.fire = { slot: 0, tid: "F1", t: 0.05 }; const ms = []; Sim.fireStep(s, [fx], ms, 0.1); assert.equal(ms.length, 1); assert.equal(ms[0].tid, "mk"); assert.equal(ms[0].tx, c.x);
-  ms[0].x = c.x; ms[0].y = c.y - 0.2; Sim.stepMissiles(ms, [c], 0.1, s); assert.ok(/FIX HIT/.test(s.strikeMsg), s.strikeMsg); assert.ok(c.dead.some(Boolean));
-  const c2 = mkEn(30), m2 = [own(c2, "ssm", c2.x + 12, c2.y, { tid: "mk", tx: c2.x + 12, ty: c2.y })]; Sim.stepMissiles(m2, [c2], 0.1, s); assert.ok(/FIX MISSED/.test(s.strikeMsg)); Sim.CFG.DAMAGE.P_HIT = 0.9;
+  ms[0].x = c.x; ms[0].y = c.y - 0.2; Sim.stepMissiles(ms, [c], 0.1, s); assert.ok(/AIM HIT/.test(s.strikeMsg), s.strikeMsg); assert.ok(c.dead.some(Boolean));
+  const c2 = mkEn(30), m2 = [own(c2, "ssm", c2.x + 12, c2.y, { tid: "mk", tx: c2.x + 12, ty: c2.y })]; Sim.stepMissiles(m2, [c2], 0.1, s); assert.ok(/AIM MISSED/.test(s.strikeMsg)); Sim.CFG.DAMAGE.P_HIT = 0.9;
 });
 test("AI: linked enemies cross ESM bearings on us -> shared fix; fires at it when hostile known; missile acquires us only near the fix", () => {
   const ship = Sim.newShip(); ship.y = 30; const a = mkAi(0, 70), b = mkAi(0, 70); a.id = 1; b.id = 2; b.x = 25; b.y = 0; b.ai = Sim.newAi(4, null); Sim.initEnemy(a, 21); Sim.initEnemy(b, 22);
@@ -455,7 +455,7 @@ test("command layer: validator (unknown, destroyed station, crew holds) and navi
   assert.equal(cmd({ type: "set_course", hdg: "x" }).ok, false); assert.equal(cmd({ type: "set_speed", kt: 15 }).ok, true); assert.equal(ship.ordSpd, 15);
   ship.def.ecm = true; ship.link = true; assert.equal(cmd({ type: "emcon", on: true }).ok, true);
   assert.equal(radar.on, false); assert.equal(ship.def.ecm, false); assert.equal(ship.link, false, "EMCON forces jamming and LINK off");
-  assert.equal(cmd({ type: "link" }).ok, false, "LINK refused under EMCON"); assert.equal(cmd({ type: "ecm" }).ok, false);
+  assert.equal(cmd({ type: "link" }).ok, true, "LINK is independent of the radar switch"); cmd({ type: "link" });
   cmd({ type: "emcon", on: false }); assert.equal(radar.on, true);
   ship.holds = [false, true, true, true]; const r = cmd({ type: "set_speed", kt: 30 }); assert.equal(r.ok, false); assert.match(r.msg, /do not hold BRIDGE/); assert.equal(ship.ordSpd, 15);
   ship.holds = null; ship.dead[0] = true; assert.match(cmd({ type: "set_course", hdg: 90 }).msg, /BRIDGE destroyed/); assert.equal(ship.ordHdg, 10);
@@ -884,4 +884,13 @@ test("leaver: the ship turns AI only when its whole crew is gone, then fights an
   const x = u.x, y = u.y; run(dt => Sim.stepWorld(W, dt, dt), 120, 0.5); assert.ok(Math.hypot(u.x - x, u.y - y) > 0.3, "patrols");
   assert.equal(Sim.viewFor(W.units, W.missiles, u, "s", true).team, "red");
   const h = Sim.unitOf(W, "host"); Sim.dropPlayer(h, "host"); run(dt => Sim.stepWorld(W, dt, dt), 60, 0.5); assert.equal(h.ctl, "ai", "the reference ship can be taken over too");
+});
+
+test("manual aim fires at a point; ESM switch stops listening", () => {
+  const s = Sim.newShip(), ctx = { radar: { on: true }, contacts: [], missiles: [] };
+  assert.equal(Sim.command(s, { type: "fire", slot: 0, x: NaN, y: 1 }, ctx).ok, false);
+  assert.match(Sim.command(s, { type: "fire", slot: 0, x: 0, y: 9999 }, ctx).msg, /Out of range/);
+  assert.ok(Sim.command(s, { type: "fire", slot: 0, x: 0, y: 20 }, ctx).ok);
+  const ms = []; Sim.fireStep(s, [], ms, 6); assert.equal(ms[0].tid, "mk"); assert.equal(ms[0].ty, 20);
+  Sim.trkOf(s, { id: 1 }).esm = { brg: 0, t: 0 }; Sim.command(s, { type: "esm", on: false }, ctx); assert.ok(s.esmOff); assert.equal(Sim.trkOf(s, { id: 1 }).esm, null);
 });
