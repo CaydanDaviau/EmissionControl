@@ -479,13 +479,14 @@
   // Match builder: turns a room (lobby.js state) into units. Team A = blue, B = red. Crew mode: one human ship per crewed ship (seats from the roles; call Lobby.autoRoles first), empty ships = AI. Solo mode: one human ship per player on a team, AI fills each team up to Lobby cap (ceil(max/2)). Spectators get no unit.
   // Returns { units, ships: [{ id, team, type, pids, unit }] } (units = every ship incl. AI; ship.unit.pids lists the crew player ids, [] for AI).
   function buildMatch(room, seed) {
-    const out = [], TEAM = { A: "blue", B: "red" }, SIDE = { A: -1, B: 1 }, GAP = 8, NM = CFG.MAP.SEPARATION; // Open sea: the teams start NM apart (half each side of the origin), 5 spawn slots per side spread along x (centre slot first), extra ships queue behind
+    const g = room.goal, out = [], TEAM = { A: "blue", B: "red" }, SIDE = { A: -1, B: 1 }, GAP = 8, NM = CFG.MAP.SEPARATION; // Open sea: the teams start NM apart (half each side of the origin), 5 spawn slots per side spread along x (centre slot first), extra ships queue behind
     const SLOTS = CFG.MAP.SLOTS, ORDER = [2, 1, 3, 0, 4], spot = (t, k) => ({ x: (ORDER[k % SLOTS] - (SLOTS - 1) / 2) * GAP, y: SIDE[t] * (NM / 2 + Math.floor(k / SLOTS) * GAP) });
     const place = (u, t, k) => { const p = spot(t, k); u.x = p.x; u.y = p.y; u.hdg = t === "A" ? 0 : 180; u.ordHdg = u.hdg; };
     const mkHuman = (id, t, type, pids, seats) => { const u = newShip(); u.id = id; u.pids = pids; u.type = type; initUnit(u, TEAM[t], "human", (seed | 0) + out.length * 101 + 7); u.radar = newRadar((seed | 0) + out.length * 103 + 5);
       u.seats = [0, 1, 2, 3].map(i => seats(i)); return u; };
-    const mkAi = (id, t, type, k, n) => { const c = newContact(id, 0, 1, { side: "enemy", speed: 15, emit: { name: t === "A" ? "AN/SPY-1D" : "Type 346B", range: CFG.RADAR.RANGE } }); const { x, y } = spot(t, k), d = -SIDE[t]; // patrol box ahead of the spawn (toward the other team)
-      c.x = x; c.y = y; c.hdg = t === "A" ? 0 : 180; c.ordHdg = c.hdg; c.type = type; c.pids = []; c.ai = newAi((seed | 0) + out.length * 131 + 11, [[x, y + 14 * d], [x + 10, y + 14 * d], [x + 10, y + 2 * d], [x - 10, y + 2 * d], [x - 10, y + 14 * d]]); initUnit(c, TEAM[t], "ai", (seed | 0) + out.length * 137 + 13); return c; };
+    const mkAi = (id, t, type, k, n) => { const adv = g && g.type === "key" && t !== g.def; // key target mode: attacking AI patrols up to the defender's side instead of its own
+      const c = newContact(id, 0, 1, { side: "enemy", speed: 15, emit: { name: t === "A" ? "AN/SPY-1D" : "Type 346B", range: CFG.RADAR.RANGE } }); const { x, y } = spot(t, k), d = -SIDE[t]; // patrol box ahead of the spawn (toward the other team)
+      c.x = x; c.y = y; c.hdg = t === "A" ? 0 : 180; c.ordHdg = c.hdg; c.type = type; c.pids = []; c.ai = newAi((seed | 0) + out.length * 131 + 11, adv ? [[x, -y], [x + 10, -y], [x + 10, 0], [x - 10, 0], [x - 10, -y]] : [[x, y + 14 * d], [x + 10, y + 14 * d], [x + 10, y + 2 * d], [x - 10, y + 2 * d], [x - 10, y + 14 * d]]); initUnit(c, TEAM[t], "ai", (seed | 0) + out.length * 137 + 13); return c; };
     for (const t of ["A", "B"]) {
       const list = [];
       if (room.mode === "crew") room.ships[t].forEach((sh, i) => { const pids = room.players.filter(p => p.team === t && p.ship === i).map(p => p.id); list.push({ type: sh.type, pids, roles: sh.roles }); });
@@ -494,7 +495,11 @@
         const u = e.pids.length ? mkHuman(id, t, e.type, e.pids, i => (e.roles ? (e.roles[i] ? [e.roles[i]] : []) : e.pids.slice())) : mkAi(id, t, e.type, k, list.length);
         if (u.ctl === "human") place(u, t, k, list.length); out.push({ id, team: t, type: e.type, pids: e.pids.slice(), unit: u }); }); }
     if (room.land) for (const { unit: u } of out) { u.land = true; const d = u.team === "blue" ? -1 : 1; while (onLand(u.x, u.y)) u.y += d; } // spawns stay in water
-    return { units: out.map(o => o.unit), ships: out };
+    let goal = null;
+    if (g && g.type === "key") { // mark the key ship: the picked player's, else a random crewed ship of the defenders, else their first AI ship
+      const mine = out.filter(o => o.team === g.def), hum = mine.filter(o => o.pids.length), k = mine.find(o => g.key && o.pids.includes(g.key)) || hum[Math.abs(seed | 0) % (hum.length || 1)] || mine[0];
+      if (k) { k.unit.isKey = true; goal = { def: TEAM[g.def], left: g.mins * 60 }; } }
+    return { units: out.map(o => o.unit), ships: out, goal };
   }
   // Offline scenario on top of a solo buildMatch: legacy ids the UI expects (the player has no id -> key "own"; allies "A1".. with A1 escorting the player 15 nm abeam; enemies 1..n). Spawns/patrol boxes come from buildMatch (Open sea).
   function offlineScenario(match) {
@@ -525,15 +530,23 @@
   }
   // ---- world: one list of units drives the whole match (humans and AI alike) ----
   // newWorld(match) -> { units, missiles, ref }; ref = the reference human ship (carries the missile counters/uids and banners for non-human targets).
-  const newWorld = (match, missiles, refUnit) => { const units = match.units, ref = refUnit || units.find(isShip) || units[0]; return { units, missiles: missiles || [], ref }; };
+  const newWorld = (match, missiles, refUnit) => { const units = match.units, ref = refUnit || units.find(isShip) || units[0]; return { units, missiles: missiles || [], ref, goal: match.goal ? { ...match.goal } : null }; };
   // stepWorld(W, rdt, sdt): real dt for sensors/AI/defense rolls, scaled dt for motion (same split as the old frame()). Every unit is stepped; AI units run the AI, human units run the same sensor/defense drivers as the player ship. Not done here: FIX markers and LINK sharing.
   // matchStatus(W): null while both teams still have a ship afloat; otherwise { winner: "blue"|"red"|"draw", sunk: {team: n}, total: {team: n} }. Needs >= 2 teams (a one-sided world never ends).
   function matchStatus(W) {
     const teams = [...new Set(W.units.map(u => u.team))]; if (teams.length < 2) return null;
     const total = {}, sunk = {}, alive = []; for (const t of teams) { const us = W.units.filter(u => u.team === t); total[t] = us.length; sunk[t] = us.filter(u => u.sunk).length; if (sunk[t] < total[t]) alive.push(t); }
+    if (W.goal) { // key target: attackers win by sinking it; defenders win when time runs out or no attacker is left
+      const def = W.goal.def, atk = teams.find(t => t !== def), key = W.units.find(u => u.isKey), end = (winner, reason) => ({ winner, reason, sunk, total });
+      if (key.sunk) return alive.includes(atk) ? end(atk, "Key target sunk.") : end("draw", "Key target sunk, attackers wiped out.");
+      if (!alive.includes(atk)) return end(def, "Attackers wiped out.");
+      return W.goal.left <= 0 ? end(def, "Key target survived.") : null; }
     if (alive.length === teams.length) return null;
     return { winner: alive.length === 1 ? alive[0] : "draw", sunk, total };
   }
+  // what a player is told about the goal: only the defenders (and spectators) learn which ship is the key target
+  function goalView(W, v, spec) { if (!W.goal) return null; const key = W.units.find(u => u.isKey), know = spec || v.team === W.goal.def;
+    return { left: Math.ceil(W.goal.left), defend: v.team === W.goal.def, def: W.goal.def, key: know ? keyOf(key) : null, mine: !spec && key === v }; }
   function stepWorld(W, rdt, sdt) {
     if (W.over) return; // match finished: the world is frozen (the host starts a new one)
     const U = W.units, M = W.missiles, ref = W.ref, rest = U.filter(u => u !== ref), foesOfU = u => U.filter(f => f !== u && f.team !== u.team);
@@ -543,6 +556,7 @@
       radarSweep(u, u.radar, foes, rdt); if (!u.dead[1] && !u.esmOff) esmSweep(u, u.esmS, foes, rdt, "esm"); identifySweep(u, foes, rdt, u.radar.on);
       fireStep(u, foes.concat(u.fixes || []), M, rdt, ref); reloadStep(u, rdt); ecmStep(u, M, rdt); ciwsStep(u, M, rdt, m => !m.state && hostileTo(u, m), true); }
     teamLinkStep(W, rdt); reap(M, rdt);
+    if (W.goal) W.goal.left = Math.max(0, W.goal.left - rdt); // match clock: real seconds, not scaled by game speed
     W.over = matchStatus(W) || null;
   }
   const allySamMove = aiSamMove;
@@ -741,6 +755,6 @@
     return out;
   }
   const unitOf = (W, pid) => W.units.find(u => u.pids && u.pids.includes(pid)) || null; // the unit a connected player crews (null = spectator / unknown)
-  const api = { ECHO, echoView, THERM, heatView, aiThermal, CLUTTER, LAND, MAP_ORIGIN, onLand, masked, matchStatus, teamLinkStep, newWorld, stepWorld, buildMatch, offlineScenario, newInbox, enqueue, drain, unitOf, dropPlayer, seatsOf, viewFor, linkShare, command, trkOf, reloadStep, newTrk, toggleLink, newAlly, resetAlly, allyStep, stepUnit, launchMissile, rays, fixStep, aiFixStep, initEnemy, resetEnemy, aiDefStep, aiSamMove, allyDefStep, allySamMove, resetAi, aiIdTime, aiFireStep, newAi, aiStep, ciwsStep, ecmStep, toggleEcm, deployDecoy, launchSam, setCiws, stepDefense, reap, defCheck, CFG, norm, diff, newShip, step, newRadar, newContact, pDetect, radarStep, setTag, stepContact, newEsm, pEsm, esmStep, startIdentify, cancelIdentify, identifyStep, identifyTime, fireCheck, startFire, cancelFire, fireStep, stepMissiles, hitShip, debugMissile, resetShip, STN };
+  const api = { ECHO, echoView, THERM, heatView, aiThermal, CLUTTER, LAND, MAP_ORIGIN, onLand, masked, matchStatus, goalView, teamLinkStep, newWorld, stepWorld, buildMatch, offlineScenario, newInbox, enqueue, drain, unitOf, dropPlayer, seatsOf, viewFor, linkShare, command, trkOf, reloadStep, newTrk, toggleLink, newAlly, resetAlly, allyStep, stepUnit, launchMissile, rays, fixStep, aiFixStep, initEnemy, resetEnemy, aiDefStep, aiSamMove, allyDefStep, allySamMove, resetAi, aiIdTime, aiFireStep, newAi, aiStep, ciwsStep, ecmStep, toggleEcm, deployDecoy, launchSam, setCiws, stepDefense, reap, defCheck, CFG, norm, diff, newShip, step, newRadar, newContact, pDetect, radarStep, setTag, stepContact, newEsm, pEsm, esmStep, startIdentify, cancelIdentify, identifyStep, identifyTime, fireCheck, startFire, cancelFire, fireStep, stepMissiles, hitShip, debugMissile, resetShip, STN };
   if (typeof module !== "undefined" && module.exports) module.exports = api; else root.Sim = api;
 })(typeof self !== "undefined" ? self : this);

@@ -928,3 +928,19 @@ test("game speed: room setting, host only, 1/5/15/25", () => {
   assert.equal(L.view(r, "host").speed, 1); assert.equal(L.act(r, "g1", { a: "speed", v: 5 }).ok, false); assert.equal(L.act(r, "host", { a: "speed", v: 20 }).ok, false);
   assert.ok(L.act(r, "host", { a: "speed", v: 25 }).ok); assert.equal(L.view(r, "g1").speed, 25); assert.equal(L.nextSpeed(25), 1);
 });
+
+test("key target: attackers win by sinking it, defenders by time or wiping them out; only defenders learn which ship", () => {
+  const L = require("../lobby.js"), r = L.newRoom({ name: "x", mode: "solo", max: 4 }, "host", "H");
+  L.add(r, "g1", "G"); L.move(r, "host", "A"); L.move(r, "g1", "B");
+  assert.equal(L.act(r, "g1", { a: "goal", goal: { type: "key" } }).ok, false);
+  assert.ok(L.act(r, "host", { a: "goal", goal: { type: "key", def: "B", mins: 5, key: "g1" } }).ok); assert.equal(L.view(r, "host").goal.key, "g1");
+  const mk = () => Sim.newWorld(Sim.buildMatch(r, 7), []), key = W => W.units.find(u => u.isKey);
+  let W = mk(); assert.deepEqual(key(W).pids, ["g1"]); assert.equal(W.goal.left, 300); assert.equal(Sim.matchStatus(W), null);
+  const atk = W.units.find(u => u.team === "blue"), def = key(W);
+  assert.equal(Sim.goalView(W, atk).key, null); assert.equal(Sim.goalView(W, def).mine, true);
+  Sim.stepWorld(W, 1, 25); assert.equal(Math.round(W.goal.left), 299);
+  key(W).sunk = true; assert.equal(Sim.matchStatus(W).winner, "blue");
+  W = mk(); W.goal.left = 0; assert.equal(Sim.matchStatus(W).winner, "red");
+  W = mk(); W.units.filter(u => u.team === "blue").forEach(u => { u.sunk = true; }); assert.equal(Sim.matchStatus(W).winner, "red");
+  W = mk(); W.units.filter(u => u.team === "red" && !u.isKey).forEach(u => { u.sunk = true; }); assert.equal(Sim.matchStatus(W), null);
+});

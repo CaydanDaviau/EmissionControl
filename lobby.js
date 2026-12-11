@@ -6,8 +6,12 @@
   const mkShip = () => ({ type: SHIP_TYPES[0].id, cap: null, roles: [null, null, null, null], ready: false });
   const SPEEDS = [1, 5, 15, 25]; // game speed (time compression) choices
   const speedOf = v => SPEEDS.includes(v) ? v : 1, nextSpeed = v => SPEEDS[(SPEEDS.indexOf(speedOf(v)) + 1) % SPEEDS.length];
+  // goal: "annihilation" (sink every enemy ship) or "key" (team `def` must keep its key ship alive for `mins`; the other team must sink it). key = player id on the defending team, null = random
+  const MINS = [5, 10, 15, 20, 30];
+  const newGoal = g => { g = g || {}; return { type: g.type === "key" ? "key" : "annihilation", def: g.def === "B" ? "B" : "A", mins: MINS.includes(g.mins) ? g.mins : 15, key: typeof g.key === "string" ? g.key : null }; };
+  const keyPick = r => r.goal.type === "key" && r.players.some(p => p.id === r.goal.key && p.team === r.goal.def) ? r.goal.key : null; // a pick that left the defending team falls back to random
   const newRoom = (o, hostId, hostName) => { const mode = o.mode === "solo" ? "solo" : "crew";
-    return { name: o.name, mode, pvp: o.pvp === "pve" ? "pve" : "pvp", max: o.max || 4, scenario: o.scenario || "default", speed: speedOf(o.speed), players: [{ id: hostId, name: hostName, team: "S", ship: null, type: SHIP_TYPES[0].id }], ships: mode === "crew" ? { A: [mkShip()], B: [mkShip()] } : null }; }; // crew mode: ships per side (empty ship = AI)
+    return { name: o.name, mode, pvp: o.pvp === "pve" ? "pve" : "pvp", max: o.max || 4, scenario: o.scenario || "default", speed: speedOf(o.speed), goal: newGoal(o.goal), players: [{ id: hostId, name: hostName, team: "S", ship: null, type: SHIP_TYPES[0].id }], ships: mode === "crew" ? { A: [mkShip()], B: [mkShip()] } : null }; }; // crew mode: ships per side (empty ship = AI)
   const cap = r => r.mode === "solo" ? Math.ceil(r.max / 2) : Infinity; // solo ship: one player per ship, so a team holds at most half the room (5v5 at 10)
   const find = (r, id) => r.players.find(p => p.id === id);
   const crewOf = (r, team, i) => r.players.filter(p => p.team === team && p.ship === i).sort((a, b) => (a.at || 0) - (b.at || 0)); // in the order they were placed (the first one is the default captain)
@@ -29,6 +33,7 @@
     const capOrHost = () => sh && (host || sh.cap === from);
     switch (msg.a) {
       case "speed": if (!host) return NO("Host only."); if (!SPEEDS.includes(msg.v)) return NO("Bad speed."); r.speed = msg.v; return OK;
+      case "goal": if (!host) return NO("Host only."); r.goal = newGoal({ ...r.goal, ...msg.goal }); return OK;
       case "move": if (!host) return NO("Host only."); return move(r, msg.id, msg.to);
       case "ships": { if (!host) return NO("Host only."); if (r.mode !== "crew" || !r.ships[msg.team]) return NO("Not available."); const n = Math.max(1, Math.min(MAX_SHIPS, Math.round(+msg.n) || 1)), L = r.ships[msg.team];
         while (L.length < n) L.push(mkShip()); if (L.length > n) { L.length = n; for (const p of r.players) if (p.team === msg.team && p.ship >= n) { p.team = "S"; p.ship = null; } } fixAll(r); return OK; }
@@ -51,7 +56,7 @@
   const cancelCount = (r, why) => { if (r.count == null) return false; r.count = null; r.note = "Start cancelled: " + why; return true; };
   const tickCount = r => { if (r.count == null) return false; if (--r.count > 0) return false; r.count = null; return true; }; // true = start the match now
   const unready = r => { if (r.ships) for (const t of ["A", "B"]) r.ships[t].forEach(s => { s.ready = false; }); r.note = ""; };
-  const view = (r, you) => ({ count: r.count == null ? null : r.count, note: r.note || "", waiting: waiting(r),  name: r.name, speed: r.speed, mode: r.mode, pvp: r.pvp, max: r.max, scenario: r.scenario, you, players: r.players.map(p => ({ id: p.id, name: p.name, team: p.team, ship: p.ship, at: p.at || 0, type: p.type || SHIP_TYPES[0].id })), ships: r.ships ? { A: r.ships.A.map(s => ({ ...s, roles: s.roles.slice() })), B: r.ships.B.map(s => ({ ...s, roles: s.roles.slice() })) } : null });
-  const api = { SPEEDS, speedOf, nextSpeed, newRoom, cap, add, remove, move, view, find, act, autoRoles, crewOf, COUNT, waiting, startCount, cancelCount, tickCount, unready, SHIP_TYPES, ROLES, CREW, MAX_SHIPS };
+  const view = (r, you) => ({ count: r.count == null ? null : r.count, note: r.note || "", waiting: waiting(r),  name: r.name, speed: r.speed, goal: { ...r.goal, key: keyPick(r) }, mode: r.mode, pvp: r.pvp, max: r.max, scenario: r.scenario, you, players: r.players.map(p => ({ id: p.id, name: p.name, team: p.team, ship: p.ship, at: p.at || 0, type: p.type || SHIP_TYPES[0].id })), ships: r.ships ? { A: r.ships.A.map(s => ({ ...s, roles: s.roles.slice() })), B: r.ships.B.map(s => ({ ...s, roles: s.roles.slice() })) } : null });
+  const api = { MINS, newGoal, keyPick, SPEEDS, speedOf, nextSpeed, newRoom, cap, add, remove, move, view, find, act, autoRoles, crewOf, COUNT, waiting, startCount, cancelCount, tickCount, unready, SHIP_TYPES, ROLES, CREW, MAX_SHIPS };
   if (typeof module !== "undefined" && module.exports) module.exports = api; else root.Lobby = api;
 })(typeof self !== "undefined" ? self : this);
