@@ -372,18 +372,20 @@ function scopeMarks(c,G,range,px,rot,at,ring,ink){
 function scopeRim(c,G,rot,ink){ c.strokeStyle=ink; c.fillStyle=ink; c.textAlign="center"; c.textBaseline="middle"; c.font="11px monospace";
   c.beginPath(); c.arc(G.cx,G.cy,G.R,0,6.283); c.stroke();
   for(let d=0;d<360;d+=30){ const a=(d-rot-90)*Math.PI/180; c.fillText(String(d),G.cx+Math.cos(a)*(G.R+15),G.cy+Math.sin(a)*(G.R+15)); } }
-// thermal only, purely visual: an old video monitor (scan lines, a rolling bar, flicker, tearing, darkened edge)
-let scanPat=null;
+// thermal only, purely visual: an old video monitor (static snow, scan lines, a rolling bar, flicker)
+let scanPat=null, snow=null;
 function tvEffect(G,now){
   const cx=G.cx, cy=G.cy, R=G.R;
   if(!scanPat){ const t=document.createElement("canvas"); t.width=4; t.height=3; const x=t.getContext("2d"); x.fillStyle="rgba(0,0,0,.38)"; x.fillRect(0,0,4,1); scanPat=g.createPattern(t,"repeat"); }
   g.save(); g.beginPath(); g.arc(cx,cy,R-1,0,6.283); g.clip();
-  const f=Math.floor(now/90);
-  if(noise(f,3)>0.9){ const y=cy-R+noise(f,5)*2*R, h=3+noise(f,7)*7, k=thC.width/W; g.drawImage(thC,(cx-R)*k,y*k,2*R*k,h*k,cx-R+(noise(f,9)-0.5)*10,y,2*R,h); } // line tearing
+  const f=Math.floor(now/50);
+  // TV with no signal: snow. A few noise tiles made once, shuffled and shifted ~20 times a second (cheap)
+  if(!snow) snow=[0,1,2].map(()=>{ const t=document.createElement("canvas"); t.width=t.height=128; const x=t.getContext("2d"), im=x.createImageData(128,128), d=im.data;
+    for(let k=0;k<d.length;k+=4){ const v=Math.random(); d[k]=d[k+2]=v*190; d[k+1]=v*255; d[k+3]=v*v*150; } x.putImageData(im,0,0); return g.createPattern(t,"repeat"); });
+  { const ox=Math.floor(noise(f,5)*128), oy=Math.floor(noise(f,9)*128); g.save(); g.globalAlpha=0.5; g.translate(ox,oy); g.fillStyle=snow[f%3]; g.fillRect(cx-R-ox,cy-R-oy,2*R,2*R); g.restore(); }
   g.fillStyle=scanPat; g.fillRect(cx-R,cy-R,2*R,2*R);
   const y=cy-R-40+((now/3200)%1)*(2*R+40), gr=g.createLinearGradient(0,y,0,y+40); gr.addColorStop(0,"rgba(150,255,170,0)"); gr.addColorStop(0.5,"rgba(150,255,170,.09)"); gr.addColorStop(1,"rgba(150,255,170,0)"); g.fillStyle=gr; g.fillRect(cx-R,y,2*R,40);
   g.fillStyle="rgba(0,0,0,"+(0.08*noise(f,11)).toFixed(3)+")"; g.fillRect(cx-R,cy-R,2*R,2*R);
-  const v=g.createRadialGradient(cx,cy,R*0.6,cx,cy,R); v.addColorStop(0,"rgba(0,0,0,0)"); v.addColorStop(1,"rgba(0,0,0,.6)"); g.fillStyle=v; g.fillRect(cx-R,cy-R,2*R,2*R);
   g.restore();
 }
 function paintThermal(c,G,range,px,rot,f){
