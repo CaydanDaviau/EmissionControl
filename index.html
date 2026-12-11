@@ -94,6 +94,9 @@ tr.sel{background:#2a2f33}
 #room .rsec{border:1px solid var(--dim);padding:8px}#room .rsec h3{margin:0 0 6px;font-size:12px;letter-spacing:2px;font-weight:normal;color:#aaa;display:flex;justify-content:space-between}#room .rp{display:flex;justify-content:space-between;align-items:center;padding:4px 0;font-size:14px;color:#ddd}#room .rp button{width:auto;padding:5px 14px;margin-left:6px;font-size:13px}#room .rp .me{color:#3fbf8a}#room .shp{border:1px solid #2a2d30;margin-top:6px;padding:6px;background:#0c0d0e}#room .shp .sh{display:flex;justify-content:space-between;gap:8px;font-size:12px;color:#ccc;margin-bottom:4px}#room .slot{display:flex;justify-content:space-between;align-items:center;padding:4px 6px;font-size:13px;color:#ddd;border:1px solid transparent}#room .slot.free{color:#666}#room .slot.tap{border:1px dashed #3fbf8a;color:#3fbf8a;cursor:pointer}#room .slot.sel{background:var(--act);border-color:#3fbf8a}#room .roles{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}#room .roles button,#room .ctl button{width:auto;padding:5px 8px;font-size:11px}#room .ctl{display:flex;gap:4px;margin-top:6px;flex-wrap:wrap}#room .ready{color:#3fbf8a}#room .none{font-size:12px;color:#666}
 @media (orientation:landscape){#room #rmBody{width:min(96%,960px)!important;flex-direction:row!important;align-items:flex-start}#room .rsec{flex:1;min-width:0}#room .rp{flex-wrap:wrap;gap:4px}}
 #sensPage #scopeWrap,#wpnPage #scopeWrap{flex:none;height:min(100vw,305px,70vh)}
+#room>*{flex:none}#room #rmBody{flex:1 1 0;min-height:0;overflow-y:auto}#rmBtns{display:flex;gap:8px;width:300px}#room #rmBtns button{flex:1;width:auto;padding:10px}
+@media (orientation:landscape){#rmBtns{width:min(96%,600px)!important}}
+#room .shp .sh.fold{cursor:pointer;padding:6px 0;margin:0}
 #mp .rm{border:1px solid var(--dim);padding:9px;font-size:13px;color:#ddd;cursor:pointer}#mp .rm .rh{display:flex;justify-content:space-between}#mp .rm .rd{margin-top:8px;font-size:12px;color:#aaa;display:flex;flex-direction:column;gap:6px;cursor:default}.ov .stnrow button{flex:1;width:auto;padding:9px 0;font-size:11px}
 #navDeadSec{display:none;color:#ff4a4a;letter-spacing:2px;text-align:center}.navdead #navDeadSec{display:block}
 #specBar{position:absolute;left:0;right:0;top:4px;display:none;justify-content:center;align-items:center;gap:10px;z-index:11;color:#ffd83a;font-size:12px;letter-spacing:1px;text-shadow:0 0 4px #000;pointer-events:none}#specBar button{width:auto;padding:6px 14px;pointer-events:auto}
@@ -238,10 +241,10 @@ body.guest .dbg,body.guest #tsB{display:none}
 <div id="mpLog" class="mpw" style="font-size:12px;min-height:40px;white-space:pre-wrap"></div>
 <button id="mpPing" style="display:none">PING</button><button id="mpLeave" style="display:none">LEAVE ROOM</button><button id="mpBack">BACK</button></div>
 <div class="ov" id="endOv" style="z-index:19;background:rgba(0,0,0,.72)"><h1 id="endT"></h1><div id="endS" style="font-size:13px;color:#aaa;text-align:center;line-height:1.6"></div><button id="endNext"></button><button id="endHide">VIEW MAP</button><button id="endLeave"></button></div>
-<div class="ov" id="room" style="justify-content:flex-start;overflow:auto;padding:18px 0;gap:10px"><h1 id="rmTitle" style="font-size:20px;margin:0"></h1><div id="rmInfo" style="font-size:12px;color:#aaa"></div>
+<div class="ov" id="room" style="justify-content:flex-start;padding:12px 0;gap:8px"><h1 id="rmTitle" style="font-size:20px;margin:0"></h1><div id="rmInfo" style="font-size:12px;color:#aaa"></div>
 <div id="rmCount" style="display:none;color:#ffd83a;font-size:18px;letter-spacing:3px"></div>
 <div id="rmBody" style="width:300px;display:flex;flex-direction:column;gap:10px"></div>
-<button id="rmStart" style="display:none;width:300px">START</button><button id="rmLeave" style="width:300px">LEAVE ROOM</button></div>
+<div id="rmBtns"><button id="rmStart" style="display:none">START</button><button id="rmLeave">LEAVE ROOM</button></div></div>
 <div class="ov" id="sp" style="justify-content:flex-start;overflow:auto;padding:18px 0;gap:10px"><h1>SINGLEPLAYER</h1>
 <div class="spw"><div class="spr"><span>Your team (you + AI)</span><span class="spst"><button id="spADec" class="sps">-</button><b id="spA"></b><button id="spAInc" class="sps">+</button></span></div>
 <div class="spr"><span>Enemy team (AI)</span><span class="spst"><button id="spBDec" class="sps">-</button><b id="spB2"></b><button id="spBInc" class="sps">+</button></span></div>
@@ -372,18 +375,16 @@ function scopeMarks(c,G,range,px,rot,at,ring,ink){
 function scopeRim(c,G,rot,ink){ c.strokeStyle=ink; c.fillStyle=ink; c.textAlign="center"; c.textBaseline="middle"; c.font="11px monospace";
   c.beginPath(); c.arc(G.cx,G.cy,G.R,0,6.283); c.stroke();
   for(let d=0;d<360;d+=30){ const a=(d-rot-90)*Math.PI/180; c.fillText(String(d),G.cx+Math.cos(a)*(G.R+15),G.cy+Math.sin(a)*(G.R+15)); } }
-// thermal only, purely visual: an old video monitor (static snow, scan lines, a rolling bar, flicker)
-let scanPat=null, snow=null;
+// thermal only, purely visual: an old video monitor (static snow, a rolling bar, flicker)
+let snow=null;
 function tvEffect(G,now){
   const cx=G.cx, cy=G.cy, R=G.R;
-  if(!scanPat){ const t=document.createElement("canvas"); t.width=4; t.height=3; const x=t.getContext("2d"); x.fillStyle="rgba(0,0,0,.38)"; x.fillRect(0,0,4,1); scanPat=g.createPattern(t,"repeat"); }
   g.save(); g.beginPath(); g.arc(cx,cy,R-1,0,6.283); g.clip();
   const f=Math.floor(now/50);
   // TV with no signal: snow. A few noise tiles made once, shuffled and shifted ~20 times a second (cheap)
   if(!snow) snow=[0,1,2].map(()=>{ const t=document.createElement("canvas"); t.width=t.height=128; const x=t.getContext("2d"), im=x.createImageData(128,128), d=im.data;
     for(let k=0;k<d.length;k+=4){ const v=Math.random(); d[k]=d[k+2]=v*190; d[k+1]=v*255; d[k+3]=v*v*150; } x.putImageData(im,0,0); return g.createPattern(t,"repeat"); });
   { const ox=Math.floor(noise(f,5)*128), oy=Math.floor(noise(f,9)*128); g.save(); g.globalAlpha=0.5; g.translate(ox,oy); g.fillStyle=snow[f%3]; g.fillRect(cx-R-ox,cy-R-oy,2*R,2*R); g.restore(); }
-  g.fillStyle=scanPat; g.fillRect(cx-R,cy-R,2*R,2*R);
   const y=cy-R-40+((now/3200)%1)*(2*R+40), gr=g.createLinearGradient(0,y,0,y+40); gr.addColorStop(0,"rgba(150,255,170,0)"); gr.addColorStop(0.5,"rgba(150,255,170,.09)"); gr.addColorStop(1,"rgba(150,255,170,0)"); g.fillStyle=gr; g.fillRect(cx-R,y,2*R,40);
   g.fillStyle="rgba(0,0,0,"+(0.08*noise(f,11)).toFixed(3)+")"; g.fillRect(cx-R,cy-R,2*R,2*R);
   g.restore();
@@ -409,6 +410,9 @@ function paintThermal(c,G,range,px,rot,f){
   scopeMarks(c,G,range,px,rot,at,"rgba(190,255,200,.28)","#6fcf85");
   c.restore(); scopeRim(c,G,rot,"#6fcf85");
 }
+function allyMark(x,y,a){ g.beginPath(); if(a===null) g.arc(x,y,8,0,Math.PI*2); else g.arc(x,y,8,a+0.7,a-0.7+Math.PI*2); g.stroke();
+  g.fillStyle=g.strokeStyle; g.beginPath(); g.arc(x,y,2,0,Math.PI*2); g.fill();
+  if(a!==null){ g.beginPath(); g.moveTo(x,y); g.lineTo(x+Math.cos(a)*22,y+Math.sin(a)*22); g.stroke(); } }
 function draw(){
   g.setTransform(dpr,0,0,dpr,0,0); g.clearRect(0,0,W,H);
   const G=scopeGeom(), cx=G.cx, cy=G.cy, R=G.R; if(R<40) return;
@@ -467,19 +471,18 @@ function draw(){
     let al=1; if(!TK(c).tracked) al=0.3; else al=1-0.65*Math.min(1,(radar.t-TK(c).lastHit)/Sim.CFG.RADAR.PERIOD);
     g.globalAlpha=al; g.strokeStyle=COL[TK(c).cls];
     if(!TK(c).tracked) g.setLineDash([3,3]);
-    if(TK(c).cls==="ally"){ g.beginPath(); g.arc(0,0,5.5,0,Math.PI*2); g.stroke(); } else if(!c.sunk) g.strokeRect(-5,-5,10,10);
+    if(TK(c).cls==="ally") allyMark(0,0,TK(c).identified&&!c.sunk?A(c.hdg):null); else if(!c.sunk) g.strokeRect(-7,-7,14,14);
     g.setLineDash([]); g.globalAlpha=1;
-    if(TK(c).identified&&!c.sunk){ const a=A(c.hdg); g.globalAlpha=al; g.strokeStyle=COL[TK(c).cls]; g.lineWidth=1.6; g.beginPath(); g.moveTo(Math.cos(a)*5,Math.sin(a)*5); g.lineTo(Math.cos(a)*20,Math.sin(a)*20); g.stroke(); g.globalAlpha=1; } // identified: heading line like ours
-    if(c.sunk){ g.strokeStyle="#ff4a4a"; g.lineWidth=2; g.beginPath(); g.moveTo(-8,-8); g.lineTo(8,8); g.moveTo(8,-8); g.lineTo(-8,8); g.stroke(); g.lineWidth=1.6; } // destroyed enemy: red X
-    if(S.sel===c.id){ g.strokeStyle="#fff"; g.lineWidth=1; g.strokeRect(-9,-9,18,18); g.lineWidth=1.6; }
-    if(S.labels&&!c.sunk){ g.globalAlpha=Math.max(al,0.3); g.fillStyle=COL[TK(c).cls]; g.textAlign="left"; g.textBaseline="middle"; g.fillText(String(c.id).padStart(4,"0"),11,0); }
+    if(TK(c).identified&&!c.sunk&&TK(c).cls!=="ally"){ const a=A(c.hdg); g.globalAlpha=al; g.strokeStyle=COL[TK(c).cls]; g.lineWidth=1.6; g.beginPath(); g.moveTo(0,0); g.lineTo(Math.cos(a)*24,Math.sin(a)*24); g.stroke(); g.globalAlpha=1; } // identified: heading line like ours
+    if(c.sunk){ g.strokeStyle="#ff4a4a"; g.lineWidth=2; g.beginPath(); g.moveTo(-10,-10); g.lineTo(10,10); g.moveTo(10,-10); g.lineTo(-10,10); g.stroke(); g.lineWidth=1.6; } // destroyed enemy: red X
+    if(S.sel===c.id){ g.strokeStyle="#fff"; g.lineWidth=1; g.strokeRect(-12,-12,24,24); g.lineWidth=1.6; }
+    if(S.labels&&!c.sunk){ g.globalAlpha=Math.max(al,0.3); g.fillStyle=COL[TK(c).cls]; g.textAlign="left"; g.textBaseline="middle"; g.fillText(String(c.id).padStart(4,"0"),14,0); }
     g.restore();
   }
   for(const ally of drawAllies()){ const dx=ally.x-ship.x, dy=ally.y-ship.y, r=Math.hypot(dx,dy); if(r<=range){ const b=Math.atan2(dx,dy)-rot*Math.PI/180, sx=cx+Math.sin(b)*r*px, sy=cy-Math.cos(b)*r*px; // allies A1..: blue circle
     g.save(); const dd=ally.sunk; g.strokeStyle=dd?"#ff4a4a":COL.ally; g.fillStyle=g.strokeStyle; g.lineWidth=1.6; g.beginPath();
-    if(ally.wreck){ g.moveTo(sx-7,sy-7); g.lineTo(sx+7,sy+7); g.moveTo(sx+7,sy-7); g.lineTo(sx-7,sy+7); } else g.arc(sx,sy,5.5,0,Math.PI*2); g.stroke(); // destroyed: red circle while drifting, red X as a wreck
-    if(!ally.sunk){ const a=A(ally.hdg); g.beginPath(); g.moveTo(sx+Math.cos(a)*5,sy+Math.sin(a)*5); g.lineTo(sx+Math.cos(a)*20,sy+Math.sin(a)*20); g.stroke(); } // ally heading line
-    if(S.labels){ g.textAlign="left"; g.textBaseline="middle"; g.fillText(ally.wreck?String(ally.id).toUpperCase()+" WRECK":String(ally.id||"A1").toUpperCase(),sx+11,sy); } g.restore(); } }
+    if(ally.wreck){ g.moveTo(sx-7,sy-7); g.lineTo(sx+7,sy+7); g.moveTo(sx+7,sy-7); g.lineTo(sx-7,sy+7); g.stroke(); } else allyMark(sx,sy,ally.sunk?null:A(ally.hdg)); // destroyed: red circle while drifting, red X as a wreck
+    if(S.labels){ g.textAlign="left"; g.textBaseline="middle"; g.fillText(ally.wreck?String(ally.id).toUpperCase()+" WRECK":String(ally.id||"A1").toUpperCase(),sx+14,sy); } g.restore(); } }
   // own missiles: small triangle pointing along heading + velocity vector
   for(const m of missiles){ const dx=m.x-ship.x, dy=m.y-ship.y, r=Math.hypot(dx,dy); if(r>range) continue;
     const b=Math.atan2(dx,dy)-rot*Math.PI/180, sx=cx+Math.sin(b)*r*px, sy=cy-Math.cos(b)*r*px, a=A(m.hdg), ux=Math.cos(a), uy=Math.sin(a);
@@ -511,7 +514,7 @@ function draw(){
   if(ship.wreck){ g.strokeStyle="#ff4a4a"; g.lineWidth=2.5; g.beginPath(); g.moveTo(cx-9,cy-9); g.lineTo(cx+9,cy+9); g.moveTo(cx+9,cy-9); g.lineTo(cx-9,cy+9); g.stroke(); }
   else { const a=A(ship.hdg); g.strokeStyle=ship.sunk?"#ff4a4a":"#fff"; g.lineWidth=1.6;
     g.strokeRect(cx-5,cy-5,10,10);
-    g.beginPath(); g.moveTo(cx+Math.cos(a)*5,cy+Math.sin(a)*5); g.lineTo(cx+Math.cos(a)*20,cy+Math.sin(a)*20); g.stroke(); }
+    g.beginPath(); g.moveTo(cx,cy); g.lineTo(cx+Math.cos(a)*20,cy+Math.sin(a)*20); g.stroke(); }
   if(ship.sunk){ g.fillStyle="#ff4a4a"; g.font="bold 12px monospace"; g.textAlign="center"; g.textBaseline="middle"; g.fillText(ship.wreck?"WRECK":"SHIP DESTROYED",cx,cy-24); }
 }
 
@@ -818,7 +821,7 @@ $("mpList").onclick=mpRefresh;
 // ---- room screen (before the match): Team A | Spectators | Team B; the host moves players with the arrows ----
 const roomSend=()=>{ if(mpS&&mpS.role==="host"&&mpRoom) for(const id of mpOpen) mpS.send(id,{t:"room",room:Lobby.view(mpRoom,id)}); };
 function roomMove(id,to){ const r=Lobby.move(mpRoom,id,to); if(r.ok) Lobby.cancelCount(mpRoom,"the host changed the setup."); rmErr=r.ok?"":r.msg; if(!r.ok){ roomRender(Lobby.view(mpRoom,"host")); return; } roomSend(); roomRender(Lobby.view(mpRoom,"host")); }
-let rmSel=null, rmShip=null, rmLast=null, rmErr=""; const SVGSHIP='<svg width="22" height="10" viewBox="0 0 22 10" style="vertical-align:middle"><path d="M0 4h18l4 2-4 4H4z" fill="currentColor"/></svg> ';
+const rmOpen=new Set(); let rmSel=null, rmShip=null, rmLast=null, rmErr=""; const SVGSHIP='<svg width="22" height="10" viewBox="0 0 22 10" style="vertical-align:middle"><path d="M0 4h18l4 2-4 4H4z" fill="currentColor"/></svg> ';
 function roomAct(a){ if(mpS&&mpS.role==="host"&&mpRoom){ const r=Lobby.act(mpRoom,"host",a); if(r.ok) Lobby.cancelCount(mpRoom,"the host changed the setup."); rmErr=r.ok?"":r.msg; roomSend(); roomRender(Lobby.view(mpRoom,"host")); } else if(mpS) mpS.send("host",{t:"rm",act:a}); }
 function roomCrew(rm,host){ const body=$("rmBody"), me=rm.you, nameOf=id=>{ const p=rm.players.find(q=>q.id===id); return p?p.name:"auto"; };
   const spec=rm.players.filter(p=>p.team==="S"), selP=rm.players.find(p=>p.id===rmSel);
@@ -831,19 +834,21 @@ function roomCrew(rm,host){ const body=$("rmBody"), me=rm.you, nameOf=id=>{ cons
     const L=rm.ships[t], sec=mkSec("TEAM "+t,L.length+(L.length===1?" ship":" ships")+" \u00b7 "+rm.players.filter(p=>p.team===t).length+" players");
     if(host){ const c=document.createElement("div"); c.className="ctl"; for(const [txt,d] of [["- SHIP",-1],["+ SHIP",1]]){ const b=document.createElement("button"); b.textContent=txt; b.onclick=()=>roomAct({a:"ships",team:t,n:L.length+d}); c.appendChild(b); } sec.appendChild(c); }
     L.forEach((sh,i)=>{ const crew=rm.players.filter(p=>p.team===t&&p.ship===i).sort((a,b)=>a.at-b.at), card=document.createElement("div"); card.className="shp"; const ty=Lobby.SHIP_TYPES.find(x=>x.id===sh.type), mgr=host||sh.cap===me;
-      const h=document.createElement("div"); h.className="sh"; h.innerHTML="<span></span><span></span>"; h.children[0].innerHTML=SVGSHIP+"SHIP "+(i+1)+" \u00b7 "; h.children[0].appendChild(document.createTextNode(ty?ty.name:sh.type)); h.children[1].textContent=!crew.length?"AI":sh.ready?"READY \u2713":""; if(sh.ready) h.children[1].className="ready"; card.appendChild(h);
+      const h=document.createElement("div"); h.className="sh"; h.innerHTML="<span></span><span></span>"; h.children[0].innerHTML=SVGSHIP+"SHIP "+(i+1)+" \u00b7 "; h.children[0].appendChild(document.createTextNode(ty?ty.name:sh.type)); const key=t+i, open=rmOpen.has(key); h.children[1].textContent=(!crew.length?"AI":crew.length+"/"+Lobby.CREW+(sh.ready?" \u00b7 READY \u2713":""))+(open?"  \u25b2":"  \u25bc"); if(sh.ready) h.children[1].className="ready"; card.appendChild(h);
+      h.classList.add("fold"); h.onclick=()=>{ if(open) rmOpen.delete(key); else rmOpen.add(key); roomRender(rm); };
+      const drop=document.createElement("div"); drop.style.display=open?"":"none"; card.appendChild(drop);
       for(let k=0;k<Lobby.CREW;k++){ const p=crew[k], row=document.createElement("div");
         if(p){ row.className="slot"+(rmSel===p.id?" sel":""); const nm=document.createElement("span"); nm.textContent=(p.id===sh.cap?"\u2605 ":"")+p.name+(p.id==="host"?" (host)":""); if(p.id===me) nm.className="me"; row.appendChild(nm); pickable(row,p); }
         else { row.className="slot free"+(host&&selP?" tap":""); row.textContent="- free -"; if(host&&selP) row.onclick=()=>{ roomAct({a:"assign",id:selP.id,team:t,ship:i}); rmSel=null; }; }
-        card.appendChild(row); }
-      if(!crew.length){ const n=document.createElement("div"); n.className="none"; n.textContent="No crew: this ship is AI-controlled"; card.appendChild(n); }
+        drop.appendChild(row); }
+      if(!crew.length){ const n=document.createElement("div"); n.className="none"; n.textContent="No crew: this ship is AI-controlled"; drop.appendChild(n); }
       else { const ro=document.createElement("div"); ro.className="roles"; Lobby.ROLES.forEach((rn,k)=>{ const b=document.createElement("button"); b.textContent=rn.slice(0,4)+": "+(sh.roles[k]?nameOf(sh.roles[k]):"random"); b.disabled=!mgr;
-          b.onclick=()=>{ const ids=[null].concat(crew.map(p=>p.id)), nx=ids[(ids.indexOf(sh.roles[k])+1)%ids.length]; roomAct({a:"role",team:t,ship:i,stn:k,id:nx}); }; ro.appendChild(b); }); card.appendChild(ro);
+          b.onclick=()=>{ const ids=[null].concat(crew.map(p=>p.id)), nx=ids[(ids.indexOf(sh.roles[k])+1)%ids.length]; roomAct({a:"role",team:t,ship:i,stn:k,id:nx}); }; ro.appendChild(b); }); drop.appendChild(ro);
         const c=document.createElement("div"); c.className="ctl";
         if(mgr){ const b=document.createElement("button"); b.textContent="SHIP"; b.onclick=()=>{ rmShip={team:t,idx:i}; shipSelShow(rm); }; c.appendChild(b); const l=document.createElement("button"); l.textContent="LOADOUT"; l.disabled=true; l.style.opacity=.4; c.appendChild(l); }
         if(host&&selP&&selP.team===t&&selP.ship===i&&sh.cap!==selP.id){ const b=document.createElement("button"); b.textContent="MAKE CAPTAIN"; b.onclick=()=>roomAct({a:"captain",team:t,ship:i,id:selP.id}); c.appendChild(b); }
         if(sh.cap===me){ const b=document.createElement("button"); b.textContent=sh.ready?"NOT READY":"READY"; b.onclick=()=>roomAct({a:"ready",team:t,ship:i,on:!sh.ready}); c.appendChild(b); }
-        card.appendChild(c); }
+        (open?drop:card).appendChild(c); if(!open) [...c.children].forEach(b=>{ if(!/READY/.test(b.textContent)) b.style.display="none"; }); }
       sec.appendChild(card); });
     body.appendChild(sec); } }
 function shipSelShow(rm){ const sh=rmShip.pid?rm.players.find(p=>p.id===rmShip.pid)||{}:rm.ships[rmShip.team][rmShip.idx], el=$("ssList"); el.innerHTML=""; for(const t of Lobby.SHIP_TYPES){ const b=document.createElement("button"); b.style.width="260px"; b.textContent=t.name; b.classList.toggle("on",t.id===sh.type); b.onclick=()=>{ roomAct(rmShip.pid?{a:"ptype",id:rmShip.pid,type:t.id}:{a:"type",team:rmShip.team,ship:rmShip.idx,type:t.id}); $("shipSel").classList.remove("show"); }; el.appendChild(b); } $("shipSel").classList.add("show"); }
@@ -853,7 +858,7 @@ function roomStatus(rm,host){ const counting=rm.count!=null, c=$("rmCount"), b=$
   b.style.display=host?"":"none"; b.textContent=counting?"CANCEL START":rm.waiting?"FORCE START ("+rm.waiting+(rm.waiting===1?" ship":" ships")+" not ready)":"START"; }
 function roomRender(rm){ rmLast=rm; roomStatus(rm,mpS&&mpS.role==="host"); endShown=false; endHidden=false; $("endOv").classList.remove("show"); $("mp").classList.remove("show"); $("room").classList.add("show"); const host=mpS&&mpS.role==="host";
   $("rmTitle").textContent=rm.name; $("rmInfo").textContent=(rm.mode==="solo"?"Solo ship":"Crew")+" \u00b7 "+(rm.pvp==="pve"?"PvE":"PvP")+" \u00b7 "+rm.players.length+"/"+rm.max+" players"+(rm.mode==="solo"?" \u00b7 max "+Lobby.cap(rm)+" per team":"");
-  const body=$("rmBody"); body.innerHTML=""; if(rm.mode==="crew"){ if(host&&rmSel&&!rm.players.some(p=>p.id===rmSel)) rmSel=null; roomCrew(rm,host); $("rmInfo").textContent+=host?(rmSel?" \u00b7 tap a free slot to place the selected player":" \u00b7 tap a player, then a free slot"):""; if(rmErr) $("rmInfo").textContent+=" \u00b7 \u26a0 "+rmErr; return; }
+  const body=$("rmBody"), scroll=body.scrollTop; body.innerHTML=""; requestAnimationFrame(()=>{ body.scrollTop=scroll; }); if(rm.mode==="crew"){ if(host&&rmSel&&!rm.players.some(p=>p.id===rmSel)) rmSel=null; roomCrew(rm,host); $("rmInfo").textContent+=host?(rmSel?" \u00b7 tap a free slot to place the selected player":" \u00b7 tap a player, then a free slot"):""; if(rmErr) $("rmInfo").textContent+=" \u00b7 \u26a0 "+rmErr; return; }
   for(const [t,label] of [["A","TEAM A"],["S","SPECTATORS"],["B","TEAM B"]]){ const ps=rm.players.filter(p=>p.team===t), sec=document.createElement("div"); sec.className="rsec"; const h=document.createElement("h3"); h.innerHTML="<span></span><span></span>"; h.children[0].textContent=label; h.children[1].textContent=ps.length; sec.appendChild(h);
     if(!ps.length){ const n=document.createElement("div"); n.className="none"; n.textContent=t==="S"?"Nobody waiting":"Empty slots are filled by AI ships"; sec.appendChild(n); }
     for(const p of ps){ const row=document.createElement("div"); row.className="rp"; const nm=document.createElement("span"); nm.textContent=p.name+(p.id==="host"?" (host)":""); if(p.id===rm.you) nm.className="me"; row.appendChild(nm);
