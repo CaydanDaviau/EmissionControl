@@ -42,6 +42,34 @@
     fire: null, fireMsg: "", nMsl: 0,
     nEnemy: 0, nAlly: 0, hitSeq: 0, hitMsg: "", uid: 0 }, "blue", "human", 20261113); } // x east nm, y north nm
 
+  // ---- map: eastern Cyclades (Aegean), hand-traced approximate coastlines as [lat, lon]; x/y = nm east/north of MAP_ORIGIN. Islands block radar and ESM and stop ships (missiles fly over). Only units with `land` set are affected
+  const MAP_ORIGIN = { lat: 37.2, lon: 25.8 };
+  const LAND = Object.entries({
+    Naxos: [[37.2,25.54],[37.17,25.6],[37.06,25.61],[36.97,25.55],[36.92,25.47],[36.95,25.4],[37.07,25.35],[37.12,25.4],[37.18,25.47]],
+    Paros: [[37.15,25.22],[37.12,25.28],[37.03,25.29],[36.99,25.24],[37,25.14],[37.06,25.1],[37.1,25.15]],
+    Mykonos: [[37.49,25.32],[37.47,25.42],[37.44,25.46],[37.42,25.38],[37.43,25.33],[37.47,25.3]],
+    Tinos: [[37.67,24.98],[37.66,25.08],[37.58,25.2],[37.53,25.24],[37.54,25.14],[37.59,25.04]],
+    Andros: [[37.99,24.75],[37.92,24.83],[37.84,24.94],[37.76,24.98],[37.75,24.92],[37.82,24.84],[37.88,24.74],[37.95,24.69]],
+    Syros: [[37.52,24.88],[37.46,24.96],[37.39,24.95],[37.37,24.9],[37.43,24.87],[37.48,24.89]],
+    Ikaria: [[37.68,26.35],[37.65,26.38],[37.58,26.2],[37.53,26.05],[37.57,25.99],[37.63,26.1],[37.65,26.22]],
+    Samos: [[37.8,26.62],[37.8,26.85],[37.75,27.06],[37.69,27.03],[37.7,26.85],[37.65,26.7],[37.72,26.57]],
+    Patmos: [[37.35,26.54],[37.33,26.58],[37.28,26.57],[37.27,26.54],[37.31,26.53]],
+    Leros: [[37.2,26.83],[37.17,26.87],[37.11,26.88],[37.1,26.84],[37.15,26.81]],
+    Kalymnos: [[37.06,26.92],[37.02,27.03],[36.95,27.05],[36.92,26.98],[36.97,26.92],[37.01,26.9]],
+    Amorgos: [[36.92,26.02],[36.9,26.04],[36.84,25.92],[36.78,25.8],[36.8,25.77],[36.86,25.87]],
+    Ios: [[36.77,25.3],[36.74,25.38],[36.68,25.37],[36.66,25.31],[36.72,25.26]],
+    Santorini: [[36.47,25.39],[36.45,25.46],[36.37,25.49],[36.35,25.43],[36.36,25.37],[36.39,25.43],[36.43,25.44]],
+    Astypalaia: [[36.62,26.38],[36.58,26.45],[36.54,26.36],[36.53,26.28],[36.58,26.3],[36.57,26.37]],
+  }).map(([name, ll]) => { const p = ll.map(([a, o]) => [(o - MAP_ORIGIN.lon) * 60 * Math.cos(MAP_ORIGIN.lat * Math.PI / 180), (a - MAP_ORIGIN.lat) * 60]);
+    return { name, p, box: [Math.min(...p.map(q => q[0])), Math.min(...p.map(q => q[1])), Math.max(...p.map(q => q[0])), Math.max(...p.map(q => q[1]))] }; });
+  const onLand = (x, y) => LAND.some(({ p, box: b }) => { if (x < b[0] || x > b[2] || y < b[1] || y > b[3]) return false; let c = false;
+    for (let i = 0, j = p.length - 1; i < p.length; j = i++) if ((p[i][1] > y) !== (p[j][1] > y) && x < p[i][0] + (y - p[i][1]) / (p[j][1] - p[i][1]) * (p[j][0] - p[i][0])) c = !c;
+    return c; });
+  const side = (ax, ay, bx, by, x, y) => (bx - ax) * (y - ay) - (by - ay) * (x - ax);
+  const masked = (u, f) => !!u.land && LAND.some(({ p, box: b }) => { if (Math.max(u.x, f.x) < b[0] || Math.min(u.x, f.x) > b[2] || Math.max(u.y, f.y) < b[1] || Math.min(u.y, f.y) > b[3]) return false; // line of sight crosses an island
+    return p.some((q, i) => { const s = p[(i + 1) % p.length]; return side(u.x, u.y, f.x, f.y, q[0], q[1]) * side(u.x, u.y, f.x, f.y, s[0], s[1]) < 0 && side(q[0], q[1], s[0], s[1], u.x, u.y) * side(q[0], q[1], s[0], s[1], f.x, f.y) < 0; }); });
+  const clearWay = (u, hdg) => { const r = hdg * Math.PI / 180; for (let d = 0.5; d <= 4; d += 0.5) if (onLand(u.x + Math.sin(r) * d, u.y + Math.cos(r) * d)) return false; return true; };
+  const steerClear = (u, want) => { for (const o of [0, 30, -30, 60, -60, 90, -90, 130, -130, 180]) if (clearWay(u, want + o)) return norm(want + o); return want; }; // AI coast avoidance
   function step(s, dt) {
     if (s.wreck) return;
     const ds = s.ordSpd - s.spd, ma = (s.sunk ? CFG.DAMAGE.DRIFT_DECEL : CFG.ACCEL) * dt;
@@ -96,7 +124,7 @@
       const dx = c.x - u.x, dy = c.y - u.y;
       const b = norm(Math.atan2(dx, dy) * 180 / Math.PI), sd = norm(b - a0);
       if (sd <= 0 || sd > inc) continue;               // beam did not pass this foe
-      if (r.on && rand(r) < pDetectU(u, c, Math.hypot(dx, dy))) {
+      if (r.on && !masked(u, c) && rand(r) < pDetectU(u, c, Math.hypot(dx, dy))) {
         const first = !t.tracked;
         t.q += (1 - t.q) * CFG.RADAR.Q_HIT; t.lastHit = r.t;
         t.px = c.x; t.py = c.y; t.seen = true; t.lk = false;
@@ -138,10 +166,11 @@
     if (u.ctl !== "human") {
       if (u.sunk) { u.ordSpd = 0; u.ordHdg = u.hdg; }
       else { const o = aiOrders(u, ship), nav = !(u.dead && u.dead[0]);
-        const hdg = o ? o.want : u.hdg, spd = o ? o.spd : u.spd; // no orders = hold the current course and speed
+        let hdg = o ? o.want : u.hdg; if (u.land) { const a = u.ai; if (a && a.wp && onLand(a.wp[a.i][0], a.wp[a.i][1])) a.i = (a.i + 1) % a.wp.length; hdg = steerClear(u, hdg); } const spd = o ? o.spd : u.spd; // no orders = hold the current course and speed
         if (nav) { if (u.dead) { const ctx = { contacts: [], missiles: [] }; command(u, { type: "set_course", hdg }, ctx); command(u, { type: "set_speed", kt: spd }, ctx); } else { u.ordHdg = norm(hdg); u.ordSpd = spd; } } }
     }
-    step(u, dt);
+    const px = u.x, py = u.y; step(u, dt);
+    if (u.land && onLand(u.x, u.y)) { u.x = px; u.y = py; u.spd = 0; } // aground: stops at the coast (turn or reverse to get off)
   }
   function stepContact(c, dt) { stepUnit(c, dt); }
   // ---- ESM ----
@@ -163,7 +192,7 @@
       for (const c of foes) {
         if (c.sunk && !isShip(c)) continue;
         const er = emitOf(c), dx = c.x - u.x, dy = c.y - u.y, t = key === "esm" ? trkOf(u, c) : c;
-        if (er > 0 && rand(e) < pEsm(Math.hypot(dx, dy), { emit: { range: er }, emitting: true })) {
+        if (er > 0 && !masked(u, c) && rand(e) < pEsm(Math.hypot(dx, dy), { emit: { range: er }, emitting: true })) {
           const b = norm(Math.atan2(dx, dy) * 180 / Math.PI + gauss(e) * E.SIGMA);
           if (!t.esmNo && key === "esm") t.esmNo = ++e.n;
           t[key] = { brg: t[key] ? norm(t[key].brg + 0.4 * diff(b, t[key].brg)) : b, t: e.t }; // light smoothing
@@ -424,6 +453,7 @@
       list.forEach((e, k) => { const id = t.toLowerCase() + (k + 1);
         const u = e.pids.length ? mkHuman(id, t, e.type, e.pids, i => (e.roles ? (e.roles[i] ? [e.roles[i]] : []) : e.pids.slice())) : mkAi(id, t, e.type, k, list.length);
         if (u.ctl === "human") place(u, t, k, list.length); out.push({ id, team: t, type: e.type, pids: e.pids.slice(), unit: u }); }); }
+    if (room.land) for (const { unit: u } of out) { u.land = true; const d = u.team === "blue" ? -1 : 1; while (onLand(u.x, u.y)) u.y += d; } // spawns stay in water
     return { units: out.map(o => o.unit), ships: out };
   }
   // Offline scenario on top of a solo buildMatch: legacy ids the UI expects (the player has no id -> key "own"; allies "A1".. with A1 escorting the player 15 nm abeam; enemies 1..n). Spawns/patrol boxes come from buildMatch (Open sea).
@@ -647,7 +677,7 @@
       if (mine) friends.push({ id: keyOf(u), x: r1(u.x), y: r1(u.y), hdg: r1(u.hdg), spd: r1(u.spd || 0), sunk: !!u.sunk, wreck: !!u.wreck, et: r1(u.esmS ? u.esmS.t : 0), sensDead: !!(u.dead && u.dead[1]) });
       for (const q of (u.def && u.def.sams) || []) { if (!mine && Math.hypot(q.x - v.x, q.y - v.y) > CFG.RADAR.HORIZON) continue; sams.push({ x: r1(q.x), y: r1(q.y), hdg: r1(q.hdg || 0), mine }); } }
     for (const q of v.def.sams || []) sams.push({ x: r1(q.x), y: r1(q.y), hdg: r1(q.hdg || 0), mine: true, own: true, uid: q.uid });
-    return { id: me, team: v.team, spec: !!spec, friends, sams, own: { x: r1(v.x), y: r1(v.y), hdg: r1(v.hdg), spd: r1(v.spd), ordHdg: r1(v.ordHdg || 0), ordSpd: v.ordSpd || 0, dead: v.dead.slice(), sunk: v.sunk, wreck: v.wreck, holds: spec ? [false, false, false, false] : pid != null ? seatsOf(v, pid) : (v.holds ? v.holds.slice() : [true, true, true, true]), radarOn: !!(v.radar && v.radar.on), ecm: !!v.def.ecm, link: !!v.link, esmOn: !v.esmOff,
+    return { id: me, team: v.team, land: !!v.land, spec: !!spec, friends, sams, own: { x: r1(v.x), y: r1(v.y), hdg: r1(v.hdg), spd: r1(v.spd), ordHdg: r1(v.ordHdg || 0), ordSpd: v.ordSpd || 0, dead: v.dead.slice(), sunk: v.sunk, wreck: v.wreck, holds: spec ? [false, false, false, false] : pid != null ? seatsOf(v, pid) : (v.holds ? v.holds.slice() : [true, true, true, true]), radarOn: !!(v.radar && v.radar.on), ecm: !!v.def.ecm, link: !!v.link, esmOn: !v.esmOff,
       loadout: v.loadout.map(l => ({ w: l.w, ammo: l.ammo })), def: { decoy: v.def.decoy, sam: v.def.sam, cd: r1(v.def.cd), samCd: r1(v.def.samCd), ciws: v.def.ciws, ciwsOn: v.def.ciwsOn }, fire: v.fire ? { slot: v.fire.slot, tid: v.fire.tid, t: r1(v.fire.t) } : null, fireMsg: v.fireMsg || "", hitMsg: v.hitMsg || "", hitSeq: v.hitSeq || 0, strikeMsg: v.strikeMsg || "", strikeSeq: v.strikeSeq || 0,
       radar: { ang: r1((v.radar && v.radar.ang) || 0), t: r1((v.radar && v.radar.t) || 0) }, esmT: r1(v.esmS ? v.esmS.t : 0), allyEsmT: fr ? r1(fr.esmS.t) : 0 },
       tracks, missiles: ms };
@@ -670,6 +700,6 @@
     return out;
   }
   const unitOf = (W, pid) => W.units.find(u => u.pids && u.pids.includes(pid)) || null; // the unit a connected player crews (null = spectator / unknown)
-  const api = { matchStatus, teamLinkStep, newWorld, stepWorld, buildMatch, offlineScenario, newInbox, enqueue, drain, unitOf, dropPlayer, seatsOf, viewFor, linkShare, command, trkOf, reloadStep, newTrk, toggleLink, newAlly, resetAlly, allyStep, stepUnit, launchMissile, rays, fixStep, aiFixStep, initEnemy, resetEnemy, aiDefStep, aiSamMove, allyDefStep, allySamMove, resetAi, aiIdTime, aiFireStep, newAi, aiStep, ciwsStep, ecmStep, toggleEcm, deployDecoy, launchSam, setCiws, stepDefense, reap, defCheck, CFG, norm, diff, newShip, step, newRadar, newContact, pDetect, radarStep, setTag, stepContact, newEsm, pEsm, esmStep, startIdentify, cancelIdentify, identifyStep, identifyTime, fireCheck, startFire, cancelFire, fireStep, stepMissiles, hitShip, debugMissile, resetShip, STN };
+  const api = { LAND, MAP_ORIGIN, onLand, masked, matchStatus, teamLinkStep, newWorld, stepWorld, buildMatch, offlineScenario, newInbox, enqueue, drain, unitOf, dropPlayer, seatsOf, viewFor, linkShare, command, trkOf, reloadStep, newTrk, toggleLink, newAlly, resetAlly, allyStep, stepUnit, launchMissile, rays, fixStep, aiFixStep, initEnemy, resetEnemy, aiDefStep, aiSamMove, allyDefStep, allySamMove, resetAi, aiIdTime, aiFireStep, newAi, aiStep, ciwsStep, ecmStep, toggleEcm, deployDecoy, launchSam, setCiws, stepDefense, reap, defCheck, CFG, norm, diff, newShip, step, newRadar, newContact, pDetect, radarStep, setTag, stepContact, newEsm, pEsm, esmStep, startIdentify, cancelIdentify, identifyStep, identifyTime, fireCheck, startFire, cancelFire, fireStep, stepMissiles, hitShip, debugMissile, resetShip, STN };
   if (typeof module !== "undefined" && module.exports) module.exports = api; else root.Sim = api;
 })(typeof self !== "undefined" ? self : this);

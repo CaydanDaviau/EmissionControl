@@ -894,3 +894,14 @@ test("manual aim fires at a point; ESM switch stops listening", () => {
   const ms = []; Sim.fireStep(s, [], ms, 6); assert.equal(ms[0].tid, "mk"); assert.equal(ms[0].ty, 20);
   Sim.trkOf(s, { id: 1 }).esm = { brg: 0, t: 0 }; Sim.command(s, { type: "esm", on: false }, ctx); assert.ok(s.esmOff); assert.equal(Sim.trkOf(s, { id: 1 }).esm, null);
 });
+
+test("Aegean islands: block radar line of sight, stop ships, spawns in water; AI patrols without running aground", () => {
+  const L = require("../lobby.js"), mid = n => { const l = Sim.LAND.find(k => k.name === n); return [(l.box[0] + l.box[2]) / 2, (l.box[1] + l.box[3]) / 2]; };
+  const [x, y] = mid("Naxos"); assert.ok(Sim.onLand(x, y)); assert.ok(!Sim.onLand(0, 0));
+  assert.ok(Sim.masked({ land: true, x: x - 15, y }, { x: x + 15, y })); assert.ok(!Sim.masked({ x: x - 15, y }, { x: x + 15, y }), "open-sea units unaffected"); assert.ok(!Sim.masked({ land: true, x: 0, y: 40 }, { x: 10, y: 40 }));
+  const s = Sim.newShip(); s.land = true; s.x = x - 7.5; s.y = y; s.hdg = s.ordHdg = 90; s.spd = s.ordSpd = 30; run(dt => Sim.stepUnit(s, dt), 3600, 0.5); assert.ok(!Sim.onLand(s.x, s.y) && s.x < x && s.x > x - 7.5, "aground at the west coast");
+  const r = L.newRoom({ name: "x", mode: "solo", max: 10 }, "host", "H"); L.move(r, "host", "A"); r.land = true; const m = Sim.buildMatch(r, 3), W = Sim.newWorld(m, [], m.units[0]);
+  assert.ok(m.units.every(u => !Sim.onLand(u.x, u.y)));
+  const ai = m.units.filter(u => u.ai), p0 = ai.map(u => [u.x, u.y]); run(dt => Sim.stepWorld(W, 0.5, 10), 100, 0.5);
+  ai.forEach((u, i) => { assert.ok(!Sim.onLand(u.x, u.y)); assert.ok(u.sunk || Math.hypot(u.x - p0[i][0], u.y - p0[i][1]) > 1, "not stuck"); });
+});

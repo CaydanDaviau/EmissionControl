@@ -229,7 +229,7 @@ body.guest .dbg,body.guest #tsB{display:none}
 <div class="mpr"><span>Mode</span><button id="mpCMode" class="mps"></button></div>
 <div class="mpr"><span>Players</span><span class="mpstep"><button id="mpCDec" class="mps">-</button><b id="mpCMax"></b><button id="mpCInc" class="mps">+</button></span></div>
 <div class="mpr"><span>Type</span><button id="mpCPvp" class="mps"></button></div>
-<div class="mpr"><span>Map</span><select id="mpCMap" class="mpi" style="width:60%"><option value="default">Open sea</option></select></div>
+<div class="mpr"><span>Map</span><select id="mpCMap" class="mpi" style="width:60%"><option value="default">Aegean</option></select></div>
 <div class="mpr"><span>Visibility</span><button id="mpCPub" class="mps"></button></div>
 <button id="mpHost">CREATE</button></div>
 <div id="mpLog" class="mpw" style="font-size:12px;min-height:40px;white-space:pre-wrap"></div>
@@ -242,7 +242,7 @@ body.guest .dbg,body.guest #tsB{display:none}
 <div class="ov" id="sp" style="justify-content:flex-start;overflow:auto;padding:18px 0;gap:10px"><h1>SINGLEPLAYER</h1>
 <div class="spw"><div class="spr"><span>Your team (you + AI)</span><span class="spst"><button id="spADec" class="sps">-</button><b id="spA"></b><button id="spAInc" class="sps">+</button></span></div>
 <div class="spr"><span>Enemy team (AI)</span><span class="spst"><button id="spBDec" class="sps">-</button><b id="spB2"></b><button id="spBInc" class="sps">+</button></span></div>
-<div class="spr"><span>Map</span><select id="spMap" class="spi"><option value="default">Open sea (70 NM, 5 slots/side)</option></select></div>
+<div class="spr"><span>Map</span><select id="spMap" class="spi"><option value="default">Aegean: eastern Cyclades</option></select></div>
 <div class="spr"><span>Ship</span><button id="spShip" class="sps"></button></div>
 <button id="spGo">START</button><button id="spBack">BACK</button></div></div>
 <div class="ov" id="shipSel"><h1 style="font-size:20px">SELECT SHIP</h1><div id="ssList" style="width:260px;display:flex;flex-direction:column;gap:8px"></div><button id="ssLoad" disabled style="width:260px;opacity:.4">LOADOUT (soon)</button><button id="ssBack" style="width:260px">BACK</button></div>
@@ -275,11 +275,11 @@ const RANGES=[5,10,20,40,70,100,150,200,300];
 const TS=[1,5,20];
 const missiles=[]; // missiles in flight (shared with the world)
 let SPO={a:2,b:2,ship:"ddg51"}; try{ Object.assign(SPO,JSON.parse(localStorage.getItem("emcon.spopt")||"{}")); }catch(e){} SPO.a=Math.max(1,Math.min(5,SPO.a|0||2)); SPO.b=Math.max(1,Math.min(5,SPO.b|0||2));
-const room0=Lobby.newRoom({name:"offline",mode:"solo",max:10},"me","Player"); Lobby.move(room0,"me","A"); room0.counts={A:SPO.a,B:SPO.b}; room0.players[0].type=SPO.ship; // offline = a solo room on Open sea: you + (a-1) AI allies vs b AI enemies (singleplayer options screen)
+const room0=Lobby.newRoom({name:"offline",mode:"solo",max:10},"me","Player"); Lobby.move(room0,"me","A"); room0.counts={A:SPO.a,B:SPO.b}; room0.land=true; room0.players[0].type=SPO.ship; // offline = a solo room on Open sea: you + (a-1) AI allies vs b AI enemies (singleplayer options screen)
 const wMissiles=[]; let WORLD=Sim.newWorld(Sim.offlineScenario(Sim.buildMatch(room0,20261114)),wMissiles), wShip=WORLD.ref; delete wShip.seats; // SERVER side: the world (sim). The UI never touches these; it reads views of it (below)
 let wContacts=WORLD.units.filter(u=>u.team!==wShip.team), wAllies=WORLD.units.filter(u=>u!==wShip&&u.team===wShip.team), localPid="me"; // localPid = the host player's id in the room
 const ship=Sim.newShip(); // CLIENT side: shadow objects the UI reads, filled from viewFor (same code for the host's own screen and for guests)
-const LAT0=41+11.295/60, LON0=21+26.496/60;
+const LAT0=Sim.MAP_ORIGIN.lat, LON0=Sim.MAP_ORIGIN.lon;
 const TK=c=>c.marker?c:Sim.trkOf(ship,c); // the player's track record for a contact (fix markers carry their own fields)
 const contacts=[], allies=[], gA=new Map(), drawAllies=()=>allies, all=()=>aim?contacts.concat(aim):contacts; let aim=null; // aim = the manual aim point (WEAPONS tab: tap the scope)
 const cid=v=>/^\d+$/.test(String(v))?+v:v, lbl=c=>c.marker?"AIM":/^\d+$/.test(String(c.id))?String(c.id).padStart(4,"0"):String(c.id).toUpperCase(); 
@@ -347,6 +347,10 @@ function draw(){
     g.lineTo(cx+ux*(R+5)+tx*5,cy+uy*(R+5)+ty*5);
     g.lineTo(cx+ux*(R+5)-tx*5,cy+uy*(R+5)-ty*5);
     g.closePath(); g.fill(); }
+  // islands (chart): clipped to the scope
+  if(ship.land){ g.save(); g.beginPath(); g.arc(cx,cy,R,0,Math.PI*2); g.clip(); g.fillStyle="#2b3126"; g.strokeStyle="#6d7a58"; g.lineWidth=1;
+    for(const L of Sim.LAND){ g.beginPath(); for(const [x,y] of L.p){ const dx=x-ship.x, dy=y-ship.y, b=Math.atan2(dx,dy)-rot*Math.PI/180, r=Math.hypot(dx,dy)*px; g.lineTo(cx+Math.sin(b)*r,cy-Math.cos(b)*r); } g.closePath(); g.fill(); g.stroke(); }
+    g.restore(); }
   // radar max range (dashed) + sweep
   { const rr=Sim.CFG.RADAR.RANGE*px;
     if(rr<R-4){ g.save(); g.setLineDash([4,5]); g.strokeStyle="#4b5256"; g.beginPath(); g.arc(cx,cy,rr,0,Math.PI*2); g.stroke(); g.restore(); }
@@ -633,7 +637,7 @@ function applyView(v){
   gSet(ship,o.x,o.y,o.hdg,o.spd); Object.assign(ship,{ordHdg:o.ordHdg,ordSpd:o.ordSpd,dead:o.dead,sunk:!!o.sunk,wreck:!!o.wreck,holds:o.holds,link:o.link,loadout:o.loadout,fire:o.fire,fireMsg:o.fireMsg,hitMsg:o.hitMsg,hitSeq:o.hitSeq,strikeMsg:o.strikeMsg,strikeSeq:o.strikeSeq});
   if(now<gHold.hdg) ship.ordHdg=oh; if(now<gHold.spd) ship.ordSpd=os; // an order just sent stays shown until the host's view catches up
   Object.assign(ship.def,{decoy:o.def.decoy,sam:o.def.sam,cd:o.def.cd,samCd:o.def.samCd,ciws:o.def.ciws,ciwsOn:o.def.ciwsOn,ecm:o.ecm});
-  radar.on=o.radarOn; ship.esmOn=o.esmOn; // clocks: blend toward the host's value instead of snapping (the local clock drifts a little between views, a snap made the sweep jump back and forth)
+  radar.on=o.radarOn; ship.esmOn=o.esmOn; ship.land=v.land; // clocks: blend toward the host's value instead of snapping (the local clock drifts a little between views, a snap made the sweep jump back and forth)
   const e=((o.radar.ang-radar.ang+540)%360)-180; radar.ang=Math.abs(e)>60?o.radar.ang:Sim.norm(radar.ang+e*0.3);
   const bl=(a,b)=>Math.abs(b-a)>2?b:a+(b-a)*0.3; radar.t=bl(radar.t,o.radar.t); esm.t=bl(esm.t,o.esmT);
   const fs=new Set(); for(const fr of v.friends){ fs.add(fr.id); let a=gA.get(fr.id); if(!a){ a=Sim.newAlly(1e6,1e6); a.id=fr.id; gA.set(fr.id,a); }
@@ -702,7 +706,7 @@ $("mpCPvp").onclick=()=>{ MPC.pvp=MPC.pvp==="pvp"?"pve":"pvp"; mpCUi(); }; $("mp
 function mpTab(t){ for(const b of $("mpTabs").children) b.classList.toggle("on",b.dataset.t===t); for(const k of ["rooms","join","create"]) $("mpP_"+k).style.display=k===t?"":"none"; if(t==="rooms") mpRefresh(); }
 for(const b of $("mpTabs").children) b.onclick=()=>mpTab(b.dataset.t);
 $("mpB").onclick=()=>{ $("menu").classList.remove("show"); $("mp").classList.add("show"); mpCUi(); mpTab("rooms"); };
-const MPMODE={crew:"Crew (up to 4 per ship)",solo:"Solo ship (1 per ship)"}, MPMAP={default:"Open sea"};
+const MPMODE={crew:"Crew (up to 4 per ship)",solo:"Solo ship (1 per ship)"}, MPMAP={default:"Aegean"};
 async function mpRefresh(){ const el=$("mpRooms"); el.textContent="Loading..."; try{ const l=await Net.list(); el.innerHTML=""; if(!l.length) el.textContent="No public rooms. Create one!";
   l.forEach(r=>{ const d=document.createElement("div"); d.className="rm"; const h=document.createElement("div"); h.className="rh"; h.innerHTML="<span></span><span></span>"; h.children[0].textContent=(r.locked?"\u{1F512} ":"")+r.name; h.children[1].textContent=r.players+"/"+r.max; d.appendChild(h);
     let det=null; h.onclick=()=>{ if(det){ det.remove(); det=null; return; } det=document.createElement("div"); det.className="rd"; det.onclick=e=>e.stopPropagation();
@@ -762,7 +766,7 @@ function roomRender(rm){ rmLast=rm; roomStatus(rm,mpS&&mpS.role==="host"); endSh
   if(rmErr) $("rmInfo").textContent+=" \u00b7 \u26a0 "+rmErr; }
 function startMatch(){ // the host's server builds the match from the room; every player (host included) then plays through viewOf(pid)
   if(mpRoom.mode==="crew") Lobby.autoRoles(mpRoom,Math.random);
-  const match=Sim.buildMatch(mpRoom,Date.now()%1e9), hu=Sim.unitOf({units:match.units},"host"), hum=match.units.filter(u=>u.ctl==="human");
+  mpRoom.land=true; const match=Sim.buildMatch(mpRoom,Date.now()%1e9), hu=Sim.unitOf({units:match.units},"host"), hum=match.units.filter(u=>u.ctl==="human");
   specSel.clear(); wMissiles.length=0; WORLD=Sim.newWorld(match,wMissiles,hu||hum[0]); wShip=WORLD.ref; wContacts=WORLD.units.filter(u=>u.team!==wShip.team); wAllies=WORLD.units.filter(u=>u!==wShip&&u.team===wShip.team); localPid="host";
   ship.trk={}; aim=null; ship.fixes.length=0; ship.linkMsg=""; gC.clear(); gA.clear(); gM.clear(); contacts.length=0; allies.length=0; missiles.length=0; S.sel=null; msel=null; bannerT=0; defMsg=""; remote=false;
   pumpView(); seenHit=ship.hitSeq||0; seenStrike=ship.strikeSeq||0; applyDmg(); sensUi();
