@@ -23,7 +23,9 @@
     DAMAGE: { P_HIT: 0.9, DRIFT_DECEL: 1, DEBUG_DIST: 20, SSM: { second: 0.15, nav: false }, ASM: { second: 0.55, nav: true } },
     // Defense (game data, tunable). Decoy: small chance per deploy to seduce each incoming missile (it then flies straight on, unguided). CIWS: fixed chance per second on ONE missile inside its range.
     // SAM: long range, highest kill chance, limited ammo; resolves after flight time. Dead missiles stay as a white X for X_TIME real seconds.
-    DEFENSE: { ECM: { NAME: "AN/SLQ-32", RANGE: 20, P: 0.06, EMIT: 40 }, DECOY: { P: 0.2, AMMO: 4, CD: 20, RANGE: 4 }, CIWS: { RANGE: 1, P: 0.1 }, SAM: { RANGE: 25, P: 0.5, AMMO: 16, SPEED: 2000, RELOAD: 20 }, X_TIME: 10, STRAY: 60 },
+    DEFENSE: { ECM: { NAME: "AN/SLQ-32", RANGE: 20, P: 0.04, EMIT: 40 }, DECOY: { P: 0.06, AMMO: 4, CD: 20, RANGE: 4 }, CIWS: { RANGE: 1, P: 0.04 }, SAM: { RANGE: 25, P: 0.10, AMMO: 16, SPEED: 2000, RELOAD: 20 }, X_TIME: 10, STRAY: 60,
+      LRSAM: { RANGE: 60, P: 0.30, AMMO: 8, SPEED: 2000, RELOAD: 40 } }, // combined cap: SAM+decoy+ECM+CIWS stack to about 22% per missile (each rolls once per missile); the long-range SAM is the one exception (30% alone). Not wired to a launch command yet (loadout system)
+    
     LINK: { EMIT: 25 }, FIX: { LIFE: 5, FRESH: 2.5, MIN_SIN: 0.05, MAXR: 120 }, ALLY: { OFFSET: 15 }, MAP: { SEPARATION: 70, SLOTS: 5 }, // MAP = Open sea: distance between the teams (nm) and spawn slots per side
      // LINK emits (enemy ESM hears it); FIX = marker where two ESM bearing lines cross: lives LIFE s, bearings count as fresh for FRESH s, lines must cross at > MIN_SIN and < MAXR nm; ALLY = formation slot nm abeam (starboard)
     WEAPON: { COUNTDOWN: 5, ARRIVE: 0.5, SEEKER: 5 }, // SEEKER = nm: a missile reaching the last known position hits only if the target is truly within this; // launch countdown (s, real time); arrive radius (nm)
@@ -413,11 +415,11 @@
     if (df.ciws != null) { tg = missiles.find(k => k.uid === df.ciws && ok(k)); if (!tg) df.ciws = null; } // manual target gone: back to auto
     if (df.ciws == null) { let bd = 1e9; for (const m of missiles) if (ok(m)) { const d = mdist(ship, m); if (d <= S.CIWS.RANGE && d < bd) { bd = d; tg = m; } } }
     df.ciwsOn = null;
-    if (tg && mdist(ship, tg) <= S.CIWS.RANGE) { df.ciwsOn = tg.uid; if (rand(ship.rng) < 1 - Math.pow(1 - S.CIWS.P, dt)) { tg.state = "dead"; tg.dieT = S.X_TIME; } }
+    if (tg && mdist(ship, tg) <= S.CIWS.RANGE) { df.ciwsOn = tg.uid; const key = "c" + keyOf(ship); tg.rolled = tg.rolled || {}; if (!tg.rolled[key]) { tg.rolled[key] = 1; if (rand(ship.rng) < S.CIWS.P) { tg.state = "dead"; tg.dieT = S.X_TIME; } } } // one roll per missile (so the chance does not depend on time scale or flight speed)
   }
   function ecmStep(ship, missiles, dt, mine) { // REAL-time dt (not the Time button): jamming chance per real second. mine(m) = which missiles it jams (default: live and aimed at the player ship)
     const S = CFG.DEFENSE; if (!ship.def.ecm || ship.dead[3]) return;
-    for (const m of missiles) if (!m.state && (mine ? mine(m) : hostileTo(ship, m) && m.tid === keyOf(ship)) && mdist(ship, m) <= S.ECM.RANGE && rand(ship.rng) < 1 - Math.pow(1 - S.ECM.P, dt)) seduce(ship, m, "jam");
+    for (const m of missiles) if (!m.state && (mine ? mine(m) : hostileTo(ship, m) && m.tid === keyOf(ship)) && mdist(ship, m) <= S.ECM.RANGE) { const key = "j" + keyOf(ship); m.rolled = m.rolled || {}; if (m.rolled[key]) continue; m.rolled[key] = 1; if (rand(ship.rng) < S.ECM.P) seduce(ship, m, "jam"); } // one roll per missile
   }
   function reap(missiles, dt) { for (let i = missiles.length - 1; i >= 0; i--) { const m = missiles[i]; if (m.state === "dead" && (m.dieT -= dt) <= 0) missiles.splice(i, 1); } } // real dt
   // ---- LINK, ally, ESM fixes ----

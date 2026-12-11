@@ -247,9 +247,9 @@ test("enemy defenses: SAM at ASM after the reaction delay; decoy/ECM/CIWS only o
   run(dt => Sim.aiDefStep(c2, m2, dt), 7); assert.equal(c2.def.sam, 15, "SSM also gets a SAM"); assert.equal(c2.def.decoy, 3, "decoy deployed vs SSM inside 4 nm"); assert.equal(c2.ecm, true);
   const c5 = mkEn(0), s5 = own(c5, "ssm", 0, 8, { uid: 5, aiT: 0 }); c5.def.sam = 0; run(dt => Sim.aiDefStep(c5, [s5], dt), 2); assert.equal(c5.def.decoy, 4, "no decoy beyond 4 nm");
   const c3 = mkEn(0), a3 = own(c3, "asm", 0, 0.5, { uid: 3, aiT: 0 }); c3.def.sam = 0; run(dt => Sim.aiDefStep(c3, [a3], dt), 200); assert.ok(!a3.state, "ASM: no decoy/ECM/CIWS effect");
-  const c4 = mkEn(0), s4 = own(c4, "ssm", 0, 0.5, { uid: 4, aiT: 0 }); c4.def.sam = 0; c4.def.decoy = 0; run(dt => Sim.aiDefStep(c4, [s4], dt), 200); assert.ok(s4.state, "SSM at 0.5 nm: CIWS/ECM get it");
+  const c4 = mkEn(0), s4 = own(c4, "ssm", 0, 0.5, { uid: 4, aiT: 0 }); c4.def.sam = 0; c4.def.decoy = 0; Sim.CFG.DEFENSE.CIWS.P = Sim.CFG.DEFENSE.ECM.P = 1; run(dt => Sim.aiDefStep(c4, [s4], dt), 200); Sim.CFG.DEFENSE.CIWS.P = 0.04; Sim.CFG.DEFENSE.ECM.P = 0.04; assert.ok(s4.state, "SSM at 0.5 nm: CIWS/ECM get it (forced to 100% here)");
   // SAM flight resolves the kill
-  Sim.CFG.DEFENSE.SAM.P = 1; run(dt => Sim.aiSamMove(c, ms, dt), 30); assert.equal(asm.state, "dead"); Sim.CFG.DEFENSE.SAM.P = 0.5;
+  Sim.CFG.DEFENSE.SAM.P = 1; run(dt => Sim.aiSamMove(c, ms, dt), 30); assert.equal(asm.state, "dead"); Sim.CFG.DEFENSE.SAM.P = 0.1;
 });
 
 test("horizon cap: radar and ESM detect nothing beyond it (radar 32 nm, ESM x1.3); both work inside", () => {
@@ -264,7 +264,7 @@ test("decoys only seduce missiles within 4 nm (player)", () => {
   const s = Sim.newShip(), D = Sim.CFG.DEFENSE.DECOY; D.P = 1;
   const far = { uid: 1, side: "enemy", w: "ssm", tid: "own", x: 0, y: 10, hdg: 180, spd: 480, fuel: 99 }, near = { uid: 2, side: "enemy", w: "ssm", tid: "own", x: 0, y: 3, hdg: 180, spd: 480, fuel: 99 };
   Sim.deployDecoy(s, [far]); assert.ok(!far.state, "10 nm: not seduced"); s.def.cd = 0; assert.ok(/no missile within 4/.test(Sim.deployDecoy(s, [far])));
-  s.def.cd = 0; Sim.deployDecoy(s, [far, near]); assert.equal(near.state, "decoy"); assert.ok(!far.state); D.P = 0.2;
+  s.def.cd = 0; Sim.deployDecoy(s, [far, near]); assert.equal(near.state, "decoy"); assert.ok(!far.state); D.P = 0.06;
 });
 test("AI ESM investigation: hears us without a track -> heads along the bearing; radar track -> identify; EMCON -> gives up after INV_HOLD", () => {
   const ship = Sim.newShip(), A = Sim.CFG.AI; ship.y = Sim.CFG.RADAR.HORIZON + 8; // we are due north just beyond the radar cap (ESM still hears), our radar on (heard), enemy radar cannot see that far (cap 32)
@@ -281,7 +281,7 @@ test("AI ESM investigation: hears us without a track -> heads along the bearing;
 });
 
 // ---- LINK, ally, ESM fixes ----
-test("SAM 50% with 20 s reload, ECM 6%/s, ASM seeker 10 nm", () => { const C = Sim.CFG; assert.equal(C.DEFENSE.SAM.P, 0.5); assert.equal(C.DEFENSE.SAM.RELOAD, 20); assert.equal(C.DEFENSE.ECM.P, 0.06); assert.equal(C.WEAPONS.asm.seeker, 10); assert.equal(C.WEAPONS.ssm.seeker, 5); });
+test("defense chances: stacked <= 25% per missile; long-range SAM 30% alone; SAM reload 20 s; ASM seeker 10 nm", () => { const C = Sim.CFG, D = C.DEFENSE; assert.ok(1 - (1 - D.SAM.P) * (1 - D.DECOY.P) * (1 - D.ECM.P) * (1 - D.CIWS.P) <= 0.25); assert.equal(D.LRSAM.P, 0.3); assert.ok(D.LRSAM.RELOAD > D.SAM.RELOAD); assert.equal(D.SAM.RELOAD, 20); assert.equal(C.WEAPONS.asm.seeker, 10); assert.equal(C.WEAPONS.ssm.seeker, 5); });
 test("rays: crossing point, rejects parallel / behind / too far", () => {
   const p = Sim.rays(0, 0, 45, 10, 0, 315); assert.ok(Math.abs(p.x - 5) < 1e-6 && Math.abs(p.y - 5) < 1e-6);
   assert.equal(Sim.rays(0, 0, 0, 5, 0, 0), null, "parallel"); assert.equal(Sim.rays(0, 0, 45, 10, 0, 135), null, "crossing behind");
@@ -483,7 +483,7 @@ test("AI defense goes through command(): a unit that does not hold DEFENSE canno
 
 test("AI decoy and ECM use the shared primitives: SSM within range is seduced or jammed, ECM flag follows", () => {
   const c = mkEn(20), ms = [own(c, "ssm", c.x, c.y - 3, { hdg: 0, w: "ssm", spd: 0 })];
-  run(dt => Sim.aiDefStep(c, ms, dt), 30, 0.5);
+  const D = Sim.CFG.DEFENSE, p0 = [D.DECOY.P, D.ECM.P]; D.DECOY.P = D.ECM.P = 1; run(dt => Sim.aiDefStep(c, ms, dt), 30, 0.5); [D.DECOY.P, D.ECM.P] = p0;
   assert.ok(ms[0].state, "decoyed, jammed or shot down"); assert.ok(c.def.decoy < Sim.CFG.DEFENSE.DECOY.AMMO || c.def.ecm || ms[0].state === "dead");
   c.def.ecm = true; Sim.aiDefStep(c, [], 0.5); assert.equal(c.def.ecm, false, "ECM goes off when nothing is in range");
 });
