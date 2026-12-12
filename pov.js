@@ -109,7 +109,7 @@ const canvas=()=>document.querySelector("#scene canvas");
 function step(now){
   requestAnimationFrame(step); if(now-last<32) return; const dt=Math.min(.1,(now-last)/1000); last=now;
   const cv=canvas(), s=get(), show=s.on&&!failed; cv.style.display=show&&gl?"":"none";
-  if(!show||document.getElementById("scene").dataset.s!=="0") return;
+  if(!show||document.getElementById("scene").dataset.s!=="0"||!cv.getClientRects().length) return; // hidden in portrait: don't even load three.js
   if(!window.THREE) return load();
   try{ if(!gl){ gl=build(cv); cv.style.display=""; } if(cv.clientWidth) gl.draw(dt,s); }
   catch(e){ console.warn(e); failed=true; cv.style.display="none"; }
