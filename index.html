@@ -1317,7 +1317,7 @@ dayUi();
 let povOn=true; try{ povOn=localStorage.getItem("emcon.pov")!=="0"; }catch(e){}
 const povUi=()=>{ $("scene").classList.toggle("pov3",povOn); $("povB").textContent=povOn?"On":"Off"; $("povB").classList.toggle("off",!povOn); };
 $("povB").onclick=()=>{ povOn=!povOn; try{localStorage.setItem("emcon.pov",povOn?"1":"0");}catch(e){} povUi(); }; povUi();
-document.addEventListener("click",e=>{ if(povOn&&stIdx===0&&e.target.closest&&e.target.closest("#scene")) Pov.open(()=>({sky:skyNow,hour:dayHour(),hdg:ship.hdg,spd:ship.sunk?0:ship.spd||0,sway:swayOn})); });
+document.addEventListener("click",e=>{ if(povOn&&stIdx===0&&e.target.closest&&e.target.closest("#scene")) Pov.open(()=>({sky:skyNow,hour:dayHour(),hdg:ship.hdg,spd:ship.sunk?0:ship.spd||0,sway:swayOn,scope:cv})); });
 // ---- damage: destroyed stations show DESTROYED; ----
 const STN_SHORT=["BRG","SENS","WPN","DEF"];
 function applyDmg(){ const hd=i=>!ship.holds||ship.holds[i]; // stations you do not hold: view only
