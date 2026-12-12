@@ -54,7 +54,7 @@ function build(cv){
   function layBow(){
     const th=Math.tan(cam.fov*Math.PI/360), z=10;
     const P=(u,f)=>new T.Vector3((u-.5)*2*th*cam.aspect*z, ((1-2*f)+cam.projectionMatrix.elements[9])*th*z, -z);
-    const half=Math.min(.16,.34*h/w), tip=cam.aspect>3.5?.75:.83, end=1.1; // half width at the bottom edge
+    const half=Math.min(.16,.34*h/w), tip=cam.aspect>3.5?.55:.76, end=cam.aspect>3.5?.82:.98; // half width at the bottom edge
     const at=(k,s)=>[.5+s*half*Math.pow(k,.75), tip+(end-tip)*k];
     const set=(o,tri)=>{ o.geometry.dispose(); o.geometry=new T.BufferGeometry().setFromPoints(tri); };
     const D=[], H=[], R=[], quad=(out,a,b,c,d)=>out.push(a,b,c,a,c,d);
@@ -74,7 +74,7 @@ function build(cv){
   function draw(dt,s){
     if(cv.clientWidth!==w||cv.clientHeight!==h){ w=cv.clientWidth; h=cv.clientHeight; ren.setSize(w,h,false);
       cam.aspect=w/h; cam.fov=2*Math.atan(Math.tan(35*Math.PI/180)/cam.aspect)*180/Math.PI; cam.updateProjectionMatrix();
-      cam.projectionMatrix.elements[9]=.16; // horizon a little under the middle of the window
+      cam.projectionMatrix.elements[9]=cam.aspect>3.5?-.24:.16; // horizon a little under the middle of the window
       layBow(); }
     t+=dt; U.time.value=t%1000;
     ["top","mid","hor","sea","deep"].forEach((k,i)=>U[k].value.set(s.sky[i])); U.stars.value=s.sky[5];
