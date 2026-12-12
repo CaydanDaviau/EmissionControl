@@ -4,10 +4,22 @@
 "use strict";
 let ov=null, gl=null, raf=0, get=null, loading=false;
 const msg=t=>{ const e=ov.querySelector("i"); e.textContent=t; e.style.display=t?"":"none"; };
+// the inside of the bridge around the windows (same for every ship)
+const ROOM=(()=>{ const d=(css,x)=>'<div style="position:absolute;'+css+'">'+(x||"")+'</div>';
+  const metal="background:linear-gradient(90deg,#15181a,#30353a 45%,#101214)";
+  let lamps=""; ["#3fbf8a","#ffb02e","#3fbf8a","#3fbf8a","#ff4a3a","#3fbf8a"].forEach((c,i)=>lamps+=d("left:"+(12+i*5+(i>2?44:0))+"%;top:30px;width:6px;height:6px;border-radius:50%;background:"+c+";box-shadow:0 0 6px "+c));
+  return '<div style="position:absolute;inset:0;z-index:1;pointer-events:none;overflow:hidden">'
+    +d("left:0;right:0;top:0;height:11%;background:linear-gradient(#0b0d0e,#23272a);border-bottom:6px solid #0d0f10")
+    +[[-3,7,3],[24,3,1.5],[73,3,-1.5],[96,7,-3]].map(([l,w,a])=>d("left:"+l+"%;width:"+w+"%;top:9%;height:calc(var(--sill) - 7%);transform:skewX("+a+"deg);"+metal)).join("")
+    +d("left:0;right:0;top:var(--sill);bottom:0;background:linear-gradient(#3a4045,#202428 14px,#141719 60px,#090b0c);border-top:3px solid #555c62",
+      d("left:3%;right:3%;top:14px;height:1px;background:#000")+lamps
+      +d("left:20%;width:24%;top:52px;height:min(28%,110px);background:#04120b;border:5px solid #2b3034;border-radius:6px")
+      +d("right:20%;width:24%;top:52px;height:min(28%,110px);background:#04120b;border:5px solid #2b3034;border-radius:6px"))
+    +'</div>'; })();
 function shell(){
   ov=document.createElement("div"); ov.id="pov";
   ov.style.cssText="position:fixed;inset:0;z-index:60;background:#000;display:none;touch-action:none";
-  ov.innerHTML='<i style="position:absolute;left:0;right:0;top:45%;text-align:center;color:#cfe"></i><button style="position:absolute;right:12px;bottom:calc(14px + env(safe-area-inset-bottom));width:auto;padding:10px 18px">BACK TO CONSOLE</button>';
+  ov.innerHTML=ROOM+'<i style="position:absolute;left:0;right:0;top:45%;z-index:2;text-align:center;color:#cfe"></i><button style="position:absolute;z-index:2;right:12px;bottom:calc(14px + env(safe-area-inset-bottom));width:auto;padding:10px 18px">BACK TO CONSOLE</button>';
   ov.querySelector("button").onclick=close; document.body.appendChild(ov);
 }
 function build(){
@@ -50,28 +62,15 @@ function build(){
   for(let i=0;i<HULL.length-1;i++){ const [ax,az]=HULL[i],[bx,bz]=HULL[i+1], len=Math.hypot(bx-ax,bz-az), k=Math.ceil(len/3);
     for(let j=0;j<k;j++) post((ax+(bx-ax)*j/k)*.97,az+(bz-az)*j/k);
     const r=box(.07,.07,len,light,(ax+bx)*.485,8.1,(az+bz)/2); r.rotation.y=Math.atan2((bx-ax)*.97,bz-az); }
-  // gun mount
-  add(new T.CylinderGeometry(2.4,2.6,.6,16),dark,0,7.3,-46);
-  add(new T.CylinderGeometry(1.5,2.2,2,8),light,0,8.6,-46);
-  const brl=add(new T.CylinderGeometry(.18,.22,6,8),dark,0,9.1,-50.5); brl.rotation.x=Math.PI/2+.07;
-  // vertical launch cells
-  box(8.6,.5,12.6,grey,0,7.25,-30);
-  for(let c=0;c<4;c++) for(let r=0;r<8;r++) box(1.6,.2,1.2,hatch,-2.85+c*1.9,7.6,-35.25+r*1.5);
-  // canted anti-ship canisters, one bank each side
-  for(const s of [-1,1]){ box(3,.6,3,dark,s*5.6,7.3,-13);
-    const bank=new T.Group(); bank.position.set(s*5.6,8.4,-13); bank.rotation.set(.3,-s*.35,0,"YXZ"); rig.add(bank);
-    for(const [x,y] of [[-.55,0],[.55,0],[-.55,1.05],[.55,1.05]]){ const t=add(new T.CylinderGeometry(.48,.48,6,10),grey,x,y,0,bank); t.rotation.x=Math.PI/2; const cap=add(new T.CylinderGeometry(.5,.5,.2,10),dark,x,y,-3,bank); cap.rotation.x=Math.PI/2; } }
-  // breakwater, anchor gear, forward superstructure lip
-  for(const s of [-1,1]){ const w=box(6.5,1,.2,light,s*3,7.5,-55); w.rotation.y=-s*.45; box(.8,.5,1.6,dark,s*1.6,7.25,-63); }
+  // only the tip of the bow shows over the window sill: kept plain so it fits any hull
+  for(const k of [-1,1]){ const w=box(6.5,1,.2,light,k*3,7.5,-55); w.rotation.y=-k*.45; }
   box(.15,3,.15,light,0,8.5,-72);
-  // deck fittings below the bridge
-  box(3,.35,3,grey,0,7.15,-3); box(2,.1,2,hatch,0,7.38,-3);
-  for(const s of [-1,1]){ for(const z of [-2,-20,-42]) for(const d of [0,.9]) add(new T.CylinderGeometry(.22,.25,.7,8),dark,s*7.6,7.35,z+d+(z<-30?6:0)); box(1.4,1.1,2.2,grey,s*6.4,7.5,3); }
-  for(const z of [-22,-8,2]) box(5,.02,.12,hatch,0,7.02,z);
-  cam.position.set(0,19,13); cam.lookAt(0,10,-50); rig.add(cam);
+  cam.position.set(0,19,13); // level: the horizon sits mid-window rig.add(cam);
   const hemi=new T.HemisphereLight(0xffffff,0x202830,1), sun=new T.DirectionalLight(0xffffff,1); scene.add(hemi,sun);
   const size=()=>{ const w=innerWidth,h=innerHeight; ren.setSize(w,h,false); cam.aspect=w/h;
-    cam.fov=Math.max(50,2*Math.atan(Math.tan(27*Math.PI/180)/cam.aspect)*180/Math.PI); cam.updateProjectionMatrix(); };
+    cam.fov=Math.max(50,2*Math.atan(Math.tan(27*Math.PI/180)/cam.aspect)*180/Math.PI); cam.updateProjectionMatrix();
+    // sill top = 11 degrees under the horizon, so only the far bow is visible
+    ov.style.setProperty("--sill",Math.min(78,50+50*Math.tan(11*Math.PI/180)/Math.tan(cam.fov*Math.PI/360)).toFixed(1)+"%"); };
   const C=new T.Color(), white=new T.Color(1,1,1);
   let t=0;
   function draw(dt,s){
