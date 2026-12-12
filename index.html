@@ -156,12 +156,12 @@ body:not(.pre) .ov{background:rgba(3,8,5,.95)}
 @media (orientation:portrait){#room .ropts button{width:100%;padding:10px}}
 
 /* ---- combat: a monitor on a ship console ---- */
-#scene{position:fixed;inset:0;overflow:hidden;background:linear-gradient(#1a1f24,#0e1114)}
+#scene{position:fixed;inset:0;overflow:hidden;background:#111}
 #sea{position:absolute;left:-15%;right:-15%;top:-30px;height:calc(9vh + 60px);background:radial-gradient(1px 1px at 20% 25%,#cfe,transparent),radial-gradient(1px 1px at 63% 15%,#cfe,transparent),radial-gradient(1px 1px at 84% 34%,#cfe,transparent),linear-gradient(#0a1426 0,#31405c 55%,#8a5a55 62%,#10202b 63%,#050b10)}
-#mull{position:absolute;left:0;right:0;top:0;height:calc(9vh + 14px);border-bottom:8px solid #2a3036;background:repeating-linear-gradient(90deg,transparent 0 31vw,#20252a 31vw calc(31vw + 9px))}
-#app{position:relative;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;height:calc(100% - 9vh - 6px);margin-top:calc(9vh + 6px);padding:6px 6px calc(6px + env(safe-area-inset-bottom));background:linear-gradient(#3a4148,#252a2f 40%,#1b1f23);border-top:2px solid #59626a;border-radius:14px 14px 0 0;box-shadow:0 -6px 18px #000a}
-#app.ghost{position:fixed;left:0;right:0;bottom:0;pointer-events:none;z-index:2;margin-top:0}
-#top,#main{border:3px solid #07090b;background:#000}
+#mull{position:absolute;left:0;right:0;top:0;height:calc(9vh + 14px);border-bottom:8px solid #2c2c2c;background:repeating-linear-gradient(90deg,transparent 0 31vw,#242424 31vw calc(31vw + 9px))}
+#app{position:relative;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;height:calc(100% - 9vh - 14px);margin:calc(9vh + 6px) 10px 8px;padding:6px 6px calc(6px + env(safe-area-inset-bottom));background:linear-gradient(#343434,#232323 40%,#1a1a1a);border:2px solid #4a4a4a;border-radius:16px;box-shadow:0 -6px 18px #000a}
+#app.ghost{position:fixed;left:0;right:0;pointer-events:none;z-index:2;margin-top:0}
+#top,#main{border:3px solid #080808;background:#000}
 #top{border-bottom:1px solid var(--line-dim);border-radius:8px 8px 0 0}
 #main{border-top:0;border-radius:0 0 8px 8px;overflow:hidden}
 #main:after{content:"";position:absolute;inset:0;pointer-events:none;z-index:12;background:linear-gradient(115deg,#ffffff08,transparent 30%);box-shadow:inset 0 0 22px #000b}
@@ -175,10 +175,10 @@ body:not(.pre) .ov{background:rgba(3,8,5,.95)}
 #tHead{color:var(--g);border:0}
 /* physical keys, outside the screen */
 #keys{display:flex;align-items:stretch;gap:8px;padding:8px 2px 4px}
-#keys button{border:1px solid #56636d;border-top-color:#8796a1;border-radius:7px;background:linear-gradient(#3b464f,#222a31);color:#e8f4fb;font-size:11px;letter-spacing:1px;padding:8px 3px;min-width:0;min-height:44px;box-shadow:0 4px 0 #090c0f,0 6px 7px #0009,inset 0 1px 0 #ffffff26}
-#keys button:active:not(:disabled){transform:translateY(3px);box-shadow:0 1px 0 #090c0f}
+#keys button{border:1px solid #5a5a5a;border-top-color:#8c8c8c;border-radius:7px;background:linear-gradient(#424242,#262626);color:#e8f4fb;font-size:11px;letter-spacing:1px;padding:8px 3px;min-width:0;min-height:44px;box-shadow:0 4px 0 #0a0a0a,0 6px 7px #0009,inset 0 1px 0 #ffffff26}
+#keys button:active:not(:disabled){transform:translateY(3px);box-shadow:0 1px 0 #0a0a0a}
 #keys button.on{background:linear-gradient(#35d97c,#1c9a54);border-color:#8dffc0;color:#000;transform:translateY(2px);box-shadow:0 2px 0 #06301d,0 0 10px #3fe08a66}
-#keys button.off{color:#8d9aa3}
+#keys button.off{color:#969696}
 #keys button:disabled{opacity:.4}
 #keys .nav{flex:none;width:50px;font-size:20px}
 #acts{flex:1;min-width:0}
@@ -186,7 +186,28 @@ body:not(.pre) .ov{background:rgba(3,8,5,.95)}
 .act.nothold::before,.act.navnot::before{display:none}
 .act.nothold button,.act.navnot button{pointer-events:none;opacity:.4}
 .act.gone button{pointer-events:none;opacity:.2}
-#act0,#act1{grid-template-columns:repeat(4,minmax(0,1fr))}#act3{grid-template-columns:repeat(3,minmax(0,1fr))}
+#act1{grid-template-columns:repeat(4,minmax(0,1fr))}
+/* throttle lever and heading knob */
+#act0.active{grid-template-columns:96px minmax(0,1fr);height:158px}
+#act0>button{display:none!important}
+#thr{position:relative;touch-action:none;background:#141414;border:1px solid #555;border-radius:8px;min-height:120px}
+#thr .slot{position:absolute;left:11px;top:9%;bottom:9%;width:7px;border-radius:4px;background:#000;box-shadow:inset 0 0 3px #000,0 1px 0 #555}
+#thr .lb{position:absolute;right:4px;transform:translateY(-50%);font-size:9px;color:#999;letter-spacing:0}#thr .lb.on{color:#3fe08a;font-weight:bold}
+#thrH{position:absolute;left:2px;width:25px;height:22px;margin-top:-11px;border-radius:5px;background:repeating-linear-gradient(#ddd 0 2px,#777 2px 5px);border:1px solid #eee;box-shadow:0 5px 6px #000c;transition:top .12s}
+#hdgW{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;min-height:0;touch-action:none}
+#hdgWin{font-size:15px;color:#ffb02e;background:#000;border:1px solid #555;border-radius:4px;padding:1px 8px;letter-spacing:2px}
+#knob{position:relative;width:min(92px,100%);aspect-ratio:1;flex:none;border-radius:50%;background:repeating-conic-gradient(#565656 0 6deg,#2a2a2a 6deg 12deg);box-shadow:0 6px 9px #000b}
+#knob:after{content:"";position:absolute;inset:11%;border-radius:50%;background:radial-gradient(circle at 40% 30%,#555,#222 70%)}
+#knob i{position:absolute;z-index:1;left:50%;top:14%;width:4px;height:24%;margin-left:-2px;border-radius:2px;background:#ffb02e}
+#hdgW small{font-size:9px;color:#999;letter-spacing:2px}
+.act.nothold #thr,.act.navnot #thr,.act.navnot #hdgW{pointer-events:none;opacity:.4}.act.gone #thr,.act.gone #hdgW{pointer-events:none;opacity:.2}
+#hL,#hR{display:none}
+@media (orientation:landscape){#thr .slot{left:9px}#thr #thrH{width:21px}#thr .lb{right:3px}}
+/* each station is a different compartment */
+#scene:not([data-s="0"]) #sea,#scene:not([data-s="0"]) #mull{display:none}
+#scene[data-s="1"]{background:radial-gradient(circle,#5cff9a 1.5px,transparent 2.5px) 4px 1.5vh/23px 14px repeat-x,radial-gradient(circle,#ffb02e 2px,transparent 3px) 11px 4.5vh/61px 14px repeat-x,repeating-linear-gradient(transparent 0 7vh,#000a 7vh calc(7vh + 3px),transparent 0 11vh),repeating-linear-gradient(90deg,#1f1f1f 0 84px,#080808 84px 90px,#2e2e2e 90px 92px)}
+#scene[data-s="2"]{background:radial-gradient(70% 12vh at 50% 0,#ff2a1a77,transparent),linear-gradient(transparent 2vh,#4a2020 2vh,#1c0909 4vh,transparent 4vh),linear-gradient(transparent 6vh,#381818 6vh,#170707 7vh,transparent 7vh),repeating-linear-gradient(90deg,#160808 0 96px,#3a1616 96px 104px)}
+#scene[data-s="3"]{background:radial-gradient(circle at 16% 5.5vh,#0c1310 0 2.6vh,#6a6a6a 2.7vh 3.5vh,#111 3.6vh 3.9vh,transparent 4vh),radial-gradient(circle at 84% 4.5vh,#ffc04a 0 5px,#ff9a1a55 6px,transparent 38px),linear-gradient(transparent 9vh,#0000 9vh),radial-gradient(circle,#777 1.5px,transparent 2.5px) 0 0/28px 1.6vh repeat-x,repeating-linear-gradient(90deg,#343434 0 138px,#161616 138px 142px)}#act3{grid-template-columns:repeat(3,minmax(0,1fr))}
 .act .hz{display:flex;flex-direction:column;gap:8px;margin:0;border-radius:10px;padding:5px}
 #act3 .hz{grid-column:1/-1;flex-direction:row}#act3 .hz button{flex:1}
 #keys .act .hz button{background:radial-gradient(circle at 50% 0,#ff6a5c,#c4150f 55%,#7d0806);border:2px solid #ffb0a8;box-shadow:0 5px 0 #3f0302,0 8px 8px #000b;font-size:15px;font-weight:bold;color:#fff;margin-bottom:4px;text-shadow:0 1px 2px #000}
@@ -200,13 +221,14 @@ body:not(.pre) .ov{background:rgba(3,8,5,.95)}
   #side{width:auto;border-left:0;border-top:1px solid var(--line-dim);flex:1;min-height:0}
 }
 @media (orientation:landscape){
-  #sea{height:calc(5vh + 60px)}#mull{height:calc(5vh + 12px);border-bottom-width:5px}
-  #app{grid-template-columns:minmax(0,1fr) 156px;grid-template-rows:auto minmax(0,1fr);height:calc(100% - 5vh - 3px);margin-top:calc(5vh + 3px);padding-left:calc(6px + env(safe-area-inset-left));padding-right:calc(6px + env(safe-area-inset-right))}
+  #sea{height:calc(11vh + 60px)}#mull{height:calc(11vh + 12px);border-bottom-width:5px}
+  #app{grid-template-columns:minmax(0,1fr) 156px;grid-template-rows:auto minmax(0,1fr);height:calc(100% - 11vh - 6px);margin:11vh 10px 6px;padding-left:calc(6px + env(safe-area-inset-left));padding-right:calc(6px + env(safe-area-inset-right))}
   #keys{grid-column:2;grid-row:1/3;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:minmax(0,1fr) 48px;padding:2px 0 4px 8px;min-height:0}
   #acts{grid-column:1/-1;grid-row:1;min-height:0;overflow-y:auto;touch-action:pan-y;padding-bottom:5px}
   #keys .nav{width:auto;grid-row:2}
   .act{align-content:center}
-  #act0,#act1,#act2{grid-template-columns:1fr;grid-auto-rows:minmax(44px,56px)}
+  #act0.active{grid-template-columns:70px minmax(0,1fr);align-content:stretch}
+  #act1,#act2{grid-template-columns:1fr;grid-auto-rows:minmax(44px,56px)}
   #act2{grid-auto-rows:minmax(90px,130px)}#act2 .hz button{flex:1}
   #act3{grid-template-columns:1fr 1fr;grid-auto-rows:minmax(44px,54px)}#act3 .hz{display:contents}
   #top,#main{grid-column:1}
@@ -227,7 +249,7 @@ body.sway #sea{animation:roll 9s ease-in-out infinite}
 </style>
 </head>
 <body class="pre">
-<div id="scene"><div id="sea"></div><div id="mull"></div></div>
+<div id="scene" data-s="0"><div id="sea"></div><div id="mull"></div></div>
 <div id="app">
   <div id="top">
     <button id="menuB">&#9776;</button>
@@ -393,14 +415,33 @@ STATIONS.forEach((n,i)=>{ if(i<=3) return;
 function showStation(i){
   stIdx=(i+STATIONS.length)%STATIONS.length;
   STATIONS.forEach((_,k)=>$("pg"+k).classList.toggle("active",k===stIdx));
-  $("stName").textContent=STATIONS[stIdx];
+  $("stName").textContent=STATIONS[stIdx]; $("scene").dataset.s=stIdx;
   const sw=$("scopeWrap"); if(stIdx===1||stIdx===2){ const pg=$(stIdx===1?"sensPage":"wpnPage"); pg.insertBefore(sw,pg.children[1]); } else if(sw.parentNode!==$("navPage")) $("navPage").prepend(sw); // one scope: sensors and weapons borrow it
   resize();
 }
 // combat controls are physical keys outside the screen: moved there once, ids and handlers unchanged
 { const put=(k,ids)=>ids.forEach(id=>{ const el=$(id), row=el.parentNode; $("act"+k).appendChild(el); if(!row.children.length) row.remove(); });
-  put(0,["sRev","sStop","sCru","sFlk"]); put(1,["radB","esmB","linkB","idB"]);
+  put(0,["sRev","sStop","sCru","sFlk"]); $("act0").insertAdjacentHTML("beforeend",'<div id="thr"><div class="slot"></div><div id="thrH"></div></div><div id="hdgW"><div id="hdgWin">000</div><div id="knob"><i></i></div><small>HDG</small></div>'); put(1,["radB","esmB","linkB","idB"]);
   $("act2").appendChild($("fireB").parentNode); $("act3").appendChild($("samB").parentNode); put(3,["ciwsB","ciwsA","ecmB","decB"]); }
+// throttle lever (top = flank) and heading knob; both drive the same commands as before
+const THR=[["sFlk","FLANK"],["sCru","CRUISE"],["sStop","STOP"],["sRev","REV"]], thrY=i=>14+i*24;
+let thrDrag=null, knobDrag=null;
+THR.forEach(([,n],i)=>{ const l=document.createElement("span"); l.className="lb"; l.textContent=n; l.style.top=thrY(i)+"%"; $("thr").appendChild(l); });
+{ const el=$("thr"), at=e=>{ const r=el.getBoundingClientRect(); return Math.max(0,Math.min(3,((e.clientY-r.top)/r.height*100-14)/24)); };
+  el.onpointerdown=e=>{ el.setPointerCapture(e.pointerId); thrDrag=at(e); };
+  el.onpointermove=e=>{ if(thrDrag!==null) thrDrag=at(e); };
+  el.onpointerup=()=>{ if(thrDrag===null) return; const b=$(THR[Math.round(thrDrag)][0]); thrDrag=null; b.click(); };
+  el.onpointercancel=()=>{ thrDrag=null; }; }
+{ const el=$("knob"), ang=e=>{ const r=el.getBoundingClientRect(); return Math.atan2(e.clientX-r.left-r.width/2,r.top+r.height/2-e.clientY)*180/Math.PI; };
+  const send=()=>{ setOrdHdg(Sim.norm(Math.round(knobDrag.v))); knobDrag.t=performance.now(); };
+  el.onpointerdown=e=>{ el.setPointerCapture(e.pointerId); knobDrag={a:ang(e),v:ship.ordHdg,t:0}; };
+  el.onpointermove=e=>{ if(!knobDrag) return; const a=ang(e); knobDrag.v+=((a-knobDrag.a+540)%360)-180; knobDrag.a=a; if(performance.now()-knobDrag.t>120) send(); };
+  el.onpointerup=()=>{ if(!knobDrag) return; send(); knobDrag=null; };
+  el.onpointercancel=()=>{ knobDrag=null; }; }
+const bugHdg=()=>Sim.norm(Math.round(knobDrag?knobDrag.v:ship.ordHdg));
+function ctlUi(){ let k=THR.findIndex(([id])=>$(id).classList.contains("on")); const y=thrDrag!==null?thrDrag:k;
+  $("thrH").style.display=y<0?"none":""; $("thrH").style.top=thrY(y)+"%"; $("thr").querySelectorAll(".lb").forEach((l,i)=>l.classList.toggle("on",i===k));
+  const h=bugHdg(); $("knob").style.transform="rotate("+h+"deg)"; $("hdgWin").textContent=pad3(h); }
 // role change: walk over to the next monitor (a still copy of the old one slides away while the new one slides in)
 let walking=false;
 function goStation(i,dir){ const to=(i+STATIONS.length)%STATIONS.length; if(to===stIdx||walking) return; dir=dir||Math.sign(to-stIdx);
@@ -409,12 +450,14 @@ function goStation(i,dir){ const to=(i+STATIONS.length)%STATIONS.length; if(to==
     const scr=[...app.querySelectorAll("*")].map(e=>e.scrollTop), old=app.querySelector("canvas"); app.after(ghost); // after the real one, so ids still resolve to the live screen
     const c=ghost.querySelector("canvas"); if(old.width) c.getContext("2d").drawImage(old,0,0);
     [...ghost.querySelectorAll("*")].forEach((e,k)=>{ if(scr[k]) e.scrollTop=scr[k]; }); }
+  let room=null; if(!still){ room=$("scene").cloneNode(true); $("scene").after(room); }
   showStation(to); [0,1,2,3].forEach(k=>$("act"+k).classList.toggle("active",k===stIdx));
   if(still) return;
   walking=true; const o={duration:520,easing:"cubic-bezier(.45,0,.2,1)"}, gap=innerWidth*1.15;
   ghost.animate([{transform:"translateX(0)"},{transform:"translateX("+-dir*gap+"px)"}],{...o,fill:"forwards"}).onfinish=()=>{ ghost.remove(); walking=false; };
   app.animate([{transform:"translateX("+dir*gap+"px)"},{transform:"translateX(0)"}],o);
-  $("mull").animate([{backgroundPositionX:dir*62+"vw"},{backgroundPositionX:"0vw"}],o); }
+  room.animate([{transform:"translateX(0)"},{transform:"translateX("+-dir*100+"vw)"}],{...o,fill:"forwards"}).onfinish=()=>room.remove();
+  $("scene").animate([{transform:"translateX("+dir*100+"vw)"},{transform:"translateX(0)"}],o); }
 $("navL").onclick=()=>goStation(stIdx-1,-1); $("navR").onclick=()=>goStation(stIdx+1,1);
 document.querySelectorAll(".stb").forEach(b=>b.onclick=()=>goStation(stIdx+Number(b.dataset.d),Number(b.dataset.d)));
 
@@ -660,6 +703,8 @@ function draw(){
   else { const a=A(ship.hdg); g.strokeStyle=ship.sunk?"#ff4a4a":"#fff"; g.lineWidth=1.6;
     g.strokeRect(cx-7,cy-7,14,14);
     g.beginPath(); g.moveTo(cx,cy); g.lineTo(cx+Math.cos(a)*24,cy+Math.sin(a)*24); g.stroke(); }
+  if(stIdx===0&&!ship.wreck){ const a=A(bugHdg()); g.save(); g.translate(cx,cy); g.rotate(a); g.strokeStyle=g.fillStyle="#ffb02e"; g.lineWidth=1; g.setLineDash([3,6]); g.beginPath(); g.moveTo(26,0); g.lineTo(R-10,0); g.stroke();
+    g.beginPath(); g.moveTo(R-7,-10); g.lineTo(R+5,-10); g.lineTo(R+5,10); g.lineTo(R-7,10); g.lineTo(R-7,5); g.lineTo(R+1,0); g.lineTo(R-7,-5); g.closePath(); g.fill(); g.restore(); }
   if(ship.sunk){ g.fillStyle="#ff4a4a"; g.font="bold 12px monospace"; g.textAlign="center"; g.textBaseline="middle"; g.fillText(ship.wreck?"WRECK":"SHIP DESTROYED",cx,cy-24); }
 }
 
@@ -1114,7 +1159,7 @@ function frame(t){
   if(ship.hitSeq!==seenHit){ seenHit=ship.hitSeq; $("banner").style.color="#ff4a4a"; $("banner").textContent=ship.hitMsg; bannerT=8; applyDmg(); }
   if((ship.strikeSeq||0)!==seenStrike){ seenStrike=ship.strikeSeq; $("banner").style.color="#3fbf8a"; $("banner").textContent=ship.strikeMsg; bannerT=8; } // our missile result on an enemy (green)
   if(bannerT>0) bannerT-=rdt; $("banner").style.display=bannerT>0?"block":"none";
-  hud(); draw(); if(stIdx===1) identPanel(); if(stIdx===2) wpnPanel(); if(stIdx===3) defPanel(); requestAnimationFrame(frame);
+  hud(); ctlUi(); draw(); if(stIdx===1) identPanel(); if(stIdx===2) wpnPanel(); if(stIdx===3) defPanel(); requestAnimationFrame(frame);
 }
 setInterval(()=>{ for(const f of [fillTable,sensUi,wpnList,defList,applyDmg]) try{ f(); }catch(e){} },500); // one failing refresh must not stop the others
 pumpView(); resize(); ui(); sensUi(); identPanel(); wpnList(); wpnPanel(); defList(); defPanel(); requestAnimationFrame(frame);
