@@ -17,6 +17,17 @@
     t052d: "M3 31H140L168 29L198 21L190 38H9ZM14 31V21H54V31ZM54 31V20H62V31ZM62 31V14L72 10H128L136 16V31ZM100 10V1H104V10ZM94 4H110V6H94ZM148 30V26H156V30ZM156 27.5H166V29H156Z",
     t055: "M3 32H144L172 30L198 21L190 38H9ZM30 32V20H70V32ZM80 32V14L90 8H134L142 14V32ZM104 8V0H116V8ZM150 30V26H160V30ZM160 27.5H172V29H160Z" };
   const silhouette = id => SIL[id] ? '<svg viewBox="0 0 200 40" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path fill-rule="nonzero" d="' + SIL[id] + '"/></svg>' : "";
+  // shown in the tech tree pop-up. year = lead ship commissioned
+  const INFO = {
+    dd963: { year: 1975, text: "Large anti-submarine destroyer with a quiet gas-turbine hull. Later ships gained a vertical launcher for long-range strike." },
+    ddg51: { year: 1991, text: "Aegis destroyer built around a phased-array radar, the backbone of the US surface fleet." },
+    cg47: { year: 1983, text: "The first Aegis cruiser: a Spruance hull carrying a phased-array radar, made to command a group's air defense." },
+    pr956: { year: 1980, text: "Soviet surface-strike destroyer with supersonic anti-ship missiles, meant to work alongside the Udaloy." },
+    pr11551: { year: 1999, text: "A single improved Udaloy (Admiral Chabanenko), adding anti-ship missiles to the anti-submarine design." },
+    pr1164: { year: 1982, text: "Soviet missile cruiser with large angled launch tubes, built to strike carrier groups." },
+    t052c: { year: 2004, text: "China's first destroyer with fixed phased-array radar and vertically launched long-range air defense." },
+    t052d: { year: 2014, text: "Refined 052C with a flat-panel radar and universal launch cells, built in large numbers." },
+    t055: { year: 2020, text: "Very large destroyer, often rated a cruiser, with an integrated mast and 112 launch cells." } };
   const KEY = "emcon.tech";
   const nationOf = h => NATIONS.find(n => TREE[n].includes(h)) || null;
   const tierOf = h => { const n = nationOf(h); return n ? TREE[n].indexOf(h) : -1; }; // 0..2, -1 = unknown hull
@@ -33,6 +44,6 @@
   function award(s, hull, pts) { const n = nationOf(hull), v = Math.floor(+pts); if (!n || !(v > 0)) return 0; s.pts[n] += v; return v; }
   function load(store) { try { return clean(JSON.parse(store.getItem(KEY) || "null")); } catch (e) { return fresh(); } }
   function save(store, s) { try { store.setItem(KEY, JSON.stringify(s)); return true; } catch (e) { return false; } }
-  const api = { NATIONS, TREE, COST, PAY, KEY, nationOf, tierOf, fresh, owned, clean, check, unlock, payout, award, load, save, SIL, silhouette };
+  const api = { NATIONS, TREE, COST, PAY, KEY, nationOf, tierOf, fresh, owned, clean, check, unlock, payout, award, load, save, SIL, silhouette, INFO };
   if (typeof module !== "undefined" && module.exports) module.exports = api; else root.Tech = api;
 })(typeof self !== "undefined" ? self : this);

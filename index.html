@@ -102,15 +102,33 @@ tr.sel{background:#2a2f33}
 #navDeadSec{display:none;color:#ff4a4a;letter-spacing:2px;text-align:center}.navdead #navDeadSec{display:block}
 #goalBar{position:absolute;left:6px;top:4px;z-index:10;font-size:11px;line-height:1.5;color:#ffd83a;pointer-events:none;text-shadow:0 0 4px #000;white-space:pre;display:none}#specBar{position:absolute;left:0;right:0;top:4px;display:none;justify-content:center;align-items:center;gap:10px;z-index:11;color:#ffd83a;font-size:12px;letter-spacing:1px;text-shadow:0 0 4px #000;pointer-events:none}#specBar button{width:auto;padding:6px 14px;pointer-events:auto}
 #banner{position:absolute;left:0;right:0;bottom:6px;text-align:center;pointer-events:none;z-index:10;color:#ff4a4a;font-weight:bold;font-size:15px;text-shadow:0 0 4px #000;display:none}
-#ssTabs,#techTabs{display:flex;gap:8px}#ssTabs button,#techTabs button{width:84px;padding:10px;letter-spacing:2px}
+#ssTabs{display:flex;gap:8px}#ssTabs button{width:84px;padding:10px;letter-spacing:2px}
 #ssList{display:grid;grid-template-columns:1fr 1fr;gap:8px;width:300px}#ssList .ssc{width:auto;padding:10px 6px;display:flex;flex-direction:column;align-items:center;gap:6px;font-size:11px}
 .ssc svg,.tnode svg{width:100%;height:auto;fill:#fff;display:block}
 #techPts{color:#ffd83a;font-size:15px;letter-spacing:2px}#techNote{width:300px;font-size:12px;color:#888;text-align:center;line-height:1.5}
-#techTree{display:flex;align-items:stretch;width:340px;margin:10px 0}.tlink{align-self:center;flex:1;height:2px;background:#444;position:relative;min-width:10px}.tlink.on{background:#3fbf8a}.tlink:after{content:"";position:absolute;right:-1px;top:-4px;border:5px solid transparent;border-left:7px solid #444;border-right:0}.tlink.on:after{border-left-color:#3fbf8a}
-.tnode{width:96px;flex:none;display:flex;flex-direction:column;align-items:center;gap:5px;padding:8px 4px;border:1px solid #444;background:#0c0d0e;font-size:11px;text-align:center}.tnode.own{border-color:#3fbf8a}.tnode.lock svg{opacity:.3}.tnode b{color:#ffd83a;letter-spacing:2px;font-size:11px}.tnode.own b{color:#3fbf8a}
-.tnode button{margin-top:auto;width:100%;padding:7px 2px;font-size:11px}
 .ov button.dbg{width:220px;padding:9px;font-size:12px;color:var(--dim);border-style:dashed}
 body.guest .dbg{display:none}
+/* tech tree: flags down the side, silhouettes only; details in a pop-up */
+#techBody{display:flex;gap:16px;align-items:flex-start;width:100%;max-width:640px;padding:0 20px;box-sizing:border-box}
+#techTabs{display:flex;flex-direction:column;gap:10px;flex:none}
+#tech #techTabs button{width:64px;min-width:0;padding:8px 6px 5px;display:flex;flex-direction:column;align-items:center;gap:4px;letter-spacing:2px;font-size:12px}
+#techTabs svg{width:42px;height:28px;display:block;outline:1px solid #0008}
+#techTree{display:flex;flex-direction:column;align-items:stretch;flex:1;min-width:0}
+#tech .tnode{display:flex;flex-direction:column;align-items:center;gap:8px;width:100%;min-width:0;padding:10px 16px 14px;background:#07100b;border:1px solid var(--line-dim);border-radius:10px}
+#tech .tnode.own{border-color:#3fbf8a}.tnode svg,#siShip svg{width:100%;height:auto;fill:#fff;display:block}.tnode.lock svg{opacity:.3}
+.tnode b{color:#ffd83a;letter-spacing:3px;font-size:13px}.tnode.own b{color:#3fbf8a}
+.tlink{align-self:center;width:2px;height:18px;background:#444}.tlink.on{background:#3fbf8a}
+@media (orientation:landscape){#techTree{flex-direction:row;align-items:center}#tech .tnode{flex:1;width:auto;padding:14px 10px 18px}.tlink{width:18px;height:2px;flex:none}}
+#shipInfo{z-index:25;justify-content:safe center;overflow:auto;padding:14px 0}
+#siCard{width:min(92%,420px);box-sizing:border-box;display:flex;flex-direction:column;align-items:center;gap:8px;padding:16px;background:#07100b;border:1px solid #3fbf8a;border-radius:12px;text-align:center}
+#siShip{width:80%}#siName{font-size:16px;color:#fff;letter-spacing:1px}#siYear{font-size:12px;color:#ffd83a}#siText{font-size:12px;color:#aaa;line-height:1.5}
+#siStats{display:grid;grid-template-columns:auto 1fr;gap:3px 14px;font-size:12px;text-align:left;align-self:stretch}#siStats span{color:#888}#siStats b{color:#fff;font-weight:400;text-align:right}
+#siBtns{display:flex;gap:8px;align-self:stretch}#siBtns button{flex:1;width:auto;min-width:0;padding:10px 4px}
+@media (orientation:landscape) and (max-height:520px){
+#tech h1{font-size:16px;padding:6px 18px;margin:0}#tech #techTabs button{flex-direction:row;width:86px;padding:8px}#techTabs svg{width:34px;height:23px}
+#siCard{display:grid;grid-template-columns:1fr 1fr;column-gap:20px;width:min(96%,720px);max-width:none;align-content:center}
+#siShip{grid-column:1;grid-row:1;justify-self:center}#siName{grid-column:1;grid-row:2}#siYear{grid-column:1;grid-row:3}#siText{grid-column:1;grid-row:4}
+#siStats{grid-column:2;grid-row:1/5;align-self:center}#siBtns{grid-column:1/3}}
 </style>
 <style id="theme">
 /* EMCON theme: flight-deck tablet menus, ship console in combat */
@@ -132,9 +150,9 @@ body:not(.pre) .ov{background:rgba(3,8,5,.95)}
 #menu button{width:260px}#menu button.dbg{border-color:var(--line-dim);color:var(--dim)}
 #sp .spr,#mp .mpr,#settings .row{background:#07100b;border:1px solid var(--line-dim);border-radius:8px;padding:6px 10px}
 #sp .spw{gap:7px}#sp .spr{color:#d3eadd;min-height:44px}
-#room .rsec,#mp .rm,.tnode{border-color:var(--line-dim);border-radius:10px;background:#07100b}
+#room .rsec,#mp .rm{border-color:var(--line-dim);border-radius:10px;background:#07100b}
 #room .rsec h3{border:1px solid var(--line-dim);border-radius:12px;padding:4px 10px}
-#room .shp{border-radius:8px}.tnode.own{border-color:#3fbf8a}
+#room .shp{border-radius:8px}
 #lsList>div{background:#07100b;border:1px solid var(--line-dim);border-radius:8px;padding:4px 8px}
 #endOv{background:rgba(2,8,4,.8)!important}
 @media (orientation:landscape){
@@ -149,7 +167,7 @@ body:not(.pre) .ov{background:rgba(3,8,5,.95)}
 
 #mp #mpBack,#mp #mpPing,#mp #mpLeave{width:260px}
 #ssList{display:flex;flex-wrap:wrap;justify-content:center}#ssList .ssc{width:146px}
-@media (orientation:landscape){#tech{gap:5px!important;padding:8px 0!important}#techTree{margin:2px 0}#techNote{width:min(94%,620px)}}
+@media (orientation:landscape){#tech{gap:5px!important;padding:8px 0!important}#techNote{width:min(94%,620px)}}
 
 #room .rsec h3{gap:6px}#room .rsec h3 span:first-child{white-space:nowrap}#room .rsec h3 span:last-child{text-align:right;letter-spacing:0}
 #rmInfo{padding:0 10px;text-align:center}
@@ -417,7 +435,8 @@ body.sway #sea{animation:roll 9s ease-in-out infinite}
 <div class="ov" id="loadSel" style="z-index:25"><h1 style="font-size:20px">LOADOUT</h1><div id="lsBud" style="color:#ffd83a;font-size:13px"></div><div id="lsList" style="width:290px;display:flex;flex-direction:column;gap:6px"></div><button id="lsBack" style="width:290px">DONE</button></div>
 <div class="ov" id="shipSel"><h1 style="font-size:20px">SELECT SHIP</h1><div id="ssTabs"></div><div id="ssList"></div><button id="ssBack" style="width:260px">BACK</button></div>
 <div class="ov" id="settings"><h1>SETTINGS</h1><div class="row"><span class="lbl">Radar sweep</span><button id="sweepB" style="width:100px">On</button></div><div class="row"><span class="lbl">Ship motion</span><button id="swayB" style="width:100px">On</button></div><div class="row"><span class="lbl">Time of day</span><button id="dayB" style="width:120px;white-space:nowrap;letter-spacing:0"></button><input id="dayIn" inputmode="numeric" maxlength="5" placeholder="HH:MM" autocomplete="off"></div><button id="backB">BACK</button></div>
-<div class="ov" id="tech" style="justify-content:flex-start;overflow:auto;padding:18px 0;gap:10px"><h1>TECH TREE</h1><div id="techTabs"></div><div id="techPts"></div><div id="techTree"></div><div id="techNote">Points come from the nation of the hull you play: ships sunk, hostiles identified, missiles intercepted, wins. Unlock each nation's hulls in order.</div><button id="techBack">BACK</button></div>
+<div class="ov" id="tech" style="justify-content:flex-start;overflow:auto;padding:18px 0;gap:10px"><h1>TECH TREE</h1><div id="techPts"></div><div id="techBody"><div id="techTabs"></div><div id="techTree"></div></div><div id="techNote">Points come from the nation of the hull you play: ships sunk, hostiles identified, missiles intercepted, wins. Unlock each nation's hulls in order.</div><button id="techBack">BACK</button></div>
+<div class="ov" id="shipInfo"><div id="siCard"><div id="siShip"></div><div id="siName"></div><div id="siYear"></div><div id="siText"></div><div id="siStats"></div><div id="siBtns"><button id="siUnlock"></button><button id="siClose">CLOSE</button></div></div></div>
 <script src="sim.js"></script>
 <script src="net.js"></script>
 <script src="lobby.js"></script>
@@ -493,7 +512,7 @@ let SPO={a:2,b:2,ship:"ddg51"}; try{ Object.assign(SPO,JSON.parse(localStorage.g
 let techS; try{ techS=Tech.load(localStorage); }catch(e){ techS=Tech.fresh(); } const techSave=()=>{ try{ Tech.save(localStorage,techS); }catch(e){} }; // per-nation points + unlocked hulls, saved on this device
 if(!Tech.owned(techS,SPO.ship)) SPO.ship=Tech.TREE[Tech.nationOf(SPO.ship)||"US"][0]; // a locked saved pick falls back to that nation's free hull
 if(SPO.loadShip!==SPO.ship) delete SPO.load; // a saved loadout belongs to one hull
-const room0=Lobby.newRoom({name:"offline",mode:"solo",max:10},"me","Player"); Lobby.move(room0,"me","A"); room0.counts={A:SPO.a,B:SPO.b}; room0.land=true; room0.players[0].type=SPO.ship; room0.players[0].load=SPO.load||null; SPO.speed=Lobby.speedOf(SPO.speed); let speed=SPO.speed; // game speed of the running match (offline: singleplayer option, host: room setting)
+const room0=Lobby.newRoom({name:"offline",mode:"solo",max:10},"me","Player"); Lobby.move(room0,"me","A"); room0.counts={A:SPO.a,B:SPO.b}; room0.land=true; room0.hullSeed=Math.floor(Math.random()*1e9); room0.players[0].type=SPO.ship; room0.players[0].load=SPO.load||null; SPO.speed=Lobby.speedOf(SPO.speed); let speed=SPO.speed; // game speed of the running match (offline: singleplayer option, host: room setting)
  // offline = a solo room on Open sea: you + (a-1) AI allies vs b AI enemies (singleplayer options screen)
 room0.goal=Lobby.newGoal({type:SPO.goal==="defend"||SPO.goal==="attack"?"key":"annihilation",def:SPO.goal==="attack"?"B":"A",mins:SPO.mins,key:"me"}); SPO.mins=room0.goal.mins; 
 const wMissiles=[]; let WORLD=Sim.newWorld(Sim.offlineScenario(Sim.buildMatch(room0,20261114)),wMissiles), wShip=WORLD.ref; delete wShip.seats; // SERVER side: the world (sim). The UI never touches these; it reads views of it (below)
@@ -1146,15 +1165,25 @@ $("mpPing").onclick=()=>{ if(!mpS) return; if(mpS.role==="guest") mpS.ping("host
 $("setB").onclick=()=>{ $("menu").classList.remove("show"); $("settings").classList.add("show"); };
 // ---- tech tree: three hulls per nation, tier 1 free, tiers 2 and 3 bought in order with that nation's points ----
 let techNat="US";
+const star=(x,y,r)=>'<polygon fill="#ffde00" points="'+[0,1,2,3,4,5,6,7,8,9].map(i=>{ const a=i*Math.PI/5-Math.PI/2, q=i%2?r*0.4:r; return (x+Math.cos(a)*q).toFixed(1)+","+(y+Math.sin(a)*q).toFixed(1); }).join(" ")+'"/>';
+const FLAGS={ US:'<rect width="30" height="20" fill="#fff"/>'+[0,1,2,3,4,5,6].map(i=>'<rect y="'+(i*40/13).toFixed(2)+'" width="30" height="'+(20/13).toFixed(2)+'" fill="#b22234"/>').join("")+'<rect width="13" height="10.8" fill="#3c3b6e"/>'+[0,1,2,3].map(j=>[0,1,2,3,4].map(i=>'<circle cx="'+(1.6+i*2.45)+'" cy="'+(1.6+j*2.55)+'" r=".65" fill="#fff"/>').join("")).join(""),
+  RU:'<rect width="30" height="20" fill="#fff"/><rect y="6.67" width="30" height="6.67" fill="#0039a6"/><rect y="13.33" width="30" height="6.67" fill="#d52b1e"/>',
+  CN:'<rect width="30" height="20" fill="#de2910"/>'+star(5,5,3)+star(10,2,1)+star(12,4,1)+star(12,7,1)+star(10,9,1) };
+const shipName=id=>{ const t=Lobby.SHIP_TYPES.find(x=>x.id===id); return t?t.name.replace(/^[A-Z]{2} \u00b7 /,""):id; };
 function techDraw(){ const tabs=$("techTabs"), tree=$("techTree"); tabs.innerHTML=""; tree.innerHTML="";
-  for(const n of Tech.NATIONS){ const b=document.createElement("button"); b.textContent=n; b.classList.toggle("on",n===techNat); b.onclick=()=>{ techNat=n; techDraw(); }; tabs.appendChild(b); }
+  for(const n of Tech.NATIONS){ const b=document.createElement("button"); b.innerHTML='<svg viewBox="0 0 30 20" aria-hidden="true">'+FLAGS[n]+'</svg>'+n; b.classList.toggle("on",n===techNat); b.onclick=()=>{ techNat=n; techDraw(); }; tabs.appendChild(b); }
   $("techPts").textContent=techNat+" POINTS  "+techS.pts[techNat];
-  Tech.TREE[techNat].forEach((id,i)=>{ const t=Lobby.SHIP_TYPES.find(x=>x.id===id), own=Tech.owned(techS,id), prev=i===0||Tech.owned(techS,Tech.TREE[techNat][i-1]);
-    if(i>0){ const l=document.createElement("div"); l.className="tlink"+(own?" on":""); tree.appendChild(l); }
-    const d=document.createElement("div"); d.className="tnode"+(own?" own":" lock"); d.innerHTML="<b>"+["I","II","III"][i]+"</b>"+Tech.silhouette(id)+"<span></span>"; d.lastChild.textContent=t?t.name.replace(/^[A-Z]{2} \u00b7 /,""):id;
-    if(own){ const o=document.createElement("small"); o.style.color="#3fbf8a"; o.textContent="OWNED"; d.appendChild(o); }
-    else { const b=document.createElement("button"); b.textContent=prev?"UNLOCK "+Tech.COST[i]:"LOCKED"; b.disabled=!Tech.check(techS,id).ok; b.onclick=()=>{ if(Tech.unlock(techS,id).ok) techSave(); techDraw(); }; d.appendChild(b); }
-    tree.appendChild(d); }); }
+  Tech.TREE[techNat].forEach((id,i)=>{ const own=Tech.owned(techS,id);
+    if(i){ const l=document.createElement("div"); l.className="tlink"+(own?" on":""); tree.appendChild(l); }
+    const d=document.createElement("button"); d.className="tnode"+(own?" own":" lock"); d.dataset.hull=id; d.setAttribute("aria-label",shipName(id)+(own?"":" (locked)")); d.innerHTML="<b>"+["I","II","III"][i]+"</b>"+Tech.silhouette(id); d.onclick=()=>shipInfo(id); tree.appendChild(d); }); }
+function shipInfo(id){ const own=Tech.owned(techS,id), i=Tech.tierOf(id), n=Tech.nationOf(id), h=Sim.SHIPS[id], info=Tech.INFO[id], lo=Sim.defaultLoad(id);
+  $("siShip").innerHTML=Tech.silhouette(id); $("siName").textContent=shipName(id); $("siYear").textContent="Commissioned "+info.year+" \u00b7 tier "+["I","II","III"][i]; $("siText").textContent=info.text;
+  const q=v=>v>=0.9?"Excellent":v>=0.7?"Good":v>=0.6?"Fair":"Basic";
+  $("siStats").innerHTML=[["Top speed",h.kt+" kt"],["Radar range",h.radar+" NM"],["Missiles carried",Lobby.budgetOf(id)],["SSM / long-range ASM",lo.ssm+" / "+lo.asm],["SAM / long-range SAM",lo.sam+" / "+lo.lrsam],["Torpedo tubes",h.tubes],["Passive picture",q(h.pq)],["Thermal",q(h.tq)]].map(([k,v])=>"<span>"+k+"</span><b>"+v+"</b>").join("");
+  const u=$("siUnlock"), prev=i===0||Tech.owned(techS,Tech.TREE[n][i-1]); u.disabled=own||!Tech.check(techS,id).ok; u.textContent=own?"OWNED":prev?"UNLOCK "+Tech.COST[i]:"LOCKED";
+  u.onclick=()=>{ if(Tech.unlock(techS,id).ok) techSave(); techDraw(); shipInfo(id); };
+  $("shipInfo").classList.add("show"); }
+$("siClose").onclick=()=>$("shipInfo").classList.remove("show");
 $("techB").onclick=()=>{ $("menu").classList.remove("show"); $("tech").classList.add("show"); techDraw(); };
 $("techBack").onclick=()=>{ $("tech").classList.remove("show"); $("menu").classList.add("show"); };
 $("dbgT").onclick=()=>{ for(const n of Tech.NATIONS) techS.pts[n]+=500; techSave(); techDraw(); };
