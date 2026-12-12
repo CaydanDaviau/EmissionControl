@@ -653,7 +653,7 @@ function paintThermal(c,G,range,px,rot,f){
   for(const q of heat){ const h=q.h||0, [x,y]=at(q.x,q.y), d=Math.hypot(q.x-ship.x,q.y-ship.y), far=Math.min(1,d/35+(1-ship.tq)*0.5), seed=q.q+Math.floor((f+q.q%9)/9)*13;
     const size=Math.max(4.5,q.s*px*1.2), cross=Math.atan2(y-cy,x-cx)+Math.PI/2, axis=noise(seed,8)<far?cross:A(q.hd)+(noise(seed,9)-0.5)*2.4*far, ux=Math.cos(axis), uy=Math.sin(axis);
     const n=Math.max(2,Math.round((4+Math.floor(noise(seed,2)*7))*(0.45+0.55*ship.tq)));
-    if(h>0) hull(c,x,y,A(q.hd),Math.max(20,Math.min(64,q.s*px*1.6)),q.i,h);
+    if(h>0) hull(c,x,y,A(q.hd),Math.max(4,Math.min(64,q.s*R/RANGES[0]*1.6)*RANGES[0]/range),q.i,h);
     if(h<1) for(let m=0;m<n;m++){ const u=(noise(seed,m+11)-0.5)*size*(1.6+1.6*far), v=(noise(m+23,seed)-0.5)*size*(0.7+far*noise(seed,m)), i=Math.max(0.1,Math.min(1,q.i*(0.55+0.8*noise(seed+m,f>>1))));
       c.fillStyle=green(i,(0.4+0.5*i)*(1-h)); frag(c,x+ux*u-uy*v,y+uy*u+ux*v,Math.max(1.2,size*(0.14+0.3*noise(m,seed+3))*(1-0.3*far)),seed+m*17); }
     if(q.k){ c.strokeStyle="rgba(230,255,230,.8)"; c.lineWidth=1.5; for(let m=0;m<7;m++){ const b=m*0.9+f; c.beginPath(); c.moveTo(x,y); c.lineTo(x+Math.cos(b)*size*2,y+Math.sin(b)*size*2); c.stroke(); } } }
