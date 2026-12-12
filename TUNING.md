@@ -111,3 +111,16 @@ Rules (not numbers): decoy, ECM and CIWS act on SSMs only; SAMs go at ASMs first
 | `LAT0`, `LON0` | 41 deg 11.295 N, 21 deg 26.496 E | start position |
 
 Seeds (`aiSeed`, `seed`, `newEsm(20261113)`) are in the same `mkEnemy`/`contacts` lines: change them to get different dice.
+
+## Points and tech tree (`tech.js`)
+Points are saved per nation on the device (`localStorage` key `emcon.tech`) and paid on the end screen to the nation of the hull played. Stats are counted in `sim.js` (`bump`): ships sunk by your missiles, hostiles you identified, missiles defeated by SAM / CIWS / decoy / ECM.
+| Key | Value | Meaning |
+|---|---|---|
+| `PAY.kill` | 25 | per enemy ship sunk by your missile |
+| `PAY.id` | 3 | per hostile identified (once per track) |
+| `PAY.icpt` | 4 | per incoming missile defeated |
+| `PAY.win` | 40 | match win (not for a draw or loss) |
+| `COST` | 0 / 150 / 400 | tier 1 free, tier 2, tier 3 (that nation's points, in order) |
+| `TREE` | US dd963 > ddg51 > cg47, RU pr956 > pr11551 > pr1164, CN t052c > t052d > t055 | unlock order |
+
+Locks apply to the ship pickers (singleplayer and room); AI ships and room defaults are not locked. The menu button `DEBUG: +500 POINTS EACH` grants points for testing.

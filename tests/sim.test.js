@@ -975,3 +975,25 @@ test("ship classes: nine hulls, older = shorter radar, smaller thermal range, bl
   old.land = mod.land = true; old.x = mod.x = 0; old.y = mod.y = 0; const f = { x: 0, y: 50, hdg: 0, spd: 0, dead: [false, false, false, false], team: "red" };
   assert.ok(Sim.echoView([old, f], [], old).length < Sim.echoView([mod, f], [], mod).length, "old hull sees fewer echoes (shorter passive range)"); assert.ok(Sim.heatView([old, f], [], old).length < Sim.heatView([mod, f], [], mod).length, "and fewer heat sources");
 });
+
+test("match stats for points: a sinking hit credits the shooter once; SAM, CIWS and decoy credit the defender; a hostile ID counts once, ally/neutral never", () => {
+  const D = Sim.CFG.DAMAGE, s = Sim.newShip(), c = mkEn(30); D.P_HIT = 1; c.px = c.x; c.py = c.y; c.dead = [true, true, false, true]; // one station left: the next hit sinks it
+  assert.notEqual(s.team, c.team); assert.equal(s.st, undefined, "no stats until something happens");
+  const ms = [own(c, "asm", c.x, c.y - 0.2)]; Sim.stepMissiles(ms, [c], 0.1, s); assert.ok(c.sunk && s.st.kills === 1, "sunk: one kill");
+  Sim.stepMissiles([own(c, "ssm", c.x, c.y - 0.2)], [c], 0.1, s); assert.equal(s.st.kills, 1, "a wreck is not sunk twice"); D.P_HIT = 0.9;
+  const X = Sim.CFG.DEFENSE, d = Sim.newShip(), mkm = (uid, y) => ({ uid, n: uid, w: "ssm", side: "enemy", team: "red", tid: "own", x: 0, y, hdg: 180, spd: 400, fuel: 50 });
+  const sp = X.SAM.P, dp = X.DECOY.P, cp = X.CIWS.P; X.SAM.P = X.DECOY.P = X.CIWS.P = 1;
+  const m1 = mkm(1, 3); Sim.launchSam(d, [m1], 1); run(dt => Sim.stepDefense(d, [m1], dt), 5, 0.5); assert.equal(m1.state, "dead"); assert.equal(d.st.icpt, 1, "SAM kill");
+  const m2 = mkm(2, 2); Sim.deployDecoy(d, [m2]); assert.equal(m2.state, "decoy"); assert.equal(d.st.icpt, 2, "decoy");
+  const m3 = mkm(3, 0.5); Sim.ciwsStep(d, [m3], 0.1); assert.equal(m3.state, "dead"); assert.equal(d.st.icpt, 3, "CIWS"); Sim.ciwsStep(d, [m3], 0.1); assert.equal(d.st.icpt, 3, "a dead missile is not counted again");
+  X.SAM.P = sp; X.DECOY.P = dp; X.CIWS.P = cp;
+  const radar = Sim.newRadar(5), h = mk(0, 8, { side: "enemy" }), n = mk(0, 8), a = Object.assign(mk(90, 8, { side: "ally" }), { id: 2 }); n.id = 3; const ship = Sim.newShip();
+  run(dt => Sim.radarStep(radar, ship, [h, n, a], dt), 60); for (const x of [h, n, a]) Sim.startIdentify(x);
+  run(dt => { Sim.radarStep(radar, ship, [h, n, a], dt); Sim.identifyStep([h, n, a], dt, radar.on, ship); }, 40);
+  assert.ok(h.identified && n.identified && a.identified); assert.equal(ship.st.ids, 1, "only the hostile counts"); Sim.resetShip(ship); assert.equal(ship.st, null, "reset clears the stats");
+});
+
+test("views carry the hull and the stats (the end screen pays points from them)", () => {
+  const u = Sim.newShip(); u.type = "cg47"; let v = Sim.viewFor([u], [], u, null); assert.equal(v.hull, "cg47"); assert.deepEqual(v.st, { kills: 0, ids: 0, icpt: 0 });
+  u.st = { kills: 2, ids: 3, icpt: 4 }; v = Sim.viewFor([u], [], u, null); assert.deepEqual(v.st, { kills: 2, ids: 3, icpt: 4 }); assert.notEqual(v.st, u.st, "a copy, not the live object");
+});

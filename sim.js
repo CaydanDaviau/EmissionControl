@@ -272,7 +272,7 @@
       if (!t.tracked) { t.idActive = false; t.idProg = 0; t.idNote = "lost"; continue; }
       t.idProg += dt / identTime(u, c); // idProg is a fraction 0..1
       if (t.idProg >= 1) {
-        const tr = truthOf(u, c); t.idActive = false; t.idProg = 0; t.identified = true; t.idNote = "";
+        const tr = truthOf(u, c), first = !t.identified; t.idActive = false; t.idProg = 0; t.identified = true; t.idNote = ""; if (first && tr === "host") bump(u, "ids");
         t.known = tr === "host" ? "host" : tr === "ally" ? "ally" : "neutral"; t.cls = tr; // reveals the hidden truth, tag locked
       }
     }
@@ -339,9 +339,10 @@
     missiles.push({ uid: ++ship.uid, n: ship.nEnemy, lbl: "H" + ship.nEnemy, side: "enemy", w, tid: "own", x: ship.x + Math.sin(a) * d, y: ship.y + Math.cos(a) * d, hdg: norm(b + 180), spd: W.speed, fuel: W.range });
   }
   function resetShip(ship) { ship.def = newDef(ship.lo); ship.loadout = newLoadout(ship.lo); ship.ecm = false;
-    ship.dead = [false, false, false, false]; ship.link = false; ship.radar.on = true; ship.holds = null; ship.sunk = false; ship.wreck = false; ship.fire = null; ship.fireMsg = ""; ship.hitMsg = ""; }
+    ship.dead = [false, false, false, false]; ship.link = false; ship.radar.on = true; ship.holds = null; ship.sunk = false; ship.wreck = false; ship.fire = null; ship.fireMsg = ""; ship.hitMsg = ""; ship.st = null; }
   function stepMissiles(missiles, contacts, dt, ship, ally, extra) { // scaled dt. Targets are found by key (tid: "own" = the local human ship, an id for any other unit); extra = further units (other human ships). A human shooter's missile follows its live track; an AI shooter's flies to the last known point (tx/ty) until its seeker finds the real unit
     const units = [ship, ally].concat(contacts || [], extra || []).filter(Boolean), byK = k => units.find(u => keyOf(u) === k), isHum = u => !!u && u.ctl === "human";
+    const kill = (who, v, r) => { if (r && r.sunk && who && who.team !== v.team) bump(who, "kills"); return r; }; // credit the shooter when its missile sinks a ship of the other team
     const res = r => !r || !r.hit ? " MISSED" : r.sunk ? " HIT: SHIP DESTROYED" : " HIT: " + r.lost.map(k => STN[k]).join(" + ") + " DESTROYED", pad = u => /^\d+$/.test(String(u.id)) ? String(u.id).padStart(4, "0") : String(u.id);
     for (let i = missiles.length - 1; i >= 0; i--) {
       const m = missiles[i], W = CFG.WEAPONS[m.w], fixed = m.tid === "mk", T = fixed ? null : byK(m.tid);
@@ -362,13 +363,13 @@
         if ((fixed && humanShot) || (humanShot && T && T.dead)) { // human shot reaches its aim point (last known position / FIX): hits only a ship really within the seeker radius
           const dd = k => Math.hypot(k.x - m.x, k.y - m.y), team = (S || ship || {}).team;
           const v = fixed ? units.filter(k => k.dead && !k.sunk && k.team !== team && dd(k) <= W.seeker).sort((a, b) => dd(a) - dd(b))[0] : (dd(T) <= W.seeker ? T : null);
-          const r = v ? hitShip(v, W.dmg) : null; shooter.strikeSeq = (shooter.strikeSeq || 0) + 1;
+          const r = v ? kill(shooter, v, hitShip(v, W.dmg)) : null; shooter.strikeSeq = (shooter.strikeSeq || 0) + 1;
           shooter.strikeMsg = lbl + " > " + (fixed ? "AIM" : "TRK " + pad(T)) + res(r); }
         else if (!humanShot && fixed) { // AI shot at a FIX point: hits the nearest foe ship within the seeker, if any (nothing otherwise)
           const dd = k => Math.hypot(k.x - m.x, k.y - m.y), team = (S || {}).team, v = units.filter(k => k.dead && !k.sunk && k.team !== team && dd(k) <= W.seeker).sort((a, b) => dd(a) - dd(b))[0];
-          if (v) { const r = hitShip(v, W.dmg); if (isHum(v)) { v.hitSeq = (v.hitSeq || 0) + 1; v.hitMsg = lbl + res(r); } else if (v.team === ship.team) { ship.hitSeq++; ship.hitMsg = lbl + " > " + keyOf(v) + res(r); } else { ship.strikeSeq = (ship.strikeSeq || 0) + 1; ship.strikeMsg = lbl + " > TRK " + pad(v) + res(r); } } }
+          if (v) { const r = kill(S, v, hitShip(v, W.dmg)); if (isHum(v)) { v.hitSeq = (v.hitSeq || 0) + 1; v.hitMsg = lbl + res(r); } else if (v.team === ship.team) { ship.hitSeq++; ship.hitMsg = lbl + " > " + keyOf(v) + res(r); } else { ship.strikeSeq = (ship.strikeSeq || 0) + 1; ship.strikeMsg = lbl + " > TRK " + pad(v) + res(r); } } }
         else if (!humanShot && T && T.dead) { // AI shot reaches its target (a miss if the seeker never found it)
-          const r = m.tx !== undefined ? { hit: false } : hitShip(T, W.dmg);
+          const r = m.tx !== undefined ? { hit: false } : kill(S, T, hitShip(T, W.dmg));
           if (isHum(T)) { T.hitSeq = (T.hitSeq || 0) + 1; T.hitMsg = lbl + res(r); }
           else if (T.team === ship.team) { ship.hitSeq++; ship.hitMsg = lbl + " > " + keyOf(T) + res(r); }
           else { ship.strikeSeq = (ship.strikeSeq || 0) + 1; ship.strikeMsg = lbl + " > TRK " + pad(T) + res(r); } }
@@ -386,7 +387,8 @@
   const live = m => m.side === "enemy" && !m.state;
   const mdist = (ship, m) => Math.hypot(m.x - ship.x, m.y - ship.y);
   function defCheck(ship) { return ship.dead[3] ? "Defense station destroyed." : ""; }
-  function seduce(ship, m, st) { m.state = st; m.hdg = norm(m.hdg + (rand(ship.rng) < 0.5 ? -1 : 1) * (15 + rand(ship.rng) * 15)); } // loses guidance, veers off, flies straight
+  const bump = (u, k) => { if (!u) return; const s = u.st || (u.st = { kills: 0, ids: 0, icpt: 0 }); s[k]++; }; // per-unit match stats (points: kills, hostile IDs, missiles defeated)
+  function seduce(ship, m, st) { bump(ship, "icpt"); m.state = st; m.hdg = norm(m.hdg + (rand(ship.rng) < 0.5 ? -1 : 1) * (15 + rand(ship.rng) * 15)); } // loses guidance, veers off, flies straight
   function toggleEcm(ship, emcon) { // emcon = radar silent by choice: jamming is an emission, so it is not allowed (and is forced off when EMCON starts)
     const why = defCheck(ship); if (why) return why;
     if (emcon) { ship.def.ecm = false; return "EMCON active: jamming unavailable."; }
@@ -411,7 +413,7 @@
     for (let i = ship.def.sams.length - 1; i >= 0; i--) { const q = ship.def.sams[i], m = missiles.find(k => k.uid === q.uid); // SAM flies straight at its target
       if (!m || m.state) { ship.def.sams.splice(i, 1); continue; }
       const dx = m.x - q.x, dy = m.y - q.y, dd = Math.hypot(dx, dy), SS = q.lr ? S.LRSAM : S.SAM, mv = SS.SPEED * dt / 3600; q.hdg = norm(Math.atan2(dx, dy) * 180 / Math.PI);
-      if (dd <= mv + 0.3) { ship.def.sams.splice(i, 1); if (rand(ship.rng) < SS.P) { m.state = "dead"; m.dieT = S.X_TIME; } continue; }
+      if (dd <= mv + 0.3) { ship.def.sams.splice(i, 1); if (rand(ship.rng) < SS.P) { m.state = "dead"; m.dieT = S.X_TIME; bump(ship, "icpt"); } continue; }
       q.x += dx / dd * mv; q.y += dy / dd * mv; }
   }
   function reloadStep(u, dt) { u.def.cd = Math.max(0, u.def.cd - dt); u.def.samCd = Math.max(0, (u.def.samCd || 0) - dt); u.def.lrCd = Math.max(0, (u.def.lrCd || 0) - dt); } // decoy and SAM reload timers (real dt)
@@ -422,7 +424,7 @@
     if (df.ciws != null) { tg = missiles.find(k => k.uid === df.ciws && ok(k)); if (!tg) df.ciws = null; } // manual target gone: back to auto
     if (df.ciws == null) { let bd = 1e9; for (const m of missiles) if (ok(m)) { const d = mdist(ship, m); if (d <= S.CIWS.RANGE && d < bd) { bd = d; tg = m; } } }
     df.ciwsOn = null;
-    if (tg && mdist(ship, tg) <= S.CIWS.RANGE) { df.ciwsOn = tg.uid; const key = "c" + keyOf(ship); tg.rolled = tg.rolled || {}; if (!tg.rolled[key]) { tg.rolled[key] = 1; if (rand(ship.rng) < S.CIWS.P) { tg.state = "dead"; tg.dieT = S.X_TIME; } } } // one roll per missile (so the chance does not depend on time scale or flight speed)
+    if (tg && mdist(ship, tg) <= S.CIWS.RANGE) { df.ciwsOn = tg.uid; const key = "c" + keyOf(ship); tg.rolled = tg.rolled || {}; if (!tg.rolled[key]) { tg.rolled[key] = 1; if (rand(ship.rng) < S.CIWS.P) { tg.state = "dead"; tg.dieT = S.X_TIME; bump(ship, "icpt"); } } } // one roll per missile (so the chance does not depend on time scale or flight speed)
   }
   function ecmStep(ship, missiles, dt, mine) { // REAL-time dt (not the Time button): jamming chance per real second. mine(m) = which missiles it jams (default: live and aimed at the player ship)
     const S = CFG.DEFENSE; if (!ship.def.ecm || ship.dead[3]) return;
@@ -742,7 +744,7 @@
       if (mine) friends.push({ id: keyOf(u), x: r1(u.x), y: r1(u.y), hdg: r1(u.hdg), spd: r1(u.spd || 0), sunk: !!u.sunk, wreck: !!u.wreck, et: r1(u.esmS ? u.esmS.t : 0), sensDead: !!(u.dead && u.dead[1]) });
       for (const q of (u.def && u.def.sams) || []) { if (!mine && Math.hypot(q.x - v.x, q.y - v.y) > CFG.RADAR.HORIZON) continue; sams.push({ x: r1(q.x), y: r1(q.y), hdg: r1(q.hdg || 0), mine }); } }
     for (const q of v.def.sams || []) sams.push({ x: r1(q.x), y: r1(q.y), hdg: r1(q.hdg || 0), mine: true, own: true, uid: q.uid, lr: !!q.lr });
-    return { heat: heatView(units, missiles, v), echo: echoView(units, missiles, v), id: me, team: v.team, land: !!v.land, spec: !!spec, friends, sams, own: { pq: classOf(v).pq, tq: classOf(v).tq, rr: classOf(v).radar, x: r1(v.x), y: r1(v.y), hdg: r1(v.hdg), spd: r1(v.spd), ordHdg: r1(v.ordHdg || 0), ordSpd: v.ordSpd || 0, dead: v.dead.slice(), sunk: v.sunk, wreck: v.wreck, holds: spec ? [false, false, false, false] : pid != null ? seatsOf(v, pid) : (v.holds ? v.holds.slice() : [true, true, true, true]), radarOn: !!(v.radar && v.radar.on), ecm: !!v.def.ecm, link: !!v.link, esmOn: !v.esmOff,
+    return { heat: heatView(units, missiles, v), echo: echoView(units, missiles, v), id: me, team: v.team, land: !!v.land, spec: !!spec, hull: v.type || null, st: { kills: v.st ? v.st.kills : 0, ids: v.st ? v.st.ids : 0, icpt: v.st ? v.st.icpt : 0 }, friends, sams, own: { pq: classOf(v).pq, tq: classOf(v).tq, rr: classOf(v).radar, x: r1(v.x), y: r1(v.y), hdg: r1(v.hdg), spd: r1(v.spd), ordHdg: r1(v.ordHdg || 0), ordSpd: v.ordSpd || 0, dead: v.dead.slice(), sunk: v.sunk, wreck: v.wreck, holds: spec ? [false, false, false, false] : pid != null ? seatsOf(v, pid) : (v.holds ? v.holds.slice() : [true, true, true, true]), radarOn: !!(v.radar && v.radar.on), ecm: !!v.def.ecm, link: !!v.link, esmOn: !v.esmOff,
       loadout: v.loadout.map(l => ({ w: l.w, ammo: l.ammo })), def: { decoy: v.def.decoy, sam: v.def.sam, lrsam: v.def.lrsam || 0, lrCd: r1(v.def.lrCd || 0), cd: r1(v.def.cd), samCd: r1(v.def.samCd), ciws: v.def.ciws, ciwsOn: v.def.ciwsOn }, fire: v.fire ? { slot: v.fire.slot, tid: v.fire.tid, t: r1(v.fire.t) } : null, fireMsg: v.fireMsg || "", hitMsg: v.hitMsg || "", hitSeq: v.hitSeq || 0, strikeMsg: v.strikeMsg || "", strikeSeq: v.strikeSeq || 0,
       radar: { ang: r1((v.radar && v.radar.ang) || 0), t: r1((v.radar && v.radar.t) || 0) }, esmT: r1(v.esmS ? v.esmS.t : 0), allyEsmT: fr ? r1(fr.esmS.t) : 0 },
       tracks, missiles: ms };

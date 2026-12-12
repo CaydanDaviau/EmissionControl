@@ -223,7 +223,7 @@ body.guest .dbg{display:none}
     </div>
   </div>
 </div>
-<div class="ov show" id="menu"><h1>EMCON</h1><button id="startB" style="display:none">RESUME</button><button id="spB">SINGLEPLAYER</button><button id="mpB">MULTIPLAYER</button><button id="setB">&#9881; SETTINGS</button><button id="dbgR" class="dbg">DEBUG: REPAIR / RESET</button></div>
+<div class="ov show" id="menu"><h1>EMCON</h1><button id="startB" style="display:none">RESUME</button><button id="spB">SINGLEPLAYER</button><button id="mpB">MULTIPLAYER</button><button id="techB">TECH TREE</button><button id="setB">&#9881; SETTINGS</button><button id="dbgT" class="dbg">DEBUG: +500 POINTS EACH</button><button id="dbgR" class="dbg">DEBUG: REPAIR / RESET</button></div>
 
 <div class="ov" id="mp" style="justify-content:flex-start;overflow:auto;padding:18px 0;gap:10px"><h1>MULTIPLAYER</h1>
 <input id="mpName" class="mpi" style="width:280px" maxlength="16" placeholder="Your name">
@@ -257,9 +257,11 @@ body.guest .dbg{display:none}
 <div class="ov" id="loadSel" style="z-index:25"><h1 style="font-size:20px">LOADOUT</h1><div id="lsBud" style="color:#ffd83a;font-size:13px"></div><div id="lsList" style="width:290px;display:flex;flex-direction:column;gap:6px"></div><button id="lsBack" style="width:290px">DONE</button></div>
 <div class="ov" id="shipSel"><h1 style="font-size:20px">SELECT SHIP</h1><div id="ssList" style="width:260px;display:flex;flex-direction:column;gap:8px"></div><button id="ssLoad" disabled style="width:260px;opacity:.4">LOADOUT (soon)</button><button id="ssBack" style="width:260px">BACK</button></div>
 <div class="ov" id="settings"><h1>SETTINGS</h1><div class="row"><span class="lbl">Radar sweep</span><button id="sweepB" style="width:100px">On</button></div><button id="backB">BACK</button></div>
+<div class="ov" id="tech" style="justify-content:flex-start;overflow:auto;padding:18px 0;gap:8px"><h1>TECH TREE</h1><div id="techNote" style="width:290px;font-size:12px;color:#888;text-align:center;line-height:1.5">Points are earned by the nation of the hull you play: ships sunk, hostiles identified, missiles intercepted, wins. Unlock each nation's hulls in order.</div><div id="techList" style="width:290px;display:flex;flex-direction:column;gap:8px"></div><button id="techBack">BACK</button></div>
 <script src="sim.js"></script>
 <script src="net.js"></script>
 <script src="lobby.js"></script>
+<script src="tech.js"></script>
 <script>
 "use strict";
 const $=id=>document.getElementById(id);
@@ -284,6 +286,8 @@ document.querySelectorAll(".stb").forEach(b=>b.onclick=()=>showStation(stIdx+Num
 const RANGES=[5,10,20,40,70,100,150,200,300];
 const missiles=[]; // missiles in flight (shared with the world)
 let SPO={a:2,b:2,ship:"ddg51"}; try{ Object.assign(SPO,JSON.parse(localStorage.getItem("emcon.spopt")||"{}")); }catch(e){} SPO.a=Math.max(1,Math.min(5,SPO.a|0||2)); SPO.b=Math.max(1,Math.min(5,SPO.b|0||2));
+let techS; try{ techS=Tech.load(localStorage); }catch(e){ techS=Tech.fresh(); } const techSave=()=>{ try{ Tech.save(localStorage,techS); }catch(e){} }; // per-nation points + unlocked hulls, saved on this device
+if(!Tech.owned(techS,SPO.ship)) SPO.ship=Tech.TREE[Tech.nationOf(SPO.ship)||"US"][0]; // a locked saved pick falls back to that nation's free hull
 const room0=Lobby.newRoom({name:"offline",mode:"solo",max:10},"me","Player"); Lobby.move(room0,"me","A"); room0.counts={A:SPO.a,B:SPO.b}; room0.land=true; room0.players[0].type=SPO.ship; room0.players[0].load=SPO.load||null; SPO.speed=Lobby.speedOf(SPO.speed); let speed=SPO.speed; // game speed of the running match (offline: singleplayer option, host: room setting)
  // offline = a solo room on Open sea: you + (a-1) AI allies vs b AI enemies (singleplayer options screen)
 room0.goal=Lobby.newGoal({type:SPO.goal==="defend"||SPO.goal==="attack"?"key":"annihilation",def:SPO.goal==="attack"?"B":"A",mins:SPO.mins,key:"me"}); SPO.mins=room0.goal.mins; 
@@ -733,7 +737,7 @@ $("spSpeed").onclick=()=>{ SPO.speed=Lobby.nextSpeed(SPO.speed); spUi(); };
 $("spB").onclick=()=>{ $("menu").classList.remove("show"); $("sp").classList.add("show"); spUi(); };
 $("spBack").onclick=()=>{ $("sp").classList.remove("show"); $("menu").classList.add("show"); };
 for(const [id,k,d] of [["spADec","a",-1],["spAInc","a",1],["spBDec","b",-1],["spBInc","b",1]]) $(id).onclick=()=>{ SPO[k]=Math.max(1,Math.min(5,SPO[k]+d)); spUi(); };
-$("spShip").onclick=()=>{ const el=$("ssList"); el.innerHTML=""; for(const t of Lobby.SHIP_TYPES){ const b=document.createElement("button"); b.style.width="260px"; b.textContent=t.name; b.classList.toggle("on",t.id===SPO.ship); b.onclick=()=>{ SPO.ship=t.id; $("shipSel").classList.remove("show"); spUi(); }; el.appendChild(b); } $("shipSel").classList.add("show"); };
+$("spShip").onclick=()=>{ const el=$("ssList"); el.innerHTML=""; for(const t of Lobby.SHIP_TYPES){ const b=document.createElement("button"); b.style.width="260px"; const ok=Tech.owned(techS,t.id); b.textContent=t.name+(ok?"":" (locked)"); b.disabled=!ok; b.classList.toggle("on",t.id===SPO.ship); b.onclick=()=>{ SPO.ship=t.id; $("shipSel").classList.remove("show"); spUi(); }; el.appendChild(b); } $("shipSel").classList.add("show"); };
 $("spGo").onclick=()=>{ try{ localStorage.setItem("emcon.spopt",JSON.stringify(SPO)); sessionStorage.setItem("emcon.spgo","1"); }catch(e){} location.reload(); };
 $("menuB").onclick=()=>showMenu(true);
 let mpS=null; const mpLog=s=>{ $("mpLog").textContent=s; };
@@ -782,6 +786,8 @@ function endCheck(v){ const ov=v.over, inRoom=$("room").classList.contains("show
   $("endT").textContent=ov.winner==="draw"?"DRAW":v.spec?nm(ov.winner)+" WINS":ov.winner===mine?"VICTORY":"DEFEAT"; $("endT").style.color=ov.winner==="draw"||v.spec?"#fff":ov.winner===mine?"#3fbf8a":"#ff4a4a";
   const cnt=t=>"ships lost "+ov.sunk[t]+"/"+ov.total[t];
   $("endS").textContent=(ov.reason?ov.reason+"\n":"")+(v.spec?nm("blue")+": "+cnt("blue")+"  \u00b7  "+nm("red")+": "+cnt("red"):(off?"Your team: ":"Your team ("+nm(mine)+"): ")+cnt(mine)+"  \u00b7  Enemy: "+cnt(other)); $("endS").style.whiteSpace="pre-line";
+  if(!v.spec&&v.hull&&Tech.nationOf(v.hull)){ const nat=Tech.nationOf(v.hull), pay=Tech.payout(v.st,ov.winner===mine); if(pay.total>0){ Tech.award(techS,v.hull,pay.total); techSave(); } // points go to the nation of the hull played, once per match (endShown guards it)
+    $("endS").textContent+="\n"+(pay.total>0?"+"+pay.total+" "+nat+" points":"No "+nat+" points this time")+" ("+pay.counts.kills+" sunk, "+pay.counts.ids+" identified, "+pay.counts.icpt+" intercepted"+(pay.win?", win":"")+") \u00b7 total "+techS.pts[nat]; }
   const nx=$("endNext"); nx.style.display=host||off?"":"none"; nx.textContent=off?"RESTART":"NEXT ROUND"; $("endLeave").textContent=off?"MENU":"LEAVE"; if(!host&&!off) $("endS").textContent+="\nWaiting for the host to start the next round...";
   $("endOv").classList.add("show"); }
 $("endHide").onclick=()=>{ endHidden=true; $("endOv").classList.remove("show"); };
@@ -874,7 +880,7 @@ function loadDraw(){ const lo=lsCur.lo, used=Lobby.loadCost(lo), el=$("lsList");
     el.appendChild(r); } }
 function lsSend(item,n){ lsCur.send(lsCur.mk({item,n})); }
 $("lsBack").onclick=()=>$("loadSel").classList.remove("show");
-function shipSelShow(rm){ const sh=rmShip.pid?rm.players.find(p=>p.id===rmShip.pid)||{}:rm.ships[rmShip.team][rmShip.idx], el=$("ssList"); el.innerHTML=""; for(const t of Lobby.SHIP_TYPES){ const b=document.createElement("button"); b.style.width="260px"; b.textContent=t.name; b.classList.toggle("on",t.id===sh.type); b.onclick=()=>{ roomAct(rmShip.pid?{a:"ptype",id:rmShip.pid,type:t.id}:{a:"type",team:rmShip.team,ship:rmShip.idx,type:t.id}); $("shipSel").classList.remove("show"); }; el.appendChild(b); } $("shipSel").classList.add("show"); }
+function shipSelShow(rm){ const sh=rmShip.pid?rm.players.find(p=>p.id===rmShip.pid)||{}:rm.ships[rmShip.team][rmShip.idx], el=$("ssList"); el.innerHTML=""; for(const t of Lobby.SHIP_TYPES){ const b=document.createElement("button"); b.style.width="260px"; const ok=Tech.owned(techS,t.id); b.textContent=t.name+(ok?"":" (locked)"); b.disabled=!ok; b.classList.toggle("on",t.id===sh.type); b.onclick=()=>{ roomAct(rmShip.pid?{a:"ptype",id:rmShip.pid,type:t.id}:{a:"type",team:rmShip.team,ship:rmShip.idx,type:t.id}); $("shipSel").classList.remove("show"); }; el.appendChild(b); } $("shipSel").classList.add("show"); }
 $("ssBack").onclick=()=>$("shipSel").classList.remove("show");
 function roomStatus(rm,host){ const counting=rm.count!=null, c=$("rmCount"), b=$("rmStart");
   c.textContent=counting?"STARTING IN "+rm.count:rm.note; c.style.display=c.textContent?"":"none"; c.style.fontSize=counting?"18px":"12px";
@@ -916,6 +922,17 @@ $("mpJoin").onclick=()=>{ const n=$("mpJName").value.trim(); if(!n){ mpLog("Ente
 $("mpHost").onclick=async()=>{ const n=$("mpCName").value.trim(); if(!n){ mpLog("Enter a room name."); return; } if(mpS) mpS.close(); mpLog("Creating room..."); try{ mpRun=false; mpS=await Net.host({name:n,password:$("mpCPw").value,mode:MPC.mode,pvp:MPC.pvp,public:MPC.pub,max:MPC.max,scenario:$("mpCMap").value,player:mpName()},mpH); mpLog("Room \""+n+"\" created."); mpRoom=Lobby.newRoom({name:n,mode:MPC.mode,pvp:MPC.pvp,max:MPC.max,scenario:$("mpCMap").value},"host",mpName()); roomRender(Lobby.view(mpRoom,"host")); }catch(e){ mpErr(e); } };
 $("mpPing").onclick=()=>{ if(!mpS) return; if(mpS.role==="guest") mpS.ping("host"); else Object.keys(mpS.dcs).forEach(id=>mpS.ping(id)); };
 $("setB").onclick=()=>{ $("menu").classList.remove("show"); $("settings").classList.add("show"); };
+// ---- tech tree: three hulls per nation, tier 1 free, tiers 2 and 3 bought in order with that nation's points ----
+function techDraw(){ const el=$("techList"); el.innerHTML="";
+  for(const n of Tech.NATIONS){ const h=document.createElement("div"); h.style.cssText="margin-top:6px;color:#ffd83a;font-size:13px;letter-spacing:2px"; h.textContent=n+" \u00b7 "+techS.pts[n]+" pts"; el.appendChild(h);
+    Tech.TREE[n].forEach((id,i)=>{ const t=Lobby.SHIP_TYPES.find(x=>x.id===id), r=document.createElement("div"); r.style.cssText="display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px;color:#ddd";
+      const nm=document.createElement("span"); nm.style.flex="1"; nm.textContent="T"+(i+1)+" \u00b7 "+(t?t.name.replace(/^[A-Z]{2} \u00b7 /,""):id); r.appendChild(nm);
+      if(Tech.owned(techS,id)){ const o=document.createElement("b"); o.style.color="#3fbf8a"; o.textContent="OWNED"; r.appendChild(o); }
+      else { const b=document.createElement("button"), prev=Tech.owned(techS,Tech.TREE[n][i-1]); b.style.cssText="width:auto;padding:8px 12px;font-size:12px"; b.textContent=prev?"UNLOCK "+Tech.COST[i]:"LOCKED"; b.disabled=!Tech.check(techS,id).ok; b.onclick=()=>{ if(Tech.unlock(techS,id).ok) techSave(); techDraw(); }; r.appendChild(b); }
+      el.appendChild(r); }); } }
+$("techB").onclick=()=>{ $("menu").classList.remove("show"); $("tech").classList.add("show"); techDraw(); };
+$("techBack").onclick=()=>{ $("tech").classList.remove("show"); $("menu").classList.add("show"); };
+$("dbgT").onclick=()=>{ for(const n of Tech.NATIONS) techS.pts[n]+=500; techSave(); techDraw(); };
 $("backB").onclick=()=>{ $("settings").classList.remove("show"); $("menu").classList.add("show"); };
 $("sweepB").onclick=()=>{ sweepOn=!sweepOn; try{localStorage.setItem("emcon.sweep",sweepOn?"1":"0");}catch(e){} sweepUi(); };
 sweepUi();
