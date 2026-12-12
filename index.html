@@ -308,7 +308,10 @@ body.full #viewB,body.pre #viewB{display:none}
   body.view #side{flex-basis:30%}
 }
 /* the bridge picture (art/): the monitor's frame and console metal */
-#mon{border-style:solid;border-width:18px 22px;border-image:url(art/bezel.webp) 48 72 round;padding:0;background:#000;border-radius:0}
+#mon{position:relative;border:solid transparent;border-width:15px 20px 28px;padding:0;background:#000 padding-box;border-radius:0;box-shadow:none}
+/* frame laid over the screen edge; its corner pieces (lights, chin) are wider than the border so they never stretch. The centre screw is separate for the same reason */
+#mon::after{content:"";position:absolute;left:-20px;top:-15px;right:-20px;bottom:-28px;pointer-events:none;z-index:5;border-style:solid;border-width:15px 33px 28px 45px;border-image:url(art/bezel.webp) 41 88 75 120 stretch}
+#mon::before{content:"";position:absolute;left:50%;top:-14px;width:8px;height:8px;margin-left:-4px;pointer-events:none;z-index:6;background:url(art/screw.webp) 0 0/100% 100%}
 #keys{background:linear-gradient(#0007,#0007),url(art/plate.webp) 0 0/100% 100%;border-color:#59646e #2b333a #0d1013}
 /* landscape, window view: the windows ride up (some overhead is cut off) and the monitor is narrower */
 @media (orientation:landscape){
