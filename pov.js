@@ -2,12 +2,12 @@
 // Pov.init(getState): getState() -> {on, sky:[top,mid,horizon,sea,deep,stars], hour, hdg (deg), spd (kn), sway, ssm:[ids], sam:[ids]}
 // Launches: an id not seen before in ssm/sam starts a climb from the foredeck. Ages run even while the window is hidden,
 // so a launch ordered on another station is still in the air if the Bridge is opened in time.
-// The main menu (landscape) gets the same scene behind it, drawn at low resolution so it looks blurred, with random launches.
+// The main menu gets the same scene behind it with random launches: drawn small, then blurred by the GPU (no CSS filter).
 // Pov.snap(canvas): copy the current picture (for the still copy of the room used when changing station).
 (function(){
 "use strict";
 let get=null, gl=null, mc=null, loading=false, failed=false, last=0, seen=null, shots=[], heel=0, lastHdg=null, menu=null, menuShots=[], menuWait=1;
-const MAXP=240, TRAIL=3.2, FLY={sam:3.2,ssm:3}, STEP={sam:.06,ssm:.04}; // smoke puff cap, seconds a puff lasts, seconds of flight, seconds between puffs
+const MAXP=240, TRAIL=3.2, FLY={sam:3.2,ssm:3}, STEP={sam:.022,ssm:.04}; // smoke puff cap, seconds a puff lasts, seconds of flight, seconds between puffs
 function watch(s,dt){
   const now=new Set(); for(const k of ["ssm","sam"]) for(const id of s[k]||[]){ const key=k+id; now.add(key); if(seen&&!seen.has(key)) shots.push({kind:k,age:0,n:id}); }
   seen=now; shots=age(shots,dt);
@@ -25,7 +25,7 @@ function path(q,t){
 // all points for this frame, oldest smoke first: {x,f,size (window heights),a}
 function points(shots){
   const smoke=[], fire=[], rnd=(a,b)=>{ const v=Math.sin(a*12.9898+b*78.233)*43758.5453; return v-Math.floor(v); };
-  for(let i=shots.length-1;i>=0;i--){ const q=shots[i], fly=FLY[q.kind], big=q.kind==="ssm", B=big?1.7:1, step=STEP[q.kind], padN=big?12:5;
+  for(let i=shots.length-1;i>=0;i--){ const q=shots[i], fly=FLY[q.kind], big=q.kind==="ssm", B=big?1.7:1, step=STEP[q.kind], padN=big?12:0;
     if(q.age<fly){ const p=path(q,q.age), fl=1+.25*Math.sin(q.age*47);
       for(let j=big?6:1;j>=1;j--){ const b=path(q,Math.max(0,q.age-.035*j)), w=rnd(j,Math.floor(q.age*30))-.5; // flame tongue behind the round
         fire.push({x:b.x+w*.025*(big?1:0),f:b.f+.02*p.k*j*.6,size:.17*p.k*fl*B*(1-.1*(j-1)),a:.85-.09*(j-1),c:0}); }
@@ -33,13 +33,25 @@ function points(shots){
       if(big&&q.age<.9){ const k=1-q.age/.9; for(const s of [-1,0,1]) fire.push({x:path(q,0).x+s*(.08+q.age*.25),f:.85,size:(s?.2:.42)*(.6+.4*k),a:.8*k,c:0}); } } // blast on the deck
     for(let n=Math.floor(Math.min(q.age,fly)/step);n>=0&&smoke.length<MAXP;n--){ const te=n*step, a=q.age-te; if(a>TRAIL) break;
       const p=path(q,te), j=rnd(q.n,n)-.5, j2=rnd(n,q.n)-.5, pad=n<padN?1:0; // the first puffs boil out sideways over the deck
+      if(!big){ smoke.push({x:p.x+j*.012*(1+a*2), f:p.f+.02*p.k+j2*.008*(1+a*2)-a*.008, size:(.05+a*.04)*p.k, a:.42*Math.pow(1-a/TRAIL,1.3)*Math.min(1,.4+a*5), age:a, thin:1}); continue; } // SAM: a thin unbroken line
       smoke.push({x:p.x+j*(.04+a*(.06+pad*.3*B)), f:p.f+.03*p.k+j2*(.02+a*.04)-a*.012*(1-pad), size:(.09+a*(.11+pad*.06))*p.k*(big?1.5:1), a:(big?.85:.75)*Math.pow(1-a/TRAIL,1.4)*Math.min(1,.35+a*6), age:a}); } }
   return {smoke:smoke.sort((m,n)=>n.age-m.age), fire};
 }
-function build(cv,ratio,fx){ // ratio = pixel ratio; fx = size of the launch sprites
+function build(cv,soft,fx){ // soft = blurred (menu): the scene is drawn at this scale into a buffer, then smeared onto a sharper canvas; fx = size of the launch sprites
   const T=window.THREE; T.ColorManagement.enabled=false;
-  const ren=new T.WebGLRenderer({canvas:cv,antialias:!ratio,powerPreference:"low-power"});
-  ren.outputColorSpace=T.LinearSRGBColorSpace; ren.setPixelRatio(ratio||Math.min(devicePixelRatio||1,1.5));
+  const ren=new T.WebGLRenderer({canvas:cv,antialias:!soft,powerPreference:"low-power"});
+  ren.outputColorSpace=T.LinearSRGBColorSpace; ren.setPixelRatio(soft?Math.min(devicePixelRatio||1,1):Math.min(devicePixelRatio||1,1.5));
+  const px=()=>soft||ren.getPixelRatio(); // pixels per CSS px where the scene is drawn
+  let blur=null;
+  if(soft){ const rt=()=>new T.WebGLRenderTarget(2,2), A=rt(), B=rt(), flat2=new T.OrthographicCamera(-1,1,1,-1,0,1), quad=new T.Scene();
+    const m=new T.ShaderMaterial({uniforms:{map:{value:null},d:{value:new T.Vector2()}},depthTest:false,depthWrite:false,
+      vertexShader:"varying vec2 v;void main(){ v=uv; gl_Position=vec4(position.xy,0.,1.); }",
+      // 9-tap gaussian along d
+      fragmentShader:"uniform sampler2D map;uniform vec2 d;varying vec2 v;void main(){ vec4 c=texture2D(map,v)*.227; c+=(texture2D(map,v+d)+texture2D(map,v-d))*.1945; c+=(texture2D(map,v+d*2.)+texture2D(map,v-d*2.))*.1216; c+=(texture2D(map,v+d*3.)+texture2D(map,v-d*3.))*.054; c+=(texture2D(map,v+d*4.)+texture2D(map,v-d*4.))*.0162; gl_FragColor=c; }"});
+    quad.add(new T.Mesh(new T.PlaneGeometry(2,2),m));
+    const pass=(from,to,x,y)=>{ m.uniforms.map.value=from.texture; m.uniforms.d.value.set(x,y); ren.setRenderTarget(to); ren.render(quad,flat2); };
+    blur={size(w,h){ const W=Math.max(2,Math.round(w*soft)), H=Math.max(2,Math.round(h*soft)); A.setSize(W,H); B.setSize(W,H); },
+      draw(){ ren.setRenderTarget(A); ren.render(scene,cam); pass(A,B,1/A.width,0); pass(B,A,0,1/A.height); pass(A,B,.7/A.width,0); pass(B,null,0,.7/A.height); }}; }
   const scene=new T.Scene(), cam=new T.PerspectiveCamera(35,2,1,9000); cam.position.set(0,10,0);
   const U={top:{value:new T.Color()},mid:{value:new T.Color()},hor:{value:new T.Color()},sea:{value:new T.Color()},deep:{value:new T.Color()},
     stars:{value:0},sunDir:{value:new T.Vector3(0,1,0)},sunCol:{value:new T.Color()},time:{value:0},yaw:{value:0},off:{value:new T.Vector2()},run:{value:0},lum:{value:1},flow:{value:0}};
@@ -126,12 +138,12 @@ function build(cv,ratio,fx){ // ratio = pixel ratio; fx = size of the launch spr
   function put(o,list,color){
     const g=o.geometry, P=g.attributes.position, S=g.attributes.size, K=g.attributes.col, th=Math.tan(cam.fov*Math.PI/360), z=10, n=Math.min(list.length,S.count);
     for(let i=0;i<n;i++){ const q=list[i], c=color(q);
-      P.setXYZ(i,q.x*h/w*2*th*cam.aspect*z, ((1-2*q.f)+cam.projectionMatrix.elements[9])*th*z, -z); S.setX(i,q.size*(fx||1)*h*ren.getPixelRatio()); K.setXYZW(i,c[0],c[1],c[2],q.a); }
+      P.setXYZ(i,q.x*h/w*2*th*cam.aspect*z, ((1-2*q.f)+cam.projectionMatrix.elements[9])*th*z, -z); S.setX(i,q.size*(fx||1)*h*px()); K.setXYZW(i,c[0],c[1],c[2],q.a); }
     P.needsUpdate=S.needsUpdate=K.needsUpdate=true; g.setDrawRange(0,n);
   }
   const C=new T.Color(); let t=0, w=0, h=0;
   function draw(dt,s,list){
-    if(cv.clientWidth!==w||cv.clientHeight!==h){ w=cv.clientWidth; h=cv.clientHeight; ren.setSize(w,h,false);
+    if(cv.clientWidth!==w||cv.clientHeight!==h){ w=cv.clientWidth; h=cv.clientHeight; ren.setSize(w,h,false); if(blur) blur.size(w,h);
       cam.aspect=w/h; cam.fov=2*Math.atan(h/2/(.714*Math.min(innerWidth,innerHeight)))*180/Math.PI; // same scale either way round
       cam.updateProjectionMatrix();
       cam.projectionMatrix.elements[9]=.16; // horizon a little under the middle of the window
@@ -149,8 +161,8 @@ function build(cv,ratio,fx){ // ratio = pixel ratio; fx = size of the launch spr
     const sw=s.sway?1:0; cam.rotation.z=(Math.sin(t*.7)*.022+(s.heel||0))*sw; cam.position.y=10+Math.sin(t*.6)*.6*sw;
     const lum=day?1-low*.4:.3; U.lum.value=lum; for(const m of [side,lip,edge,deck,crown,dark,lit,rail]) m.color.copy(m.userData.base).multiplyScalar(lum);
     const pt=points(list), b=Math.max(.72,lum), grey=[.86*b,.87*b,.9*b];
-    put(smokeO,pt.smoke,q=>q.age<.25?[1,.72,.42]:grey); put(fireO,pt.fire,q=>q.c?[1,.95,.75]:[1,.5,.12]);
-    ren.render(scene,cam);
+    put(smokeO,pt.smoke,q=>q.age<.25&&!q.thin?[1,.72,.42]:grey); put(fireO,pt.fire,q=>q.c?[1,.95,.75]:[1,.5,.12]);
+    if(blur) blur.draw(); else ren.render(scene,cam);
   }
   return {draw};
 }
@@ -165,12 +177,12 @@ function step(now){
   catch(e){ console.warn(e); failed=true; cv.style.display="none"; }
 }
 function drawMenu(s,show,dt,gap){
-  const m=document.getElementById("menu"), on=show&&m.classList.contains("show")&&matchMedia("(orientation:landscape)").matches;
+  const m=document.getElementById("menu"), on=show&&m.classList.contains("show");
   if(mc) mc.style.display=on&&menu?"block":"none";
   if(!on) return false;
   if(!window.THREE){ load(); return true; }
   try{
-    if(!menu){ mc=document.createElement("canvas"); mc.id="menuSea"; m.prepend(mc); menu=build(mc,.32,.6); mc.style.display="block"; }
+    if(!menu){ mc=document.createElement("canvas"); mc.id="menuSea"; m.prepend(mc); menu=build(mc,.45,.6); mc.style.display="block"; }
     menuShots=age(menuShots,gap); menuWait-=gap;
     if(menuWait<=0){ menuWait=2.5+Math.random()*4; menuShots.push({kind:Math.random()<.5?"ssm":"sam",age:0,n:1+Math.floor(Math.random()*99)}); }
     const k=((s.hour-(s.hour>6&&s.hour<19?6:19)+24)%24)/(s.hour>6&&s.hour<19?13:11); // face near the sun or moon
