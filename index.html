@@ -318,6 +318,53 @@ body.sway #sea{animation:roll 9s ease-in-out infinite}
 #sp #spGo,#mp #mpHost,#mp #mpJoin,#room #rmStart,#endOv #endNext{font-size:29px;color:#fff}
 #tech .tnode{background:none!important;border:1px solid var(--line-dim)!important}#tech .tnode.own{border-color:#3fbf8a!important}
 #shipInfo{background:#030604}#siCard{background:none;border:0}
+/* room screen: header, then Team A | Spectators | Team B panels (scroll inside), actions at the bottom */
+#room.ov{justify-content:flex-start!important;gap:5px!important;padding:6px max(8px,env(safe-area-inset-right)) 8px max(8px,env(safe-area-inset-left))!important;overflow:hidden}
+#room.ov h1{font-size:22px!important;margin:0;align-self:flex-start}
+#room #rmInfo{align-self:stretch;text-align:left;padding:0 8px;font-size:11px!important}
+#room #rmCount{color:#ffd83a}
+#room#room button{font-size:13px;padding:6px 9px;width:auto;min-width:0;margin:0}
+#room #rmBody{display:flex;flex-direction:column;gap:6px;width:100%!important;max-width:1100px;flex:1 1 0!important;min-height:0;overflow-y:auto}
+#room .ropts{display:flex;flex-direction:row!important;flex-wrap:wrap;gap:2px 6px;justify-content:center;background:#0d2a1b99;border-radius:4px;flex:none!important}
+#room .ropts>*{flex:none!important}
+#room#room .ropts button{color:#ffd83a;width:auto}
+#room .rsec{flex:none;background:#4f8a6a26;border:1px solid #2fe07a33;border-radius:4px;padding:0 6px 6px}
+#room .rsec h3{margin:0 -6px 4px;padding:5px 8px;border-radius:3px 3px 0 0;background:linear-gradient(90deg,#1f8f55,#14432c);color:#fff;font-size:12px}
+#room .rsec h3 span:last-child{color:#d3f5e2}
+#room .shp{background:none;border:0;border-bottom:1px solid #ffffff1f;border-radius:0;margin:0;padding:2px 0}
+#room .shp .sh{font-size:12px;margin:0;padding:5px 0}
+#room .rp,#room .slot,#room .none{font-size:13px;padding:4px 2px}
+#room .ctl{display:flex;flex-wrap:wrap;gap:4px;justify-content:space-between}
+#room .roles{display:grid;grid-template-columns:1fr 1fr;gap:2px}#room#room .roles button{font-size:11px;text-align:left}
+#room #rmBtns{width:100%!important;max-width:1100px;justify-content:flex-end;gap:12px}
+#room#room #rmBtns button{flex:none;font-size:17px;padding:7px 20px}#room#room #rmBtns #rmStart{font-size:22px;color:var(--g)}
+@media (orientation:landscape){
+  #room #rmBody{display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,.8fr) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);align-content:stretch;align-items:stretch!important;overflow:hidden}
+  #room .ropts{grid-column:1/-1}
+  #room .rsec{min-height:0;overflow-y:auto;touch-action:pan-y}
+  #room .rsec h3{position:sticky;top:0;z-index:2}
+}
+/* tech tree: tier bar on top, class rows, ship cards joined by lines; flags stay on the side */
+#tech.ov{justify-content:flex-start!important}
+#tech #techBody{max-width:860px}
+#tech #techTree{column-gap:18px;row-gap:8px}
+#tech .thead{background:#ffffff12;color:#fff;padding:2px 0}
+#tech .tclass{font-size:19px;letter-spacing:2px;color:#ffffff55;border:0;padding:6px 0 0;font-weight:bold}
+#tech .tcell{min-height:0}
+#tech#tech .tnode{height:auto;aspect-ratio:2.3;max-height:74px;padding:13px 6px 15px;border-radius:2px!important;background:#e9eeec!important;border:2px solid #fff!important;text-shadow:none}
+#tech#tech .tnode svg{fill:#2c3833;opacity:1}
+#tech#tech .tnode small,#tech#tech .tnode em{position:absolute;font:bold 10px/1 "EmMenu",sans-serif;font-style:normal;color:#2c3833;letter-spacing:0;white-space:nowrap}
+#tech .tnode small{left:4px;top:3px}#tech .tnode em{right:4px;bottom:3px;max-width:calc(100% - 8px);overflow:hidden}
+#tech#tech .tnode.own{box-shadow:0 0 0 2px var(--g)}
+#tech#tech .tnode.lock{background:#56625e!important;border-color:#7b8783!important}
+#tech#tech .tnode.lock svg{fill:#1c2421}#tech#tech .tnode.lock small,#tech#tech .tnode.lock em{color:#e3ece8}
+#techLinks{stroke:#8b9692}
+#room .shp .sh span:last-child{white-space:nowrap}
+@media (orientation:portrait){#room .rsec{min-height:110px}}
+@media (orientation:landscape) and (max-height:520px){
+  #tech.ov{gap:2px!important;padding:4px 0!important}#tech.ov h1{font-size:24px!important;margin:0}
+  #tech #techTree{row-gap:3px}#tech .tclass{font-size:14px;padding:0}#tech#tech .tnode{max-height:58px;aspect-ratio:auto;height:58px}
+}
 </style>
 </head>
 <body class="pre">
@@ -1223,7 +1270,7 @@ function techDraw(){ const tabs=$("techTabs"), tree=$("techTree"); tabs.innerHTM
   for(const c of Tech.CLASSES){ add("tclass",c);
     for(let t=0;t<3;t++){ const cell=add("tcell","");
       for(const id of list.filter(id=>Tech.classNameOf(id)===c && Tech.tierOf(id)===t)){ const own=Tech.owned(techS,id);
-        const d=document.createElement("button"); d.className="tnode"+(own?" own":" lock"); d.dataset.hull=id; d.setAttribute("aria-label",shipName(id)+(own?"":" (locked)")); d.innerHTML=Tech.silhouette(id); d.onclick=()=>shipInfo(id); cell.appendChild(d); } } }
+        const d=document.createElement("button"); d.className="tnode"+(own?" own":" lock"); d.dataset.hull=id; d.setAttribute("aria-label",shipName(id)+(own?"":" (locked)")); d.innerHTML="<small>"+["I","II","III"][t]+"</small>"+Tech.silhouette(id)+"<em></em>"; d.lastChild.textContent=shipName(id).replace(/ \(.*\)$/,""); d.onclick=()=>shipInfo(id); cell.appendChild(d); } } }
   techLinks(); }
 function techLinks(){ const tree=$("techTree"), old=$("techLinks"); if(old) old.remove(); const box=tree.getBoundingClientRect(); if(!box.width) return; // unlock order, left to right, across class rows
   const list=Tech.TREE[techNat], at=id=>tree.querySelector('[data-hull="'+id+'"]').getBoundingClientRect(); let paths="";
