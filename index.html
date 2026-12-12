@@ -139,6 +139,7 @@ body.guest .dbg{display:none}
 #siCard{display:grid;grid-template-columns:1fr 1fr;column-gap:20px;width:min(96%,720px);max-width:none;align-content:center}
 #siShip{grid-column:1;grid-row:1;justify-self:center}#siName{grid-column:1;grid-row:2}#siYear{grid-column:1;grid-row:3}#siText{grid-column:1;grid-row:4}
 #siStats{grid-column:2;grid-row:1/5;align-self:center}#siBtns{grid-column:1/3}}
+#menuSea{position:fixed;left:0;top:0;width:100%;height:100%;z-index:-1;pointer-events:none;display:none;opacity:.85}
 /* portrait: pure flat display, nothing 3D or 3D-like (no windows, monitor frame, console metal, raised keys or ship motion). Keep last so it wins */
 @media (orientation:portrait){
   #scene,#viewB{display:none!important}
@@ -339,6 +340,10 @@ body.full #viewB,body.pre #viewB{display:none}
   body.view #scene[data-s="0"]{--wh:30vmin}
   body.view #app.win{--wh:30vmin;margin-bottom:14px;height:calc(100% - var(--wh) - 14px);grid-template-columns:minmax(0,140vmin) minmax(158px,1fr)}
   #app.win #side{width:min(280px,40%)}
+  /* the windows exist only after ^ on the Bridge; otherwise the monitor and panel have the whole screen */
+  body:not(.view) #scene,body #scene:not([data-s="0"]){display:none}
+  body #app:not(.win),body:not(.view) #app.win{margin:6px 8px 8px;height:calc(100% - 14px)}
+  body:not(.view) #app.win #keys{padding-top:36px}
 }
 /* ship motion */
 body.sway #app{animation:bob 7s ease-in-out infinite}
