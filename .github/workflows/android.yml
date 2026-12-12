@@ -3,7 +3,7 @@ name: Android APK
 on:
   push:
     branches: [main]
-    paths: ['android/**', 'index.html', 'sim.js', 'net.js', 'lobby.js', 'tech.js', '.github/workflows/android.yml']
+    paths: ['android/**', 'index.html', 'sim.js', 'net.js', 'lobby.js', 'tech.js', 'pov.js', 'three.min.js', '.github/workflows/android.yml']
   workflow_dispatch:
 
 permissions:
