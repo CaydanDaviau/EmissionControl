@@ -284,28 +284,16 @@ body.full #sensPage #scopeWrap{flex:1;height:auto;min-height:0;position:relative
   #defPage{display:grid;grid-template-columns:1fr 1fr;align-content:start}
   .page.pl.nothold::before,.page.pl.dead::after{grid-column:1/-1}
 }
-/* Bridge station: taller window with the 3D sea in it */
-#scene canvas{position:absolute;left:0;top:0;width:100%;height:calc(19vh + 14px)}
+/* Bridge station: the same window in portrait and landscape (sized by the short side); a wider screen just shows more of them */
+#scene canvas{position:absolute;left:0;top:0;width:100%;height:calc(40vmin + 14px)}
 #scene:not([data-s="0"]) canvas{display:none!important}
-#scene[data-s="0"] #sea{height:calc(19vh + 60px)}#scene[data-s="0"] #mull{height:calc(19vh + 14px)}
-#app.win{height:calc(100% - 19vh - 14px);margin-top:calc(19vh + 6px)}
+#scene[data-s="0"] #sea{height:calc(40vmin + 60px)}
+#scene[data-s="0"] #mull{height:calc(40vmin + 14px);background:url(art/window.webp) center bottom/78.2vmin auto repeat-x;border:0}
+#app.win{height:calc(100% - 40vmin - 14px);margin-top:calc(40vmin + 6px)}
 #app.win.ghost{margin-top:0}
-@media (orientation:landscape){
-  #scene canvas{height:calc(21vh + 12px)}
-  #scene[data-s="0"] #sea{height:calc(21vh + 60px)}#scene[data-s="0"] #mull{height:calc(21vh + 12px)}
-  #app.win{height:calc(100% - 21vh - 14px);margin-top:21vh}
-  #app.win.ghost{margin-top:0}
-}
-/* the bridge picture (art/): windows with clear glass over the sea, the monitor's frame, console metal */
-#scene[data-s="0"] #mull{background:url(art/window.webp) center bottom/300% auto no-repeat;border:0}
+/* the bridge picture (art/): the monitor's frame and console metal */
 #mon{border-style:solid;border-width:15px 17px 19px;border-image:url(art/bezel.webp) 31 68 47 69 stretch;padding:0;background:#000;border-radius:0}
 #keys{background:linear-gradient(#0007,#0007),url(art/plate.webp) 0 0/100% 100%;border-color:#59646e #2b333a #0d1013}
-@media (orientation:landscape){
-  #scene canvas{height:calc(27vh + 12px)}
-  #scene[data-s="0"] #sea{height:calc(27vh + 60px)}#scene[data-s="0"] #mull{height:calc(27vh + 12px);background:url(art/window_wide.webp) center/auto 100% repeat-x}
-  #app.win{height:calc(100% - 27vh - 14px);margin-top:27vh}
-  #app.win.ghost{margin-top:0}
-}
 /* ship motion */
 body.sway #app{animation:bob 7s ease-in-out infinite}
 body.sway #sea{animation:roll 9s ease-in-out infinite}
