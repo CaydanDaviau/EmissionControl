@@ -9,6 +9,8 @@
     TURN: 3,       // deg per sim-second at full steering speed
     TURN_FULL_AT: 8, // kt at which turn rate is 100%
     TURN_MIN: 0.2, // fraction of turn rate left when slow/stopped
+    MSL_WARP: 5,  // game speed cap for missiles and interceptors in flight (15x/25x matches still fly them at 5x)
+    TURN_WARP: 2, // game speed cap for ship turn rate
     // Burke radar (per-ship data later)
     RADAR: { HORIZON: 48, RANGE: 70, H_ANT: 100, PERIOD: 4, RCS_REF: 10000, Q_HIT: 0.35, Q_MISS: 0.08, Q_DROP: 0.10 },
     // ESM (passive): hears emitting radars, bearing only. Own-ship data, per-ship later.
@@ -119,12 +121,12 @@
     if (best && best.k) T.p[best.k] = 0.4; // looked at: needs to build up again
     return best ? norm(Math.atan2(best.x - c.x, best.y - c.y) * 180 / Math.PI) : null;
   }
-  function step(s, dt) {
+  function step(s, dt, turnDt) { // turnDt = sim-time the rudder gets (default dt)
     if (s.wreck) return;
     const ds = s.ordSpd - s.spd, ma = (s.sunk ? CFG.DAMAGE.DRIFT_DECEL : CFG.ACCEL) * dt;
     s.spd = Math.abs(ds) <= ma ? s.ordSpd : s.spd + Math.sign(ds) * ma;
     const f = Math.max(CFG.TURN_MIN, Math.min(1, Math.abs(s.spd) / CFG.TURN_FULL_AT));
-    const dh = diff(s.ordHdg, s.hdg), mt = CFG.TURN * f * dt;
+    const dh = diff(s.ordHdg, s.hdg), mt = CFG.TURN * f * (turnDt === undefined ? dt : turnDt);
     s.hdg = norm(Math.abs(dh) <= mt ? s.ordHdg : s.hdg + Math.sign(dh) * mt);
     advance(s, dt);
     if (s.sunk && s.spd === 0) s.wreck = true; // stopped: permanent wreck
@@ -208,7 +210,7 @@
       if (Math.hypot(dx, dy) < CFG.AI.WP_NM) a.i = (a.i + 1) % a.wp.length;
       return { want: norm(Math.atan2(dx, dy) * 180 / Math.PI), spd: CFG.CRUISE }; }
     return null; }
-  function stepUnit(u, dt, ship) { // SCALED dt: one movement step for any unit. Everyone moves with the same physics (`step`: ordered course/speed, accel, speed-dependent turn); an AI controller
+  function stepUnit(u, dt, ship, turnDt) { // SCALED dt: one movement step for any unit. Everyone moves with the same physics (`step`: ordered course/speed, accel, speed-dependent turn); an AI controller
     // only issues orders, through the same set_course / set_speed commands a player uses (refused when NAVIGATION is destroyed: the unit then holds its last orders).
     if (u.wreck) return;
     if (u.ordSpd === undefined) { u.ordSpd = u.spd || 0; u.ordHdg = u.hdg || 0; }
@@ -218,7 +220,7 @@
         let hdg = o ? o.want : u.hdg; if (u.land) { const a = u.ai; if (a && a.wp && onLand(a.wp[a.i][0], a.wp[a.i][1])) a.i = (a.i + 1) % a.wp.length; hdg = steerClear(u, hdg); } const spd = o ? o.spd : u.spd; // no orders = hold the current course and speed
         if (nav) { if (u.dead) { const ctx = { contacts: [], missiles: [] }; command(u, { type: "set_course", hdg }, ctx); command(u, { type: "set_speed", kt: spd }, ctx); } else { u.ordHdg = norm(hdg); u.ordSpd = spd; } } }
     }
-    const px = u.x, py = u.y; step(u, dt);
+    const px = u.x, py = u.y; step(u, dt, turnDt);
     if (u.land && onLand(u.x, u.y)) { u.x = px; u.y = py; u.spd = 0; } // aground: stops at the coast (turn or reverse to get off)
   }
   function stepContact(c, dt) { stepUnit(c, dt); }
@@ -562,7 +564,8 @@
   function stepWorld(W, rdt, sdt) {
     if (W.over) return; // match finished: the world is frozen (the host starts a new one)
     const U = W.units, M = W.missiles, ref = W.ref, rest = U.filter(u => u !== ref), foesOfU = u => U.filter(f => f !== u && f.team !== u.team);
-    while (sdt > 0) { const h = Math.min(0.5, sdt); for (const u of U) stepUnit(u, h, ref); stepMissiles(M, rest, h, ref, null, []); for (const u of U) if (u.def) stepDefense(u, M, h); sdt -= h; }
+    const warp = rdt > 0 ? sdt / rdt : 1, mf = Math.min(1, CFG.MSL_WARP / warp), tf = Math.min(1, CFG.TURN_WARP / warp); // missiles and turning are capped below the game speed
+    while (sdt > 0) { const h = Math.min(0.5, sdt); for (const u of U) stepUnit(u, h, ref, h * tf); stepMissiles(M, rest, h * mf, ref, null, []); for (const u of U) if (u.def) stepDefense(u, M, h * mf); sdt -= h; }
     for (const u of U) { if (u.ai) { aiStep(u, ref, rdt, null, rest, M); aiFireStep(u, ref, M, rdt, null, rest); aiDefStep(u, M, rdt); continue; }
       const foes = foesOfU(u); if (u.dead[1]) u.radar.on = false;
       radarSweep(u, u.radar, foes, rdt); if (!u.dead[1] && !u.esmOff) esmSweep(u, u.esmS, foes, rdt, "esm"); identifySweep(u, foes, rdt, u.radar.on);

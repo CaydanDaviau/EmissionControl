@@ -12,6 +12,8 @@ Values you can change by hand. Everything in `sim.js` lives in the `CFG` object 
 | `TURN` | 3 deg/sim s | turn rate at full steering speed |
 | `TURN_FULL_AT` | 8 kt | speed for 100% turn rate |
 | `TURN_MIN` | 0.2 | fraction of turn rate when slow/stopped |
+| `MSL_WARP` | 5 | game speed cap for missiles and SAMs in flight |
+| `TURN_WARP` | 2 | game speed cap for ship turn rate |
 | `ALLY.OFFSET` | 15 nm | ally escort slot abeam (starboard) |
 | `DAMAGE.DRIFT_DECEL` | 1 kt/s | destroyed ship slows down |
 

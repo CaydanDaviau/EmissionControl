@@ -159,11 +159,13 @@ body:not(.pre) .ov{background:rgba(3,8,5,.95)}
 #scene{position:fixed;inset:0;overflow:hidden;background:#111}
 #sea{position:absolute;left:-15%;right:-15%;top:-30px;height:calc(9vh + 60px);background:radial-gradient(1px 1px at 20% 25%,#cfe,transparent),radial-gradient(1px 1px at 63% 15%,#cfe,transparent),radial-gradient(1px 1px at 84% 34%,#cfe,transparent),linear-gradient(#0a1426 0,#31405c 55%,#8a5a55 62%,#10202b 63%,#050b10)}
 #mull{position:absolute;left:0;right:0;top:0;height:calc(9vh + 14px);border-bottom:8px solid #2c2c2c;background:repeating-linear-gradient(90deg,transparent 0 31vw,#242424 31vw calc(31vw + 9px))}
-#app{position:relative;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;height:calc(100% - 9vh - 14px);margin:calc(9vh + 6px) 10px 8px;padding:6px 6px calc(6px + env(safe-area-inset-bottom));background:linear-gradient(#343434,#232323 40%,#1a1a1a);border:2px solid #4a4a4a;border-radius:16px;box-shadow:0 -6px 18px #000a}
+#app{position:relative;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;gap:10px;height:calc(100% - 9vh - 14px);margin:calc(9vh + 6px) 8px 8px;padding:0 0 env(safe-area-inset-bottom)}
+/* the monitor holds only the screen: thick, square bezel */
+#mon{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);min-height:0;min-width:0;padding:11px;background:linear-gradient(#6b7075,#4a4e52 12%,#3b3e42 88%,#2a2c2f);border:2px solid;border-color:#9aa0a5 #5a5e62 #17181a #6f7479;border-radius:3px;box-shadow:0 8px 0 #141516,0 12px 16px #000c}
 #app.ghost{position:fixed;left:0;right:0;pointer-events:none;z-index:2;margin-top:0}
-#top,#main{border:3px solid #080808;background:#000}
-#top{border-bottom:1px solid var(--line-dim);border-radius:8px 8px 0 0}
-#main{border-top:0;border-radius:0 0 8px 8px;overflow:hidden}
+#top,#main{border:3px solid #0b0b0c;background:#000}
+#top{border-bottom:1px solid var(--line-dim)}
+#main{border-top:0;overflow:hidden}
 #main:after{content:"";position:absolute;inset:0;pointer-events:none;z-index:12;background:linear-gradient(115deg,#ffffff08,transparent 30%);box-shadow:inset 0 0 22px #000b}
 .stb{display:none}#sensPage .stRow,#wpnPage .stRow,#defPage .stRow{display:none}
 #side,#sensPage,#wpnPage,#defPage{background:#000}
@@ -174,13 +176,23 @@ body:not(.pre) .ov{background:rgba(3,8,5,.95)}
 .idr.sel,.wr.sel,tr.sel{background:#123822}
 #tHead{color:var(--g);border:0}
 /* physical keys, outside the screen */
-#keys{display:flex;align-items:stretch;gap:8px;padding:8px 2px 4px}
+#keys{display:flex;align-items:stretch;min-width:0;min-height:0;padding:14px 8px;background:radial-gradient(circle,#c9ced2 0 2px,#222 3px,transparent 4px) 0 0/10px 10px no-repeat,radial-gradient(circle,#c9ced2 0 2px,#222 3px,transparent 4px) 100% 0/10px 10px no-repeat,radial-gradient(circle,#c9ced2 0 2px,#222 3px,transparent 4px) 0 100%/10px 10px no-repeat,radial-gradient(circle,#c9ced2 0 2px,#222 3px,transparent 4px) 100% 100%/10px 10px no-repeat,linear-gradient(#202225,#17181a);border:4px solid;border-color:#7d8388 #5b5f64 #35383b #6a6f74;border-radius:3px;box-shadow:0 8px 0 #141516,0 12px 16px #000c}
 #keys button{border:1px solid #5a5a5a;border-top-color:#8c8c8c;border-radius:7px;background:linear-gradient(#424242,#262626);color:#e8f4fb;font-size:11px;letter-spacing:1px;padding:8px 3px;min-width:0;min-height:44px;box-shadow:0 4px 0 #0a0a0a,0 6px 7px #0009,inset 0 1px 0 #ffffff26}
 #keys button:active:not(:disabled){transform:translateY(3px);box-shadow:0 1px 0 #0a0a0a}
 #keys button.on{background:linear-gradient(#35d97c,#1c9a54);border-color:#8dffc0;color:#000;transform:translateY(2px);box-shadow:0 2px 0 #06301d,0 0 10px #3fe08a66}
 #keys button.off{color:#969696}
 #keys button:disabled{opacity:.4}
-#keys .nav{flex:none;width:50px;font-size:20px}
+/* station arrows: flat, pinned to the screen, not part of the room */
+.nav{position:fixed;top:calc(env(safe-area-inset-top) + 4px);z-index:14;width:34px;min-width:0;height:28px;padding:0 0 3px;font-size:22px;line-height:22px;color:#e3f3ea;background:#000a;border:1px solid #ffffff55;border-radius:4px}
+.nav:active{background:#2fe07a;color:#000}
+#navL{left:calc(env(safe-area-inset-left) + 8px)}#navR{right:calc(env(safe-area-inset-right) + 8px)}
+body.full .nav{display:none}
+/* full screen scope (bridge, sensors) */
+#fullB{position:absolute;right:6px;bottom:6px;z-index:13;width:32px;min-width:0;height:32px;padding:7px;background:#000c;border-radius:4px;display:none}
+#fullB svg{display:block;width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:1.8}
+#scene[data-s="0"]~#app #fullB,#scene[data-s="1"]~#app #fullB,body.full #fullB{display:block}
+#full{position:fixed;inset:0;z-index:13;display:none;background:#000;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+body.full #full{display:flex}#full #scopeWrap{flex:1;min-height:0;height:auto}
 #acts{flex:1;min-width:0}
 .act{display:none;gap:8px;height:100%}.act.active{display:grid}
 .act.nothold::before,.act.navnot::before{display:none}
@@ -222,16 +234,14 @@ body:not(.pre) .ov{background:rgba(3,8,5,.95)}
 }
 @media (orientation:landscape){
   #sea{height:calc(11vh + 60px)}#mull{height:calc(11vh + 12px);border-bottom-width:5px}
-  #app{grid-template-columns:minmax(0,1fr) 156px;grid-template-rows:auto minmax(0,1fr);height:calc(100% - 11vh - 6px);margin:11vh 10px 6px;padding-left:calc(6px + env(safe-area-inset-left));padding-right:calc(6px + env(safe-area-inset-right))}
-  #keys{grid-column:2;grid-row:1/3;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:minmax(0,1fr) 48px;padding:2px 0 4px 8px;min-height:0}
+  #app{grid-template-columns:minmax(0,1fr) 158px;grid-template-rows:minmax(0,1fr);gap:12px;height:calc(100% - 11vh - 14px);margin:11vh 8px 14px;padding:0 env(safe-area-inset-right) 0 env(safe-area-inset-left)}
+  #keys{grid-column:2;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:minmax(0,1fr);padding:10px 8px}
   #acts{grid-column:1/-1;grid-row:1;min-height:0;overflow-y:auto;touch-action:pan-y;padding-bottom:5px}
-  #keys .nav{width:auto;grid-row:2}
   .act{align-content:center}
   #act0.active{grid-template-columns:70px minmax(0,1fr);align-content:stretch}
   #act1,#act2{grid-template-columns:1fr;grid-auto-rows:minmax(44px,56px)}
   #act2{grid-auto-rows:minmax(90px,130px)}#act2 .hz button{flex:1}
   #act3{grid-template-columns:1fr 1fr;grid-auto-rows:minmax(44px,54px)}#act3 .hz{display:contents}
-  #top,#main{grid-column:1}
   #side{width:min(300px,45%)}
   #sensPage,#wpnPage,#defPage{max-width:none;container-type:size}
   #sensPage,#wpnPage{display:grid;grid-template-columns:minmax(0,1fr) min(340px,48%);align-content:start}
@@ -251,6 +261,7 @@ body.sway #sea{animation:roll 9s ease-in-out infinite}
 <body class="pre">
 <div id="scene" data-s="0"><div id="sea"></div><div id="mull"></div></div>
 <div id="app">
+  <div id="mon">
   <div id="top">
     <button id="menuB">&#9776;</button>
     <div class="st" id="stName">BRIDGE</div>
@@ -263,7 +274,7 @@ body.sway #sea{animation:roll 9s ease-in-out infinite}
     <div id="pages">
       <div class="page active" id="pg0">
         <div id="navPage" style="display:flex;flex:1;min-width:0;min-height:0">
-          <div id="scopeWrap"><canvas id="cv"></canvas><div id="banner"></div><div id="goalBar"></div><div id="specBar"><button id="specPrev">&#9664;</button><span id="specT"></span><button id="specNext">&#9654;</button></div></div>
+          <div id="scopeWrap"><canvas id="cv"></canvas><div id="banner"></div><div id="goalBar"></div><div id="specBar"><button id="specPrev">&#9664;</button><span id="specT"></span><button id="specNext">&#9654;</button></div><button id="fullB" aria-label="Full screen scope"><svg viewBox="0 0 16 16"><path d="M1 6V1h5M10 1h5v5M15 10v5h-5M6 15H1v-5"/></svg></button></div>
           <div id="side">
             <div class="stRow"><button class="stb" data-d="-1">&lsaquo;</button><button id="tHead">TRACKS: <span id="tcount">0</span> ▾</button><button class="stb" data-d="1">&rsaquo;</button></div>
             <div id="tList"><table>
@@ -360,8 +371,11 @@ body.sway #sea{animation:roll 9s ease-in-out infinite}
       </div>
     </div>
   </div>
-  <nav id="keys"><button id="navL" class="nav">&#9664;</button><div id="acts"><div class="act active" id="act0"></div><div class="act" id="act1"></div><div class="act" id="act2"></div><div class="act" id="act3"></div></div><button id="navR" class="nav">&#9654;</button></nav>
+  </div>
+  <nav id="keys"><div id="acts"><div class="act active" id="act0"></div><div class="act" id="act1"></div><div class="act" id="act2"></div><div class="act" id="act3"></div></div></nav>
 </div>
+<button id="navL" class="nav" aria-label="Previous station">&#8249;</button><button id="navR" class="nav" aria-label="Next station">&#8250;</button>
+<div id="full"></div>
 <div class="ov show" id="menu"><h1>EMCON</h1><button id="startB" style="display:none">RESUME</button><button id="spB">SINGLEPLAYER</button><button id="mpB">MULTIPLAYER</button><button id="techB">TECH TREE</button><button id="setB">&#9881; SETTINGS</button><button id="dbgT" class="dbg">DEBUG: +500 POINTS EACH</button></div>
 
 <div class="ov" id="mp" style="justify-content:flex-start;overflow:auto;padding:18px 0;gap:10px"><h1>MULTIPLAYER</h1>
@@ -416,9 +430,13 @@ function showStation(i){
   stIdx=(i+STATIONS.length)%STATIONS.length;
   STATIONS.forEach((_,k)=>$("pg"+k).classList.toggle("active",k===stIdx));
   $("stName").textContent=STATIONS[stIdx]; $("scene").dataset.s=stIdx;
-  const sw=$("scopeWrap"); if(stIdx===1||stIdx===2){ const pg=$(stIdx===1?"sensPage":"wpnPage"); pg.insertBefore(sw,pg.children[1]); } else if(sw.parentNode!==$("navPage")) $("navPage").prepend(sw); // one scope: sensors and weapons borrow it
+  placeScope();
+}
+function placeScope(){ // one scope: sensors and weapons borrow it, the full screen view too
+  const sw=$("scopeWrap"); if(document.body.classList.contains("full")) $("full").appendChild(sw); else if(stIdx===1||stIdx===2){ const pg=$(stIdx===1?"sensPage":"wpnPage"); pg.insertBefore(sw,pg.children[1]); } else if(sw.parentNode!==$("navPage")) $("navPage").prepend(sw);
   resize();
 }
+$("fullB").onclick=()=>{ document.body.classList.toggle("full"); placeScope(); };
 // combat controls are physical keys outside the screen: moved there once, ids and handlers unchanged
 { const put=(k,ids)=>ids.forEach(id=>{ const el=$(id), row=el.parentNode; $("act"+k).appendChild(el); if(!row.children.length) row.remove(); });
   put(0,["sRev","sStop","sCru","sFlk"]); $("act0").insertAdjacentHTML("beforeend",'<div id="thr"><div class="slot"></div><div id="thrH"></div></div><div id="hdgW"><div id="hdgWin">000</div><div id="knob"><i></i></div><small>HDG</small></div>'); put(1,["radB","esmB","linkB","idB"]);
@@ -485,7 +503,7 @@ let remote=false, gFoeSams=[]; // remote = a guest in someone else's room (the l
 const gHold={hdg:0,spd:0}, gC=new Map(), gPend={}, gM=new Map(); let gTs=1; // gTs = host time scale (0 = paused); gM = guest missile objects by uid (kept so they move smoothly)
 const angD=(a,b)=>((b-a+540)%360)-180;
 function gSet(e,x,y,hdg,spd){ if(e.bx===undefined||Math.hypot(x-e.x,y-e.y)>2){ e.x=x; e.y=y; e.hdg=hdg; } e.bx=x; e.by=y; e.bh=hdg; e.spd=spd; } // new host sample: becomes the base; the displayed position eases toward the moving base
-function gMove(e,dt,still){ if(e.bx===undefined) return; if(e.spd&&!still){ const r=e.bh*Math.PI/180, d=e.spd*dt*gTs/3600; e.bx+=Math.sin(r)*d; e.by+=Math.cos(r)*d; } const k=Math.min(1,dt*8); e.x+=(e.bx-e.x)*k; e.y+=(e.by-e.y)*k; e.hdg=Sim.norm(e.hdg+angD(e.hdg,e.bh)*k); } // guest mode: the sim does not run here, shadow objects are filled from the host view (see applyView)
+function gMove(e,dt,still){ if(e.bx===undefined) return; if(e.spd&&!still){ const r=e.bh*Math.PI/180, d=e.spd*dt*(e.uid===undefined?gTs:Math.min(gTs,Sim.CFG.MSL_WARP))/3600; e.bx+=Math.sin(r)*d; e.by+=Math.cos(r)*d; } const k=Math.min(1,dt*8); e.x+=(e.bx-e.x)*k; e.y+=(e.by-e.y)*k; e.hdg=Sim.norm(e.hdg+angD(e.hdg,e.bh)*k); } // guest mode: the sim does not run here, shadow objects are filled from the host view (see applyView)
 const COL={own:"#fff",ally:"#4da3ff",unk:"#ffd83a",host:"#ff4a4a"};
 
 const cv=$("cv"),g=cv.getContext("2d");
@@ -671,31 +689,24 @@ function draw(){
     g.save(); const dd=ally.sunk; g.strokeStyle=dd?"#ff4a4a":COL.ally; g.fillStyle=g.strokeStyle; g.lineWidth=1.6; g.beginPath();
     if(ally.wreck){ g.moveTo(sx-7,sy-7); g.lineTo(sx+7,sy+7); g.moveTo(sx+7,sy-7); g.lineTo(sx-7,sy+7); g.stroke(); } else allyMark(sx,sy,ally.sunk?null:A(ally.hdg)); // destroyed: red circle while drifting, red X as a wreck
     if(S.labels){ g.textAlign="left"; g.textBaseline="middle"; g.fillText(ally.wreck?String(ally.id).toUpperCase()+" WRECK":String(ally.id||"A1").toUpperCase()+(goalKey===ally.id?" \u2605":""),sx+14,sy); } g.restore(); } }
-  // own missiles: small triangle pointing along heading + velocity vector
+  // missiles and interceptors: upright chevron, a line from its centre gives the direction, number in the middle
+  const air=(o,col,label,size)=>{ const dx=o.x-ship.x, dy=o.y-ship.y, r=Math.hypot(dx,dy); if(r>range) return;
+    const b=Math.atan2(dx,dy)-rot*Math.PI/180, a=A(o.hdg||0), from=label?7:0; g.save(); g.translate(cx+Math.sin(b)*r*px,cy-Math.cos(b)*r*px);
+    g.strokeStyle=g.fillStyle=col; g.lineWidth=1.8;
+    g.beginPath(); g.moveTo(-size,1); g.lineTo(0,1-size); g.lineTo(size,1); g.stroke();
+    g.beginPath(); g.moveTo(Math.cos(a)*from,Math.sin(a)*from); g.lineTo(Math.cos(a)*(size*2+4),Math.sin(a)*(size*2+4)); g.stroke();
+    if(label){ g.font="bold 8px monospace"; g.textAlign="center"; g.textBaseline="middle"; g.fillText(label,0,1); }
+    g.restore(); };
   for(const m of missiles){ const dx=m.x-ship.x, dy=m.y-ship.y, r=Math.hypot(dx,dy); if(r>range) continue;
-    const b=Math.atan2(dx,dy)-rot*Math.PI/180, sx=cx+Math.sin(b)*r*px, sy=cy-Math.cos(b)*r*px, a=A(m.hdg), ux=Math.cos(a), uy=Math.sin(a);
+    const b=Math.atan2(dx,dy)-rot*Math.PI/180, sx=cx+Math.sin(b)*r*px, sy=cy-Math.cos(b)*r*px;
     if(m.state==="dead"){ g.save(); g.translate(sx,sy); g.strokeStyle="#fff"; g.lineWidth=1.5; g.beginPath(); g.moveTo(-4,-4); g.lineTo(4,4); g.moveTo(4,-4); g.lineTo(-4,4); g.stroke(); g.restore(); continue; } // destroyed: small white X
     const mc=m.state?"#777":m.side==="enemy"?(m.tid==="own"?"#ff3b3b":"#ff9a2e"):m.side==="ally"?"#3d8bff":"#00e5ff"; // enemy red (orange if aimed at an ally), decoyed grey, ally blue, own cyan
-    g.save(); g.translate(sx,sy); if(m.uid===msel){ g.strokeStyle="#fff"; g.lineWidth=1; g.strokeRect(-11,-11,22,22); } g.strokeStyle=mc; g.lineWidth=1.5; g.strokeStyle=mc; g.fillStyle=mc; g.lineWidth=1.5;
-    const R=7, h=0.8660254; // hollow equilateral triangle, tip along heading
-    g.beginPath(); g.moveTo(ux*R,uy*R); g.lineTo(R*(-0.5*ux-h*uy),R*(-0.5*uy+h*ux)); g.lineTo(R*(-0.5*ux+h*uy),R*(-0.5*uy-h*ux)); g.closePath(); g.stroke();
-    if(S.labels){ g.font="11px monospace"; g.textAlign="left"; g.textBaseline="middle"; g.fillText(m.lbl||"M"+m.n,10,-10); }
-    g.restore(); }
-  // own SAMs: filled equilateral triangle, same colour rule as weapon missiles (own cyan)
-  for(const q of ship.def.sams){ const dx=q.x-ship.x, dy=q.y-ship.y, r=Math.hypot(dx,dy); if(r>range) continue;
-    const b=Math.atan2(dx,dy)-rot*Math.PI/180, a=A(q.hdg), ux=Math.cos(a), uy=Math.sin(a), R=6, h=0.8660254;
-    g.save(); g.translate(cx+Math.sin(b)*r*px,cy-Math.cos(b)*r*px); g.fillStyle="#00e5ff";
-    g.beginPath(); g.moveTo(ux*R,uy*R); g.lineTo(R*(-0.5*ux-h*uy),R*(-0.5*uy+h*ux)); g.lineTo(R*(-0.5*ux+h*uy),R*(-0.5*uy-h*ux)); g.closePath(); g.fill(); g.restore(); }
-  // enemy SAMs: same filled triangle, red
-  for(const c of [{def:{sams:gFoeSams}}]){ if(!c.def) continue; for(const q of c.def.sams){ const dx=q.x-ship.x, dy=q.y-ship.y, r=Math.hypot(dx,dy); if(r>range) continue;
-    const b=Math.atan2(dx,dy)-rot*Math.PI/180, a=A(q.hdg||0), ux=Math.cos(a), uy=Math.sin(a), R=6, h=0.8660254;
-    g.save(); g.translate(cx+Math.sin(b)*r*px,cy-Math.cos(b)*r*px); g.fillStyle="#ff3b3b";
-    g.beginPath(); g.moveTo(ux*R,uy*R); g.lineTo(R*(-0.5*ux-h*uy),R*(-0.5*uy+h*ux)); g.lineTo(R*(-0.5*ux+h*uy),R*(-0.5*uy-h*ux)); g.closePath(); g.fill(); g.restore(); } }
-  // ally SAMs: same filled triangle, blue
-  for(const q of drawAllies().flatMap(a=>a.def.sams)){ const dx=q.x-ship.x, dy=q.y-ship.y, r=Math.hypot(dx,dy); if(r>range) continue;
-    const b=Math.atan2(dx,dy)-rot*Math.PI/180, a=A(q.hdg||0), ux=Math.cos(a), uy=Math.sin(a), R=6, h=0.8660254;
-    g.save(); g.translate(cx+Math.sin(b)*r*px,cy-Math.cos(b)*r*px); g.fillStyle="#3d8bff";
-    g.beginPath(); g.moveTo(ux*R,uy*R); g.lineTo(R*(-0.5*ux-h*uy),R*(-0.5*uy+h*ux)); g.lineTo(R*(-0.5*ux+h*uy),R*(-0.5*uy-h*ux)); g.closePath(); g.fill(); g.restore(); }
+    if(m.uid===msel){ g.strokeStyle="#fff"; g.lineWidth=1; g.strokeRect(sx-12,sy-12,24,24); }
+    air(m,mc,S.labels?m.lbl||"M"+m.n:"",10); }
+  // interceptors (SAM): same symbol, smaller, no number: own cyan, enemy red, ally blue
+  for(const q of ship.def.sams) air(q,"#00e5ff","",7);
+  for(const q of gFoeSams) air(q,"#ff3b3b","",7);
+  for(const q of drawAllies().flatMap(a=>a.def.sams)) air(q,"#3d8bff","",7);
   // missile lock warning: circle around the scope border, blinks red/white
   if(S.lock){ g.save(); g.strokeStyle=blink?"#fff":"#ff3b3b"; g.lineWidth=3; g.beginPath(); g.arc(cx,cy,R+24,0,Math.PI*2); g.stroke(); g.restore(); }
   // own ship: white square + short heading line (red while sinking), permanent red X once the wreck has stopped
@@ -1153,7 +1164,7 @@ function frame(t){
   const rdt=Math.min(0.1,(t-last)/1000); last=t; let sdt=rdt*speed; // rdt = real time (radar), sdt = scaled (ship motion)
   if(!S.paused&&!remote) Sim.stepWorld(WORLD,rdt,sdt); // SERVER: one unit list: motion (scaled dt), AI, sensors, defense, missiles, team LINK/FIX
   if(!remote&&t-lastView>=100){ lastView=t; pumpView(); } // CLIENT: the host's own screen reads the same filtered view a guest gets (10 Hz, eased between)
-  { for(const a of allies) gMove(a,rdt,a.wreck); gMove(ship,rdt,ship.sunk&&ship.wreck); for(const m of missiles) gMove(m,rdt); const sd=Sim.CFG.DEFENSE.SAM.SPEED*rdt*gTs/3600; for(const q of ship.def.sams.concat(allies.flatMap(a=>a.def.sams),gFoeSams)){ const r=(q.hdg||0)*Math.PI/180; q.x+=Math.sin(r)*sd; q.y+=Math.cos(r)*sd; } radar.ang=Sim.norm(radar.ang+360/Sim.CFG.RADAR.PERIOD*rdt); radar.t+=rdt; esm.t+=rdt; for(const a of allies) a.esmS.t+=rdt; if(ship.fire) ship.fire.t=Math.max(0,ship.fire.t-rdt); ship.def.cd=Math.max(0,ship.def.cd-rdt); } // between views the clocks keep running (every view overwrites them with the host's)
+  { for(const a of allies) gMove(a,rdt,a.wreck); gMove(ship,rdt,ship.sunk&&ship.wreck); for(const m of missiles) gMove(m,rdt); const sd=Sim.CFG.DEFENSE.SAM.SPEED*rdt*Math.min(gTs,Sim.CFG.MSL_WARP)/3600; for(const q of ship.def.sams.concat(allies.flatMap(a=>a.def.sams),gFoeSams)){ const r=(q.hdg||0)*Math.PI/180; q.x+=Math.sin(r)*sd; q.y+=Math.cos(r)*sd; } radar.ang=Sim.norm(radar.ang+360/Sim.CFG.RADAR.PERIOD*rdt); radar.t+=rdt; esm.t+=rdt; for(const a of allies) a.esmS.t+=rdt; if(ship.fire) ship.fire.t=Math.max(0,ship.fire.t-rdt); ship.def.cd=Math.max(0,ship.def.cd-rdt); } // between views the clocks keep running (every view overwrites them with the host's)
   blink=Math.floor(t/300)%2; S.lock=!ship.wreck&&missiles.some(m=>m.tid==="own"&&!m.state); // enemy missile aimed at us
   $("top").style.borderBottom=S.lock?"4px solid "+(blink?"#fff":"#ff3b3b"):"";
   if(ship.hitSeq!==seenHit){ seenHit=ship.hitSeq; $("banner").style.color="#ff4a4a"; $("banner").textContent=ship.hitMsg; bannerT=8; applyDmg(); }
