@@ -26,7 +26,7 @@
     DAMAGE: { P_HIT: 0.9, DRIFT_DECEL: 1, DEBUG_DIST: 20, SSM: { second: 0.15, nav: false }, ASM: { second: 0.55, nav: true } },
     // Defense (game data, tunable). Decoy: small chance per deploy to seduce each incoming missile (it then flies straight on, unguided). CIWS: fixed chance per second on ONE missile inside its range.
     // SAM: long range, highest kill chance, limited ammo; resolves after flight time. Dead missiles stay as a white X for X_TIME real seconds.
-    DEFENSE: { ECM: { NAME: "AN/SLQ-32", RANGE: 20, P: 0.04, EMIT: 40 }, DECOY: { P: 0.06, AMMO: 4, CD: 20, RANGE: 4 }, CIWS: { RANGE: 1, P: 0.04 }, SAM: { RANGE: 25, P: 0.10, AMMO: 16, SPEED: 2000, RELOAD: 20 }, X_TIME: 10, STRAY: 60,
+    DEFENSE: { ECM: { RANGE: 20, P: 0.04, EMIT: 40 }, DECOY: { P: 0.06, AMMO: 4, CD: 20, RANGE: 4 }, CIWS: { RANGE: 1, P: 0.04 }, SAM: { RANGE: 25, P: 0.10, AMMO: 16, SPEED: 2000, RELOAD: 20 }, X_TIME: 10, STRAY: 60,
       LRSAM: { RANGE: 60, P: 0.30, AMMO: 8, SPEED: 2000, RELOAD: 40 } }, // combined cap: SAM+decoy+ECM+CIWS stack to about 22% per missile (each rolls once per missile); the long-range SAM is the one exception (30% alone). Not wired to a launch command yet (loadout system)
     
     LINK: { EMIT: 25 }, FIX: { LIFE: 5, FRESH: 2.5, MIN_SIN: 0.05, MAXR: 120 }, ALLY: { OFFSET: 15 }, MAP: { SEPARATION: 70, SLOTS: 5 }, // MAP = Open sea: distance between the teams (nm) and spawn slots per side
@@ -80,18 +80,28 @@
   // ship classes: radar = detection range (nm) at the reference RCS, pq = passive radar picture quality (below 0.6 it is drawn blocky), tq = thermal quality (range, sharpness). Older hulls are worse on all three.
   // per hull: radar nm, passive/thermal picture quality, kt = top speed, tubes = torpedo tubes, ld = default missiles [ssm, asm, sam, lrsam].
   // The sum of ld = the missiles the real ship carries (launcher cells and canisters; point-defense mounts not counted) = its loadout budget.
-  const SHIPS = { dd963: { nation: "US", radar: 55, pq: 0.5, tq: 0.5, kt: 32.5, tubes: 6, ld: [8, 45, 24, 0] },
-    ddg51: { nation: "US", radar: 70, pq: 1, tq: 0.85, kt: 31, tubes: 6, ld: [8, 16, 58, 16] },
-    cg47: { nation: "US", radar: 80, pq: 1, tq: 1, kt: 32.5, tubes: 6, ld: [8, 26, 72, 24] },
-    pr956: { nation: "RU", radar: 50, pq: 0.4, tq: 0.4, kt: 32.7, tubes: 4, ld: [8, 0, 48, 0] },
-    pr11551: { nation: "RU", radar: 60, pq: 0.7, tq: 0.65, kt: 29, tubes: 8, ld: [8, 0, 64, 0] },
-    pr1164: { nation: "RU", radar: 70, pq: 0.8, tq: 0.75, kt: 32, tubes: 10, ld: [0, 16, 40, 64] },
-    t052c: { nation: "CN", radar: 60, pq: 0.7, tq: 0.65, kt: 29, tubes: 6, ld: [0, 8, 0, 48] },
-    t052d: { nation: "CN", radar: 70, pq: 0.9, tq: 0.85, kt: 30, tubes: 6, ld: [0, 16, 16, 32] },
-    t055: { nation: "CN", radar: 80, pq: 1, tq: 1, kt: 30, tubes: 6, ld: [0, 24, 24, 64] } };
+  const SHIPS = { dd963: { nation: "US", radar: 55, pq: 0.5, tq: 0.5, kt: 32.5, tubes: 6, ld: [8, 45, 24, 0],
+      rcs: 14000, rad: "AN/SPS-40", ecm: "AN/SLQ-32", ssm: "RGM-84", asm: "BGM-109 TASM", tor: "Mk 46", sam: "RIM-7" },
+    ddg51: { nation: "US", radar: 70, pq: 1, tq: 0.85, kt: 31, tubes: 6, ld: [8, 16, 58, 16],
+      rcs: 8000, rad: "AN/SPY-1D", ecm: "AN/SLQ-32", ssm: "RGM-84", asm: "LRASM", tor: "Mk 54", sam: "ESSM", lrsam: "SM-6" },
+    cg47: { nation: "US", radar: 80, pq: 1, tq: 1, kt: 32.5, tubes: 6, ld: [8, 26, 72, 24],
+      rcs: 14000, rad: "AN/SPY-1A", ecm: "AN/SLQ-32", ssm: "RGM-84", asm: "LRASM", tor: "Mk 54", sam: "SM-2", lrsam: "SM-6" },
+    pr956: { nation: "RU", radar: 50, pq: 0.4, tq: 0.4, kt: 32.7, tubes: 4, ld: [8, 0, 48, 0],
+      rcs: 15000, rad: "MR-710", ecm: "MP-407", ssm: "P-270", asm: "P-270", tor: "SET-65", sam: "9M317" },
+    pr11551: { nation: "RU", radar: 60, pq: 0.7, tq: 0.65, kt: 29, tubes: 8, ld: [8, 0, 64, 0],
+      rcs: 13000, rad: "MR-760", ecm: "MP-407", ssm: "P-270", asm: "P-270", tor: "SET-65", sam: "9M330" },
+    pr1164: { nation: "RU", radar: 70, pq: 0.8, tq: 0.75, kt: 32, tubes: 10, ld: [0, 16, 40, 64],
+      rcs: 20000, rad: "MR-800", ecm: "MR-404", ssm: "P-1000", asm: "P-1000", tor: "SET-65", sam: "4K33", lrsam: "S-300F", samReload: 7, lrReload: 14, asmSink: 0.75, asmCost: 4, def: { asm: 8, sam: 24, lrsam: 60 } },
+    t052c: { nation: "CN", radar: 60, pq: 0.7, tq: 0.65, kt: 29, tubes: 6, ld: [0, 8, 0, 48],
+      rcs: 10000, rad: "Type 346", ecm: "NRJ-6A", ssm: "YJ-62", asm: "YJ-62", tor: "Yu-7", sam: "HQ-10", lrsam: "HHQ-9" },
+    t052d: { nation: "CN", radar: 70, pq: 0.9, tq: 0.85, kt: 30, tubes: 6, ld: [0, 16, 16, 32],
+      rcs: 8000, rad: "Type 346A", ecm: "NRJ-6A", ssm: "YJ-18", asm: "YJ-18", tor: "Yu-7", sam: "HQ-10", lrsam: "HHQ-9" },
+    t055: { nation: "CN", radar: 80, pq: 1, tq: 1, kt: 30, tubes: 6, ld: [0, 24, 24, 64],
+      rcs: 7000, rad: "Type 346B", ecm: "NRJ-6A", ssm: "YJ-18", asm: "YJ-21", tor: "Yu-7", sam: "HQ-10", lrsam: "HHQ-9B" } };
   const classOf = u => SHIPS[u && u.type] || SHIPS.ddg51;
   const vmax = u => (SHIPS[u && u.type] || {}).kt || CFG.FLANK;
   const defaultLoad = type => { const [ssm, asm, sam, lrsam] = (SHIPS[type] || SHIPS.ddg51).ld; const lo = { ssm, asm, tor: 0, sam, lrsam, decoy: CFG.DEFENSE.DECOY.AMMO };
+    const own = (SHIPS[type] || {}).def; if (own) return Object.assign(lo, own); // hand-set where an item costs more than 1 point
     lo[["sam", "lrsam", "asm"].reduce((a, k) => lo[k] > lo[a] ? k : a)] -= lo.decoy; return lo; }; // decoys count in the budget, taken from the biggest stock
   const THERM = { RANGE: 45, MSL: 60, FLASH_NM: 1.5, JIT: 0.012 };
   const hash = (a, b) => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v); };
@@ -160,7 +170,7 @@
   function newContact(id, bearing, range, o) {
     o = o || {};
     const a = bearing * Math.PI / 180;
-    return { id, loadout: newLoadout(), cat: "SRF", side: o.side || "unk", rcs: o.rcs || 10000, h: o.h || 60,
+    return { id, loadout: newLoadout(), cat: "SRF", side: o.side || "unk", rcs: o.rcs || 0, h: o.h || 60,
       x: Math.sin(a) * range, y: Math.cos(a) * range,
       hdg: o.course || 0, spd: o.speed || 0,                  // optional motion (kt)
       emit: o.emit || null, emitting: !!o.emit, esm: null, esmNo: 0, // emit = {name, range}; esm = last ESM bearing
@@ -169,7 +179,7 @@
       cls: "unk", identified: false, idActive: false, idProg: 0, idNote: "", // idNote: "" | "lost" | "emcon" (interrupted)
       seen: false, tracked: false, q: 0, px: 0, py: 0, lastHit: -1e9 };
   }
-  const rcsOf = f => f.rcs || CFG.AI.SHIP_RCS; // radar cross section of any unit (the player ship and the ally use the default)
+  const rcsOf = f => f.rcs || (SHIPS[f.type] || {}).rcs || CFG.AI.SHIP_RCS; // radar cross section: per hull (game values); untyped units use the default
   function pDetectU(u, f, d) { // chance that unit u's radar detects f at distance d on one pass of the beam: flat horizon cap, then RCS and range
     const R = CFG.RADAR; if (d > R.HORIZON) return 0;
     const rd = (u && u.emit ? u.emit.range : u ? classOf(u).radar : R.RANGE) * Math.pow(rcsOf(f) / R.RCS_REF, 0.25);
@@ -312,11 +322,12 @@
   function cancelFire(ship) { if (ship.fire) { ship.fire = null; ship.fireMsg = "Launch aborted."; } }
   function launchMissile(u, w, o, missiles, ship) { // the one place a missile entity is made, for the human ship and AI units alike. o = {tid, hdg?, tx?, ty?}; counters live on the player ship
     const W = CFG.WEAPONS[w], L = slotOf(u, w); L.ammo--;
+    const sinkP = w === "asm" ? classOf(u).asmSink : 0;
     const own = u === ship, red = !own && u.team !== ship.team, n = own ? ++ship.nMsl : red ? ++ship.nEnemy : ++ship.nAlly; // side is relative to the reference (local) ship: own / ally / enemy
     const m = { uid: ++ship.uid, n, side: own ? "own" : red ? "enemy" : "ally", team: u.team, from: keyOf(u), w, tid: o.tid, x: u.x, y: u.y, hdg: o.hdg !== undefined ? o.hdg : u.hdg, spd: W.speed, fuel: W.range };
     if (!own) m.lbl = (red ? "H" : "A") + n;
     if (o.tx !== undefined) { m.tx = o.tx; m.ty = o.ty; } // fixed aim point (FIX marker): flies there, its seeker looks for a ship
-    missiles.push(m); return m;
+    if (sinkP) m.sinkP = sinkP; missiles.push(m); return m;
   }
   function fireStep(ship, contacts, missiles, dt, pship) { // real-time dt, once per frame, for any unit (pship = the player ship, default = the unit itself). Returns the missile launched, if any
     const f = ship.fire; if (!f) return null;
@@ -335,10 +346,12 @@
   function aiProvoke(c, ship) { const a = c.ai; a.known = "host"; a.state = "engage"; a.idp = 0; a.lost = 0; a.lx = ship.x; a.ly = ship.y; } // fired at: tagged hostile at once, it hunts us and fires back (needs its normal track to launch)
   // ---- damage ----
   function sink(ship) { ship.sunk = true; ship.dead = [true, true, true, true]; ship.ordSpd = 0; ship.ordHdg = ship.hdg; ship.fire = null; }
-  function hitShip(ship, prof) { // enemy missile reaches the ship: roll the hit, then which stations are lost. Returns {hit, lost:[station idx], sunk}
+  function hitShip(ship, prof, sinkP) { // sinkP = chance that this hit sinks the whole ship (heavy anti-ship round)
+ // enemy missile reaches the ship: roll the hit, then which stations are lost. Returns {hit, lost:[station idx], sunk}
     const D = CFG.DAMAGE, P = D[prof], res = { hit: false, lost: [], sunk: false };
     if (ship.sunk || rand(ship.rng) >= D.P_HIT) return res;
     res.hit = true;
+    if (sinkP && rand(ship.rng) < sinkP) { res.lost = [0, 1, 2, 3].filter(i => !ship.dead[i]); sink(ship); res.sunk = true; return res; }
     const pool = [0, 1, 2, 3].filter(i => !ship.dead[i] && (i > 0 || P.nav));
     const n = rand(ship.rng) < P.second ? 2 : 1;
     for (let k = 0; k < n && pool.length; k++) res.lost.push(pool.splice(Math.floor(rand(ship.rng) * pool.length), 1)[0]);
@@ -376,13 +389,13 @@
         if ((fixed && humanShot) || (humanShot && T && T.dead)) { // human shot reaches its aim point (last known position / FIX): hits only a ship really within the seeker radius
           const dd = k => Math.hypot(k.x - m.x, k.y - m.y), team = (S || ship || {}).team;
           const v = fixed ? units.filter(k => k.dead && !k.sunk && k.team !== team && dd(k) <= W.seeker).sort((a, b) => dd(a) - dd(b))[0] : (dd(T) <= W.seeker ? T : null);
-          const r = v ? kill(shooter, v, hitShip(v, W.dmg)) : null; shooter.strikeSeq = (shooter.strikeSeq || 0) + 1;
+          const r = v ? kill(shooter, v, hitShip(v, W.dmg, m.sinkP)) : null; shooter.strikeSeq = (shooter.strikeSeq || 0) + 1;
           shooter.strikeMsg = lbl + " > " + (fixed ? "AIM" : "TRK " + pad(T)) + res(r); }
         else if (!humanShot && fixed) { // AI shot at a FIX point: hits the nearest foe ship within the seeker, if any (nothing otherwise)
           const dd = k => Math.hypot(k.x - m.x, k.y - m.y), team = (S || {}).team, v = units.filter(k => k.dead && !k.sunk && k.team !== team && dd(k) <= W.seeker).sort((a, b) => dd(a) - dd(b))[0];
-          if (v) { const r = kill(S, v, hitShip(v, W.dmg)); if (isHum(v)) { v.hitSeq = (v.hitSeq || 0) + 1; v.hitMsg = lbl + res(r); } else if (v.team === ship.team) { ship.hitSeq++; ship.hitMsg = lbl + " > " + keyOf(v) + res(r); } else { ship.strikeSeq = (ship.strikeSeq || 0) + 1; ship.strikeMsg = lbl + " > TRK " + pad(v) + res(r); } } }
+          if (v) { const r = kill(S, v, hitShip(v, W.dmg, m.sinkP)); if (isHum(v)) { v.hitSeq = (v.hitSeq || 0) + 1; v.hitMsg = lbl + res(r); } else if (v.team === ship.team) { ship.hitSeq++; ship.hitMsg = lbl + " > " + keyOf(v) + res(r); } else { ship.strikeSeq = (ship.strikeSeq || 0) + 1; ship.strikeMsg = lbl + " > TRK " + pad(v) + res(r); } } }
         else if (!humanShot && T && T.dead) { // AI shot reaches its target (a miss if the seeker never found it)
-          const r = m.tx !== undefined ? { hit: false } : kill(S, T, hitShip(T, W.dmg));
+          const r = m.tx !== undefined ? { hit: false } : kill(S, T, hitShip(T, W.dmg, m.sinkP));
           if (isHum(T)) { T.hitSeq = (T.hitSeq || 0) + 1; T.hitMsg = lbl + res(r); }
           else if (T.team === ship.team) { ship.hitSeq++; ship.hitMsg = lbl + " > " + keyOf(T) + res(r); }
           else { ship.strikeSeq = (ship.strikeSeq || 0) + 1; ship.strikeMsg = lbl + " > TRK " + pad(T) + res(r); } }
@@ -405,7 +418,7 @@
   function toggleEcm(ship, emcon) { // emcon = radar silent by choice: jamming is an emission, so it is not allowed (and is forced off when EMCON starts)
     const why = defCheck(ship); if (why) return why;
     if (emcon) { ship.def.ecm = false; return "EMCON active: jamming unavailable."; }
-    ship.def.ecm = !ship.def.ecm; return CFG.DEFENSE.ECM.NAME + (ship.def.ecm ? " jamming ON." : " OFF."); }
+    ship.def.ecm = !ship.def.ecm; return classOf(ship).ecm + (ship.def.ecm ? " jamming ON." : " OFF."); }
   function deployDecoy(ship, missiles, mine) { // returns message. Each incoming missile aimed at us rolls P; success = decoyed. mine(m) = which missiles count (default: live and aimed at the player ship)
     const D = CFG.DEFENSE.DECOY, df = ship.def, why = defCheck(ship), hit = mine || (m => !m.state && hostileTo(ship, m) && m.tid === keyOf(ship));
     if (why) return why; if (df.decoy <= 0) return "No decoys left."; if (df.cd > 0) return "Decoy reloading: " + Math.ceil(df.cd) + " s.";
@@ -417,7 +430,7 @@
     const S = lr ? CFG.DEFENSE.LRSAM : CFG.DEFENSE.SAM, nm = lr ? "Long-range SAM" : "SAM", m = missiles.find(k => k.uid === uid), why = defCheck(ship), ok = mine || (k => !k.state && hostileTo(ship, k));
     if (why) return why; if (!m || !ok(m)) return "Select a live incoming missile."; if (m.w === "tor") return "A SAM cannot engage a torpedo."; if ((lr ? ship.def.lrsam : ship.def.sam) <= 0) return "No " + nm + " ammo."; if (((lr ? ship.def.lrCd : ship.def.samCd) || 0) > 0) return nm + " reloading: " + Math.ceil(lr ? ship.def.lrCd : ship.def.samCd) + " s.";
     const d = mdist(ship, m); if (d > S.RANGE) return "Out of " + nm + " range: " + d.toFixed(1) + " / " + S.RANGE + " NM.";
-    if (lr) { ship.def.lrsam--; ship.def.lrCd = S.RELOAD; } else { ship.def.sam--; ship.def.samCd = S.RELOAD; } ship.def.sams.push({ uid, lr: !!lr, x: ship.x, y: ship.y, hdg: norm(Math.atan2(m.x - ship.x, m.y - ship.y) * 180 / Math.PI) }); return nm + " launched.";
+    if (lr) { ship.def.lrsam--; ship.def.lrCd = classOf(ship).lrReload || S.RELOAD; } else { ship.def.sam--; ship.def.samCd = classOf(ship).samReload || S.RELOAD; } ship.def.sams.push({ uid, lr: !!lr, x: ship.x, y: ship.y, hdg: norm(Math.atan2(m.x - ship.x, m.y - ship.y) * 180 / Math.PI) }); return nm + " launched.";
   }
   function setCiws(ship, uid) { ship.def.ciws = uid == null ? null : uid; } // manual target (even out of range) disables auto
   function stepDefense(ship, missiles, dt) { // SCALED dt: only SAM flight speed (time button affects speeds only)
@@ -446,7 +459,7 @@
   function reap(missiles, dt) { for (let i = missiles.length - 1; i >= 0; i--) { const m = missiles[i]; if (m.state === "dead" && (m.dieT -= dt) <= 0) missiles.splice(i, 1); } } // real dt
   // ---- LINK, ally, ESM fixes ----
   function toggleLink(ship, emcon) { if (ship.dead[1]) return "Sensors destroyed."; if (emcon) { ship.link = false; return "EMCON active: LINK unavailable."; } if (!ship.link && ship.radar && !ship.radar.on) return "Radar off: LINK unavailable."; ship.link = !ship.link; return "LINK " + (ship.link ? "ON." : "OFF."); } // LINK is an emission: off under EMCON
-  function newAlly(x, y) { return initUnit({ id: "A1", escort: true, emit: { name: "AN/SPY-1D", range: CFG.RADAR.RANGE }, emitting: false, ai: newAi(99, null), x, y, hdg: 0, spd: 0 }, "blue", "ai", 77); }
+  function newAlly(x, y) { return initUnit({ id: "A1", escort: true, emit: { name: SHIPS.ddg51.rad, range: CFG.RADAR.RANGE }, emitting: false, ai: newAi(99, null), x, y, hdg: 0, spd: 0 }, "blue", "ai", 77); }
   function resetAlly(al, x, y) { al.x = x; al.y = y; al.hdg = 0; al.spd = 0; al.ordHdg = 0; al.ordSpd = 0; al.dead = [false, false, false, false]; al.sunk = false; al.wreck = false; al.ecm = false; al.fire = null; al.def = newDef(); al.loadout = newLoadout(); al.emitting = false; if (al.ai) resetAi(al.ai); }
   function allyStep(al, ship, dt) { stepUnit(al, dt, ship); } // the ally = an AI unit with escort:true
   function rays(x1, y1, b1, x2, y2, b2) { // where two bearing rays (deg, north = 0) cross; null if near parallel, behind an observer, or too far
@@ -507,11 +520,11 @@
     const g = room.goal, out = [], TEAM = { A: "blue", B: "red" }, SIDE = { A: -1, B: 1 }, GAP = 8, NM = CFG.MAP.SEPARATION; // Open sea: the teams start NM apart (half each side of the origin), 5 spawn slots per side spread along x (centre slot first), extra ships queue behind
     const SLOTS = CFG.MAP.SLOTS, ORDER = [2, 1, 3, 0, 4], spot = (t, k) => ({ x: (ORDER[k % SLOTS] - (SLOTS - 1) / 2) * GAP, y: SIDE[t] * (NM / 2 + Math.floor(k / SLOTS) * GAP) });
     const place = (u, t, k) => { const p = spot(t, k); u.x = p.x; u.y = p.y; u.hdg = t === "A" ? 0 : 180; u.ordHdg = u.hdg; };
-    const mkHuman = (id, t, type, pids, seats) => { const u = newShip(); u.id = id; u.pids = pids; u.type = type; initUnit(u, TEAM[t], "human", (seed | 0) + out.length * 101 + 7); u.radar = newRadar((seed | 0) + out.length * 103 + 5);
+    const mkHuman = (id, t, type, pids, seats) => { const u = newShip(); u.id = id; u.pids = pids; u.type = type; u.emit = { name: classOf(u).rad, range: classOf(u).radar }; initUnit(u, TEAM[t], "human", (seed | 0) + out.length * 101 + 7); u.radar = newRadar((seed | 0) + out.length * 103 + 5);
       u.seats = [0, 1, 2, 3].map(i => seats(i)); return u; };
-    const mkAi = (id, t, type, k, n) => { const RADARS = { US: "AN/SPY-1D", RU: "MR-710", CN: "Type 346B" };
+    const mkAi = (id, t, type, k, n) => { 
       const adv = g && g.type === "key" && t !== g.def; // key target mode: attacking AI patrols up to the defender's side instead of its own
-      const c = newContact(id, 0, 1, { side: "enemy", speed: 15, emit: { name: RADARS[(SHIPS[type] || SHIPS.ddg51).nation], range: (SHIPS[type] || SHIPS.ddg51).radar } }); const { x, y } = spot(t, k), d = -SIDE[t]; // patrol box ahead of the spawn (toward the other team)
+      const c = newContact(id, 0, 1, { side: "enemy", speed: 15, emit: { name: (SHIPS[type] || SHIPS.ddg51).rad, range: (SHIPS[type] || SHIPS.ddg51).radar } }); const { x, y } = spot(t, k), d = -SIDE[t]; // patrol box ahead of the spawn (toward the other team)
       c.x = x; c.y = y; c.hdg = t === "A" ? 0 : 180; c.ordHdg = c.hdg; c.type = type; c.pids = []; c.ai = newAi((seed | 0) + out.length * 131 + 11, adv ? [[x, -y], [x + 10, -y], [x + 10, 0], [x - 10, 0], [x - 10, -y]] : [[x, y + 14 * d], [x + 10, y + 14 * d], [x + 10, y + 2 * d], [x - 10, y + 2 * d], [x - 10, y + 14 * d]]); initUnit(c, TEAM[t], "ai", (seed | 0) + out.length * 137 + 13); return c; };
     const hulls = Object.keys(SHIPS), hr = { seed: (room.hullSeed != null ? room.hullSeed : seed) | 0 }, anyHull = () => hulls[Math.floor(rand(hr) * hulls.length)]; // AI ships: any hull (room.hullSeed = a fresh draw each game)
     for (const t of ["A", "B"]) {
@@ -736,7 +749,7 @@
     const x = u.x, y = u.y, d = u.team === "blue" ? 1 : -1;
     const a = newAi((u.rng.seed ^ 0x6a09) | 0, [[x, y + 14 * d], [x + 10, y + 14 * d], [x + 10, y], [x - 10, y], [x - 10, y + 14 * d]]);
     for (const k in u.trk || {}) a.trk[k] = Object.assign(newTrk(), u.trk[k], { idActive: false, known: u.trk[k].identified ? "host" : null, lk: false });
-    u.ai = a; u.ctl = "ai"; u.side = "enemy"; u.emit = u.emit || { name: u.team === "blue" ? "AN/SPY-1D" : "Type 346B", range: CFG.RADAR.RANGE }; u.emitting = !!(u.radar && u.radar.on);
+    u.ai = a; u.ctl = "ai"; u.side = "enemy"; u.emit = u.emit || { name: classOf(u).rad, range: CFG.RADAR.RANGE }; u.emitting = !!(u.radar && u.radar.on);
     u.holds = null; u.esmOff = false; u.fire = null; u.fireMsg = ""; }
   const seatsOf = (u, pid) => [0, 1, 2, 3].map(i => !u.seats || u.seats[i].includes(pid)); // which stations player pid may use on unit u (no seats yet = all)
   // viewFor(units, missiles, viewer, pid): the ONLY data a client receives (plain JSON, never ground truth): own ship state, the viewer's own track table

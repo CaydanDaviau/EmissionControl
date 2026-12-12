@@ -998,3 +998,12 @@ test("views carry the hull and the stats (the end screen pays points from them)"
   const u = Sim.newShip(); u.type = "cg47"; let v = Sim.viewFor([u], [], u, null); assert.equal(v.hull, "cg47"); assert.deepEqual(v.st, { kills: 0, ids: 0, icpt: 0 });
   u.st = { kills: 2, ids: 3, icpt: 4 }; v = Sim.viewFor([u], [], u, null); assert.deepEqual(v.st, { kills: 2, ids: 3, icpt: 4 }); assert.notEqual(v.st, u.st, "a copy, not the live object");
 });
+
+test("Slava: faster SAM reloads, heavy ASM carries a sink chance, per-hull RCS", () => {
+  const u = Sim.newShip(); u.type = "pr1164"; Sim.applyLoad(u);
+  for (const [lr, key, t] of [[false, "samCd", 7], [true, "lrCd", 14]]) {
+    Sim.launchSam(u, [{ uid: 1, side: "enemy", w: "asm", x: 0, y: 5 }], 1, () => true, lr); assert.equal(u.def[key], t);
+  }
+  assert.equal(Sim.SHIPS.pr1164.asmSink, 0.75);
+  for (const s of Object.values(Sim.SHIPS)) assert.ok(s.rcs > 0 && s.rad && s.ecm);
+});
