@@ -138,6 +138,13 @@ tr.sel{background:#2a2f33}
 #siShip{grid-column:1;grid-row:1;justify-self:center}#siName{grid-column:1;grid-row:2}#siYear{grid-column:1;grid-row:3}#siText{grid-column:1;grid-row:4}
 #siStats{grid-column:2;grid-row:1/5;align-self:center}#siBtns{grid-column:1/3}}
 #menuSea{position:fixed;left:0;top:0;width:100%;height:100%;z-index:-1;pointer-events:none;display:none;opacity:.85}
+/* a destroyed station: the whole screen is dead. Only the station arrows and the menu button stay */
+#deadOv{position:fixed;inset:0;z-index:13;background:#000;display:none;flex-direction:column;align-items:center;justify-content:center;gap:8px;color:#d0302c;letter-spacing:5px;text-shadow:0 0 6px #000,0 0 14px #000}
+#deadOv svg{position:absolute;left:12%;top:12%;width:76%;height:70%;fill:none;stroke:#6e0b0b;stroke-width:16;stroke-linecap:round}
+#deadOv svg path{vector-effect:non-scaling-stroke}
+#deadOv b,#deadOv span{position:relative;font-size:clamp(22px,7vmin,40px)}
+#deadMenu{position:absolute;left:calc(env(safe-area-inset-left) + 8px);top:calc(env(safe-area-inset-top) + 8px);width:44px;min-width:0;height:36px;padding:0;background:#000;color:#e3f3ea;border:1px solid #ffffff66;border-radius:5px}
+body.hit #deadOv{display:flex}body.hit #app~#viewB{display:none}
 /* portrait: pure flat display, nothing 3D or 3D-like (no windows, monitor frame, console metal, raised keys or ship motion). Keep last so it wins */
 @media (orientation:portrait){
   #scene,#viewB{display:none!important}
@@ -541,6 +548,7 @@ body.sway #sea{animation:roll 9s ease-in-out infinite}
   <nav id="keys"><div id="acts"><div class="act active" id="act0"></div><div class="act" id="act1"></div><div class="act" id="act2"></div><div class="act" id="act3"></div></div></nav>
 </div>
 <button id="navL" class="nav" aria-label="Previous station">&#8249;</button><button id="navR" class="nav" aria-label="Next station">&#8250;</button>
+<div id="deadOv"><button id="deadMenu" aria-label="Menu">&#9776;</button><svg viewBox="0 0 100 100" preserveAspectRatio="none"><path d="M8 8L92 92M92 8L8 92"/></svg><b id="deadStn"></b><span>DESTROYED</span></div>
 <div class="ov show" id="menu"><h1>EMCON</h1><button id="startB" style="display:none">RESUME</button><button id="leaveB">LEAVE</button><button id="spB">SINGLEPLAYER</button><button id="mpB">MULTIPLAYER</button><button id="techB">TECH TREE</button><button id="setB">SETTINGS</button></div>
 
 <button id="viewB">^</button>
@@ -672,7 +680,7 @@ const radar=ship.radar, esm=ship.esmS;
 let sweepOn=true; try{ sweepOn=localStorage.getItem("emcon.sweep")!=="0"; }catch(e){}
 const S={paused:true,ri:4,rings:true,labels:true,grid:true,sel:null,hup:false,ws:null};
 let blink=0,seenHit=0,seenStrike=0,bannerT=0,msel=null,defMsg=""; // msel = selected incoming missile uid
-let remote=false, gFoeSams=[]; // remote = a guest in someone else's room (the local world is not stepped)
+let spectating=false, remote=false, gFoeSams=[]; // remote = a guest in someone else's room (the local world is not stepped)
 let hostDay=null; const gHold={hdg:0,spd:0}, gC=new Map(), gPend={}, gM=new Map(); let gTs=1; // gTs = host time scale (0 = paused); gM = guest missile objects by uid (kept so they move smoothly)
 const angD=(a,b)=>((b-a+540)%360)-180;
 function gSet(e,x,y,hdg,spd){ if(e.bx===undefined||Math.hypot(x-e.x,y-e.y)>2){ e.x=x; e.y=y; e.hdg=hdg; } e.bx=x; e.by=y; e.bh=hdg; e.spd=spd; } // new host sample: becomes the base; the displayed position eases toward the moving base
@@ -1153,7 +1161,7 @@ function applyView(v){
   if(remote&&typeof v.day==="number") hostDay=v.day; // everyone in a room sees the host's time of day
   const switched=specCheck(v); if(switched){ ship.trk={}; gC.clear(); gA.clear(); gM.clear(); S.sel=null; aim=null; msel=null; bannerT=0; defMsg=""; ship.linkMsg=""; }
   const o=v.own, oh=ship.ordHdg, os=ship.ordSpd, now=performance.now();
-  gSet(ship,o.x,o.y,o.hdg,o.spd); ship.pq=o.pq; ship.tq=o.tq; ship.rr=o.rr; ship.vmax=o.vmax; Object.assign(ship,{ordHdg:o.ordHdg,ordSpd:o.ordSpd,dead:o.dead,sunk:!!o.sunk,wreck:!!o.wreck,holds:o.holds,link:o.link,loadout:o.loadout,fire:o.fire,fireMsg:o.fireMsg,hitMsg:o.hitMsg,hitSeq:o.hitSeq,strikeMsg:o.strikeMsg,strikeSeq:o.strikeSeq});
+  spectating=!!v.spec; if(v.hull) ship.type=v.hull; gSet(ship,o.x,o.y,o.hdg,o.spd); ship.pq=o.pq; ship.tq=o.tq; ship.rr=o.rr; ship.vmax=o.vmax; Object.assign(ship,{ordHdg:o.ordHdg,ordSpd:o.ordSpd,dead:o.dead,sunk:!!o.sunk,wreck:!!o.wreck,holds:o.holds,link:o.link,loadout:o.loadout,fire:o.fire,fireMsg:o.fireMsg,hitMsg:o.hitMsg,hitSeq:o.hitSeq,strikeMsg:o.strikeMsg,strikeSeq:o.strikeSeq});
   if(now<gHold.hdg) ship.ordHdg=oh; if(now<gHold.spd) ship.ordSpd=os; // an order just sent stays shown until the host's view catches up
   Object.assign(ship.def,{decoy:o.def.decoy,sam:o.def.sam,lrsam:o.def.lrsam,lrCd:o.def.lrCd,cd:o.def.cd,samCd:o.def.samCd,ciws:o.def.ciws,ciwsOn:o.def.ciwsOn,ecm:o.ecm});
   radar.on=o.radarOn; ship.esmOn=o.esmOn; ship.land=v.land; heat=v.heat||[]; echo=v.echo||[]; // clocks: blend toward the host's value instead of snapping (the local clock drifts a little between views, a snap made the sweep jump back and forth)
@@ -1397,7 +1405,7 @@ dayUi();
 let povOn=true; try{ povOn=localStorage.getItem("emcon.pov")!=="0"; }catch(e){}
 const povUi=()=>{ $("povB").textContent=povOn?"On":"Off"; $("povB").classList.toggle("off",!povOn); };
 $("povB").onclick=()=>{ povOn=!povOn; try{localStorage.setItem("emcon.pov",povOn?"1":"0");}catch(e){} povUi(); }; povUi();
-Pov.init(()=>({on:povOn,sky:skyNow,hour:dayHour(),hdg:ship.hdg,spd:ship.sunk?0:ship.spd||0,sway:swayOn,
+Pov.init(()=>({on:povOn,nat:Tech.nationOf(document.body.classList.contains("pre")?SPO.ship:ship.type||SPO.ship)||"US",sky:skyNow,hour:dayHour(),hdg:ship.hdg,spd:ship.sunk?0:ship.spd||0,sway:swayOn,
   ssm:missiles.filter(m=>m.side==="own"&&m.w!=="tor").map(m=>m.uid),sam:ship.def.sams.map(q=>q.uid)})); // torpedoes leave from the side tubes: nothing to see climb
 // ---- damage: destroyed stations show DESTROYED; ----
 const STN_SHORT=["BRG","SENS","WPN","DEF"];
@@ -1407,6 +1415,10 @@ function applyDmg(){ const hd=i=>!ship.holds||ship.holds[i]; // stations you do 
   $("defPage").classList.toggle("dead",ship.dead[3]); $("navPage").classList.toggle("navdead",ship.dead[0]);
   [0,1,2,3].forEach(i=>{ const a=$("act"+i); a.classList.toggle(i?"nothold":"navnot",!hd(i)); a.classList.toggle("gone",!!ship.dead[i]); }); }
 
+// a destroyed station (or a sunk ship) blacks out the screen; spectators keep their view
+let deadKey="";
+function deadUi(){ const on=!document.body.classList.contains("pre")&&!spectating&&!!(ship.sunk||ship.dead[stIdx]), key=on?(ship.sunk?"SHIP":STATIONS[stIdx]):""; if(key===deadKey) return; deadKey=key; document.body.classList.toggle("hit",on); $("deadStn").textContent=key; }
+$("deadMenu").onclick=()=>showMenu(true);
 // ---- loop ----
 let last=performance.now(), lastView=0;
 const specUnit=()=>WORLD.units.find(u=>u.ctl==="human"&&!u.sunk)||WORLD.units.find(u=>!u.sunk)||WORLD.units[0], specSel=new Map(); // spectators (view only) start on the first live human ship, then cycle through any ship
@@ -1428,7 +1440,7 @@ function frame(t){
   if(ship.hitSeq!==seenHit){ seenHit=ship.hitSeq; $("banner").style.color="#ff4a4a"; $("banner").textContent=ship.hitMsg; bannerT=8; applyDmg(); }
   if((ship.strikeSeq||0)!==seenStrike){ seenStrike=ship.strikeSeq; $("banner").style.color="#3fbf8a"; $("banner").textContent=ship.strikeMsg; bannerT=8; } // our missile result on an enemy (green)
   if(bannerT>0) bannerT-=rdt; $("banner").style.display=bannerT>0?"block":"none";
-  hud(); ctlUi(); draw(); if(stIdx===1) identPanel(); if(stIdx===2) wpnPanel(); if(stIdx===3) defPanel(); requestAnimationFrame(frame);
+  hud(); ctlUi(); deadUi(); draw(); if(stIdx===1) identPanel(); if(stIdx===2) wpnPanel(); if(stIdx===3) defPanel(); requestAnimationFrame(frame);
 }
 setInterval(()=>{ for(const f of [fillTable,sensUi,wpnList,defList,applyDmg]) try{ f(); }catch(e){} },500); // one failing refresh must not stop the others
 pumpView(); resize(); ui(); sensUi(); identPanel(); wpnList(); wpnPanel(); defList(); defPanel(); requestAnimationFrame(frame);

@@ -1,5 +1,5 @@
 // Animated 3D sea and sky in the Bridge window strip. three.js is loaded on first use; without it the CSS sea shows.
-// Pov.init(getState): getState() -> {on, sky:[top,mid,horizon,sea,deep,stars], hour, hdg (deg), spd (kn), sway, ssm:[ids], sam:[ids]}
+// Pov.init(getState): getState() -> {on, nat ("US"|"RU"|"CN": which foredeck), sky:[top,mid,horizon,sea,deep,stars], hour, hdg (deg), spd (kn), sway, ssm:[ids], sam:[ids]}
 // Launches: an id not seen before in ssm/sam starts a climb from the foredeck. Ages run even while the window is hidden,
 // so a launch ordered on another station is still in the air if the Bridge is opened in time.
 // The main menu gets the same scene behind it with random launches: drawn small, then blurred by the GPU (no CSS filter).
@@ -9,7 +9,7 @@
 let get=null, gl=null, mc=null, loading=false, failed=false, last=0, seen=null, shots=[], heel=0, lastHdg=null, menu=null, menuShots=[], menuWait=1;
 const MAXP=240, TRAIL=3.2, FLY={sam:3.2,ssm:3}, STEP={sam:.022,ssm:.04}; // smoke puff cap, seconds a puff lasts, seconds of flight, seconds between puffs
 function watch(s,dt){
-  const now=new Set(); for(const k of ["ssm","sam"]) for(const id of s[k]||[]){ const key=k+id; now.add(key); if(seen&&!seen.has(key)) shots.push({kind:k,age:0,n:id}); }
+  const now=new Set(); for(const k of ["ssm","sam"]) for(const id of s[k]||[]){ const key=k+id; now.add(key); if(seen&&!seen.has(key)) shots.push({kind:k,age:0,n:id,tube:s.nat==="RU"}); }
   seen=now; shots=age(shots,dt);
   // heel: the ship leans away from the turn (turning right = lean to port), more at speed
   let d=lastHdg===null?0:((s.hdg-lastHdg+540)%360)-180; lastHdg=s.hdg; if(Math.abs(d)>30||!dt) d=0;
@@ -19,7 +19,7 @@ const age=(list,dt)=>{ for(const q of list) q.age+=dt; return list.filter(q=>q.a
 // where a round is t seconds after launch: x = window heights right of centre, f = window height from the top, k = size (smaller as it goes away)
 function path(q,t){
   const r=((q.n*37)%11-5)/5, x0=r*.09;
-  if(q.kind==="ssm") return {x:x0+r*.015*t, f:.84-.06*t-.11*t*t, k:1/(1+.12*t)}; // SSM/ASM: straight up
+  if(q.kind==="ssm") return {x:(q.tube?(q.n%2?.16:-.16):x0)+r*.015*t, f:.84-.06*t-.11*t*t, k:1/(1+.12*t)}; // SSM/ASM: straight up
   const s=q.n%2?1:-1; return {x:x0+s*(.3*t+.14*t*t), f:.84-.27*t+.015*t*t, k:1/(1+.4*t)}; // SAM: climbs away at an angle
 }
 // all points for this frame, oldest smoke first: {x,f,size (window heights),a}
@@ -96,10 +96,13 @@ function build(cv,soft,fx){ // soft = blurred (menu): the scene is drawn at this
       gl_FragColor=vec4(vec3(.86,.91,.95)*lum,clamp(a,0.,1.)); }`});
   const piece=(m,order,par)=>{ const o=new T.Mesh(new T.BufferGeometry(),m); o.renderOrder=order; o.frustumCulled=false; (par||ship).add(o); return o; };
   const wake=piece(foam,1), parts=[side,lip,edge,deck,crown,dark,lit,rail].map((m,i)=>piece(m,i+2));
+  // deck fittings, painted over the deck in this order: shadow, side faces, front faces, tops, highlights, barrels
+  const fit=[0x1b2128,0x56626e,0x6f7d8a,0x9aa9b6,0xdbe5ee,0x39434d].map((c,i)=>piece(flat(c),i+10)), mats=[side,lip,edge,deck,crown,dark,lit,rail,...fit.map(o=>o.material)];
+  let nat="US";
   function layBow(){
     const th=Math.tan(cam.fov*Math.PI/360), z=10;
     const P=(u,f)=>new T.Vector3((u-.5)*2*th*cam.aspect*z, ((1-2*f)+cam.projectionMatrix.elements[9])*th*z, -z);
-    const half=Math.min(.19,.42*h/w), tip=.66, end=.98; // half width at the bottom edge
+    const half=Math.min(.19,.42*h/w)*(nat==="RU"?.9:nat==="CN"?1.05:1), tip=nat==="RU"?.56:.58, end=.98; // the window sill hides the deck below k = .6, so fittings stay above that // half width at the bottom edge
     const at=(k,s)=>[.5+s*half*Math.pow(k,.75), tip+(end-tip)*k]; // k: 0 stem .. 1 window bottom, s: -1 port .. 1 starboard
     const G=parts.map(()=>[]), [H,L,E,D,C,K,Lt,R]=G, quad=(out,a,b,c,d)=>{ const A=P(...a), B=P(...b), c3=P(...c), d3=P(...d); out.push(A,B,c3,A,c3,d3); };
     const line=(out,a,b,px)=>{ const A=P(...a), B=P(...b), n=new T.Vector3(A.y-B.y,B.x-A.x,0).normalize().multiplyScalar(px*th*z/h), q=[A.clone().add(n),B.clone().add(n),B.clone().sub(n),A.clone().sub(n)]; out.push(q[0],q[1],q[2],q[0],q[2],q[3]); };
@@ -113,7 +116,7 @@ function build(cv,soft,fx){ // soft = blurred (menu): the scene is drawn at this
         line(Lt,A,B,.6+b);
         line(R,up(A,a),up(B,b),.7+b); line(R,[A[0],(A[1]+up(A,a)[1])/2],[B[0],(B[1]+up(B,b)[1])/2],.4+.4*b); } }
     // breakwater: a V across the foredeck, lit top edge over a shaded face, with its shadow aft of it
-    const bw=.56, V=[at(bw-.2,0),at(bw,-.8),at(bw,.8)];
+    const bw=.17, V=[at(bw-.2,0),at(bw,-.8),at(bw,.8)];
     for(const e of [V[1],V[2]]){ const low=(q,d)=>[q[0],q[1]+d];
       quad(E,low(V[0],.012),low(e,.014),low(e,.04),low(V[0],.032)); quad(K,low(V[0],-.022),low(e,-.03),low(e,.014),low(V[0],.012)); line(Lt,low(V[0],-.022),low(e,-.03),1.2); }
     // anchor chains and bollards
@@ -122,6 +125,31 @@ function build(cv,soft,fx){ // soft = blurred (menu): the scene is drawn at this
         quad(L,[q[0]-r*.6,q[1]-t],[q[0]+r*.6,q[1]-t],[q[0]+r*.6,q[1]],[q[0]-r*.6,q[1]]); line(Lt,[q[0]-r,q[1]-t],[q[0]+r,q[1]-t],1+k); } }
     for(let i=0;i<=6;i++){ const k=i/6; for(const s of [-1,1]){ const A=at(k,s); line(R,A,up(A,k),.6+.8*k); } }
     line(R,[.5,tip],[.5,tip-.11],2);
+    const F=fit.map(()=>[]), [Sh,Sd,Fr,Tp,Hi,Br]=F, poly=(out,q)=>{ for(let i=1;i<q.length-1;i++) out.push(P(...q[0]),P(...q[i]),P(...q[i+1])); };
+    const sc=k=>.75+.25*k, lift=(q,d)=>[q[0],q[1]-d];
+    // a raised block on the deck from k0 (forward) to k1 (aft), s0..s1 across; taper pulls the roof in
+    const block=(k0,k1,s0,s1,ht,tp)=>{ const sm=(s0+s1)/2, km=(k0+k1)/2, base=[at(k0,s0),at(k0,s1),at(k1,s1),at(k1,s0)],
+        roof=[[k0,s0],[k0,s1],[k1,s1],[k1,s0]].map(([k,s])=>lift(at(k+(km-k)*tp,s+(sm-s)*tp),ht*sc(k)));
+      poly(Sh,[at(k0+.04,s0*1.2),at(k0+.04,s1*1.2),at(k1+.07,s1*1.2),at(k1+.07,s0*1.2)]);
+      poly(Sd,[base[0],base[3],roof[3],roof[0]]); poly(Sd,[base[1],base[2],roof[2],roof[1]]); poly(Fr,[base[3],base[2],roof[2],roof[3]]); poly(Tp,roof);
+      line(Hi,roof[3],roof[2],1); line(Hi,roof[0],roof[3],.7); };
+    const gun=(k,ht,sep,reach,thick)=>{ for(const s of sep?[-sep,sep]:[0]){ const a=lift(at(k,s),ht*.6*sc(k)), b=lift(at(k-reach,s*.8),ht*1.25*sc(k)); line(Br,a,b,thick); line(Hi,a,b,.5); } };
+    // flush launch hatches: nx by ny cells inside a plate
+    const cells=(k0,k1,s0,s1,nx,ny,up)=>{ const q=(i,j)=>{ const k=k0+(k1-k0)*j; return lift(at(k,s0+(s1-s0)*i),up*sc(k)); };
+      poly(Fr,[q(-.06,-.08),q(1.06,-.08),q(1.06,1.08),q(-.06,1.08)]);
+      for(let j=0;j<ny;j++) for(let i=0;i<nx;i++){ const a=(i+.12)/nx, b=(i+.88)/nx, c=(j+.16)/ny, d=(j+.84)/ny; poly(Br,[q(a,c),q(b,c),q(b,d),q(a,d)]); line(Hi,q(a,c),q(b,c),.6); } };
+    if(nat==="US"){ // one angular turret, one wide flush hatch field
+      block(.3,.44,-.34,.34,.075,.4); gun(.33,.075,0,.2,2); cells(.49,.66,-.56,.56,8,3,0);
+    } else if(nat==="RU"){ // round turret with twin barrels; big slanted tubes down both sides
+      const k=.34, c=at(k,0), rx=half*.17, ry=.07*sc(k), dome=(r,dy,n)=>Array.from({length:n+1},(_,i)=>{ const a=Math.PI*i/n; return [c[0]-Math.cos(a)*rx*r, c[1]-dy-Math.sin(a)*ry*r]; });
+      poly(Sh,[at(k,-.45),at(k,.45),at(k+.1,.45),at(k+.1,-.45)]); poly(Fr,[...dome(1,.012,10),[c[0]+rx,c[1]+.012],[c[0]-rx,c[1]+.012]]); poly(Tp,dome(.72,.02,8)); gun(k,.08,.1,.22,1.6);
+      for(const s of [-1,1]) for(const [o,dk] of [[.78,0],[.45,.03]]){ const a=lift(at(.68+dk,s*o),.008), b=lift(at(.4+dk,s*o),.07), d=Math.max(3,h*.026);
+        line(Sh,at(.7+dk,s*o*1.08),at(.45+dk,s*o*1.08),d); line(Sd,a,b,d); line(Tp,lift(a,.012),lift(b,.012),d*.45); line(Hi,lift(a,.02),lift(b,.02),.7); line(Br,lift(b,-.022),lift(b,.026),2); }
+    } else { // tall faceted turret; two raised blocks of large square hatches
+      block(.26,.4,-.28,.28,.12,.66); gun(.29,.115,0,.17,1.6);
+      for(const s of [-1,1]){ block(.46,.62,s*.08,s*.66,.028,.06); cells(.48,.6,s*.14,s*.6,3,2,.028); } // two raised blocks, port and starboard
+    }
+    F.forEach((tri,i)=>{ fit[i].geometry.dispose(); fit[i].geometry=new T.BufferGeometry().setFromPoints(tri); });
     G.forEach((tri,i)=>{ parts[i].geometry.dispose(); parts[i].geometry=new T.BufferGeometry().setFromPoints(tri); });
     const x=Math.min(.5,half*2.4), f0=tip-.07, q=[P(.5-x,f0),P(.5+x,f0),P(.5+x,end),P(.5-x,end)];
     wake.geometry.dispose(); wake.geometry=new T.BufferGeometry().setFromPoints([q[0],q[1],q[2],q[0],q[2],q[3]]);
@@ -143,7 +171,7 @@ function build(cv,soft,fx){ // soft = blurred (menu): the scene is drawn at this
   }
   const C=new T.Color(); let t=0, w=0, h=0;
   function draw(dt,s,list){
-    if(cv.clientWidth!==w||cv.clientHeight!==h){ w=cv.clientWidth; h=cv.clientHeight; ren.setSize(w,h,false); if(blur) blur.size(w,h);
+    if(cv.clientWidth!==w||cv.clientHeight!==h||nat!==(s.nat||"US")){ nat=s.nat||"US"; w=cv.clientWidth; h=cv.clientHeight; ren.setSize(w,h,false); if(blur) blur.size(w,h);
       cam.aspect=w/h; cam.fov=2*Math.atan(h/2/(.714*Math.min(innerWidth,innerHeight)))*180/Math.PI; // same scale either way round
       cam.updateProjectionMatrix();
       cam.projectionMatrix.elements[9]=.16; // horizon a little under the middle of the window
@@ -159,7 +187,7 @@ function build(cv,soft,fx){ // soft = blurred (menu): the scene is drawn at this
     const low=Math.max(0,1-el*2.5);
     U.sunCol.value.set(day?"#fff2d8":"#8fa6cc"); if(day) U.sunCol.value.lerp(C.set("#ff8a3a"),low); else U.sunCol.value.multiplyScalar(.45);
     const sw=s.sway?1:0; cam.rotation.z=(Math.sin(t*.7)*.022+(s.heel||0))*sw; cam.position.y=10+Math.sin(t*.6)*.6*sw;
-    const lum=day?1-low*.4:.3; U.lum.value=lum; for(const m of [side,lip,edge,deck,crown,dark,lit,rail]) m.color.copy(m.userData.base).multiplyScalar(lum);
+    const lum=day?1-low*.4:.3; U.lum.value=lum; for(const m of mats) m.color.copy(m.userData.base).multiplyScalar(lum);
     const pt=points(list), b=Math.max(.72,lum), grey=[.86*b,.87*b,.9*b];
     put(smokeO,pt.smoke,q=>q.age<.25&&!q.thin?[1,.72,.42]:grey); put(fireO,pt.fire,q=>q.c?[1,.95,.75]:[1,.5,.12]);
     if(blur) blur.draw(); else ren.render(scene,cam);
@@ -184,9 +212,9 @@ function drawMenu(s,show,dt,gap){
   try{
     if(!menu){ mc=document.createElement("canvas"); mc.id="menuSea"; m.prepend(mc); menu=build(mc,.45,.6); mc.style.display="block"; }
     menuShots=age(menuShots,gap); menuWait-=gap;
-    if(menuWait<=0){ menuWait=2.5+Math.random()*4; menuShots.push({kind:Math.random()<.5?"ssm":"sam",age:0,n:1+Math.floor(Math.random()*99)}); }
+    if(menuWait<=0){ menuWait=2.5+Math.random()*4; menuShots.push({kind:Math.random()<.5?"ssm":"sam",age:0,n:1+Math.floor(Math.random()*99),tube:s.nat==="RU"}); }
     const k=((s.hour-(s.hour>6&&s.hour<19?6:19)+24)%24)/(s.hour>6&&s.hour<19?13:11); // face near the sun or moon
-    menu.draw(dt,{sky:s.sky,hour:s.hour,hdg:115+k*180,spd:14,sway:true},menuShots);
+    menu.draw(dt,{nat:s.nat,sky:s.sky,hour:s.hour,hdg:115+k*180,spd:14,sway:true},menuShots);
   }catch(e){ console.warn(e); menu=null; if(mc) mc.remove(); mc=null; return false; }
   return true;
 }
