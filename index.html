@@ -182,17 +182,24 @@ body:not(.pre) .ov{background:rgba(3,8,5,.95)}
 #keys button.on{background:linear-gradient(#35d97c,#1c9a54);border-color:#8dffc0;color:#000;transform:translateY(2px);box-shadow:0 2px 0 #06301d,0 0 10px #3fe08a66}
 #keys button.off{color:#969696}
 #keys button:disabled{opacity:.4}
-/* station arrows: flat, pinned to the screen, not part of the room */
-.nav{position:fixed;top:calc(env(safe-area-inset-top) + 4px);z-index:14;width:34px;min-width:0;height:28px;padding:0 0 3px;font-size:22px;line-height:22px;color:#e3f3ea;background:#000a;border:1px solid #ffffff55;border-radius:4px}
+/* station arrows: flat, pinned to the screen (not part of the room), at the bottom under the control panel */
+.nav{position:fixed;bottom:calc(env(safe-area-inset-bottom) + 8px);z-index:14;width:76px;min-width:0;height:44px;padding:0 0 5px;font-size:30px;line-height:30px;color:#e3f3ea;background:#000c;border:1px solid #ffffff66;border-radius:5px}
 .nav:active{background:#2fe07a;color:#000}
 #navL{left:calc(env(safe-area-inset-left) + 8px)}#navR{right:calc(env(safe-area-inset-right) + 8px)}
-body.full .nav{display:none}
+#keys{margin-bottom:52px}
+@media (orientation:landscape){#keys{margin-bottom:46px}#navL{left:auto;right:calc(env(safe-area-inset-right) + 91px)}.nav{width:75px}}
 /* full screen scope (bridge, sensors) */
 #fullB{position:absolute;right:6px;bottom:6px;z-index:13;width:32px;min-width:0;height:32px;padding:7px;background:#000c;border-radius:4px;display:none}
 #fullB svg{display:block;width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:1.8}
-#scene[data-s="0"]~#app #fullB,#scene[data-s="1"]~#app #fullB,body.full #fullB{display:block}
-#full{position:fixed;inset:0;z-index:13;display:none;background:#000;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
-body.full #full{display:flex}#full #scopeWrap{flex:1;min-height:0;height:auto}
+#pg0 #fullB,#pg1 #fullB{display:block}
+#fullR{display:none;position:absolute;left:6px;bottom:6px;z-index:13;align-items:center;gap:8px;font-size:12px;text-shadow:0 0 4px #000}
+#fullR button{width:40px;height:36px;padding:0;font-size:20px;background:#000c;border-radius:4px}
+body.full #pg0 #fullR,body.full #pg1 #fullR{display:flex}
+body.full #side{display:none}
+body.full #navPage #scopeWrap{flex:1;height:auto;min-height:0}
+body.full #sensPage{display:flex;flex-direction:column;max-width:none;overflow:hidden}
+body.full #sensPage>.sec{display:none}
+body.full #sensPage #scopeWrap{flex:1;height:auto;min-height:0;position:relative;align-self:stretch}
 #acts{flex:1;min-width:0}
 .act{display:none;gap:8px;height:100%}.act.active{display:grid}
 .act.nothold::before,.act.navnot::before{display:none}
@@ -226,6 +233,7 @@ body.full #full{display:flex}#full #scopeWrap{flex:1;min-height:0;height:auto}
 #keys .act .hz button:disabled{opacity:.8;filter:saturate(.45)}
 #keys .act .hz button.cd{color:#ffd83a}
 #keys #act1 button{letter-spacing:0}
+#keys #act3 button{letter-spacing:0;padding-left:1px;padding-right:1px}#keys #act3 .hz button{font-size:13px}
 @media (orientation:portrait){#act1{grid-template-columns:1fr 1fr}}
 @media (orientation:portrait){
   #navPage{flex-direction:column!important}
@@ -274,7 +282,7 @@ body.sway #sea{animation:roll 9s ease-in-out infinite}
     <div id="pages">
       <div class="page active" id="pg0">
         <div id="navPage" style="display:flex;flex:1;min-width:0;min-height:0">
-          <div id="scopeWrap"><canvas id="cv"></canvas><div id="banner"></div><div id="goalBar"></div><div id="specBar"><button id="specPrev">&#9664;</button><span id="specT"></span><button id="specNext">&#9654;</button></div><button id="fullB" aria-label="Full screen scope"><svg viewBox="0 0 16 16"><path d="M1 6V1h5M10 1h5v5M15 10v5h-5M6 15H1v-5"/></svg></button></div>
+          <div id="scopeWrap"><canvas id="cv"></canvas><div id="banner"></div><div id="goalBar"></div><div id="specBar"><button id="specPrev">&#9664;</button><span id="specT"></span><button id="specNext">&#9654;</button></div><button id="fullB" aria-label="Full screen scope"><svg viewBox="0 0 16 16"><path d="M1 6V1h5M10 1h5v5M15 10v5h-5M6 15H1v-5"/></svg></button><div id="fullR"><button id="frm">-</button><span id="frv"></span><button id="frp">+</button></div></div>
           <div id="side">
             <div class="stRow"><button class="stb" data-d="-1">&lsaquo;</button><button id="tHead">TRACKS: <span id="tcount">0</span> ▾</button><button class="stb" data-d="1">&rsaquo;</button></div>
             <div id="tList"><table>
@@ -363,7 +371,7 @@ body.sway #sea{animation:roll 9s ease-in-out infinite}
         <div id="defPage">
           <div class="stRow"><button class="stb" data-d="-1">&lsaquo;</button><div class="stc">DEFENSE</div><button class="stb" data-d="1">&rsaquo;</button></div>
           <div class="sec"><h5>INCOMING MISSILES</h5><div id="dmList"></div><div id="dmInfo" class="note" style="margin:0">No missile selected</div></div>
-          <div class="sec"><h5>SAM</h5><div class="hz"><button id="samB">LAUNCH SAM</button><button id="lrB">LONG-RANGE SAM</button></div><div class="note" id="samNote"></div></div>
+          <div class="sec"><h5>SAM</h5><div id="samList" class="lst"></div><div class="hz"><button id="samB">LAUNCH SAM</button></div><div class="note" id="samNote"></div></div>
           <div class="sec"><h5>CIWS</h5><div class="note" id="ciwsNote" style="margin:0 0 6px"></div><div class="row"><button id="ciwsB" style="flex:1">TARGET SELECTED</button><button id="ciwsA" style="flex:1">AUTO</button></div></div>
           <div class="sec"><h5>ECM</h5><div class="row"><button id="ecmB" style="flex:1">ECM</button></div><div class="note" id="ecmNote"></div></div>
           <div class="sec"><h5>DECOYS</h5><div class="row"><button id="decB" style="flex:1">DEPLOY DECOY</button></div><div class="note" id="decNote"></div><div class="note" id="defMsg" style="color:#ffd83a"></div></div>
@@ -375,7 +383,6 @@ body.sway #sea{animation:roll 9s ease-in-out infinite}
   <nav id="keys"><div id="acts"><div class="act active" id="act0"></div><div class="act" id="act1"></div><div class="act" id="act2"></div><div class="act" id="act3"></div></div></nav>
 </div>
 <button id="navL" class="nav" aria-label="Previous station">&#8249;</button><button id="navR" class="nav" aria-label="Next station">&#8250;</button>
-<div id="full"></div>
 <div class="ov show" id="menu"><h1>EMCON</h1><button id="startB" style="display:none">RESUME</button><button id="spB">SINGLEPLAYER</button><button id="mpB">MULTIPLAYER</button><button id="techB">TECH TREE</button><button id="setB">&#9881; SETTINGS</button><button id="dbgT" class="dbg">DEBUG: +500 POINTS EACH</button></div>
 
 <div class="ov" id="mp" style="justify-content:flex-start;overflow:auto;padding:18px 0;gap:10px"><h1>MULTIPLAYER</h1>
@@ -409,7 +416,7 @@ body.sway #sea{animation:roll 9s ease-in-out infinite}
 <button id="spGo">START</button><button id="spBack">BACK</button></div></div>
 <div class="ov" id="loadSel" style="z-index:25"><h1 style="font-size:20px">LOADOUT</h1><div id="lsBud" style="color:#ffd83a;font-size:13px"></div><div id="lsList" style="width:290px;display:flex;flex-direction:column;gap:6px"></div><button id="lsBack" style="width:290px">DONE</button></div>
 <div class="ov" id="shipSel"><h1 style="font-size:20px">SELECT SHIP</h1><div id="ssTabs"></div><div id="ssList"></div><button id="ssBack" style="width:260px">BACK</button></div>
-<div class="ov" id="settings"><h1>SETTINGS</h1><div class="row"><span class="lbl">Radar sweep</span><button id="sweepB" style="width:100px">On</button></div><div class="row"><span class="lbl">Ship motion</span><button id="swayB" style="width:100px">On</button></div><button id="backB">BACK</button></div>
+<div class="ov" id="settings"><h1>SETTINGS</h1><div class="row"><span class="lbl">Radar sweep</span><button id="sweepB" style="width:100px">On</button></div><div class="row"><span class="lbl">Ship motion</span><button id="swayB" style="width:100px">On</button></div><div class="row"><span class="lbl">Time of day</span><button id="dayB" style="width:120px;white-space:nowrap;letter-spacing:0"></button><input id="dayIn" inputmode="numeric" maxlength="5" placeholder="HH:MM" autocomplete="off"></div><button id="backB">BACK</button></div>
 <div class="ov" id="tech" style="justify-content:flex-start;overflow:auto;padding:18px 0;gap:10px"><h1>TECH TREE</h1><div id="techTabs"></div><div id="techPts"></div><div id="techTree"></div><div id="techNote">Points come from the nation of the hull you play: ships sunk, hostiles identified, missiles intercepted, wins. Unlock each nation's hulls in order.</div><button id="techBack">BACK</button></div>
 <script src="sim.js"></script>
 <script src="net.js"></script>
@@ -432,11 +439,11 @@ function showStation(i){
   $("stName").textContent=STATIONS[stIdx]; $("scene").dataset.s=stIdx;
   placeScope();
 }
-function placeScope(){ // one scope: sensors and weapons borrow it, the full screen view too
-  const sw=$("scopeWrap"); if(document.body.classList.contains("full")) $("full").appendChild(sw); else if(stIdx===1||stIdx===2){ const pg=$(stIdx===1?"sensPage":"wpnPage"); pg.insertBefore(sw,pg.children[1]); } else if(sw.parentNode!==$("navPage")) $("navPage").prepend(sw);
+function placeScope(){ // one scope: sensors and weapons borrow it
+  const sw=$("scopeWrap"); if(stIdx===1||stIdx===2){ const pg=$(stIdx===1?"sensPage":"wpnPage"); pg.insertBefore(sw,pg.children[1]); } else if(sw.parentNode!==$("navPage")) $("navPage").prepend(sw);
   resize();
 }
-$("fullB").onclick=()=>{ document.body.classList.toggle("full"); placeScope(); };
+$("fullB").onclick=()=>{ document.body.classList.toggle("full"); resize(); };
 // combat controls are physical keys outside the screen: moved there once, ids and handlers unchanged
 { const put=(k,ids)=>ids.forEach(id=>{ const el=$(id), row=el.parentNode; $("act"+k).appendChild(el); if(!row.children.length) row.remove(); });
   put(0,["sRev","sStop","sCru","sFlk"]); $("act0").insertAdjacentHTML("beforeend",'<div id="thr"><div class="slot"></div><div id="thrH"></div></div><div id="hdgW"><div id="hdgWin">000</div><div id="knob"><i></i></div><small>HDG</small></div>'); put(1,["radB","esmB","linkB","idB"]);
@@ -734,7 +741,7 @@ function hud(){
     $(id).classList.toggle("on",ship.ordSpd===v);
 }
 function ui(){
-  $("rv").textContent=$("srv").textContent=RANGES[S.ri]+" NM";
+  $("rv").textContent=$("srv").textContent=$("frv").textContent=RANGES[S.ri]+" NM";
   $("ringsB").textContent=S.rings?"On · "+niceStep(RANGES[S.ri]):"Off"; $("ringsB").classList.toggle("off",!S.rings);
   $("labB").textContent=S.labels?"On":"Off"; $("labB").classList.toggle("off",!S.labels);
   $("gridB").textContent=S.grid?"On":"Off"; $("gridB").classList.toggle("off",!S.grid);
@@ -854,10 +861,15 @@ function defList(){
     ||'<div class="note" style="padding:6px">No incoming missiles.</div>';
   if(t!==dh.m){ dh.m=t; $("dmList").innerHTML=t; }
 }
+let samLr=false, samRows=""; // picked SAM type
 function defPanel(){
   const df=ship.def, D=Sim.CFG.DEFENSE, m=missiles.find(k=>k.uid===msel&&k.side==="enemy"), live=m&&!m.state, dead=ship.dead[3];
   $("dmInfo").textContent=m?mlbl(m)+"  "+(m.tid==="own"?"TARGETING YOU":"TARGETING ALLY")+"  RNG "+Math.hypot(m.x-ship.x,m.y-ship.y).toFixed(1)+"  "+Sim.CFG.WEAPONS[m.w].name:"No missile selected";
-  $("lrB").style.display=df.lrsam>0||ship.def.sams.some(q=>q.lr)?"":"none"; $("lrB").disabled=dead||!live||df.lrsam<=0||m.w==="tor"; $("lrB").textContent="LONG-RANGE SAM ("+df.lrsam+")"+(df.lrCd>0?" "+Math.ceil(df.lrCd)+" s":""); $("samB").disabled=dead||!live||df.sam<=0||m.w==="tor"; $("samNote").textContent="SAM ammo "+df.sam+" · range "+D.SAM.RANGE+" NM "+(ship.def.sams.length?" · "+ship.def.sams.length+" in flight":"");
+  const hasLr=df.lrsam>0||df.sams.some(q=>q.lr); if(!hasLr) samLr=false;
+  const rows=[[false,"SAM",D.SAM.RANGE,df.sam,df.samCd]].concat(hasLr?[[true,"Long-range SAM",D.LRSAM.RANGE,df.lrsam,df.lrCd]]:[])
+    .map(([lr,n,r,ammo,cd])=>`<div class="wr${samLr===lr?" sel":""}" data-lr="${lr?1:0}"><span>${n}</span><span>${r} NM</span><span class="s">${cd>0?Math.ceil(cd)+" s":""}</span><span class="am">${ammo}</span></div>`).join("");
+  if(rows!==samRows) $("samList").innerHTML=samRows=rows; // only on change, so a tap is not lost to a redraw
+  $("samB").disabled=dead||!live||(samLr?df.lrsam:df.sam)<=0||m.w==="tor"; $("samNote").textContent=df.sams.length?df.sams.length+" in flight":""; 
   const cm=df.ciws!=null?missiles.find(k=>k.uid===df.ciws):null;
   $("ciwsNote").textContent="Mode: "+(cm?"MANUAL "+mlbl(cm):"AUTO (closest)")+" · range "+D.CIWS.RANGE+" NM · "+(df.ciwsOn!=null?"ENGAGING "+mlbl(missiles.find(k=>k.uid===df.ciwsOn)||{n:"?"}):"idle");
   $("ciwsB").disabled=dead||!live; $("ciwsA").disabled=dead||df.ciws==null; $("ciwsA").classList.toggle("on",df.ciws==null);
@@ -866,8 +878,8 @@ function defPanel(){
   $("decNote").textContent="Decoys "+df.decoy+" \u00b7 range "+D.DECOY.RANGE+" NM"; $("defMsg").textContent=defMsg;
 }
 $("dmList").addEventListener("pointerdown",e=>{ const r=e.target.closest(".idr"); if(!r) return; const u=+r.dataset.u; msel=msel===u?null:u; defList(); defPanel(); });
-$("lrB").onclick=()=>{ defMsg=cmdr({type:"launch_sam",uid:msel,lr:true}).msg; defList(); defPanel(); };
-$("samB").onclick=()=>{ defMsg=cmdr({type:"launch_sam",uid:msel}).msg; defList(); defPanel(); };
+$("samList").onclick=e=>{ const r=e.target.closest("[data-lr]"); if(r){ samLr=r.dataset.lr==="1"; defPanel(); } };
+$("samB").onclick=()=>{ defMsg=cmdr({type:"launch_sam",uid:msel,lr:samLr}).msg; defList(); defPanel(); };
 $("ciwsB").onclick=()=>{ cmdr({type:"ciws",uid:msel}); defList(); defPanel(); };
 $("ciwsA").onclick=()=>{ cmdr({type:"ciws",uid:null}); defList(); defPanel(); };
 $("ecmB").onclick=()=>{ defMsg=cmdr({type:"ecm"}).msg; defPanel(); };
@@ -900,7 +912,7 @@ hin.addEventListener("blur",commitHdg);
 $("orient").onclick=()=>{S.hup=!S.hup;ui();};
 $("rm").onclick=()=>{S.ri=Math.max(0,S.ri-1);ui();};
 $("rp").onclick=()=>{S.ri=Math.min(RANGES.length-1,S.ri+1);ui();};
-$("srm").onclick=$("rm").onclick; $("srp").onclick=$("rp").onclick;
+$("frm").onclick=$("srm").onclick=$("rm").onclick; $("frp").onclick=$("srp").onclick=$("rp").onclick;
 $("ringsB").onclick=()=>{S.rings=!S.rings;ui();};
 $("labB").onclick=()=>{S.labels=!S.labels;ui();};
 $("gridB").onclick=()=>{S.grid=!S.grid;ui();};
@@ -992,7 +1004,7 @@ function nextRound(){ // host: back to the room with everyone (mid-match joiners
   $("endOv").classList.remove("show"); roomSend(); roomRender(Lobby.view(mpRoom,"host")); }
 let gFresh=false;
 function guestView(v,ts){ gTs=ts===undefined?1:ts;
-  const first=!remote, fresh=first||gFresh; gFresh=false; remote=true; if(first) $("room").classList.remove("show"); if(fresh){ ship.trk={}; aim=null; gC.clear(); gA.clear(); gM.clear(); wMissiles.length=0; S.sel=null; msel=null; bannerT=0; defMsg=""; ship.linkMsg=""; } // drop the track records of the local game: the shadow contacts get their own
+  const first=!remote, fresh=first||gFresh; gFresh=false; remote=true; if(first) $("room").classList.remove("show"); if(fresh){ dayRun=0; ship.trk={}; aim=null; gC.clear(); gA.clear(); gM.clear(); wMissiles.length=0; S.sel=null; msel=null; bannerT=0; defMsg=""; ship.linkMsg=""; } // drop the track records of the local game: the shadow contacts get their own
   applyView(v);
   if(fresh&&!first){ seenHit=ship.hitSeq; seenStrike=ship.strikeSeq||0; applyDmg(); sensUi(); }
   if(first){ document.body.classList.add("guest"); $("mp").classList.remove("show"); showMenu(false); document.body.classList.remove("pre"); $("startB").style.display=""; seenHit=ship.hitSeq; seenStrike=ship.strikeSeq||0; ui(); sensUi(); applyDmg(); }
@@ -1107,7 +1119,7 @@ function startMatch(){ // the host's server builds the match from the room; ever
   if(mpRoom.mode==="crew") Lobby.autoRoles(mpRoom,Math.random);
   speed=Lobby.speedOf(mpRoom.speed); mpRoom.land=true; const match=Sim.buildMatch(mpRoom,Date.now()%1e9), hu=Sim.unitOf({units:match.units},"host"), hum=match.units.filter(u=>u.ctl==="human");
   specSel.clear(); wMissiles.length=0; WORLD=Sim.newWorld(match,wMissiles,hu||hum[0]); wShip=WORLD.ref; wContacts=WORLD.units.filter(u=>u.team!==wShip.team); wAllies=WORLD.units.filter(u=>u!==wShip&&u.team===wShip.team); localPid="host";
-  ship.trk={}; aim=null; ship.fixes.length=0; ship.linkMsg=""; gC.clear(); gA.clear(); gM.clear(); contacts.length=0; allies.length=0; missiles.length=0; S.sel=null; msel=null; bannerT=0; defMsg=""; remote=false;
+  dayRun=0; ship.trk={}; aim=null; ship.fixes.length=0; ship.linkMsg=""; gC.clear(); gA.clear(); gM.clear(); contacts.length=0; allies.length=0; missiles.length=0; S.sel=null; msel=null; bannerT=0; defMsg=""; remote=false;
   pumpView(); seenHit=ship.hitSeq||0; seenStrike=ship.strikeSeq||0; applyDmg(); sensUi();
   mpRun=true; mpS.meta(true); for(const id of mpOpen) mpS.send(id,{t:"start"}); $("room").classList.remove("show"); $("startB").click(); }
 let cdT=null; const roomPush=()=>{ roomSend(); roomRender(Lobby.view(mpRoom,"host")); };
@@ -1142,6 +1154,22 @@ sweepUi();
 let swayOn=true; try{ swayOn=localStorage.getItem("emcon.sway")!=="0"; }catch(e){}
 const swayUi=()=>{ document.body.classList.toggle("sway",swayOn); $("swayB").textContent=swayOn?"On":"Off"; $("swayB").classList.toggle("off",!swayOn); };
 $("swayB").onclick=()=>{ swayOn=!swayOn; try{localStorage.setItem("emcon.sway",swayOn?"1":"0");}catch(e){} swayUi(); }; swayUi();
+// day cycle for the bridge windows (looks only). Phone clock, or a typed start time: then one day lasts 24 real minutes, whatever the game speed
+let dayMode="real", dayStart="18:30", dayRun=0, dayKey=-1; // dayRun = real seconds this match has been running
+try{ dayMode=localStorage.getItem("emcon.daymode")==="set"?"set":"real"; dayStart=localStorage.getItem("emcon.daystart")||dayStart; }catch(e){}
+const SKY=[[0,"#02040c","#060b1a","#0c1428","#050a14","#010306",1],[5,"#0a1126","#1c2748","#3a3350","#0b1420","#03060b",.7],[6.5,"#2b4570","#8a7a90","#f0a060","#2a3a48","#0a131a",0],[9,"#3f7fc4","#79abdc","#c4dcee","#2f5f80","#14324a",0],[16,"#2f78cc","#66a6e4","#bcdcf4","#2a6590","#12385a",0],[18.5,"#1a2a4c","#4a5678","#d8804e","#182a3a","#070f17",0],[20,"#0a1022","#1c2440","#4a3448","#0c141f","#03070b",.7],[21,"#02040c","#060b1a","#0c1428","#050a14","#010306",1],[24,"#02040c","#060b1a","#0c1428","#050a14","#010306",1]];
+const parseTime=t=>{ const m=/^(\d{1,2}):?(\d{2})$/.exec(String(t).trim()); return m&&+m[1]<24&&+m[2]<60?+m[1]+m[2]/60:null; };
+function dayHour(){ if(dayMode==="set") return ((parseTime(dayStart)??18.5)+dayRun/60)%24; const d=new Date(); return d.getHours()+d.getMinutes()/60; }
+function paintSky(){ const h=dayHour(), key=Math.floor(h*20); if(key===dayKey) return; dayKey=key;
+  const i=SKY.findIndex(k=>k[0]>h), p=SKY[i-1], q=SKY[i], t=(h-p[0])/(q[0]-p[0]);
+  const mix=n=>"#"+[1,3,5].map(k=>Math.round(parseInt(p[n].substr(k,2),16)*(1-t)+parseInt(q[n].substr(k,2),16)*t).toString(16).padStart(2,"0")).join("");
+  const st="rgba(204,255,238,"+(p[6]+(q[6]-p[6])*t).toFixed(2)+")";
+  $("sea").style.background=[["20% 25%"],["63% 15%"],["84% 34%"],["9% 40%"],["43% 30%"]].map(([at])=>"radial-gradient(1px 1px at "+at+","+st+",transparent)").join()+",linear-gradient("+mix(1)+" 0,"+mix(2)+" 45%,"+mix(3)+" 62%,"+mix(4)+" 63%,"+mix(5)+")"; }
+function dayUi(){ $("dayB").textContent=dayMode==="set"?"SET TIME":"REAL TIME"; $("dayIn").style.display=dayMode==="set"?"":"none"; $("dayIn").value=dayStart; dayKey=-1; paintSky(); }
+const daySave=()=>{ try{ localStorage.setItem("emcon.daymode",dayMode); localStorage.setItem("emcon.daystart",dayStart); }catch(e){} };
+$("dayB").onclick=()=>{ dayMode=dayMode==="set"?"real":"set"; dayRun=0; daySave(); dayUi(); };
+$("dayIn").onchange=()=>{ const h=parseTime($("dayIn").value); if(h!==null){ const n=Math.round(h*60); dayStart=String(Math.floor(n/60)).padStart(2,"0")+":"+String(n%60).padStart(2,"0"); dayRun=0; daySave(); } dayUi(); };
+dayUi();
 // ---- damage: destroyed stations show DESTROYED; ----
 const STN_SHORT=["BRG","SENS","WPN","DEF"];
 function applyDmg(){ const hd=i=>!ship.holds||ship.holds[i]; // stations you do not hold: view only
@@ -1162,6 +1190,7 @@ function viewOf(pid){ const u=Sim.unitOf(WORLD,pid), w=u?null:specPick(pid), v=u
 function pumpView(){ if(remote) return; gTs=S.paused?0:speed; applyView(viewOf(localPid)); }
 function frame(t){
   const rdt=Math.min(0.1,(t-last)/1000); last=t; let sdt=rdt*speed; // rdt = real time (radar), sdt = scaled (ship motion)
+  if(remote?gTs>0:!S.paused) dayRun+=rdt; paintSky();
   if(!S.paused&&!remote) Sim.stepWorld(WORLD,rdt,sdt); // SERVER: one unit list: motion (scaled dt), AI, sensors, defense, missiles, team LINK/FIX
   if(!remote&&t-lastView>=100){ lastView=t; pumpView(); } // CLIENT: the host's own screen reads the same filtered view a guest gets (10 Hz, eased between)
   { for(const a of allies) gMove(a,rdt,a.wreck); gMove(ship,rdt,ship.sunk&&ship.wreck); for(const m of missiles) gMove(m,rdt); const sd=Sim.CFG.DEFENSE.SAM.SPEED*rdt*Math.min(gTs,Sim.CFG.MSL_WARP)/3600; for(const q of ship.def.sams.concat(allies.flatMap(a=>a.def.sams),gFoeSams)){ const r=(q.hdg||0)*Math.PI/180; q.x+=Math.sin(r)*sd; q.y+=Math.cos(r)*sd; } radar.ang=Sim.norm(radar.ang+360/Sim.CFG.RADAR.PERIOD*rdt); radar.t+=rdt; esm.t+=rdt; for(const a of allies) a.esmS.t+=rdt; if(ship.fire) ship.fire.t=Math.max(0,ship.fire.t-rdt); ship.def.cd=Math.max(0,ship.def.cd-rdt); } // between views the clocks keep running (every view overwrites them with the host's)
