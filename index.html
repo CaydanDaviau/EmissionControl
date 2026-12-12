@@ -296,6 +296,20 @@ body.full #sensPage #scopeWrap{flex:1;height:auto;min-height:0;position:relative
   #app.win{height:calc(100% - 21vh - 14px);margin-top:21vh}
   #app.win.ghost{margin-top:0}
 }
+/* thick window columns seen slightly from the side: the face towards the middle of the window is in view */
+#mull{--cw:30px;border-bottom-color:#59646e;
+  --l:linear-gradient(90deg,#0a0d10 0 2px,#4c5761 2px,#3d4750 18px,#8b97a2 18px 20px,#20272d 20px,#12171b 28px,#06080a 28px,#0008 30px,#0000);
+  --r:linear-gradient(270deg,#0a0d10 0 2px,#4c5761 2px,#3d4750 18px,#8b97a2 18px 20px,#20272d 20px,#12171b 28px,#06080a 28px,#0008 30px,#0000);
+  --bolt:radial-gradient(circle,#9aa6b0 1.5px,#12161a 2.5px,#0000 3.5px);
+  background:
+    var(--bolt) calc(31vw - 9px) 6px/8px 26px repeat-y,
+    var(--bolt) calc(69vw + 1px) 6px/8px 26px repeat-y,
+    var(--l) calc(31vw - 15px) 0/36px 100% no-repeat,
+    var(--r) calc(69vw - 21px) 0/36px 100% no-repeat,
+    var(--l) -16px 0/36px 100% no-repeat,
+    var(--r) calc(100vw - 20px) 0/36px 100% no-repeat,
+    linear-gradient(#232a30,#48535c 7px,#8b97a2 7px 8px,#0a0d10 8px 11px,#0007 11px,#0000 18px) 0 0/100% 18px no-repeat,
+    linear-gradient(#0000,#0009 5px,#0a0d10 5px 7px,#2b333a 7px) bottom/100% 9px no-repeat}
 /* ship motion */
 body.sway #app{animation:bob 7s ease-in-out infinite}
 body.sway #sea{animation:roll 9s ease-in-out infinite}

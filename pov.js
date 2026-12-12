@@ -54,7 +54,7 @@ function build(cv){
   function layBow(){
     const th=Math.tan(cam.fov*Math.PI/360), z=10;
     const P=(u,f)=>new T.Vector3((u-.5)*2*th*cam.aspect*z, ((1-2*f)+cam.projectionMatrix.elements[9])*th*z, -z);
-    const half=Math.min(.2,.42*h/w), tip=.71, end=1.04; // half width at the bottom edge
+    const half=Math.min(.16,.34*h/w), tip=cam.aspect>3.5?.75:.83, end=1.1; // half width at the bottom edge
     const at=(k,s)=>[.5+s*half*Math.pow(k,.75), tip+(end-tip)*k];
     const set=(o,tri)=>{ o.geometry.dispose(); o.geometry=new T.BufferGeometry().setFromPoints(tri); };
     const D=[], H=[], R=[], quad=(out,a,b,c,d)=>out.push(a,b,c,a,c,d);
@@ -64,7 +64,7 @@ function build(cv){
       quad(D,P(...at(a,-1)),P(...at(a,1)),P(...at(b,1)),P(...at(b,-1)));
       for(const s of [-1,1]){ const A=at(a,s), B=at(b,s); quad(H,P(...A),P(...B),P(B[0]+s*.008,B[1]+.05),P(A[0]+s*.004,A[1]+.03));
         line(up(A,a),up(B,b),1.4); line(A,up(A,a),1.1); } }
-    line([.5,tip],[.5,tip-.15],2);
+    line([.5,tip],[.5,tip-.1],2);
     set(hullM,H); set(deckM,D); set(railM,R);
     const x=Math.min(.5,half*2.4), f0=tip-.07, q=[P(.5-x,f0),P(.5+x,f0),P(.5+x,end),P(.5-x,end)];
     set(wake,[q[0],q[1],q[2],q[0],q[2],q[3]]);
