@@ -1106,11 +1106,11 @@ function roomCrew(rm,host){ const body=$("rmBody"), me=rm.you, nameOf=id=>{ cons
     body.appendChild(sec); } }
 let lsCur=null; // {lo, mk(item,n) -> room action}
 function loadShow(lo,type,mk,send){ lsCur={lo:Object.assign({},lo),type,mk,send:send||roomAct}; loadDraw(); $("loadSel").classList.add("show"); }
-function loadDraw(){ const lo=lsCur.lo, bud=Lobby.budgetOf(lsCur.type), el=$("lsList"); el.innerHTML=""; $("lsBud").textContent="Missiles "+Lobby.loadCost(lo)+" / "+bud;
-  for(const it of Lobby.ITEMS){ const max=Lobby.maxOf(it,lsCur.type), r=document.createElement("div"); r.style.cssText="display:flex;align-items:center;justify-content:space-between;gap:4px;font-size:13px;color:#ddd"; r.innerHTML="<span style='flex:1'>"+it.name+(it.cost?"":" <small style='color:#888'>(max "+max+")</small>")+"</span>";
+function loadDraw(){ const lo=lsCur.lo, bud=Lobby.budgetOf(lsCur.type), el=$("lsList"); el.innerHTML=""; $("lsBud").textContent="Points "+Lobby.loadCost(lo)+" / "+bud;
+  for(const it of Lobby.ITEMS){ const max=Lobby.maxOf(it,lsCur.type), r=document.createElement("div"); r.style.cssText="display:flex;align-items:center;justify-content:space-between;gap:4px;font-size:13px;color:#ddd"; r.innerHTML="<span style='flex:1'>"+it.name+(it.id!=="tor"&&it.id!=="decoy"?"":" <small style='color:#888'>(max "+max+")</small>")+"</span>";
     const count=document.createElement("b"); count.style.cssText="min-width:28px;text-align:center"; count.textContent=lo[it.id]||0;
     for(const d of [-5,-1,0,1,5]){ if(!d){ r.appendChild(count); continue; } const b=document.createElement("button"); b.className="sps"; b.style.cssText="width:36px;min-width:0;padding-left:0;padding-right:0"; b.textContent=(d>0?"+":"")+d;
-      b.onclick=()=>{ const room=it.cost?bud-Lobby.loadCost(lo):max, n=Math.max(0,Math.min(max,lo[it.id]+Math.min(d,room))); if(n===lo[it.id]) return; lo[it.id]=n; lsSend(it.id,n); loadDraw(); }; r.appendChild(b); }
+      b.onclick=()=>{ const room=bud-Lobby.loadCost(lo), n=Math.max(0,Math.min(max,lo[it.id]+Math.min(d,room))); if(n===lo[it.id]) return; lo[it.id]=n; lsSend(it.id,n); loadDraw(); }; r.appendChild(b); }
     el.appendChild(r); } }
 function lsSend(item,n){ lsCur.send(lsCur.mk({item,n})); }
 $("lsBack").onclick=()=>$("loadSel").classList.remove("show");

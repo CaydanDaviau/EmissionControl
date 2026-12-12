@@ -55,7 +55,7 @@ Values you can change by hand. Everything in `sim.js` lives in the `CFG` object 
 | `DAMAGE.DEBUG_DIST` | 20 nm | debug missile start distance |
 
 ## Ships (`sim.js`, `SHIPS`)
-`kt` = top speed, `tubes` = torpedo cap, `ld` = default missiles. The sum of `ld` is the loadout budget. AI ships use the default. Game approximations of public figures.
+`kt` = top speed, `tubes` = torpedo cap, `ld` = default missiles. The sum of `ld` is the loadout budget; everything costs one point, decoys and torpedoes included. The default takes its 4 decoys out of the biggest of ASM / SAM / LR SAM, so the in-game defaults are 4 lower there. AI ships use the default. Game approximations of public figures.
 
 | Hull | kt | SSM | ASM | SAM | LR SAM | total |
 |---|---|---|---|---|---|---|

@@ -953,7 +953,7 @@ test("loadout: budget, host/captain rules, applied to the unit (counts, torpedo 
   assert.equal(L.act(r, "g1", { a: "load", id: "g1", item: "asm", n: 17 }).ok, false, "over budget");
   for (const [item, n] of [["ssm", 4], ["asm", 4], ["tor", 4], ["lrsam", 2]]) assert.ok(L.act(r, "g1", { a: "load", id: "g1", item, n }).ok, item);
   const W = Sim.newWorld(Sim.buildMatch(r, 3), []), u = W.units.find(x => x.pids.includes("g1")), a = W.units.find(x => x.pids.includes("host"));
-  assert.deepEqual(u.loadout.map(l => [l.w, l.ammo]), [["ssm", 4], ["asm", 4], ["tor", 4]]); assert.equal(u.def.lrsam, 2); assert.equal(u.def.sam, 58); assert.equal(a.loadout.length, 2);
+  assert.deepEqual(u.loadout.map(l => [l.w, l.ammo]), [["ssm", 4], ["asm", 4], ["tor", 4]]); assert.equal(u.def.lrsam, 2); assert.equal(u.def.sam, 54); assert.equal(a.loadout.length, 2);
   u.loadout[0].ammo = 0; Sim.resetShip(u); assert.equal(u.loadout[0].ammo, 4, "reset keeps the pick");
 });
 

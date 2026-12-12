@@ -91,7 +91,8 @@
     t055: { nation: "CN", radar: 80, pq: 1, tq: 1, kt: 30, tubes: 6, ld: [0, 24, 24, 64] } };
   const classOf = u => SHIPS[u && u.type] || SHIPS.ddg51;
   const vmax = u => (SHIPS[u && u.type] || {}).kt || CFG.FLANK;
-  const defaultLoad = type => { const [ssm, asm, sam, lrsam] = (SHIPS[type] || SHIPS.ddg51).ld; return { ssm, asm, tor: 0, sam, lrsam, decoy: CFG.DEFENSE.DECOY.AMMO }; };
+  const defaultLoad = type => { const [ssm, asm, sam, lrsam] = (SHIPS[type] || SHIPS.ddg51).ld; const lo = { ssm, asm, tor: 0, sam, lrsam, decoy: CFG.DEFENSE.DECOY.AMMO };
+    lo[["sam", "lrsam", "asm"].reduce((a, k) => lo[k] > lo[a] ? k : a)] -= lo.decoy; return lo; }; // decoys count in the budget, taken from the biggest stock
   const THERM = { RANGE: 45, MSL: 60, FLASH_NM: 1.5, JIT: 0.012 };
   const hash = (a, b) => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v); };
   const CLUTTER = (() => { const out = []; for (let n = 1; out.length < 40; n++) { const x = (hash(n, 1) - 0.5) * 110, y = (hash(n, 2) - 0.5) * 100; if (!onLand(x, y)) out.push({ x, y, i: 0.35 + 0.55 * hash(n, 3), s: 0.6 + 1.1 * hash(n, 4), hd: hash(n, 7) * 360 }); } return out; })(); // warm / reflective rocks and shoals (they never move)
