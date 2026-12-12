@@ -109,16 +109,16 @@ tr.sel{background:#2a2f33}
 .ov button.dbg{width:220px;padding:9px;font-size:12px;color:var(--dim);border-style:dashed}
 body.guest .dbg{display:none}
 /* tech tree: flags down the side, silhouettes only; details in a pop-up */
-#techBody{display:flex;gap:16px;align-items:flex-start;width:100%;max-width:640px;padding:0 20px;box-sizing:border-box}
+#techBody{display:flex;gap:12px;align-items:flex-start;width:100%;max-width:640px;padding:0 14px;box-sizing:border-box}
 #techTabs{display:flex;flex-direction:column;gap:10px;flex:none}
-#tech #techTabs button{width:64px;min-width:0;padding:8px 6px 5px;display:flex;flex-direction:column;align-items:center;gap:4px;letter-spacing:2px;font-size:12px}
+#tech #techTabs button{width:56px;min-width:0;padding:8px 4px 5px;display:flex;flex-direction:column;align-items:center;gap:4px;letter-spacing:2px;font-size:12px}
 #techTabs svg{width:42px;height:28px;display:block;outline:1px solid #0008}
-#techTree{display:flex;flex-direction:column;align-items:stretch;flex:1;min-width:0}
-#tech .tnode{display:flex;flex-direction:column;align-items:center;gap:8px;width:100%;min-width:0;padding:10px 16px 14px;background:#07100b;border:1px solid var(--line-dim);border-radius:10px}
-#tech .tnode.own{border-color:#3fbf8a}.tnode svg,#siShip svg{width:100%;height:auto;fill:#fff;display:block}.tnode.lock svg{opacity:.3}
-.tnode b{color:#ffd83a;letter-spacing:3px;font-size:13px}.tnode.own b{color:#3fbf8a}
-.tlink{align-self:center;width:2px;height:18px;background:#444}.tlink.on{background:#3fbf8a}
-@media (orientation:landscape){#techTree{flex-direction:row;align-items:center}#tech .tnode{flex:1;width:auto;padding:14px 10px 18px}.tlink{width:18px;height:2px;flex:none}}
+#techTree{position:relative;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));column-gap:12px;row-gap:6px;align-items:start;flex:1;min-width:0}
+.thead{text-align:center;color:#ffd83a;font-size:12px;letter-spacing:3px}.tclass{grid-column:1/-1;color:#888;font-size:11px;letter-spacing:3px;text-transform:uppercase;border-bottom:1px solid var(--line-dim);padding:6px 0 2px}
+.tcell{display:flex;flex-direction:column;gap:6px;min-height:34px}
+#tech .tnode{position:relative;z-index:1;display:flex;align-items:center;justify-content:center;width:100%;min-width:0;height:34px;margin:0;padding:3px 4px;background:#07100b;border:1px solid var(--line-dim);border-radius:6px}
+#tech .tnode.own{border-color:#3fbf8a}.tnode svg{width:100%;height:100%;fill:#fff;display:block}#siShip svg{width:100%;height:auto;fill:#fff;display:block}.tnode.lock svg{opacity:.35}
+#techLinks{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;fill:none;stroke:#444;stroke-width:2}#techLinks .on{stroke:#3fbf8a}
 #shipInfo{z-index:25;justify-content:safe center;overflow:auto;padding:14px 0}
 #siCard{width:min(92%,420px);box-sizing:border-box;display:flex;flex-direction:column;align-items:center;gap:8px;padding:16px;background:#07100b;border:1px solid #3fbf8a;border-radius:12px;text-align:center}
 #siShip{width:80%}#siName{font-size:16px;color:#fff;letter-spacing:1px}#siYear{font-size:12px;color:#ffd83a}#siText{font-size:12px;color:#aaa;line-height:1.5}
@@ -1173,11 +1173,22 @@ const shipName=id=>{ const t=Lobby.SHIP_TYPES.find(x=>x.id===id); return t?t.nam
 function techDraw(){ const tabs=$("techTabs"), tree=$("techTree"); tabs.innerHTML=""; tree.innerHTML="";
   for(const n of Tech.NATIONS){ const b=document.createElement("button"); b.innerHTML='<svg viewBox="0 0 30 20" aria-hidden="true">'+FLAGS[n]+'</svg>'+n; b.classList.toggle("on",n===techNat); b.onclick=()=>{ techNat=n; techDraw(); }; tabs.appendChild(b); }
   $("techPts").textContent=techNat+" POINTS  "+techS.pts[techNat];
-  Tech.TREE[techNat].forEach((id,i)=>{ const own=Tech.owned(techS,id);
-    if(i){ const l=document.createElement("div"); l.className="tlink"+(own?" on":""); tree.appendChild(l); }
-    const d=document.createElement("button"); d.className="tnode"+(own?" own":" lock"); d.dataset.hull=id; d.setAttribute("aria-label",shipName(id)+(own?"":" (locked)")); d.innerHTML="<b>"+["I","II","III"][i]+"</b>"+Tech.silhouette(id); d.onclick=()=>shipInfo(id); tree.appendChild(d); }); }
+  const add=(cls,text,to=tree)=>{ const d=document.createElement("div"); d.className=cls; d.textContent=text; to.appendChild(d); return d; };
+  const list=Tech.TREE[techNat];
+  ["I","II","III"].forEach(t=>add("thead",t));
+  for(const c of Tech.CLASSES){ add("tclass",c);
+    for(let t=0;t<3;t++){ const cell=add("tcell","");
+      for(const id of list.filter(id=>Tech.classNameOf(id)===c && Tech.tierOf(id)===t)){ const own=Tech.owned(techS,id);
+        const d=document.createElement("button"); d.className="tnode"+(own?" own":" lock"); d.dataset.hull=id; d.setAttribute("aria-label",shipName(id)+(own?"":" (locked)")); d.innerHTML=Tech.silhouette(id); d.onclick=()=>shipInfo(id); cell.appendChild(d); } } }
+  techLinks(); }
+function techLinks(){ const tree=$("techTree"), old=$("techLinks"); if(old) old.remove(); const box=tree.getBoundingClientRect(); if(!box.width) return; // unlock order, left to right, across class rows
+  const list=Tech.TREE[techNat], at=id=>tree.querySelector('[data-hull="'+id+'"]').getBoundingClientRect(); let paths="";
+  for(let i=1;i<list.length;i++){ const a=at(list[i-1]), b=at(list[i]), x1=a.right-box.left, y1=a.top+a.height/2-box.top, x2=b.left-box.left, y2=b.top+b.height/2-box.top, m=(x1+x2)/2;
+    paths+='<path class="'+(Tech.owned(techS,list[i])?"on":"")+'" d="M'+x1+' '+y1+'H'+m+'V'+y2+'H'+x2+'"/>'; }
+  tree.insertAdjacentHTML("beforeend",'<svg id="techLinks">'+paths+'</svg>'); }
+addEventListener("resize",()=>{ if($("tech").classList.contains("show")) techLinks(); });
 function shipInfo(id){ const own=Tech.owned(techS,id), i=Tech.tierOf(id), n=Tech.nationOf(id), h=Sim.SHIPS[id], info=Tech.INFO[id], lo=Sim.defaultLoad(id);
-  $("siShip").innerHTML=Tech.silhouette(id); $("siName").textContent=shipName(id); $("siYear").textContent="Commissioned "+info.year+" \u00b7 tier "+["I","II","III"][i]; $("siText").textContent=info.text;
+  $("siShip").innerHTML=Tech.silhouette(id); $("siName").textContent=shipName(id); $("siYear").textContent=Tech.classNameOf(id)+" \u00b7 commissioned "+info.year+" \u00b7 tier "+["I","II","III"][i]; $("siText").textContent=info.text;
   const q=v=>v>=0.9?"Excellent":v>=0.7?"Good":v>=0.6?"Fair":"Basic";
   $("siStats").innerHTML=[["Top speed",h.kt+" kt"],["Radar range",h.radar+" NM"],["Missiles carried",Lobby.budgetOf(id)],["SSM / long-range ASM",lo.ssm+" / "+lo.asm],["SAM / long-range SAM",lo.sam+" / "+lo.lrsam],["Torpedo tubes",h.tubes],["Passive picture",q(h.pq)],["Thermal",q(h.tq)]].map(([k,v])=>"<span>"+k+"</span><b>"+v+"</b>").join("");
   const u=$("siUnlock"), prev=i===0||Tech.owned(techS,Tech.TREE[n][i-1]); u.disabled=own||!Tech.check(techS,id).ok; u.textContent=own?"OWNED":prev?"UNLOCK "+Tech.COST[i]:"LOCKED";

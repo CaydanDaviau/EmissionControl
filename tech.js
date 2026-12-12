@@ -28,6 +28,8 @@
     t052c: { year: 2004, text: "China's first destroyer with fixed phased-array radar and vertically launched long-range air defense." },
     t052d: { year: 2014, text: "Refined 052C with a flat-panel radar and universal launch cells, built in large numbers." },
     t055: { year: 2020, text: "Very large destroyer, often rated a cruiser, with an integrated mast and 112 launch cells." } };
+  // tech tree rows; anything not listed is a destroyer
+  const CLASSES = ["Destroyer", "Cruiser"], classNameOf = id => ["cg47", "pr1164", "t055"].includes(id) ? "Cruiser" : "Destroyer";
   const KEY = "emcon.tech";
   const nationOf = h => NATIONS.find(n => TREE[n].includes(h)) || null;
   const tierOf = h => { const n = nationOf(h); return n ? TREE[n].indexOf(h) : -1; }; // 0..2, -1 = unknown hull
@@ -44,6 +46,6 @@
   function award(s, hull, pts) { const n = nationOf(hull), v = Math.floor(+pts); if (!n || !(v > 0)) return 0; s.pts[n] += v; return v; }
   function load(store) { try { return clean(JSON.parse(store.getItem(KEY) || "null")); } catch (e) { return fresh(); } }
   function save(store, s) { try { store.setItem(KEY, JSON.stringify(s)); return true; } catch (e) { return false; } }
-  const api = { NATIONS, TREE, COST, PAY, KEY, nationOf, tierOf, fresh, owned, clean, check, unlock, payout, award, load, save, SIL, silhouette, INFO };
+  const api = { NATIONS, TREE, COST, PAY, KEY, nationOf, tierOf, fresh, owned, clean, check, unlock, payout, award, load, save, SIL, silhouette, INFO, CLASSES, classNameOf };
   if (typeof module !== "undefined" && module.exports) module.exports = api; else root.Tech = api;
 })(typeof self !== "undefined" ? self : this);
