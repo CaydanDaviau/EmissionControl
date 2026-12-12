@@ -948,12 +948,12 @@ test("key target: attackers win by sinking it, defenders by time or wiping them 
 
 test("loadout: budget, host/captain rules, applied to the unit (counts, torpedo slot, SAM/decoy stores)", () => {
   const L = require("../lobby.js"), r = L.newRoom({ name: "x", mode: "solo", max: 4 }, "host", "H"); L.add(r, "g1", "G"); L.move(r, "host", "A"); L.move(r, "g1", "B");
-  assert.equal(L.loadCost(L.loadOf(r.players[0])), 68);
+  assert.equal(L.loadCost(L.loadOf(r.players[0])), 98); // default hull (Burke) carries 98
   assert.equal(L.act(r, "g1", { a: "load", id: "host", item: "ssm", n: 1 }).ok, false, "not your ship");
-  assert.equal(L.act(r, "g1", { a: "load", id: "g1", item: "asm", n: 8 }).ok, false, "over budget"); // 68 - 24 + 48 = 92
-  assert.ok(L.act(r, "g1", { a: "load", id: "g1", item: "ssm", n: 4 }).ok); assert.ok(L.act(r, "g1", { a: "load", id: "g1", item: "tor", n: 4 }).ok); assert.ok(L.act(r, "g1", { a: "load", id: "g1", item: "lrsam", n: 2 }).ok);
+  assert.equal(L.act(r, "g1", { a: "load", id: "g1", item: "asm", n: 17 }).ok, false, "over budget");
+  for (const [item, n] of [["ssm", 4], ["asm", 4], ["tor", 4], ["lrsam", 2]]) assert.ok(L.act(r, "g1", { a: "load", id: "g1", item, n }).ok, item);
   const W = Sim.newWorld(Sim.buildMatch(r, 3), []), u = W.units.find(x => x.pids.includes("g1")), a = W.units.find(x => x.pids.includes("host"));
-  assert.deepEqual(u.loadout.map(l => [l.w, l.ammo]), [["ssm", 4], ["asm", 4], ["tor", 4]]); assert.equal(u.def.lrsam, 2); assert.equal(u.def.sam, 16); assert.equal(a.loadout.length, 2);
+  assert.deepEqual(u.loadout.map(l => [l.w, l.ammo]), [["ssm", 4], ["asm", 4], ["tor", 4]]); assert.equal(u.def.lrsam, 2); assert.equal(u.def.sam, 58); assert.equal(a.loadout.length, 2);
   u.loadout[0].ammo = 0; Sim.resetShip(u); assert.equal(u.loadout[0].ammo, 4, "reset keeps the pick");
 });
 

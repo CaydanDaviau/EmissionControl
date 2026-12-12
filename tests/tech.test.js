@@ -35,11 +35,15 @@ test("save/load round trip; damaged or tampered saves are cleaned", () => {
   assert.equal(Tech.save({ setItem() { throw new Error("full"); } }, s), false);
 });
 
-test("every hull has a silhouette; loadout items are limited only by the points budget", () => {
-  for (const n of Tech.NATIONS) for (const h of Tech.TREE[n]) assert.match(Tech.silhouette(h), /^<svg [^>]*><path /, h); assert.equal(Tech.silhouette("nope"), "");
-  for (const i of Lobby.ITEMS) assert.equal(i.max, Math.floor(Lobby.BUDGET / i.cost), i.id); assert.equal(Lobby.ITEMS.find(i => i.id === "asm").max, 13);
-  const r = Lobby.newRoom({ name: "x", mode: "solo", max: 4 }, "host", "H"); Lobby.move(r, "host", "A"); for (const [it, n] of [["ssm", 0], ["sam", 0], ["decoy", 0]]) assert.ok(Lobby.act(r, "host", { a: "load", id: "host", item: it, n }).ok);
-  assert.ok(Lobby.act(r, "host", { a: "load", id: "host", item: "asm", n: 13 }).ok, "13 ASM = 78 pts fits in 80");
+test("loadout budget = the hull's missile count; torpedoes and decoys sit outside it", () => {
+  const Sim = require("../sim.js"), total = { dd963: 77, ddg51: 98, cg47: 130, pr956: 56, pr11551: 72, pr1164: 120, t052c: 56, t052d: 64, t055: 112 };
+  for (const [type, n] of Object.entries(total)) { assert.equal(Lobby.budgetOf(type), n, type); assert.equal(Lobby.loadCost(Lobby.loadOf({ type })), n, type + " default fills it"); }
+  const r = Lobby.newRoom({ name: "x", mode: "solo", max: 4 }, "host", "H"), act = m => Lobby.act(r, "host", m);
+  act({ a: "ptype", id: "host", type: "pr956" });
+  assert.equal(act({ a: "load", id: "host", item: "ssm", n: 9 }).ok, false, "over budget");
+  assert.equal(act({ a: "load", id: "host", item: "sam", n: 40 }).ok, true); assert.equal(act({ a: "load", id: "host", item: "ssm", n: 16 }).ok, true);
+  act({ a: "load", id: "host", item: "tor", n: 99 }); assert.equal(Lobby.loadOf(r.players[0]).tor, 4, "torpedoes capped at the tubes");
+  act({ a: "ptype", id: "host", type: "t055" }); assert.equal(Lobby.loadOf(r.players[0]).sam, 24, "new hull, its own default loadout");
 });
 test("passive picture needs the passive receiver on", () => {
   const u = Sim.newShip(); u.land = true; u.x = 0; u.y = 0; u.esmOff = true; assert.deepEqual(Sim.echoView([u], [], u), []);

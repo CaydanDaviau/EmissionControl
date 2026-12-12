@@ -54,7 +54,20 @@ Values you can change by hand. Everything in `sim.js` lives in the `CFG` object 
 | `DAMAGE.ASM.second` | 0.55 | chance of a 2nd station (NAV allowed) |
 | `DAMAGE.DEBUG_DIST` | 20 nm | debug missile start distance |
 
-Loadout (ammo per ship): `newLoadout` in `sim.js`, currently 8 SSM + 4 ASM. Same for player, ally and enemies.
+## Ships (`sim.js`, `SHIPS`)
+`kt` = top speed, `tubes` = torpedo cap, `ld` = default missiles. The sum of `ld` is the loadout budget. AI ships use the default. Game approximations of public figures.
+
+| Hull | kt | SSM | ASM | SAM | LR SAM | total |
+|---|---|---|---|---|---|---|
+| Spruance | 32.5 | 8 | 45 | 24 | 0 | 77 |
+| Arleigh Burke | 31 | 8 | 16 | 58 | 16 | 98 |
+| Ticonderoga | 32.5 | 8 | 26 | 72 | 24 | 130 |
+| Sovremenny | 32.7 | 8 | 0 | 48 | 0 | 56 |
+| Udaloy II | 29 | 8 | 0 | 64 | 0 | 72 |
+| Slava | 32 | 0 | 16 | 40 | 64 | 120 |
+| Type 052C | 29 | 0 | 8 | 0 | 48 | 56 |
+| Type 052D | 30 | 0 | 16 | 16 | 32 | 64 |
+| Type 055 | 30 | 0 | 24 | 24 | 64 | 112 |
 
 ## Defense (`sim.js`, `CFG.DEFENSE`, same numbers for player, enemy and ally)
 | Key | Value | Meaning |

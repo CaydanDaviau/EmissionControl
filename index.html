@@ -492,6 +492,7 @@ const missiles=[]; // missiles in flight (shared with the world)
 let SPO={a:2,b:2,ship:"ddg51"}; try{ Object.assign(SPO,JSON.parse(localStorage.getItem("emcon.spopt")||"{}")); }catch(e){} SPO.a=Math.max(1,Math.min(5,SPO.a|0||2)); SPO.b=Math.max(1,Math.min(5,SPO.b|0||2));
 let techS; try{ techS=Tech.load(localStorage); }catch(e){ techS=Tech.fresh(); } const techSave=()=>{ try{ Tech.save(localStorage,techS); }catch(e){} }; // per-nation points + unlocked hulls, saved on this device
 if(!Tech.owned(techS,SPO.ship)) SPO.ship=Tech.TREE[Tech.nationOf(SPO.ship)||"US"][0]; // a locked saved pick falls back to that nation's free hull
+if(SPO.loadShip!==SPO.ship) delete SPO.load; // a saved loadout belongs to one hull
 const room0=Lobby.newRoom({name:"offline",mode:"solo",max:10},"me","Player"); Lobby.move(room0,"me","A"); room0.counts={A:SPO.a,B:SPO.b}; room0.land=true; room0.players[0].type=SPO.ship; room0.players[0].load=SPO.load||null; SPO.speed=Lobby.speedOf(SPO.speed); let speed=SPO.speed; // game speed of the running match (offline: singleplayer option, host: room setting)
  // offline = a solo room on Open sea: you + (a-1) AI allies vs b AI enemies (singleplayer options screen)
 room0.goal=Lobby.newGoal({type:SPO.goal==="defend"||SPO.goal==="attack"?"key":"annihilation",def:SPO.goal==="attack"?"B":"A",mins:SPO.mins,key:"me"}); SPO.mins=room0.goal.mins; 
@@ -740,9 +741,11 @@ function hud(){
   $("spdT").textContent=ship.spd.toFixed(1);
   $("spdA").textContent=ship.spd.toFixed(1); $("spdO").textContent=ship.ordSpd;
   $("hdgA").textContent=pad3(ship.hdg); $("hdgO").textContent=pad3(ship.ordHdg);
-  for(const [id,v] of [["sRev",Sim.CFG.REVERSE],["sStop",0],["sCru",Sim.CFG.CRUISE],["sFlk",Sim.CFG.FLANK]])
+  for(const [id,v] of [["sRev",Sim.CFG.REVERSE],["sStop",0],["sCru",Sim.CFG.CRUISE],["sFlk",flank()]])
     $(id).classList.toggle("on",ship.ordSpd===v);
+  $("sFlk").textContent="FLANK "+flank();
 }
+function flank(){ return ship.vmax||Sim.CFG.FLANK; }
 function ui(){
   $("rv").textContent=$("srv").textContent=$("frv").textContent=RANGES[S.ri]+" NM";
   $("ringsB").textContent=S.rings?"On · "+niceStep(RANGES[S.ri]):"Off"; $("ringsB").classList.toggle("off",!S.rings);
@@ -869,7 +872,7 @@ let samLr=false, samRows=""; // picked SAM type
 function defPanel(){
   const df=ship.def, D=Sim.CFG.DEFENSE, m=missiles.find(k=>k.uid===msel&&k.side==="enemy"), live=m&&!m.state, dead=ship.dead[3];
   $("dmInfo").textContent=m?mlbl(m)+"  "+(m.tid==="own"?"TARGETING YOU":"TARGETING ALLY")+"  RNG "+Math.hypot(m.x-ship.x,m.y-ship.y).toFixed(1)+"  "+Sim.CFG.WEAPONS[m.w].name:"No missile selected";
-  const hasLr=df.lrsam>0||df.sams.some(q=>q.lr); if(!hasLr) samLr=false;
+  const hasLr=df.lrsam>0||df.sams.some(q=>q.lr); if(!hasLr) samLr=false; else if(df.sam<=0) samLr=true;
   const rows=[[false,"SAM",D.SAM.RANGE,df.sam,df.samCd]].concat(hasLr?[[true,"Long-range SAM",D.LRSAM.RANGE,df.lrsam,df.lrCd]]:[])
     .map(([lr,n,r,ammo,cd])=>`<div class="wr${samLr===lr?" sel":""}" data-lr="${lr?1:0}"><span>${n}</span><span>${r} NM</span><span class="s">${cd>0?Math.ceil(cd)+" s":""}</span><span class="am">${ammo}</span></div>`).join("");
   if(rows!==samRows) $("samList").innerHTML=samRows=rows; // only on change, so a tap is not lost to a redraw
@@ -895,7 +898,7 @@ const setSpd=v=>{ cmdr({type:"set_speed",kt:v}); }; // destroyed NAVIGATION: the
 $("sRev").onclick=()=>setSpd(Sim.CFG.REVERSE);
 $("sStop").onclick=()=>setSpd(0);
 $("sCru").onclick=()=>setSpd(Sim.CFG.CRUISE);
-$("sFlk").onclick=()=>setSpd(Sim.CFG.FLANK);
+$("sFlk").onclick=()=>setSpd(flank());
 
 function setOrdHdg(v){ cmdr({type:"set_course",hdg:v}); $("hdgIn").value=pad3(ship.ordHdg); }
 function holdBtn(el,fn){
@@ -941,12 +944,12 @@ function spUi(){ $("spA").textContent=SPO.a; $("spB2").textContent=SPO.b; const 
 const SPGOAL={all:"Annihilation",defend:"Key target: defend",attack:"Key target: attack"};
 $("spGoal").onclick=()=>{ const k=Object.keys(SPGOAL); SPO.goal=k[(Math.max(0,k.indexOf(SPO.goal))+1)%k.length]; spUi(); };
 $("spMins").onclick=()=>{ SPO.mins=Lobby.MINS[(Lobby.MINS.indexOf(SPO.mins)+1)%Lobby.MINS.length]; spUi(); };
-$("spLoad").onclick=()=>loadShow(Lobby.loadOf({load:SPO.load}),n=>n,a=>{ SPO.load=Object.assign(Lobby.loadOf({load:SPO.load}),{[a.item]:a.n}); });
+$("spLoad").onclick=()=>loadShow(Lobby.loadOf({type:SPO.ship,load:SPO.load}),SPO.ship,n=>n,a=>{ SPO.load=Object.assign(Lobby.loadOf({type:SPO.ship,load:SPO.load}),{[a.item]:a.n}); SPO.loadShip=SPO.ship; });
 $("spSpeed").onclick=()=>{ SPO.speed=Lobby.nextSpeed(SPO.speed); spUi(); };
 $("spB").onclick=()=>{ $("menu").classList.remove("show"); $("sp").classList.add("show"); spUi(); };
 $("spBack").onclick=()=>{ $("sp").classList.remove("show"); $("menu").classList.add("show"); };
 for(const [id,k,d] of [["spADec","a",-1],["spAInc","a",1],["spBDec","b",-1],["spBInc","b",1]]) $(id).onclick=()=>{ SPO[k]=Math.max(1,Math.min(5,SPO[k]+d)); spUi(); };
-$("spShip").onclick=()=>shipPick(SPO.ship,id=>{ SPO.ship=id; spUi(); });
+$("spShip").onclick=()=>shipPick(SPO.ship,id=>{ if(id!==SPO.ship) delete SPO.load; SPO.ship=id; spUi(); });
 $("spGo").onclick=()=>{ try{ localStorage.setItem("emcon.spopt",JSON.stringify(SPO)); sessionStorage.setItem("emcon.spgo","1"); }catch(e){} location.reload(); };
 $("menuB").onclick=()=>showMenu(true);
 let mpS=null; const mpLog=s=>{ $("mpLog").textContent=s; };
@@ -959,7 +962,7 @@ function applyView(v){
   if(remote&&typeof v.day==="number") hostDay=v.day; // everyone in a room sees the host's time of day
   const switched=specCheck(v); if(switched){ ship.trk={}; gC.clear(); gA.clear(); gM.clear(); S.sel=null; aim=null; msel=null; bannerT=0; defMsg=""; ship.linkMsg=""; }
   const o=v.own, oh=ship.ordHdg, os=ship.ordSpd, now=performance.now();
-  gSet(ship,o.x,o.y,o.hdg,o.spd); ship.pq=o.pq; ship.tq=o.tq; ship.rr=o.rr; Object.assign(ship,{ordHdg:o.ordHdg,ordSpd:o.ordSpd,dead:o.dead,sunk:!!o.sunk,wreck:!!o.wreck,holds:o.holds,link:o.link,loadout:o.loadout,fire:o.fire,fireMsg:o.fireMsg,hitMsg:o.hitMsg,hitSeq:o.hitSeq,strikeMsg:o.strikeMsg,strikeSeq:o.strikeSeq});
+  gSet(ship,o.x,o.y,o.hdg,o.spd); ship.pq=o.pq; ship.tq=o.tq; ship.rr=o.rr; ship.vmax=o.vmax; Object.assign(ship,{ordHdg:o.ordHdg,ordSpd:o.ordSpd,dead:o.dead,sunk:!!o.sunk,wreck:!!o.wreck,holds:o.holds,link:o.link,loadout:o.loadout,fire:o.fire,fireMsg:o.fireMsg,hitMsg:o.hitMsg,hitSeq:o.hitSeq,strikeMsg:o.strikeMsg,strikeSeq:o.strikeSeq});
   if(now<gHold.hdg) ship.ordHdg=oh; if(now<gHold.spd) ship.ordSpd=os; // an order just sent stays shown until the host's view catches up
   Object.assign(ship.def,{decoy:o.def.decoy,sam:o.def.sam,lrsam:o.def.lrsam,lrCd:o.def.lrCd,cd:o.def.cd,samCd:o.def.samCd,ciws:o.def.ciws,ciwsOn:o.def.ciwsOn,ecm:o.ecm});
   radar.on=o.radarOn; ship.esmOn=o.esmOn; ship.land=v.land; heat=v.heat||[]; echo=v.echo||[]; // clocks: blend toward the host's value instead of snapping (the local clock drifts a little between views, a snap made the sweep jump back and forth)
@@ -1076,17 +1079,19 @@ function roomCrew(rm,host){ const body=$("rmBody"), me=rm.you, nameOf=id=>{ cons
       else { const ro=document.createElement("div"); ro.className="roles"; Lobby.ROLES.forEach((rn,k)=>{ const b=document.createElement("button"); b.textContent=rn.slice(0,4)+": "+(sh.roles[k]?nameOf(sh.roles[k]):"random"); b.disabled=!mgr;
           b.onclick=()=>{ const ids=[null].concat(crew.map(p=>p.id)), nx=ids[(ids.indexOf(sh.roles[k])+1)%ids.length]; roomAct({a:"role",team:t,ship:i,stn:k,id:nx}); }; ro.appendChild(b); }); drop.appendChild(ro);
         const c=document.createElement("div"); c.className="ctl";
-        if(mgr){ const b=document.createElement("button"); b.textContent="SHIP"; b.onclick=()=>{ rmShip={team:t,idx:i}; shipSelShow(rm); }; c.appendChild(b); const l=document.createElement("button"); l.textContent="LOADOUT"; l.onclick=()=>loadShow(sh.load,n=>({a:"load",team:t,ship:i,item:n.item,n:n.n})); c.appendChild(l); }
+        if(mgr){ const b=document.createElement("button"); b.textContent="SHIP"; b.onclick=()=>{ rmShip={team:t,idx:i}; shipSelShow(rm); }; c.appendChild(b); const l=document.createElement("button"); l.textContent="LOADOUT"; l.onclick=()=>loadShow(sh.load,sh.type,n=>({a:"load",team:t,ship:i,item:n.item,n:n.n})); c.appendChild(l); }
         if(host&&selP&&selP.team===t&&selP.ship===i&&sh.cap!==selP.id){ const b=document.createElement("button"); b.textContent="MAKE CAPTAIN"; b.onclick=()=>roomAct({a:"captain",team:t,ship:i,id:selP.id}); c.appendChild(b); }
         if(sh.cap===me){ const b=document.createElement("button"); b.textContent=sh.ready?"NOT READY":"READY"; b.onclick=()=>roomAct({a:"ready",team:t,ship:i,on:!sh.ready}); c.appendChild(b); }
         (open?drop:card).appendChild(c); if(!open) [...c.children].forEach(b=>{ if(!/READY/.test(b.textContent)) b.style.display="none"; }); }
       sec.appendChild(card); });
     body.appendChild(sec); } }
 let lsCur=null; // {lo, mk(item,n) -> room action}
-function loadShow(lo,mk,send){ lsCur={lo:Object.assign({},lo),mk,send:send||roomAct}; loadDraw(); $("loadSel").classList.add("show"); }
-function loadDraw(){ const lo=lsCur.lo, used=Lobby.loadCost(lo), el=$("lsList"); el.innerHTML=""; $("lsBud").textContent="Points "+used+" / "+Lobby.BUDGET;
-  for(const it of Lobby.ITEMS){ const r=document.createElement("div"); r.style.cssText="display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:13px;color:#ddd"; r.innerHTML="<span style='flex:1'>"+it.name+" <small style='color:#888'>("+it.cost+" pt)</small></span>";
-    for(const d of [-1,1]){ const b=document.createElement("button"); b.className="sps"; b.style.width="40px"; b.textContent=d<0?"-":"+"; b.onclick=()=>{ const n=Math.max(0,Math.min(it.max,lo[it.id]+d)); lo[it.id]=n; if(Lobby.loadCost(lo)>Lobby.BUDGET){ lo[it.id]-=d; return; } lsSend(it.id,n); loadDraw(); }; if(d<0) r.appendChild(b); else { const c=document.createElement("b"); c.style.cssText="min-width:28px;text-align:center"; c.textContent=lo[it.id]; r.appendChild(c); r.appendChild(b); } }
+function loadShow(lo,type,mk,send){ lsCur={lo:Object.assign({},lo),type,mk,send:send||roomAct}; loadDraw(); $("loadSel").classList.add("show"); }
+function loadDraw(){ const lo=lsCur.lo, bud=Lobby.budgetOf(lsCur.type), el=$("lsList"); el.innerHTML=""; $("lsBud").textContent="Missiles "+Lobby.loadCost(lo)+" / "+bud;
+  for(const it of Lobby.ITEMS){ const max=Lobby.maxOf(it,lsCur.type), r=document.createElement("div"); r.style.cssText="display:flex;align-items:center;justify-content:space-between;gap:4px;font-size:13px;color:#ddd"; r.innerHTML="<span style='flex:1'>"+it.name+(it.cost?"":" <small style='color:#888'>(max "+max+")</small>")+"</span>";
+    const count=document.createElement("b"); count.style.cssText="min-width:28px;text-align:center"; count.textContent=lo[it.id]||0;
+    for(const d of [-5,-1,0,1,5]){ if(!d){ r.appendChild(count); continue; } const b=document.createElement("button"); b.className="sps"; b.style.cssText="width:36px;min-width:0;padding-left:0;padding-right:0"; b.textContent=(d>0?"+":"")+d;
+      b.onclick=()=>{ const room=it.cost?bud-Lobby.loadCost(lo):max, n=Math.max(0,Math.min(max,lo[it.id]+Math.min(d,room))); if(n===lo[it.id]) return; lo[it.id]=n; lsSend(it.id,n); loadDraw(); }; r.appendChild(b); }
     el.appendChild(r); } }
 function lsSend(item,n){ lsCur.send(lsCur.mk({item,n})); }
 $("lsBack").onclick=()=>$("loadSel").classList.remove("show");
@@ -1114,7 +1119,7 @@ function roomRender(rm){ rmLast=rm; roomStatus(rm,mpS&&mpS.role==="host"); endSh
   for(const [t,label] of [["A","TEAM A"],["S","SPECTATORS"],["B","TEAM B"]]){ const ps=rm.players.filter(p=>p.team===t), sec=document.createElement("div"); sec.className="rsec"; const h=document.createElement("h3"); h.innerHTML="<span></span><span></span>"; h.children[0].textContent=label; h.children[1].textContent=ps.length; sec.appendChild(h);
     if(!ps.length){ const n=document.createElement("div"); n.className="none"; n.textContent=t==="S"?"Nobody waiting":"Empty slots are filled by AI ships"; sec.appendChild(n); }
     for(const p of ps){ const row=document.createElement("div"); row.className="rp"; const nm=document.createElement("span"); nm.textContent=p.name+(p.id==="host"?" (host)":""); if(p.id===rm.you) nm.className="me"; row.appendChild(nm);
-      { const bx0=document.createElement("span"); const ty=Lobby.SHIP_TYPES.find(x=>x.id===p.type); const tn=document.createElement("small"); tn.textContent=(ty?ty.name:"")+" "; bx0.appendChild(tn); if(host||p.id===rm.you){ const b=document.createElement("button"); b.textContent="SHIP"; b.onclick=()=>{ rmShip={pid:p.id}; shipSelShow(rm); }; bx0.appendChild(b); const lb=document.createElement("button"); lb.textContent="LOAD"; lb.onclick=()=>loadShow(p.load,n=>({a:"load",id:p.id,item:n.item,n:n.n})); bx0.appendChild(lb); } row.appendChild(bx0); }
+      { const bx0=document.createElement("span"); const ty=Lobby.SHIP_TYPES.find(x=>x.id===p.type); const tn=document.createElement("small"); tn.textContent=(ty?ty.name:"")+" "; bx0.appendChild(tn); if(host||p.id===rm.you){ const b=document.createElement("button"); b.textContent="SHIP"; b.onclick=()=>{ rmShip={pid:p.id}; shipSelShow(rm); }; bx0.appendChild(b); const lb=document.createElement("button"); lb.textContent="LOAD"; lb.onclick=()=>loadShow(p.load,p.type,n=>({a:"load",id:p.id,item:n.item,n:n.n})); bx0.appendChild(lb); } row.appendChild(bx0); }
       if(host){ const bx=document.createElement("span"); const mk=(txt,to)=>{ const b=document.createElement("button"); b.textContent=txt; b.onclick=()=>roomMove(p.id,to); bx.appendChild(b); };
         if(t==="S"){ mk("\u25c0","A"); mk("\u25b6","B"); } else mk(t==="A"?"\u25b6":"\u25c0","S"); row.appendChild(bx); }
       sec.appendChild(row); }
