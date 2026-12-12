@@ -1,9 +1,33 @@
 // Animated 3D sea and sky in the Bridge window strip. three.js is loaded on first use; without it the CSS sea shows.
-// Pov.init(getState): getState() -> {on, sky:[top,mid,horizon,sea,deep,stars], hour, hdg (deg), spd (kn), sway}
+// Pov.init(getState): getState() -> {on, sky:[top,mid,horizon,sea,deep,stars], hour, hdg (deg), spd (kn), sway, ssm:[ids], sam:[ids]}
+// Launches: an id not seen before in ssm/sam starts a climb from the foredeck. Ages run even while the window is hidden,
+// so a launch ordered on another station is still in the air if the Bridge is opened in time.
 // Pov.snap(canvas): copy the current picture (for the still copy of the room used when changing station).
 (function(){
 "use strict";
-let get=null, gl=null, loading=false, failed=false, last=0;
+let get=null, gl=null, loading=false, failed=false, last=0, seen=null, shots=[];
+const MAXP=150, TRAIL=3.2, FLY={sam:2.6,ssm:3.6}, STEP=.05; // smoke puff cap, seconds a puff lasts, seconds of flight, seconds between puffs
+function watch(s,dt){
+  const now=new Set(); for(const k of ["ssm","sam"]) for(const id of s[k]||[]){ const key=k+id; now.add(key); if(seen&&!seen.has(key)) shots.push({kind:k,age:0,n:id}); }
+  seen=now; for(const q of shots) q.age+=dt; shots=shots.filter(q=>q.age<FLY[q.kind]+TRAIL).slice(-12);
+}
+// where a round is t seconds after launch: x = window heights right of centre, f = window height from the top, k = size (smaller as it goes away)
+function path(q,t){
+  const r=((q.n*37)%11-5)/5, x0=r*.09;
+  if(q.kind==="sam") return {x:x0+r*.015*t, f:.84-.06*t-.11*t*t, k:1/(1+.12*t)};
+  const s=q.n%2?1:-1; return {x:x0+s*(.3*t+.14*t*t), f:.84-.27*t+.015*t*t, k:1/(1+.4*t)};
+}
+// all points for this frame, oldest smoke first: {x,f,size (window heights),a}
+function points(){
+  const smoke=[], fire=[], rnd=(a,b)=>{ const v=Math.sin(a*12.9898+b*78.233)*43758.5453; return v-Math.floor(v); };
+  for(let i=shots.length-1;i>=0;i--){ const q=shots[i], fly=FLY[q.kind];
+    if(q.age<fly){ const p=path(q,q.age), b=path(q,Math.max(0,q.age-.04)), fl=1+.25*Math.sin(q.age*47);
+      fire.push({x:b.x,f:b.f+.02*p.k,size:.17*p.k*fl,a:.85,c:0},{x:p.x,f:p.f,size:.075*p.k,a:1,c:1}); }
+    for(let n=Math.floor(Math.min(q.age,fly)/STEP);n>=0&&smoke.length<MAXP;n--){ const te=n*STEP, a=q.age-te; if(a>TRAIL) break;
+      const p=path(q,te), j=rnd(q.n,n)-.5, j2=rnd(n,q.n)-.5, pad=n<5?1:0; // the first puffs boil out sideways over the deck
+      smoke.push({x:p.x+j*(.04+a*(.06+pad*.3)), f:p.f+.03*p.k+j2*(.02+a*.04)-a*.012*(1-pad), size:(.09+a*(.11+pad*.06))*p.k, a:.75*Math.pow(1-a/TRAIL,1.4)*Math.min(1,.35+a*6), age:a}); } }
+  return {smoke:smoke.sort((m,n)=>n.age-m.age), fire};
+}
 function build(cv){
   const T=window.THREE; T.ColorManagement.enabled=false;
   const ren=new T.WebGLRenderer({canvas:cv,antialias:true,powerPreference:"low-power"});
@@ -83,10 +107,25 @@ function build(cv){
     wake.geometry.dispose(); wake.geometry=new T.BufferGeometry().setFromPoints([q[0],q[1],q[2],q[0],q[2],q[3]]);
     wake.geometry.setAttribute("uv",new T.Float32BufferAttribute([0,1, 1,1, 1,0, 0,1, 1,0, 0,0],2));
   }
+  // ---- launches: soft round sprites in the same window coordinates as the bow ----
+  const sprites=(max,blend)=>{ const g=new T.BufferGeometry(), at=(n,size)=>g.setAttribute(n,new T.BufferAttribute(new Float32Array(max*size),size).setUsage(T.DynamicDrawUsage));
+    at("position",3); at("size",1); at("col",4);
+    const o=new T.Points(g,new T.ShaderMaterial({transparent:true,depthTest:false,depthWrite:false,blending:blend,
+      vertexShader:"attribute float size;attribute vec4 col;varying vec4 c;void main(){ c=col; gl_PointSize=size; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }",
+      fragmentShader:"varying vec4 c;void main(){ float a=1.-smoothstep(.25,1.,length(gl_PointCoord-.5)*2.); gl_FragColor=vec4(c.rgb,c.a*a); }"}));
+    o.frustumCulled=false; o.renderOrder=blend===T.AdditiveBlending?21:20; ship.add(o); return o; };
+  const smokeO=sprites(MAXP,T.NormalBlending), fireO=sprites(32,T.AdditiveBlending);
+  function put(o,list,color){
+    const g=o.geometry, P=g.attributes.position, S=g.attributes.size, K=g.attributes.col, th=Math.tan(cam.fov*Math.PI/360), z=10, n=Math.min(list.length,S.count);
+    for(let i=0;i<n;i++){ const q=list[i], c=color(q);
+      P.setXYZ(i,q.x*h/w*2*th*cam.aspect*z, ((1-2*q.f)+cam.projectionMatrix.elements[9])*th*z, -z); S.setX(i,q.size*h*ren.getPixelRatio()); K.setXYZW(i,c[0],c[1],c[2],q.a); }
+    P.needsUpdate=S.needsUpdate=K.needsUpdate=true; g.setDrawRange(0,n);
+  }
   const C=new T.Color(); let t=0, w=0, h=0;
   function draw(dt,s){
     if(cv.clientWidth!==w||cv.clientHeight!==h){ w=cv.clientWidth; h=cv.clientHeight; ren.setSize(w,h,false);
-      cam.aspect=w/h; cam.fov=2*Math.atan(h/2/(.714*Math.min(innerWidth,innerHeight)))*180/Math.PI; // same scale either way round cam.updateProjectionMatrix();
+      cam.aspect=w/h; cam.fov=2*Math.atan(h/2/(.714*Math.min(innerWidth,innerHeight)))*180/Math.PI; // same scale either way round
+      cam.updateProjectionMatrix();
       cam.projectionMatrix.elements[9]=.16; // horizon a little under the middle of the window
       layBow(); }
     t+=dt; U.time.value=t%1000;
@@ -101,15 +140,17 @@ function build(cv){
     U.sunCol.value.set(day?"#fff2d8":"#8fa6cc"); if(day) U.sunCol.value.lerp(C.set("#ff8a3a"),low); else U.sunCol.value.multiplyScalar(.45);
     const sw=s.sway?1:0; cam.rotation.z=Math.sin(t*.7)*.022*sw; cam.position.y=10+Math.sin(t*.6)*.6*sw;
     const lum=day?1-low*.4:.3; U.lum.value=lum; for(const m of [side,lip,edge,deck,crown,dark,lit,rail]) m.color.copy(m.userData.base).multiplyScalar(lum);
+    const pt=points(), b=Math.max(.72,lum), grey=[.86*b,.87*b,.9*b];
+    put(smokeO,pt.smoke,q=>q.age<.25?[1,.72,.42]:grey); put(fireO,pt.fire,q=>q.c?[1,.95,.75]:[1,.5,.12]);
     ren.render(scene,cam);
   }
   return {draw};
 }
 const canvas=()=>document.querySelector("#scene canvas");
 function step(now){
-  requestAnimationFrame(step); if(now-last<32) return; const dt=Math.min(.1,(now-last)/1000); last=now;
-  const cv=canvas(), s=get(), show=s.on&&!failed; cv.style.display=show&&gl?"":"none";
-  if(!show||document.getElementById("scene").dataset.s!=="0"||!cv.getClientRects().length) return; // hidden in portrait: don't even load three.js
+  requestAnimationFrame(step); if(now-last<32) return; const gap=Math.min(1,(now-last)/1000), dt=Math.min(.1,gap); last=now;
+  const cv=canvas(), s=get(), show=s.on&&!failed; watch(s,gap); cv.style.display=show&&gl?"":"none";
+  if(!show||document.getElementById("scene").dataset.s!=="0"||!cv.parentNode.getClientRects().length) return; // #scene is hidden in portrait: do not even load three.js (the canvas itself starts hidden, so test its parent)
   if(!window.THREE) return load();
   try{ if(!gl){ gl=build(cv); cv.style.display=""; } if(cv.clientWidth) gl.draw(dt,s); }
   catch(e){ console.warn(e); failed=true; cv.style.display="none"; }

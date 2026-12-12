@@ -1394,7 +1394,8 @@ dayUi();
 let povOn=true; try{ povOn=localStorage.getItem("emcon.pov")!=="0"; }catch(e){}
 const povUi=()=>{ $("povB").textContent=povOn?"On":"Off"; $("povB").classList.toggle("off",!povOn); };
 $("povB").onclick=()=>{ povOn=!povOn; try{localStorage.setItem("emcon.pov",povOn?"1":"0");}catch(e){} povUi(); }; povUi();
-Pov.init(()=>({on:povOn,sky:skyNow,hour:dayHour(),hdg:ship.hdg,spd:ship.sunk?0:ship.spd||0,sway:swayOn}));
+Pov.init(()=>({on:povOn,sky:skyNow,hour:dayHour(),hdg:ship.hdg,spd:ship.sunk?0:ship.spd||0,sway:swayOn,
+  ssm:missiles.filter(m=>m.side==="own"&&m.w!=="tor").map(m=>m.uid),sam:ship.def.sams.map(q=>q.uid)})); // torpedoes leave from the side tubes: nothing to see climb
 // ---- damage: destroyed stations show DESTROYED; ----
 const STN_SHORT=["BRG","SENS","WPN","DEF"];
 function applyDmg(){ const hd=i=>!ship.holds||ship.holds[i]; // stations you do not hold: view only
