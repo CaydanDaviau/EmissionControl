@@ -8,11 +8,12 @@ function build(cv){
   const T=window.THREE; T.ColorManagement.enabled=false;
   const ren=new T.WebGLRenderer({canvas:cv,antialias:true,powerPreference:"low-power"});
   ren.outputColorSpace=T.LinearSRGBColorSpace; ren.setPixelRatio(Math.min(devicePixelRatio||1,1.5));
-  const scene=new T.Scene(), cam=new T.PerspectiveCamera(35,2,1,9000); cam.position.set(0,13,0);
+  const scene=new T.Scene(), cam=new T.PerspectiveCamera(35,2,1,9000); cam.position.set(0,10,0);
   const U={top:{value:new T.Color()},mid:{value:new T.Color()},hor:{value:new T.Color()},sea:{value:new T.Color()},deep:{value:new T.Color()},
-    stars:{value:0},sunDir:{value:new T.Vector3(0,1,0)},sunCol:{value:new T.Color()},time:{value:0},yaw:{value:0},off:{value:new T.Vector2()}};
+    stars:{value:0},sunDir:{value:new T.Vector3(0,1,0)},sunCol:{value:new T.Color()},time:{value:0},yaw:{value:0},off:{value:new T.Vector2()},run:{value:0},lum:{value:1},flow:{value:0}};
   const SKYF="vec3 skyCol(vec3 d){ float h=max(d.y,0.); vec3 c=mix(hor,mid,smoothstep(0.,.16,h)); c=mix(c,top,smoothstep(.16,.7,h)); float s=max(dot(d,sunDir),0.); return c+sunCol*(pow(s,600.)*1.4+pow(s,12.)*.22); }";
-  const HEAD="uniform vec3 top,mid,hor,sea,deep,sunDir,sunCol;uniform float stars,time,yaw;uniform vec2 off;varying vec3 vP;";
+  const HEAD="uniform vec3 top,mid,hor,sea,deep,sunDir,sunCol;uniform float stars,time,yaw,run,lum,flow;uniform vec2 off;varying vec3 vP;";
+  const NOISE="float h2(vec2 v){ return fract(sin(dot(v,vec2(12.9,78.2)))*43758.5); } float noise(vec2 v){ vec2 i=floor(v),f=fract(v); f=f*f*(3.-2.*f); return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+1.),f.x),f.y); }";
   const VERT="varying vec3 vP;void main(){ vec4 w=modelMatrix*vec4(position,1.); vP=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }";
   const sky=new T.Mesh(new T.SphereGeometry(6000,32,16),new T.ShaderMaterial({uniforms:U,side:T.BackSide,depthWrite:false,vertexShader:VERT,
     fragmentShader:HEAD+SKYF+"void main(){ vec3 d=normalize(vP); vec3 c=skyCol(d);"+
@@ -21,31 +22,72 @@ function build(cv){
     "if(r>.993&&d.y>.02) c+=vec3(.8,.9,1.)*stars*smoothstep(.35,0.,length(fract(g)-.5)); gl_FragColor=vec4(c,1.); }"}));
   scene.add(sky);
   const water=new T.Mesh(new T.PlaneGeometry(14000,14000),new T.ShaderMaterial({uniforms:U,vertexShader:VERT,
-    fragmentShader:HEAD+SKYF+`void main(){
+    fragmentShader:HEAD+SKYF+NOISE+`void main(){
       vec2 p=vP.xz+off; vec3 V=normalize(cameraPosition-vP); float dist=length(cameraPosition-vP), far=1./(1.+dist*.006);
       vec2 n=vec2(0.); vec2 d=vec2(.8,.6); float f=.07, a=.11;
-      for(int i=0;i<6;i++){ float ph=dot(p,d)*f+time*sqrt(9.8*f)+sin(dot(p,vec2(-d.y,d.x))*f*.47)*1.7; n+=d*cos(ph)*a; d=mat2(.36,.93,-.93,.36)*d; f*=1.55; a*=.86; }
+      for(int i=0;i<6;i++){ float ph=dot(p,d)*f+time*sqrt(9.8*f)+sin(dot(p,vec2(-d.y,d.x))*f*.47)*1.7; n+=d*cos(ph)*a*(1.-smoothstep(.7,2.2,fwidth(ph))); d=mat2(.36,.93,-.93,.36)*d; f*=1.55; a*=.86; }
       vec3 N=normalize(vec3(-n.x*far,1.,-n.y*far));
       vec3 R=reflect(-V,N); R.y=abs(R.y);
       float fr=.04+.96*pow(1.-max(dot(N,V),0.),5.);
       vec3 c=mix(mix(deep,sea,max(dot(N,V),0.)),skyCol(R),fr);
-      c=mix(c,hor,smoothstep(500.,5000.,dist)); gl_FragColor=vec4(c,1.); }`}));
+      vec2 q=p*vec2(.22,.07); float fl=noise(q)*noise(q*2.7+11.); fl=smoothstep(.5,.72,fl)*run*(1.-smoothstep(.5,1.5,fwidth(q.x)+fwidth(q.y)));
+      c=mix(c,mix(hor,vec3(1.),.45)*lum,fl*.7); c=mix(c,hor,smoothstep(500.,5000.,dist)); gl_FragColor=vec4(c,1.); }`}));
   water.rotation.x=-Math.PI/2; scene.add(water);
+  // ---- the tip of the bow and its foam, fixed to the ship (camera space; u,f = position in the window) ----
+  scene.add(cam);
+  const ship=new T.Group(); cam.add(ship);
+  const flat=c=>{ const m=new T.MeshBasicMaterial({color:c,side:T.DoubleSide,depthTest:false,transparent:true}); m.userData.base=new T.Color(c); return m; };
+  const deck=flat(0x4a535c), side=flat(0x262d34), rail=flat(0xaab4bd);
+  const foamU={time:U.time,run:U.run,lum:U.lum,flow:U.flow,k:{value:1}};
+  const foam=new T.ShaderMaterial({uniforms:foamU,transparent:true,depthTest:false,side:T.DoubleSide,
+    vertexShader:"varying vec2 v;void main(){ v=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }",
+    // v.x: -1..1 across the patch, v.y: 0 ahead of the stem .. 1 window bottom
+    fragmentShader:"uniform float time,run,lum,flow,k;varying vec2 v;"+NOISE+`void main(){
+      float x=(v.x*2.-1.), y=1.-v.y, hull=max(0.,(y-.22)/.78)*.42, d=abs(x)-hull, spread=(.1+.45*y)*(.4+.6*run);
+      float band=smoothstep(-.06,.04,d)*(1.-smoothstep(spread*.3,spread,d))*smoothstep(.08,.3,y);
+      vec2 q=vec2(d*14.,y*9.-flow); float n=noise(q)*.65+noise(q*2.6+vec2(0.,-flow))*.35;
+      float spray=(1.-smoothstep(0.,.22,length(vec2(x*1.6,y-.24))))*noise(vec2(x*16.,y*16.+time*5.));
+      float a=(band*smoothstep(.34,.7,n)+spray*.8*run)*min(1.,run*1.6);
+      gl_FragColor=vec4(vec3(.86,.91,.95)*lum,clamp(a,0.,1.)); }`});
+  const piece=(m,order,par)=>{ const o=new T.Mesh(new T.BufferGeometry(),m); o.renderOrder=order; o.frustumCulled=false; (par||ship).add(o); return o; };
+  const wake=piece(foam,1), hullM=piece(side,2), deckM=piece(deck,3), railM=piece(rail,4);
+  function layBow(){
+    const th=Math.tan(cam.fov*Math.PI/360), z=10;
+    const P=(u,f)=>new T.Vector3((u-.5)*2*th*cam.aspect*z, ((1-2*f)+cam.projectionMatrix.elements[9])*th*z, -z);
+    const half=Math.min(.2,.42*h/w), tip=.71, end=1.04; // half width at the bottom edge
+    const at=(k,s)=>[.5+s*half*Math.pow(k,.75), tip+(end-tip)*k];
+    const set=(o,tri)=>{ o.geometry.dispose(); o.geometry=new T.BufferGeometry().setFromPoints(tri); };
+    const D=[], H=[], R=[], quad=(out,a,b,c,d)=>out.push(a,b,c,a,c,d);
+    const line=(a,b,px)=>{ const A=P(...a), B=P(...b), n=new T.Vector3(A.y-B.y,B.x-A.x,0).normalize().multiplyScalar(px*th*z/h); quad(R,A.clone().add(n),B.clone().add(n),B.clone().sub(n),A.clone().sub(n)); };
+    const up=(q,k)=>[q[0],q[1]-.035-.05*k];
+    for(let i=0;i<6;i++){ const a=i/6, b=(i+1)/6;
+      quad(D,P(...at(a,-1)),P(...at(a,1)),P(...at(b,1)),P(...at(b,-1)));
+      for(const s of [-1,1]){ const A=at(a,s), B=at(b,s); quad(H,P(...A),P(...B),P(B[0]+s*.008,B[1]+.05),P(A[0]+s*.004,A[1]+.03));
+        line(up(A,a),up(B,b),1.4); line(A,up(A,a),1.1); } }
+    line([.5,tip],[.5,tip-.15],2);
+    set(hullM,H); set(deckM,D); set(railM,R);
+    const x=Math.min(.5,half*2.4), f0=tip-.07, q=[P(.5-x,f0),P(.5+x,f0),P(.5+x,end),P(.5-x,end)];
+    set(wake,[q[0],q[1],q[2],q[0],q[2],q[3]]);
+    wake.geometry.setAttribute("uv",new T.Float32BufferAttribute([0,1, 1,1, 1,0, 0,1, 1,0, 0,0],2));
+  }
   const C=new T.Color(); let t=0, w=0, h=0;
   function draw(dt,s){
     if(cv.clientWidth!==w||cv.clientHeight!==h){ w=cv.clientWidth; h=cv.clientHeight; ren.setSize(w,h,false);
       cam.aspect=w/h; cam.fov=2*Math.atan(Math.tan(35*Math.PI/180)/cam.aspect)*180/Math.PI; cam.updateProjectionMatrix();
-      cam.projectionMatrix.elements[9]=.16; } // horizon a little under the middle of the window
+      cam.projectionMatrix.elements[9]=.16; // horizon a little under the middle of the window
+      layBow(); }
     t+=dt; U.time.value=t%1000;
     ["top","mid","hor","sea","deep"].forEach((k,i)=>U[k].value.set(s.sky[i])); U.stars.value=s.sky[5];
-    const hd=s.hdg*Math.PI/180, spd=s.spd*.514; U.yaw.value=hd;
+    const hd=s.hdg*Math.PI/180, spd=s.spd*.514*5; U.yaw.value=hd; // water rushes 5x true speed so it can be felt
+    U.run.value=Math.min(1,Math.abs(s.spd)/24); U.flow.value=(U.flow.value+s.spd*dt*.35)%1000;
     U.off.value.y-=spd*dt; // bow is -z, so the water runs aft
     // sun (moon at night): rises east, south at noon (looks only), turned by the ship's heading
     const day=s.hour>6&&s.hour<19, k=((s.hour-(day?6:19)+24)%24)/(day?13:11), el=Math.sin(k*Math.PI)*(day?.85:.6)+.04, az=Math.PI/2+k*Math.PI-hd;
     U.sunDir.value.set(Math.sin(az)*Math.cos(el),Math.sin(el),-Math.cos(az)*Math.cos(el));
     const low=Math.max(0,1-el*2.5);
     U.sunCol.value.set(day?"#fff2d8":"#8fa6cc"); if(day) U.sunCol.value.lerp(C.set("#ff8a3a"),low); else U.sunCol.value.multiplyScalar(.45);
-    const sw=s.sway?1:0; cam.rotation.z=Math.sin(t*.7)*.022*sw; cam.position.y=13+Math.sin(t*.6)*.6*sw;
+    const sw=s.sway?1:0; cam.rotation.z=Math.sin(t*.7)*.022*sw; cam.position.y=10+Math.sin(t*.6)*.6*sw;
+    const lum=day?1-low*.4:.3; U.lum.value=lum; for(const m of [deck,side,rail]) m.color.copy(m.userData.base).multiplyScalar(lum);
     ren.render(scene,cam);
   }
   return {draw};
