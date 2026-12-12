@@ -507,7 +507,7 @@ let sweepOn=true; try{ sweepOn=localStorage.getItem("emcon.sweep")!=="0"; }catch
 const S={paused:true,ri:4,rings:true,labels:true,grid:true,sel:null,hup:false,ws:null};
 let blink=0,seenHit=0,seenStrike=0,bannerT=0,msel=null,defMsg=""; // msel = selected incoming missile uid
 let remote=false, gFoeSams=[]; // remote = a guest in someone else's room (the local world is not stepped)
-const gHold={hdg:0,spd:0}, gC=new Map(), gPend={}, gM=new Map(); let gTs=1; // gTs = host time scale (0 = paused); gM = guest missile objects by uid (kept so they move smoothly)
+let hostDay=null; const gHold={hdg:0,spd:0}, gC=new Map(), gPend={}, gM=new Map(); let gTs=1; // gTs = host time scale (0 = paused); gM = guest missile objects by uid (kept so they move smoothly)
 const angD=(a,b)=>((b-a+540)%360)-180;
 function gSet(e,x,y,hdg,spd){ if(e.bx===undefined||Math.hypot(x-e.x,y-e.y)>2){ e.x=x; e.y=y; e.hdg=hdg; } e.bx=x; e.by=y; e.bh=hdg; e.spd=spd; } // new host sample: becomes the base; the displayed position eases toward the moving base
 function gMove(e,dt,still){ if(e.bx===undefined) return; if(e.spd&&!still){ const r=e.bh*Math.PI/180, d=e.spd*dt*(e.uid===undefined?gTs:Math.min(gTs,Sim.CFG.MSL_WARP))/3600; e.bx+=Math.sin(r)*d; e.by+=Math.cos(r)*d; } const k=Math.min(1,dt*8); e.x+=(e.bx-e.x)*k; e.y+=(e.by-e.y)*k; e.hdg=Sim.norm(e.hdg+angD(e.hdg,e.bh)*k); } // guest mode: the sim does not run here, shadow objects are filled from the host view (see applyView)
@@ -526,7 +526,8 @@ function niceStep(range){ const t=range/4, p=Math.pow(10,Math.floor(Math.log10(t
   return (m<1.5?1:m<3.5?2:m<7.5?5:10)*p; }
 const rng=c=>Math.hypot(TK(c).px-ship.x,TK(c).py-ship.y);
 const brg=c=>Sim.norm(Math.atan2(TK(c).px-ship.x,TK(c).py-ship.y)*180/Math.PI);
-function scopeGeom(){ return {cx:W/2,cy:H/2,R:Math.min(W,H)/2-26}; }
+function scopeGeom(){ const full=document.body.classList.contains("full")&&stIdx<2, R=Math.min(W,H)/2-(full?10:26); // full screen: no circle, the picture reaches the corners
+  return {cx:W/2,cy:H/2,R,full,V:full?Math.hypot(W,H)/2+4:R}; } // R = px of the picked range, V = how far out things are drawn
 function proj(c,G,px,rot){ // contact -> screen
   const dx=TK(c).px-ship.x, dy=TK(c).py-ship.y, r=Math.hypot(dx,dy), b=Math.atan2(dx,dy)-rot*Math.PI/180;
   return {x:G.cx+Math.sin(b)*r*px, y:G.cy-Math.cos(b)*r*px};
@@ -553,11 +554,11 @@ const wxLut=(()=>{ const c=WX.map(h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16))
 const wxC=document.createElement("canvas"), wxG=wxC.getContext("2d"); let wxField=new Float32Array(0), wxImg=null;
 function paintPassive(c,G,range,px,rot,f){ FINE=ship.pq<0.6?5:1.4; // old hulls: coarse blocky picture
   const cx=G.cx, cy=G.cy, R=G.R, A=b=>(b-rot-90)*Math.PI/180, at=(x,y)=>{ const dx=x-ship.x, dy=y-ship.y, b=Math.atan2(dx,dy)-rot*Math.PI/180, r=Math.hypot(dx,dy)*px; return [cx+Math.sin(b)*r,cy-Math.cos(b)*r]; };
-  c.save(); c.beginPath(); c.arc(cx,cy,R,0,6.283); c.fillStyle="#04080f"; c.fill(); c.clip();
+  c.save(); c.beginPath(); c.arc(cx,cy,G.V,0,6.283); c.fillStyle="#04080f"; c.fill(); c.clip();
   if(ship.dead[1]){ c.restore(); c.fillStyle="#ff4a4a"; c.font="12px monospace"; c.textAlign="center"; c.fillText("SENSORS DESTROYED",cx,cy-20); return; }
-  const x0=cx-R, y0=cy-R, N=Math.ceil(2*R/FINE)+1; if(wxC.width!==N){ wxC.width=wxC.height=N; wxField=new Float32Array(N*N); wxImg=wxG.createImageData(N,N); } wxField.fill(0);
+  const x0=cx-G.V, y0=cy-G.V, N=Math.ceil(2*G.V/FINE)+1; if(wxC.width!==N){ wxC.width=wxC.height=N; wxField=new Float32Array(N*N); wxImg=wxG.createImageData(N,N); } wxField.fill(0);
   const RAD=CELL/FINE, put=(x,y,v)=>{ const fx=(x-x0)/FINE, fy=(y-y0)/FINE; for(let j=Math.max(0,Math.ceil(fy-RAD));j<=Math.min(N-1,fy+RAD);j++) for(let i=Math.max(0,Math.ceil(fx-RAD));i<=Math.min(N-1,fx+RAD);i++){ const q=1-((i-fx)*(i-fx)+(j-fy)*(j-fy))/(RAD*RAD); if(q<=0) continue; const w=v*Math.min(1,q*1.5), k=j*N+i; if(w>wxField[k]) wxField[k]=w; } };
-  for(let n=0;n<170;n++){ const r=Math.pow(noise(n,f>>2),1.6)*R, a=noise(n+7,f>>2)*6.283; put(cx+Math.cos(a)*r,cy+Math.sin(a)*r,0.02+0.2*noise(n,f)); } // sea clutter, thicker close in
+  for(let n=0,N2=Math.round(170*G.V/R);n<N2;n++){ const r=Math.pow(noise(n,f>>2),1.6)*G.V, a=noise(n+7,f>>2)*6.283; put(cx+Math.cos(a)*r,cy+Math.sin(a)*r,0.02+0.2*noise(n,f)); } // sea clutter, thicker close in
   // one echo: cells piled around the point, spread wider across the beam the farther it is
   const blot=(x,y,size,i,seed)=>{ const dist=Math.hypot(x-cx,y-cy), a=Math.atan2(y-cy,x-cx)+Math.PI/2, ux=Math.cos(a), uy=Math.sin(a), wide=1+1.6*Math.min(1,dist/R), n=6+Math.floor(size*size/5);
     for(let m=0;m<n;m++){ const u=(noise(seed,m)+noise(m,seed+1)-1)*size*wide, v=(noise(seed+2,m)+noise(m,seed+3)-1)*size*0.7, near=1-Math.min(1,Math.hypot(u/wide,v)/size);
@@ -575,23 +576,23 @@ function paintPassive(c,G,range,px,rot,f){ FINE=ship.pq<0.6?5:1.4; // old hulls:
 // the beam turning: freshly passed returns are bright, older ones fade until the next pass
 function sweepShade(G,rot){ if(!g.createConicGradient) return; const a=(performance.now()/4000%1)*6.283, gr=g.createConicGradient(a,G.cx,G.cy);
   gr.addColorStop(0,"rgba(4,8,15,.6)"); gr.addColorStop(0.97,"rgba(4,8,15,0)"); gr.addColorStop(1,"rgba(4,8,15,0)");
-  g.fillStyle=gr; g.beginPath(); g.arc(G.cx,G.cy,G.R,0,6.283); g.fill();
-  g.strokeStyle="rgba(150,220,255,.7)"; g.lineWidth=1; g.beginPath(); g.moveTo(G.cx,G.cy); g.lineTo(G.cx+Math.cos(a)*G.R,G.cy+Math.sin(a)*G.R); g.stroke(); }
+  g.fillStyle=gr; g.beginPath(); g.arc(G.cx,G.cy,G.V,0,6.283); g.fill();
+  g.strokeStyle="rgba(150,220,255,.7)"; g.lineWidth=1; g.beginPath(); g.moveTo(G.cx,G.cy); g.lineTo(G.cx+Math.cos(a)*G.V,G.cy+Math.sin(a)*G.V); g.stroke(); }
 function scopeMarks(c,G,range,px,rot,at,ring,ink){
   const cx=G.cx, cy=G.cy, R=G.R, A=b=>(b-rot-90)*Math.PI/180, st=niceStep(range);
   c.strokeStyle=ring; c.lineWidth=1; c.fillStyle=ink; c.font="11px monospace"; c.textAlign="left"; c.textBaseline="middle";
-  for(let r=st;r<range-st*0.05;r+=st){ c.beginPath(); c.arc(cx,cy,r*px,0,6.283); c.stroke(); c.fillText(r%1?r.toFixed(1):r,cx+4,cy-r*px-6); }
+  for(let r=st;r<G.V/px-st*0.05;r+=st){ c.beginPath(); c.arc(cx,cy,r*px,0,6.283); c.stroke(); c.fillText(r%1?r.toFixed(1):r,cx+4,cy-r*px-6); }
   if(aim){ const [x,y]=at(aim.px,aim.py); c.strokeStyle="#fff"; c.beginPath(); c.moveTo(x-8,y); c.lineTo(x+8,y); c.moveTo(x,y-8); c.lineTo(x,y+8); c.stroke();
     c.fillStyle="#fff"; c.fillText("BRG "+pad3(Sim.norm(Math.atan2(aim.px-ship.x,aim.py-ship.y)*180/Math.PI))+"  RNG "+Math.hypot(aim.px-ship.x,aim.py-ship.y).toFixed(1),6,12); }
   const a=A(ship.hdg); c.strokeStyle="#fff"; c.beginPath(); c.moveTo(cx,cy); c.lineTo(cx+Math.cos(a)*18,cy+Math.sin(a)*18); c.stroke(); c.strokeRect(cx-3,cy-3,6,6);
 }
-function scopeRim(c,G,rot,ink){ c.strokeStyle=ink; c.fillStyle=ink; c.textAlign="center"; c.textBaseline="middle"; c.font="11px monospace";
+function scopeRim(c,G,rot,ink){ if(G.full) return; c.strokeStyle=ink; c.fillStyle=ink; c.textAlign="center"; c.textBaseline="middle"; c.font="11px monospace";
   c.beginPath(); c.arc(G.cx,G.cy,G.R,0,6.283); c.stroke();
   for(let d=0;d<360;d+=30){ const a=(d-rot-90)*Math.PI/180; c.fillText(String(d),G.cx+Math.cos(a)*(G.R+15),G.cy+Math.sin(a)*(G.R+15)); } }
 // thermal only, purely visual: an old video monitor (static snow, a rolling bar, flicker)
 let snow=null;
 function tvEffect(G,now){
-  const cx=G.cx, cy=G.cy, R=G.R;
+  const cx=G.cx, cy=G.cy, R=G.V;
   g.save(); g.beginPath(); g.arc(cx,cy,R-1,0,6.283); g.clip();
   const f=Math.floor(now/50);
   // TV with no signal: snow. A few noise tiles made once, shuffled and shifted ~20 times a second (cheap)
@@ -604,8 +605,8 @@ function tvEffect(G,now){
 }
 function paintThermal(c,G,range,px,rot,f){
   const cx=G.cx, cy=G.cy, R=G.R, A=b=>(b-rot-90)*Math.PI/180, at=(x,y)=>{ const dx=x-ship.x, dy=y-ship.y, b=Math.atan2(dx,dy)-rot*Math.PI/180, r=Math.hypot(dx,dy)*px; return [cx+Math.sin(b)*r,cy-Math.cos(b)*r]; };
-  c.save(); c.beginPath(); c.arc(cx,cy,R,0,6.283); c.fillStyle="#031204"; c.fill(); c.clip();
-  for(let n=0;n<260;n++){ const r=Math.pow(noise(n,f),0.8)*R, a=noise(n+7,f)*6.283; c.fillStyle=green(noise(n,3)*0.5,0.15+0.4*noise(n+3,f)*(1-r/R)); c.fillRect(cx+Math.cos(a)*r,cy+Math.sin(a)*r,1+3*noise(n,f+1),1+2*noise(f,n)); }
+  c.save(); c.beginPath(); c.arc(cx,cy,G.V,0,6.283); c.fillStyle="#031204"; c.fill(); c.clip();
+  for(let n=0,N2=Math.round(260*G.V*G.V/R/R);n<N2;n++){ const r=Math.pow(noise(n,f),0.8)*G.V, a=noise(n+7,f)*6.283; c.fillStyle=green(noise(n,3)*0.5,0.15+0.4*noise(n+3,f)*(1-r/R)); c.fillRect(cx+Math.cos(a)*r,cy+Math.sin(a)*r,1+3*noise(n,f+1),1+2*noise(f,n)); }
   if(ship.dead[1]){ c.restore(); c.fillStyle="#ff4a4a"; c.font="12px monospace"; c.textAlign="center"; c.fillText("SENSORS DESTROYED",cx,cy-20); return; }
   if(ship.land) Sim.LAND.forEach((L,li)=>{ const P=L.p.map(q=>at(q[0],q[1])); // terrain: broken patches inside, ragged shores (the same fragments as every other return)
     const w=L.box[2]-L.box[0], h=L.box[3]-L.box[1];
@@ -628,11 +629,12 @@ function allyMark(x,y,a){ g.beginPath(); if(a===null) g.arc(x,y,8,0,Math.PI*2); 
   if(a!==null){ g.beginPath(); g.moveTo(x,y); g.lineTo(x+Math.cos(a)*22,y+Math.sin(a)*22); g.stroke(); } }
 function draw(){
   g.setTransform(dpr,0,0,dpr,0,0); g.clearRect(0,0,W,H);
-  const G=scopeGeom(), cx=G.cx, cy=G.cy, R=G.R; if(R<40) return;
-  const range=RANGES[S.ri], px=R/range, rot=S.hup?ship.hdg:0;
+  const G=scopeGeom(), cx=G.cx, cy=G.cy, R=G.R, V=G.V; if(R<40) return;
+  const range=RANGES[S.ri], px=R/range, vis=V/px, rot=S.hup?ship.hdg:0;
   const A=b=>(b-rot-90)*Math.PI/180; // true bearing -> canvas angle
   if(altView()){ drawThermal(G,range,px,rot); return; }
 
+  if(!G.full){
   g.strokeStyle="#3f9e63"; g.lineWidth=1; g.beginPath(); g.arc(cx,cy,R,0,Math.PI*2); g.stroke();
   g.fillStyle="#7fd69b"; g.font="11px monospace"; g.textAlign="center"; g.textBaseline="middle";
   for(let d=0;d<360;d+=5){
@@ -640,42 +642,43 @@ function draw(){
     g.beginPath(); g.moveTo(cx+Math.cos(a)*R,cy+Math.sin(a)*R); g.lineTo(cx+Math.cos(a)*(R-l),cy+Math.sin(a)*(R-l)); g.stroke();
     if(d%30===0) g.fillText(String(d),cx+Math.cos(a)*(R+15),cy+Math.sin(a)*(R+15));
   }
+  }
   if(S.grid){ g.strokeStyle="#14402a";
-    for(let d=0;d<360;d+=30){ const a=A(d); g.beginPath(); g.moveTo(cx,cy); g.lineTo(cx+Math.cos(a)*R,cy+Math.sin(a)*R); g.stroke(); } }
+    for(let d=0;d<360;d+=30){ const a=A(d); g.beginPath(); g.moveTo(cx,cy); g.lineTo(cx+Math.cos(a)*V,cy+Math.sin(a)*V); g.stroke(); } }
   if(S.rings){
     const st=niceStep(range); g.strokeStyle="#14402a"; g.fillStyle="#5fae7c"; g.textAlign="left";
-    for(let r=st;r<range-st*0.05;r+=st){ g.beginPath(); g.arc(cx,cy,r*px,0,Math.PI*2); g.stroke();
+    for(let r=st;r<vis-st*0.05;r+=st){ g.beginPath(); g.arc(cx,cy,r*px,0,Math.PI*2); g.stroke();
       g.fillText(r%1?r.toFixed(1):r,cx+4,cy-r*px-6); }
   }
   // heading arrow on the ring
-  { const a=A(ship.hdg), ux=Math.cos(a), uy=Math.sin(a), tx=-uy, ty=ux;
+  if(!G.full){ const a=A(ship.hdg), ux=Math.cos(a), uy=Math.sin(a), tx=-uy, ty=ux;
     g.fillStyle="#fff"; g.beginPath();
     g.moveTo(cx+ux*(R+5),cy+uy*(R+5));
     g.lineTo(cx+ux*(R-9)+tx*6,cy+uy*(R-9)+ty*6);
     g.lineTo(cx+ux*(R-9)-tx*6,cy+uy*(R-9)-ty*6);
     g.closePath(); g.fill(); }
   // ordered heading marker (grey, points inward)
-  { const a=A(ship.ordHdg), ux=Math.cos(a), uy=Math.sin(a), tx=-uy, ty=ux;
+  if(!G.full){ const a=A(ship.ordHdg), ux=Math.cos(a), uy=Math.sin(a), tx=-uy, ty=ux;
     g.fillStyle="#6b7378"; g.beginPath();
     g.moveTo(cx+ux*(R-8),cy+uy*(R-8));
     g.lineTo(cx+ux*(R+5)+tx*5,cy+uy*(R+5)+ty*5);
     g.lineTo(cx+ux*(R+5)-tx*5,cy+uy*(R+5)-ty*5);
     g.closePath(); g.fill(); }
   // islands (chart): clipped to the scope
-  if(ship.land){ g.save(); g.beginPath(); g.arc(cx,cy,R,0,Math.PI*2); g.clip(); g.strokeStyle="#fff"; g.lineWidth=1.3; // terrain: white outlines only
+  if(ship.land){ g.save(); g.beginPath(); g.arc(cx,cy,V,0,Math.PI*2); g.clip(); g.strokeStyle="#fff"; g.lineWidth=1.3; // terrain: white outlines only
     for(const L of Sim.LAND){ g.beginPath(); for(const [x,y] of L.p){ const dx=x-ship.x, dy=y-ship.y, b=Math.atan2(dx,dy)-rot*Math.PI/180, r=Math.hypot(dx,dy)*px; g.lineTo(cx+Math.sin(b)*r,cy-Math.cos(b)*r); } g.closePath(); g.stroke(); }
     g.restore(); }
   // radar max range (dashed) + sweep
   { const rr=Sim.CFG.RADAR.RANGE*px;
-    if(rr<R-4){ g.save(); g.setLineDash([4,5]); g.strokeStyle="#1f5a38"; g.beginPath(); g.arc(cx,cy,rr,0,Math.PI*2); g.stroke(); g.restore(); }
-    if(sweepOn&&radar.on){ const L=Math.min(rr,R); g.save(); g.lineWidth=1.5;
+    if(rr<V-4){ g.save(); g.setLineDash([4,5]); g.strokeStyle="#1f5a38"; g.beginPath(); g.arc(cx,cy,rr,0,Math.PI*2); g.stroke(); g.restore(); }
+    if(sweepOn&&radar.on){ const L=Math.min(rr,V); g.save(); g.lineWidth=1.5;
       for(let k=0;k<22;k++){ const a=A(radar.ang-k*2); g.strokeStyle="rgba(63,191,138,"+(0.55*(1-k/22)).toFixed(3)+")";
         g.beginPath(); g.moveTo(cx,cy); g.lineTo(cx+Math.cos(a)*L,cy+Math.sin(a)*L); g.stroke(); }
       g.restore(); } }
   // contacts (only what the radar has seen)
   g.lineWidth=1.6;
   for(const c of all()){
-    if(!TK(c).seen||rng(c)>range) continue;
+    if(!TK(c).seen||rng(c)>vis) continue;
     const p=proj(c,G,px,rot); g.save(); g.translate(p.x,p.y);
     if(c.marker){ g.globalAlpha=Math.min(1,c.t/1.5); g.strokeStyle="#b388ff"; g.lineWidth=1.6; g.beginPath(); g.moveTo(0,-7); g.lineTo(7,0); g.lineTo(0,7); g.lineTo(-7,0); g.closePath(); g.stroke();
       if(S.sel===c.id){ g.strokeStyle="#fff"; g.lineWidth=1; g.strokeRect(-10,-10,20,20); }
@@ -692,19 +695,19 @@ function draw(){
     if(S.labels&&!c.sunk){ g.globalAlpha=Math.max(al,0.3); g.fillStyle=COL[TK(c).cls]; g.textAlign="left"; g.textBaseline="middle"; g.fillText(String(c.id).padStart(4,"0"),14,0); }
     g.restore();
   }
-  for(const ally of drawAllies()){ const dx=ally.x-ship.x, dy=ally.y-ship.y, r=Math.hypot(dx,dy); if(r<=range){ const b=Math.atan2(dx,dy)-rot*Math.PI/180, sx=cx+Math.sin(b)*r*px, sy=cy-Math.cos(b)*r*px; // allies A1..: blue circle
+  for(const ally of drawAllies()){ const dx=ally.x-ship.x, dy=ally.y-ship.y, r=Math.hypot(dx,dy); if(r<=vis){ const b=Math.atan2(dx,dy)-rot*Math.PI/180, sx=cx+Math.sin(b)*r*px, sy=cy-Math.cos(b)*r*px; // allies A1..: blue circle
     g.save(); const dd=ally.sunk; g.strokeStyle=dd?"#ff4a4a":COL.ally; g.fillStyle=g.strokeStyle; g.lineWidth=1.6; g.beginPath();
     if(ally.wreck){ g.moveTo(sx-7,sy-7); g.lineTo(sx+7,sy+7); g.moveTo(sx+7,sy-7); g.lineTo(sx-7,sy+7); g.stroke(); } else allyMark(sx,sy,ally.sunk?null:A(ally.hdg)); // destroyed: red circle while drifting, red X as a wreck
     if(S.labels){ g.textAlign="left"; g.textBaseline="middle"; g.fillText(ally.wreck?String(ally.id).toUpperCase()+" WRECK":String(ally.id||"A1").toUpperCase()+(goalKey===ally.id?" \u2605":""),sx+14,sy); } g.restore(); } }
   // missiles and interceptors: upright chevron, a line from its centre gives the direction, number in the middle
-  const air=(o,col,label,size)=>{ const dx=o.x-ship.x, dy=o.y-ship.y, r=Math.hypot(dx,dy); if(r>range) return;
+  const air=(o,col,label,size)=>{ const dx=o.x-ship.x, dy=o.y-ship.y, r=Math.hypot(dx,dy); if(r>vis) return;
     const b=Math.atan2(dx,dy)-rot*Math.PI/180, a=A(o.hdg||0), from=label?7:0; g.save(); g.translate(cx+Math.sin(b)*r*px,cy-Math.cos(b)*r*px);
     g.strokeStyle=g.fillStyle=col; g.lineWidth=1.8;
     g.beginPath(); g.moveTo(-size,1); g.lineTo(0,1-size); g.lineTo(size,1); g.stroke();
     g.beginPath(); g.moveTo(Math.cos(a)*from,Math.sin(a)*from); g.lineTo(Math.cos(a)*(size*2+4),Math.sin(a)*(size*2+4)); g.stroke();
     if(label){ g.font="bold 8px monospace"; g.textAlign="center"; g.textBaseline="middle"; g.fillText(label,0,1); }
     g.restore(); };
-  for(const m of missiles){ const dx=m.x-ship.x, dy=m.y-ship.y, r=Math.hypot(dx,dy); if(r>range) continue;
+  for(const m of missiles){ const dx=m.x-ship.x, dy=m.y-ship.y, r=Math.hypot(dx,dy); if(r>vis) continue;
     const b=Math.atan2(dx,dy)-rot*Math.PI/180, sx=cx+Math.sin(b)*r*px, sy=cy-Math.cos(b)*r*px;
     if(m.state==="dead"){ g.save(); g.translate(sx,sy); g.strokeStyle="#fff"; g.lineWidth=1.5; g.beginPath(); g.moveTo(-4,-4); g.lineTo(4,4); g.moveTo(4,-4); g.lineTo(-4,4); g.stroke(); g.restore(); continue; } // destroyed: small white X
     const mc=m.state?"#777":m.side==="enemy"?(m.tid==="own"?"#ff3b3b":"#ff9a2e"):m.side==="ally"?"#3d8bff":"#00e5ff"; // enemy red (orange if aimed at an ally), decoyed grey, ally blue, own cyan
@@ -715,7 +718,7 @@ function draw(){
   for(const q of gFoeSams) air(q,"#ff3b3b","",7);
   for(const q of drawAllies().flatMap(a=>a.def.sams)) air(q,"#3d8bff","",7);
   // missile lock warning: circle around the scope border, blinks red/white
-  if(S.lock){ g.save(); g.strokeStyle=blink?"#fff":"#ff3b3b"; g.lineWidth=3; g.beginPath(); g.arc(cx,cy,R+24,0,Math.PI*2); g.stroke(); g.restore(); }
+  if(S.lock){ g.save(); g.strokeStyle=blink?"#fff":"#ff3b3b"; g.lineWidth=3; g.beginPath(); if(G.full) g.rect(2,2,W-4,H-4); else g.arc(cx,cy,R+24,0,Math.PI*2); g.stroke(); g.restore(); }
   // own ship: white square + short heading line (red while sinking), permanent red X once the wreck has stopped
   if(ship.wreck){ g.strokeStyle="#ff4a4a"; g.lineWidth=2.5; g.beginPath(); g.moveTo(cx-9,cy-9); g.lineTo(cx+9,cy+9); g.moveTo(cx+9,cy-9); g.lineTo(cx-9,cy+9); g.stroke(); }
   else { const a=A(ship.hdg); g.strokeStyle=ship.sunk?"#ff4a4a":"#fff"; g.lineWidth=1.6;
@@ -751,6 +754,7 @@ function ui(){
 function sensUi(){
   { const pOn=ship.esmOn!==false; $("v1").disabled=!pOn; if(!pOn&&view===1){ view=0; [0,1,2].forEach(k=>$("v"+k).classList.toggle("on",k===0)); } } // passive picture needs the passive receiver (ESM) on
   for(const [id,name,on] of [["radB","RADAR (active)",radar.on],["esmB","ESM (passive)",ship.esmOn!==false],["linkB","LINK",!!ship.link]]){ const b=$(id); b.textContent=name+"  "+(on?"ON":"OFF"); b.classList.toggle("on",on); }
+  $("linkB").disabled=!radar.on&&!ship.link;
   $("linkNote").textContent=ship.linkMsg||"Radar and LINK emit: enemy ESM can hear you. ESM only listens.";
   const L=contacts.filter(c=>TK(c).esm).sort((a,b)=>TK(a).esmNo-TK(b).esmNo);
   identList();
@@ -919,11 +923,11 @@ $("gridB").onclick=()=>{S.grid=!S.grid;ui();};
 
 cv.addEventListener("pointerdown",e=>{
   const r=cv.getBoundingClientRect(), mx=e.clientX-r.left, my=e.clientY-r.top;
-  const G=scopeGeom(), range=RANGES[S.ri], px=G.R/range, rot=S.hup?ship.hdg:0;
+  const G=scopeGeom(), range=RANGES[S.ri], px=G.R/range, vis=G.V/px, rot=S.hup?ship.hdg:0;
   let best=null,bd=22;
-  for(const c of altView()?[]:all()){ if(!TK(c).seen||c.sunk||rng(c)>range) continue; const p=proj(c,G,px,rot), d=Math.hypot(p.x-mx,p.y-my); if(d<bd){bd=d;best=c;} }
+  for(const c of altView()?[]:all()){ if(!TK(c).seen||c.sunk||rng(c)>vis) continue; const p=proj(c,G,px,rot), d=Math.hypot(p.x-mx,p.y-my); if(d<bd){bd=d;best=c;} }
   const sx=mx-G.cx, sy=G.cy-my;
-  if(!best&&(stIdx===2||altView())&&Math.hypot(sx,sy)<=G.R){ const b=Math.atan2(sx,sy)+rot*Math.PI/180, d=Math.hypot(sx,sy)/px; aim={id:"AIM",marker:true,seen:true,tracked:true,identified:true,cls:"unk",q:1,t:99,px:ship.x+Math.sin(b)*d,py:ship.y+Math.cos(b)*d}; S.sel="AIM"; wpnRefresh(); return; }
+  if(!best&&(stIdx===2||altView())&&Math.hypot(sx,sy)<=G.V){ const b=Math.atan2(sx,sy)+rot*Math.PI/180, d=Math.hypot(sx,sy)/px; aim={id:"AIM",marker:true,seen:true,tracked:true,identified:true,cls:"unk",q:1,t:99,px:ship.x+Math.sin(b)*d,py:ship.y+Math.cos(b)*d}; S.sel="AIM"; wpnRefresh(); return; }
   if(altView()) return;
   S.sel=best?best.id:null; fillTable();
 });
@@ -952,6 +956,7 @@ let specId=null;
 function specCheck(v){ $("specBar").style.display=v.spec?"flex":"none"; const w=v.watch; if(w) $("specT").textContent="WATCHING "+w.name+" \u00b7 "+w.who+(v.own.sunk?" \u00b7 SUNK":"");
   const id=v.spec?v.id:null, changed=id!==specId&&specId!==null&&id!==null; specId=id; return changed; }
 function applyView(v){
+  if(remote&&typeof v.day==="number") hostDay=v.day; // everyone in a room sees the host's time of day
   const switched=specCheck(v); if(switched){ ship.trk={}; gC.clear(); gA.clear(); gM.clear(); S.sel=null; aim=null; msel=null; bannerT=0; defMsg=""; ship.linkMsg=""; }
   const o=v.own, oh=ship.ordHdg, os=ship.ordSpd, now=performance.now();
   gSet(ship,o.x,o.y,o.hdg,o.spd); ship.pq=o.pq; ship.tq=o.tq; ship.rr=o.rr; Object.assign(ship,{ordHdg:o.ordHdg,ordSpd:o.ordSpd,dead:o.dead,sunk:!!o.sunk,wreck:!!o.wreck,holds:o.holds,link:o.link,loadout:o.loadout,fire:o.fire,fireMsg:o.fireMsg,hitMsg:o.hitMsg,hitSeq:o.hitSeq,strikeMsg:o.strikeMsg,strikeSeq:o.strikeSeq});
@@ -1159,7 +1164,7 @@ let dayMode="real", dayStart="18:30", dayRun=0, dayKey=-1; // dayRun = real seco
 try{ dayMode=localStorage.getItem("emcon.daymode")==="set"?"set":"real"; dayStart=localStorage.getItem("emcon.daystart")||dayStart; }catch(e){}
 const SKY=[[0,"#02040c","#060b1a","#0c1428","#050a14","#010306",1],[5,"#0a1126","#1c2748","#3a3350","#0b1420","#03060b",.7],[6.5,"#2b4570","#8a7a90","#f0a060","#2a3a48","#0a131a",0],[9,"#3f7fc4","#79abdc","#c4dcee","#2f5f80","#14324a",0],[16,"#2f78cc","#66a6e4","#bcdcf4","#2a6590","#12385a",0],[18.5,"#1a2a4c","#4a5678","#d8804e","#182a3a","#070f17",0],[20,"#0a1022","#1c2440","#4a3448","#0c141f","#03070b",.7],[21,"#02040c","#060b1a","#0c1428","#050a14","#010306",1],[24,"#02040c","#060b1a","#0c1428","#050a14","#010306",1]];
 const parseTime=t=>{ const m=/^(\d{1,2}):?(\d{2})$/.exec(String(t).trim()); return m&&+m[1]<24&&+m[2]<60?+m[1]+m[2]/60:null; };
-function dayHour(){ if(dayMode==="set") return ((parseTime(dayStart)??18.5)+dayRun/60)%24; const d=new Date(); return d.getHours()+d.getMinutes()/60; }
+function dayHour(){ if(remote&&hostDay!==null) return hostDay; if(dayMode==="set") return ((parseTime(dayStart)??18.5)+dayRun/60)%24; const d=new Date(); return d.getHours()+d.getMinutes()/60; }
 function paintSky(){ const h=dayHour(), key=Math.floor(h*20); if(key===dayKey) return; dayKey=key;
   const i=SKY.findIndex(k=>k[0]>h), p=SKY[i-1], q=SKY[i], t=(h-p[0])/(q[0]-p[0]);
   const mix=n=>"#"+[1,3,5].map(k=>Math.round(parseInt(p[n].substr(k,2),16)*(1-t)+parseInt(q[n].substr(k,2),16)*t).toString(16).padStart(2,"0")).join("");
@@ -1186,7 +1191,7 @@ function specStep(pid,d){ if(Sim.unitOf(WORLD,pid)) return; const U=WORLD.units,
 const watchInfo=u=>({name:String(u.id===undefined?"OWN":u.id).toUpperCase(),who:u.ai?"AI":(u.pids||[]).map(id=>id==="host"?mpName():mpNames[id]||"Player").join(", ")});
 const specGo=d=>{ if(remote){ if(mpS) mpS.send("host",{t:"spec",d}); } else { specStep(localPid,d); pumpView(); } };
 $("specPrev").onclick=()=>specGo(-1); $("specNext").onclick=()=>specGo(1);
-function viewOf(pid){ const u=Sim.unitOf(WORLD,pid), w=u?null:specPick(pid), v=u?Sim.viewFor(WORLD.units,wMissiles,u,pid):Sim.viewFor(WORLD.units,wMissiles,w,pid,true); if(w) v.watch=watchInfo(w); v.over=WORLD.over||null; v.goal=Sim.goalView(WORLD,u||w,!u); return v; }
+function viewOf(pid){ const u=Sim.unitOf(WORLD,pid), w=u?null:specPick(pid), v=u?Sim.viewFor(WORLD.units,wMissiles,u,pid):Sim.viewFor(WORLD.units,wMissiles,w,pid,true); if(w) v.watch=watchInfo(w); v.over=WORLD.over||null; v.goal=Sim.goalView(WORLD,u||w,!u); v.day=dayHour(); return v; }
 function pumpView(){ if(remote) return; gTs=S.paused?0:speed; applyView(viewOf(localPid)); }
 function frame(t){
   const rdt=Math.min(0.1,(t-last)/1000); last=t; let sdt=rdt*speed; // rdt = real time (radar), sdt = scaled (ship motion)

@@ -455,7 +455,8 @@ test("command layer: validator (unknown, destroyed station, crew holds) and navi
   assert.equal(cmd({ type: "set_course", hdg: "x" }).ok, false); assert.equal(cmd({ type: "set_speed", kt: 15 }).ok, true); assert.equal(ship.ordSpd, 15);
   ship.def.ecm = true; ship.link = true; assert.equal(cmd({ type: "emcon", on: true }).ok, true);
   assert.equal(radar.on, false); assert.equal(ship.def.ecm, false); assert.equal(ship.link, false, "EMCON forces jamming and LINK off");
-  assert.equal(cmd({ type: "link" }).ok, true, "LINK is independent of the radar switch"); cmd({ type: "link" });
+  assert.equal(cmd({ type: "link" }).ok, false, "LINK needs the radar on"); assert.equal(ship.link, false);
+  cmd({ type: "radar", on: true }); assert.equal(cmd({ type: "link" }).ok, true); cmd({ type: "radar", on: false }); assert.equal(ship.link, false, "radar off drops LINK");
   cmd({ type: "emcon", on: false }); assert.equal(radar.on, true);
   ship.holds = [false, true, true, true]; const r = cmd({ type: "set_speed", kt: 30 }); assert.equal(r.ok, false); assert.match(r.msg, /do not hold BRIDGE/); assert.equal(ship.ordSpd, 15);
   ship.holds = null; ship.dead[0] = true; assert.match(cmd({ type: "set_course", hdg: 90 }).msg, /BRIDGE destroyed/); assert.equal(ship.ordHdg, 10);
