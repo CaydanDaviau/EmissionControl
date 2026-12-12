@@ -34,3 +34,13 @@ test("save/load round trip; damaged or tampered saves are cleaned", () => {
   assert.deepEqual(t.pts, { US: 0, RU: 0, CN: 12 }); assert.ok(Tech.owned(t, "t052d") && !Tech.owned(t, "cg47") && !Tech.owned(t, "ddg51"), "a tier 3 without its tier 2 is dropped"); assert.ok(!t.own.nope);
   assert.equal(Tech.save({ setItem() { throw new Error("full"); } }, s), false);
 });
+
+test("every hull has a silhouette; loadout items are limited only by the points budget", () => {
+  for (const n of Tech.NATIONS) for (const h of Tech.TREE[n]) assert.match(Tech.silhouette(h), /^<svg [^>]*><path /, h); assert.equal(Tech.silhouette("nope"), "");
+  for (const i of Lobby.ITEMS) assert.equal(i.max, Math.floor(Lobby.BUDGET / i.cost), i.id); assert.equal(Lobby.ITEMS.find(i => i.id === "asm").max, 13);
+  const r = Lobby.newRoom({ name: "x", mode: "solo", max: 4 }, "host", "H"); Lobby.move(r, "host", "A"); for (const [it, n] of [["ssm", 0], ["sam", 0], ["decoy", 0]]) assert.ok(Lobby.act(r, "host", { a: "load", id: "host", item: it, n }).ok);
+  assert.ok(Lobby.act(r, "host", { a: "load", id: "host", item: "asm", n: 13 }).ok, "13 ASM = 78 pts fits in 80");
+});
+test("passive picture needs the passive receiver on", () => {
+  const u = Sim.newShip(); u.land = true; u.x = 0; u.y = 0; u.esmOff = true; assert.deepEqual(Sim.echoView([u], [], u), []);
+});

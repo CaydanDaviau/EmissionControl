@@ -12,7 +12,8 @@
   // loadout: counts per item, paid from a points budget (cost per piece). Defaults = what every ship carried before (68 pts of 80).
   const ITEMS = [{ id: "ssm", name: "SSM", cost: 3, max: 12, def: 8 }, { id: "asm", name: "ASM (long range)", cost: 6, max: 8, def: 4 }, { id: "tor", name: "Torpedo", cost: 4, max: 8, def: 0 },
     { id: "sam", name: "SAM", cost: 1, max: 24, def: 16 }, { id: "lrsam", name: "Long-range SAM", cost: 4, max: 8, def: 0 }, { id: "decoy", name: "Decoy", cost: 1, max: 8, def: 4 }];
-  const BUDGET = 80, loadOf = t => { const o = {}; for (const i of ITEMS) o[i.id] = t && t.load && t.load[i.id] != null ? t.load[i.id] : i.def; return o; }, loadCost = lo => ITEMS.reduce((n, i) => n + i.cost * (lo[i.id] || 0), 0);
+  const BUDGET = 80; for (const i of ITEMS) i.max = Math.floor(BUDGET / i.cost); // the points budget is the only limit (no per-item cap below it)
+  const loadOf = t => { const o = {}; for (const i of ITEMS) o[i.id] = t && t.load && t.load[i.id] != null ? t.load[i.id] : i.def; return o; }, loadCost = lo => ITEMS.reduce((n, i) => n + i.cost * (lo[i.id] || 0), 0);
   const MINS = [5, 10, 15, 20, 30];
   const newGoal = g => { g = g || {}; return { type: g.type === "key" ? "key" : "annihilation", def: g.def === "B" ? "B" : "A", mins: MINS.includes(g.mins) ? g.mins : 15, key: typeof g.key === "string" ? g.key : null }; };
   const keyPick = r => r.goal.type === "key" && r.players.some(p => p.id === r.goal.key && p.team === r.goal.def) ? r.goal.key : null; // a pick that left the defending team falls back to random

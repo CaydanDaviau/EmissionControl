@@ -98,7 +98,7 @@
   // ---- passive radar picture (weather-radar style): anonymous echoes, brightness by reflecting size (not speed). Emits nothing; islands cast shadows
   const ECHO = { RANGE: 60, MSL: 40, JIT: 0.01 };
   function echoView(units, missiles, v) {
-    if (!v.land || v.dead[1]) return [];
+    if (!v.land || v.dead[1] || v.esmOff) return []; // the passive picture needs the passive receiver on
     const tick = Math.floor(((v.radar && v.radar.t) || 0) / 4), out = [];
     const add = (b, range, n, i, s) => { range *= classOf(v).radar / 70; const d = Math.hypot(b.x - v.x, b.y - v.y); if (d > range || d < 0.01 || masked(v, b)) return; const j = d * ECHO.JIT;
       out.push({ x: Math.round((b.x + (hash(n, tick) - 0.5) * j) * 100) / 100, y: Math.round((b.y + (hash(n + 0.5, tick) - 0.5) * j) * 100) / 100, i: Math.round(Math.max(0.15, i * (1 - 0.35 * d / range) * (0.8 + 0.4 * hash(n, tick + 3))) * 100) / 100, s: Math.round(s * 100) / 100, q: Math.floor(hash(n, 77) * 1e6) }); };
