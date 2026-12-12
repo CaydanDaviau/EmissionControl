@@ -91,8 +91,8 @@ function build(cv){
       layBow(); }
     t+=dt; U.time.value=t%1000;
     ["top","mid","hor","sea","deep"].forEach((k,i)=>U[k].value.set(s.sky[i])); U.stars.value=s.sky[5];
-    const hd=s.hdg*Math.PI/180, spd=s.spd*.514*5; U.yaw.value=hd; // water rushes 5x true speed so it can be felt
-    U.run.value=Math.min(1,Math.abs(s.spd)/24); U.flow.value=(U.flow.value+s.spd*dt*.35)%1000;
+    const hd=s.hdg*Math.PI/180, rush=s.spd>0?.65:1, spd=s.spd*.514*5*rush; U.yaw.value=hd; // water rushes 5x true speed so it can be felt
+    U.run.value=Math.min(1,Math.abs(s.spd)/24); U.flow.value=(U.flow.value+s.spd*dt*.35*rush)%1000;
     U.off.value.y-=spd*dt; // bow is -z, so the water runs aft
     // sun (moon at night): rises east, south at noon (looks only), turned by the ship's heading
     const day=s.hour>6&&s.hour<19, k=((s.hour-(day?6:19)+24)%24)/(day?13:11), el=Math.sin(k*Math.PI)*(day?.85:.6)+.04, az=Math.PI/2+k*Math.PI-hd;
