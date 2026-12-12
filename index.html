@@ -538,7 +538,7 @@ let W=0,H=0,dpr=1;
 function resize(){
   dpr=window.devicePixelRatio||1;
   const r=cv.getBoundingClientRect(); W=r.width; H=r.height;
-  cv.width=Math.round(W*dpr); cv.height=Math.round(H*dpr);
+  cv.width=Math.round(W*dpr); cv.height=Math.round(H*dpr); altDrawn=0; // resizing clears the canvas: redraw at once
 }
 new ResizeObserver(resize).observe($("scopeWrap"));
 
@@ -563,7 +563,7 @@ const green=(i,al)=>"rgba("+Math.round(30+150*i*i)+","+Math.round(100+150*i)+","
 // the picture is expensive, so it is drawn off screen a few times a second and only copied to the scope each frame
 function drawThermal(G,range,px,rot){
   const now=performance.now(), f=Math.floor(now/400), key=[altView(),f,W,H,range,Math.round(rot),aim?aim.px+","+aim.py:"",ship.dead[1]].join("|");
-  if(key!==thKey){ thKey=key; const k=Math.min(dpr,altView()===1?2:1.5); if(thC.width!==Math.round(W*k)||thC.height!==Math.round(H*k)){ thC.width=Math.round(W*k); thC.height=Math.round(H*k); } thG.setTransform(k,0,0,k,0,0); thG.clearRect(0,0,W,H); (altView()===1?paintPassive:paintThermal)(thG,G,range,px,rot,f); }
+  if(key!==thKey){ thKey=key; const k=Math.min(dpr,G.full?1:altView()===1?2:1.5); if(thC.width!==Math.round(W*k)||thC.height!==Math.round(H*k)){ thC.width=Math.round(W*k); thC.height=Math.round(H*k); } thG.setTransform(k,0,0,k,0,0); thG.clearRect(0,0,W,H); (altView()===1?paintPassive:paintThermal)(thG,G,range,px,rot,f); }
   g.drawImage(thC,0,0,W,H);
   if(altView()===1&&!ship.dead[1]) sweepShade(G,rot); else if(altView()===2) tvEffect(G,now);
 }
@@ -572,7 +572,7 @@ const WX=["#12406e","#1673b8","#18a558","#8fd12f","#f2d21f","#f28c1f","#e23b2e"]
 // echo strength is collected on a fine grid, mapped to a smooth colour ramp (256 steps) and scaled up with filtering
 const wxLut=(()=>{ const c=WX.map(h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16))), out=new Uint8ClampedArray(1024); for(let n=0;n<256;n++){ const v=n/255*(c.length-1), i=Math.min(c.length-2,Math.floor(v)), t=v-i; for(let k=0;k<3;k++) out[n*4+k]=c[i][k]+(c[i+1][k]-c[i][k])*t; out[n*4+3]=Math.min(255,n*9); } return out; })();
 const wxC=document.createElement("canvas"), wxG=wxC.getContext("2d"); let wxField=new Float32Array(0), wxImg=null;
-function paintPassive(c,G,range,px,rot,f){ FINE=ship.pq<0.6?5:1.4; // old hulls: coarse blocky picture
+function paintPassive(c,G,range,px,rot,f){ const old=ship.pq<0.6; FINE=old?5:G.full?2.5:1.4; // old hulls: coarse blocky picture; expanded: coarser grid (filtered, looks alike)
   const cx=G.cx, cy=G.cy, R=G.R, A=b=>(b-rot-90)*Math.PI/180, at=(x,y)=>{ const dx=x-ship.x, dy=y-ship.y, b=Math.atan2(dx,dy)-rot*Math.PI/180, r=Math.hypot(dx,dy)*px; return [cx+Math.sin(b)*r,cy-Math.cos(b)*r]; };
   c.save(); c.beginPath(); c.arc(cx,cy,G.V,0,6.283); c.fillStyle="#04080f"; c.fill(); c.clip();
   if(ship.dead[1]){ c.restore(); c.fillStyle="#ff4a4a"; c.font="12px monospace"; c.textAlign="center"; c.fillText("SENSORS DESTROYED",cx,cy-20); return; }
@@ -588,8 +588,8 @@ function paintPassive(c,G,range,px,rot,f){ FINE=ship.pq<0.6?5:1.4; // old hulls:
       if(d>Sim.ECHO.RANGE||Sim.masked(ship,{x:x+dx/d*0.15,y:y+dy/d*0.15})) continue; // only shores in line of sight echo
       const [sx,sy]=at(x,y); blot(sx,sy,Math.max(4,0.9*px),0.45+0.55*noise(li*31+i,m),li*997+i*37+m); } }));
   for(const q of echo){ const [x,y]=at(q.x,q.y); blot(x,y,Math.max(5,q.s*px*1.1),q.i,q.q); }
-  { const d=wxImg.data; for(let k=0;k<wxField.length;k++){ const n=(FINE<2?Math.round(Math.min(255,wxField[k]*255)/43)*43:Math.min(255,Math.round(wxField[k]*255)))*4; d[k*4]=wxLut[n]; d[k*4+1]=wxLut[n+1]; d[k*4+2]=wxLut[n+2]; d[k*4+3]=wxLut[n+3]; }
-    wxG.putImageData(wxImg,0,0); c.imageSmoothingEnabled=FINE<2; c.imageSmoothingQuality="high"; c.drawImage(wxC,x0-FINE/2,y0-FINE/2,N*FINE,N*FINE); }
+  { const d=wxImg.data; for(let k=0;k<wxField.length;k++){ const n=(!old?Math.round(Math.min(255,wxField[k]*255)/43)*43:Math.min(255,Math.round(wxField[k]*255)))*4; d[k*4]=wxLut[n]; d[k*4+1]=wxLut[n+1]; d[k*4+2]=wxLut[n+2]; d[k*4+3]=wxLut[n+3]; }
+    wxG.putImageData(wxImg,0,0); c.imageSmoothingEnabled=!old; c.imageSmoothingQuality=G.full?"low":"high"; c.drawImage(wxC,x0-FINE/2,y0-FINE/2,N*FINE,N*FINE); }
   scopeMarks(c,G,range,px,rot,at,"rgba(170,200,240,.25)","#8fb4dd");
   c.restore(); scopeRim(c,G,rot,"#8fb4dd");
 }
@@ -647,7 +647,9 @@ function paintThermal(c,G,range,px,rot,f){
 function allyMark(x,y,a){ g.beginPath(); if(a===null) g.arc(x,y,8,0,Math.PI*2); else g.arc(x,y,8,a+0.7,a-0.7+Math.PI*2); g.stroke();
   g.fillStyle=g.strokeStyle; g.beginPath(); g.arc(x,y,2,0,Math.PI*2); g.fill();
   if(a!==null){ g.beginPath(); g.moveTo(x,y); g.lineTo(x+Math.cos(a)*22,y+Math.sin(a)*22); g.stroke(); } }
+let altDrawn=0; // passive/thermal: capped at ~25 fps (the canvas keeps the last picture between draws)
 function draw(){
+  if(altView()){ const now=performance.now(); if(now-altDrawn<38) return; altDrawn=now; }
   g.setTransform(dpr,0,0,dpr,0,0); g.clearRect(0,0,W,H);
   const G=scopeGeom(), cx=G.cx, cy=G.cy, R=G.R, V=G.V; if(R<40) return;
   const range=RANGES[S.ri], px=R/range, vis=V/px, rot=S.hup?ship.hdg:0;
