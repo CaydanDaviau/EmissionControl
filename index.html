@@ -284,8 +284,18 @@ body.full #sensPage #scopeWrap{flex:1;height:auto;min-height:0;position:relative
   #defPage{display:grid;grid-template-columns:1fr 1fr;align-content:start}
   .page.pl.nothold::before,.page.pl.dead::after{grid-column:1/-1}
 }
-/* tap the Bridge window to look outside (3D) */
-#scene[data-s="0"].pov3 #mull::after{content:"\2922  LOOK OUTSIDE";position:absolute;right:8px;top:4px;font-size:10px;color:#cfe;background:#0008;padding:1px 6px;border-radius:3px}
+/* Bridge station: taller window with the 3D sea in it */
+#scene canvas{position:absolute;left:0;top:0;width:100%;height:calc(19vh + 14px)}
+#scene:not([data-s="0"]) canvas{display:none!important}
+#scene[data-s="0"] #sea{height:calc(19vh + 60px)}#scene[data-s="0"] #mull{height:calc(19vh + 14px)}
+#app.win{height:calc(100% - 19vh - 14px);margin-top:calc(19vh + 6px)}
+#app.win.ghost{margin-top:0}
+@media (orientation:landscape){
+  #scene canvas{height:calc(21vh + 12px)}
+  #scene[data-s="0"] #sea{height:calc(21vh + 60px)}#scene[data-s="0"] #mull{height:calc(21vh + 12px)}
+  #app.win{height:calc(100% - 21vh - 14px);margin-top:21vh}
+  #app.win.ghost{margin-top:0}
+}
 /* ship motion */
 body.sway #app{animation:bob 7s ease-in-out infinite}
 body.sway #sea{animation:roll 9s ease-in-out infinite}
@@ -368,8 +378,8 @@ body.sway #sea{animation:roll 9s ease-in-out infinite}
 </style>
 </head>
 <body class="pre">
-<div id="scene" data-s="0"><div id="sea"></div><div id="mull"></div></div>
-<div id="app">
+<div id="scene" data-s="0"><div id="sea"></div><canvas></canvas><div id="mull"></div></div>
+<div id="app" class="win">
   <div id="mon">
   <div id="top">
     <button id="menuB">&#9776;</button>
@@ -517,7 +527,7 @@ body.sway #sea{animation:roll 9s ease-in-out infinite}
 <button id="spGo">START</button><button id="spBack">BACK</button></div></div>
 <div class="ov" id="loadSel" style="z-index:25"><h1 style="font-size:20px">LOADOUT</h1><div id="lsBud" style="color:#ffd83a;font-size:13px"></div><div id="lsList" style="width:290px;display:flex;flex-direction:column;gap:6px"></div><button id="lsBack" style="width:290px">DONE</button></div>
 <div class="ov" id="shipSel"><h1 style="font-size:20px">SELECT SHIP</h1><div id="ssTabs"></div><div id="ssList"></div><button id="ssBack" style="width:260px">BACK</button></div>
-<div class="ov" id="settings"><h1>SETTINGS</h1><div class="row"><span class="lbl">3D view</span><button id="povB" style="width:100px">On</button></div><div class="row"><span class="lbl">Radar sweep</span><button id="sweepB" style="width:100px">On</button></div><div class="row"><span class="lbl">Ship motion</span><button id="swayB" style="width:100px">On</button></div><div class="row"><span class="lbl">Time of day</span><button id="dayB" style="width:120px;white-space:nowrap;letter-spacing:0"></button><input id="dayIn" inputmode="numeric" maxlength="5" placeholder="HH:MM" autocomplete="off"></div><button id="backB">BACK</button></div>
+<div class="ov" id="settings"><h1>SETTINGS</h1><div class="row"><span class="lbl">3D sea</span><button id="povB" style="width:100px">On</button></div><div class="row"><span class="lbl">Radar sweep</span><button id="sweepB" style="width:100px">On</button></div><div class="row"><span class="lbl">Ship motion</span><button id="swayB" style="width:100px">On</button></div><div class="row"><span class="lbl">Time of day</span><button id="dayB" style="width:120px;white-space:nowrap;letter-spacing:0"></button><input id="dayIn" inputmode="numeric" maxlength="5" placeholder="HH:MM" autocomplete="off"></div><button id="backB">BACK</button></div>
 <div class="ov" id="tech" style="justify-content:flex-start;overflow:auto;padding:18px 0;gap:10px"><h1>TECH TREE</h1><div id="techPts"></div><div id="techBody"><div id="techTabs"></div><div id="techTree"></div></div><div id="techNote">Points come from the nation of the hull you play: ships sunk, hostiles identified, missiles intercepted, wins. Unlock each nation's hulls in order.</div><button id="techBack">BACK</button></div>
 <div class="ov" id="shipInfo"><div id="siCard"><div id="siShip"></div><div id="siName"></div><div id="siYear"></div><div id="siText"></div><div id="siStats"></div><div id="siBtns"><button id="siUnlock"></button><button id="siClose">CLOSE</button></div></div></div>
 <script src="sim.js"></script>
@@ -539,7 +549,7 @@ STATIONS.forEach((n,i)=>{ if(i<=3) return;
 function showStation(i){
   stIdx=(i+STATIONS.length)%STATIONS.length;
   STATIONS.forEach((_,k)=>$("pg"+k).classList.toggle("active",k===stIdx));
-  $("stName").textContent=STATIONS[stIdx]; $("scene").dataset.s=stIdx;
+  $("stName").textContent=STATIONS[stIdx]; $("scene").dataset.s=stIdx; $("app").classList.toggle("win",stIdx===0);
   placeScope();
 }
 function placeScope(){ // one scope: sensors and weapons borrow it
@@ -578,7 +588,7 @@ function goStation(i,dir){ const to=(i+STATIONS.length)%STATIONS.length; if(to==
     const scr=[...app.querySelectorAll("*")].map(e=>e.scrollTop), old=app.querySelector("canvas"); app.after(ghost); // after the real one, so ids still resolve to the live screen
     const c=ghost.querySelector("canvas"); if(old.width) c.getContext("2d").drawImage(old,0,0);
     [...ghost.querySelectorAll("*")].forEach((e,k)=>{ if(scr[k]) e.scrollTop=scr[k]; }); }
-  let room=null; if(!still){ room=$("scene").cloneNode(true); $("scene").after(room); }
+  let room=null; if(!still){ room=$("scene").cloneNode(true); $("scene").after(room); Pov.snap(room.querySelector("canvas")); }
   showStation(to); [0,1,2,3].forEach(k=>$("act"+k).classList.toggle("active",k===stIdx));
   if(still) return;
   walking=true; const o={duration:520,easing:"cubic-bezier(.45,0,.2,1)"}, gap=innerWidth*1.15;
@@ -1313,11 +1323,11 @@ const daySave=()=>{ try{ localStorage.setItem("emcon.daymode",dayMode); localSto
 $("dayB").onclick=()=>{ dayMode=dayMode==="set"?"real":"set"; dayRun=0; daySave(); dayUi(); };
 $("dayIn").onchange=()=>{ const h=parseTime($("dayIn").value); if(h!==null){ const n=Math.round(h*60); dayStart=String(Math.floor(n/60)).padStart(2,"0")+":"+String(n%60).padStart(2,"0"); dayRun=0; daySave(); } dayUi(); };
 dayUi();
-// ---- 3D look outside (pov.js): station 0 window only; setting can turn it off ----
+// ---- 3D sea in the Bridge window (pov.js); the setting can turn it off ----
 let povOn=true; try{ povOn=localStorage.getItem("emcon.pov")!=="0"; }catch(e){}
-const povUi=()=>{ $("scene").classList.toggle("pov3",povOn); $("povB").textContent=povOn?"On":"Off"; $("povB").classList.toggle("off",!povOn); };
+const povUi=()=>{ $("povB").textContent=povOn?"On":"Off"; $("povB").classList.toggle("off",!povOn); };
 $("povB").onclick=()=>{ povOn=!povOn; try{localStorage.setItem("emcon.pov",povOn?"1":"0");}catch(e){} povUi(); }; povUi();
-document.addEventListener("click",e=>{ if(povOn&&stIdx===0&&e.target.closest&&e.target.closest("#scene")) Pov.open(()=>({sky:skyNow,hour:dayHour(),hdg:ship.hdg,spd:ship.sunk?0:ship.spd||0,sway:swayOn,scope:cv})); });
+Pov.init(()=>({on:povOn,sky:skyNow,hour:dayHour(),hdg:ship.hdg,spd:ship.sunk?0:ship.spd||0,sway:swayOn}));
 // ---- damage: destroyed stations show DESTROYED; ----
 const STN_SHORT=["BRG","SENS","WPN","DEF"];
 function applyDmg(){ const hd=i=>!ship.holds||ship.holds[i]; // stations you do not hold: view only
