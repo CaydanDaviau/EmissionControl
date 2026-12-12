@@ -101,9 +101,9 @@
   function heatView(units, missiles, v) {
     if (!v.land || v.dead[1]) return [];
     const t = (v.radar && v.radar.t) || 0, tick = Math.floor(t / 2), out = [];
-    const tq = classOf(v).tq, add = (b, range, n, k) => { range *= 0.55 + 0.45 * tq; const d = Math.hypot(b.x - v.x, b.y - v.y); if (d > range || d < 0.01) return; const j = d * THERM.JIT / tq; // farther = fainter and less precise
-      out.push({ x: Math.round((b.x + (hash(n, tick) - 0.5) * j) * 100) / 100, y: Math.round((b.y + (hash(n + 0.5, tick) - 0.5) * j) * 100) / 100, i: Math.round(Math.max(0.12, b.i * (1 - 0.5 * d / range) * (0.85 + 0.3 * hash(n, t | 0))) * 100) / 100, s: b.s, hd: Math.round(b.hd || 0), k: k || 0, q: Math.floor(hash(n, 77) * 1e6) }); /* q = anonymous shape seed */ };
-    units.forEach((f, n) => { if (f !== v) add({ x: f.x, y: f.y, i: shipHeat(f), s: 0.8 + 0.6 * hash(n, 9), hd: f.hdg }, THERM.RANGE, n + 1); });
+    const tq = classOf(v).tq, add = (b, range, n, k, ship) => { range *= 0.55 + 0.45 * tq; const d = Math.hypot(b.x - v.x, b.y - v.y); if (d > range || d < 0.01) return; const j = d * THERM.JIT / tq; // farther = fainter and less precise
+      out.push({ x: Math.round((b.x + (hash(n, tick) - 0.5) * j) * 100) / 100, y: Math.round((b.y + (hash(n + 0.5, tick) - 0.5) * j) * 100) / 100, i: Math.round(Math.max(0.12, b.i * (1 - 0.5 * d / range) * (0.85 + 0.3 * hash(n, t | 0))) * 100) / 100, s: b.s, hd: Math.round(b.hd || 0), k: k || 0, q: Math.floor(hash(n, 77) * 1e6), h: ship ? Math.round(Math.max(0, Math.min(1, (12 + 8 * tq - d) / 6)) * 100) / 100 : 0 }); /* q = anonymous shape seed; h = how clearly a hull shows (ships only, close in) */ };
+    units.forEach((f, n) => { if (f !== v) add({ x: f.x, y: f.y, i: shipHeat(f), s: 0.8 + 0.6 * hash(n, 9), hd: f.hdg }, THERM.RANGE, n + 1, 0, true); });
     CLUTTER.forEach((c, n) => add(c, THERM.RANGE, n + 101));
     for (const m of missiles) if (!m.state) add({ x: m.x, y: m.y, i: 1, s: flashing(m) ? 1.8 : 0.35, hd: m.hdg }, THERM.MSL, m.uid + 1001, flashing(m) ? 1 : 0);
     return out.sort((a, b) => a.x - b.x); // order says nothing about what a blob is

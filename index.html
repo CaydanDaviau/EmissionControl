@@ -46,6 +46,16 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--text);
 .hz button:active{background:#222}.hz button:disabled{opacity:.5}.hz button.cd{color:#ffd83a}
 .esmr{padding:5px 0;color:#b388ff}.esmr .d{color:var(--dim);font-size:12px}
 #scopeWrap{flex:1;position:relative;min-width:0;min-height:180px}
+#fx{display:none;position:absolute;overflow:hidden;pointer-events:none}
+#fx>div{position:absolute;will-change:transform}
+#fx .snow{left:-128px;top:-128px;right:0;bottom:0;opacity:.5;animation:snow .4s steps(1) infinite}
+@keyframes snow{0%{transform:translate(0,0)}12%{transform:translate(83px,31px)}25%{transform:translate(17px,99px)}37%{transform:translate(110px,64px)}50%{transform:translate(45px,12px)}62%{transform:translate(96px,118px)}75%{transform:translate(6px,57px)}87%{transform:translate(70px,85px)}}
+#fx .bar{left:0;width:100%;top:-40px;height:100%;background:linear-gradient(rgba(150,255,170,0),rgba(150,255,170,.09),rgba(150,255,170,0)) top/100% 40px no-repeat;animation:bar 3.2s linear infinite}
+@keyframes bar{to{transform:translateY(calc(100% + 40px))}}
+#fx .flick{inset:0;background:#000;opacity:0;animation:flick .35s steps(1) infinite}
+@keyframes flick{0%{opacity:.01}15%{opacity:.06}30%{opacity:.02}45%{opacity:.08}60%{opacity:.03}75%{opacity:.05}90%{opacity:0}}
+#fx .sweep{border-radius:50%;background:conic-gradient(rgba(150,220,255,.7) 0 .2deg,rgba(4,8,15,.6) .2deg,rgba(4,8,15,0) 349deg,rgba(4,8,15,0));animation:spin 4s linear infinite}
+@keyframes spin{from{transform:rotate(90deg)}to{transform:rotate(450deg)}}
 canvas{position:absolute;inset:0;width:100%;height:100%}
 #side{width:330px;flex:none;background:var(--panel);border-left:1px solid var(--line-dim);overflow-y:auto;touch-action:pan-y}
 .ph{flex:1;display:flex;align-items:center;justify-content:center;text-align:center;color:var(--dim);font-size:16px;line-height:1.8}
@@ -538,7 +548,7 @@ let W=0,H=0,dpr=1;
 function resize(){
   dpr=window.devicePixelRatio||1;
   const r=cv.getBoundingClientRect(); W=r.width; H=r.height;
-  cv.width=Math.round(W*dpr); cv.height=Math.round(H*dpr); altDrawn=0; // resizing clears the canvas: redraw at once
+  cv.width=Math.round(W*dpr); cv.height=Math.round(H*dpr); thKey=""; // resizing clears the canvas: repaint at once
 }
 new ResizeObserver(resize).observe($("scopeWrap"));
 
@@ -560,19 +570,20 @@ const thC=document.createElement("canvas"), thG=thC.getContext("2d"); let thKey=
 // one ragged fragment: an uneven polygon
 function frag(c,x,y,r,seed){ c.beginPath(); const n=5+Math.floor(noise(seed,1)*4); for(let i=0;i<n;i++){ const a=(i+0.7*noise(seed,i+2))/n*6.283, q=r*(0.35+1.1*noise(i,seed)); c.lineTo(x+Math.cos(a)*q,y+Math.sin(a)*q); } c.closePath(); c.fill(); }
 const green=(i,al)=>"rgba("+Math.round(30+150*i*i)+","+Math.round(100+150*i)+","+Math.round(40+130*i*i)+","+al.toFixed(2)+")";
-// the picture is expensive, so it is drawn off screen a few times a second and only copied to the scope each frame
+// the picture is expensive, so it is drawn off screen and copied to the scope only when it changes (a few times a second)
 function drawThermal(G,range,px,rot){
-  const now=performance.now(), f=Math.floor(now/400), key=[altView(),f,W,H,range,Math.round(rot),aim?aim.px+","+aim.py:"",ship.dead[1]].join("|");
-  if(key!==thKey){ thKey=key; const k=Math.min(dpr,G.full?1:altView()===1?2:1.5); if(thC.width!==Math.round(W*k)||thC.height!==Math.round(H*k)){ thC.width=Math.round(W*k); thC.height=Math.round(H*k); } thG.setTransform(k,0,0,k,0,0); thG.clearRect(0,0,W,H); (altView()===1?paintPassive:paintThermal)(thG,G,range,px,rot,f); }
-  g.drawImage(thC,0,0,W,H);
-  if(altView()===1&&!ship.dead[1]) sweepShade(G,rot); else if(altView()===2) tvEffect(G,now);
+  const now=performance.now(), f=Math.floor(now/400), key=[altView(),f,W,H,range,Math.round(rot),Math.round(ship.hdg),G.full,aim?aim.px+","+aim.py:"",ship.dead[1]].join("|");
+  fxSet(G,altView());
+  if(key!==thKey){ thKey=key; const k=Math.min(dpr,altView()===1?2:1.5); if(thC.width!==Math.round(W*k)||thC.height!==Math.round(H*k)){ thC.width=Math.round(W*k); thC.height=Math.round(H*k); } thG.setTransform(k,0,0,k,0,0); thG.clearRect(0,0,W,H); (altView()===1?paintPassive:paintThermal)(thG,G,range,px,rot,f); }
+  else return;
+  g.clearRect(0,0,W,H); g.drawImage(thC,0,0,W,H);
 }
 // passive radar: echoes as coloured cells, like a weather radar
 const WX=["#12406e","#1673b8","#18a558","#8fd12f","#f2d21f","#f28c1f","#e23b2e"], CELL=3.5; let FINE=1.4;
 // echo strength is collected on a fine grid, mapped to a smooth colour ramp (256 steps) and scaled up with filtering
 const wxLut=(()=>{ const c=WX.map(h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16))), out=new Uint8ClampedArray(1024); for(let n=0;n<256;n++){ const v=n/255*(c.length-1), i=Math.min(c.length-2,Math.floor(v)), t=v-i; for(let k=0;k<3;k++) out[n*4+k]=c[i][k]+(c[i+1][k]-c[i][k])*t; out[n*4+3]=Math.min(255,n*9); } return out; })();
 const wxC=document.createElement("canvas"), wxG=wxC.getContext("2d"); let wxField=new Float32Array(0), wxImg=null;
-function paintPassive(c,G,range,px,rot,f){ const old=ship.pq<0.6; FINE=old?5:G.full?2.5:1.4; // old hulls: coarse blocky picture; expanded: coarser grid (filtered, looks alike)
+function paintPassive(c,G,range,px,rot,f){ const old=ship.pq<0.6; FINE=old?5:1.4; // old hulls: coarse blocky picture
   const cx=G.cx, cy=G.cy, R=G.R, A=b=>(b-rot-90)*Math.PI/180, at=(x,y)=>{ const dx=x-ship.x, dy=y-ship.y, b=Math.atan2(dx,dy)-rot*Math.PI/180, r=Math.hypot(dx,dy)*px; return [cx+Math.sin(b)*r,cy-Math.cos(b)*r]; };
   c.save(); c.beginPath(); c.arc(cx,cy,G.V,0,6.283); c.fillStyle="#04080f"; c.fill(); c.clip();
   if(ship.dead[1]){ c.restore(); c.fillStyle="#ff4a4a"; c.font="12px monospace"; c.textAlign="center"; c.fillText("SENSORS DESTROYED",cx,cy-20); return; }
@@ -588,16 +599,11 @@ function paintPassive(c,G,range,px,rot,f){ const old=ship.pq<0.6; FINE=old?5:G.f
       if(d>Sim.ECHO.RANGE||Sim.masked(ship,{x:x+dx/d*0.15,y:y+dy/d*0.15})) continue; // only shores in line of sight echo
       const [sx,sy]=at(x,y); blot(sx,sy,Math.max(4,0.9*px),0.45+0.55*noise(li*31+i,m),li*997+i*37+m); } }));
   for(const q of echo){ const [x,y]=at(q.x,q.y); blot(x,y,Math.max(5,q.s*px*1.1),q.i,q.q); }
-  { const d=wxImg.data; for(let k=0;k<wxField.length;k++){ const n=(!old?Math.round(Math.min(255,wxField[k]*255)/43)*43:Math.min(255,Math.round(wxField[k]*255)))*4; d[k*4]=wxLut[n]; d[k*4+1]=wxLut[n+1]; d[k*4+2]=wxLut[n+2]; d[k*4+3]=wxLut[n+3]; }
-    wxG.putImageData(wxImg,0,0); c.imageSmoothingEnabled=!old; c.imageSmoothingQuality=G.full?"low":"high"; c.drawImage(wxC,x0-FINE/2,y0-FINE/2,N*FINE,N*FINE); }
+  { const d=new Uint32Array(wxImg.data.buffer), lut=new Uint32Array(wxLut.buffer); for(let k=0;k<wxField.length;k++){ const n=(!old?Math.round(Math.min(255,wxField[k]*255)/43)*43:Math.min(255,Math.round(wxField[k]*255))) ; d[k]=lut[n]; }
+    wxG.putImageData(wxImg,0,0); c.imageSmoothingEnabled=!old; c.imageSmoothingQuality="high"; c.drawImage(wxC,x0-FINE/2,y0-FINE/2,N*FINE,N*FINE); }
   scopeMarks(c,G,range,px,rot,at,"rgba(170,200,240,.25)","#8fb4dd");
   c.restore(); scopeRim(c,G,rot,"#8fb4dd");
 }
-// the beam turning: freshly passed returns are bright, older ones fade until the next pass
-function sweepShade(G,rot){ if(!g.createConicGradient) return; const a=(performance.now()/4000%1)*6.283, gr=g.createConicGradient(a,G.cx,G.cy);
-  gr.addColorStop(0,"rgba(4,8,15,.6)"); gr.addColorStop(0.97,"rgba(4,8,15,0)"); gr.addColorStop(1,"rgba(4,8,15,0)");
-  g.fillStyle=gr; g.beginPath(); g.arc(G.cx,G.cy,G.V,0,6.283); g.fill();
-  g.strokeStyle="rgba(150,220,255,.7)"; g.lineWidth=1; g.beginPath(); g.moveTo(G.cx,G.cy); g.lineTo(G.cx+Math.cos(a)*G.V,G.cy+Math.sin(a)*G.V); g.stroke(); }
 function scopeMarks(c,G,range,px,rot,at,ring,ink){
   const cx=G.cx, cy=G.cy, R=G.R, A=b=>(b-rot-90)*Math.PI/180, st=niceStep(range);
   c.strokeStyle=ring; c.lineWidth=1; c.fillStyle=ink; c.font="11px monospace"; c.textAlign="left"; c.textBaseline="middle";
@@ -609,19 +615,28 @@ function scopeMarks(c,G,range,px,rot,at,ring,ink){
 function scopeRim(c,G,rot,ink){ if(G.full) return; c.strokeStyle=ink; c.fillStyle=ink; c.textAlign="center"; c.textBaseline="middle"; c.font="11px monospace";
   c.beginPath(); c.arc(G.cx,G.cy,G.R,0,6.283); c.stroke();
   for(let d=0;d<360;d+=30){ const a=(d-rot-90)*Math.PI/180; c.fillText(String(d),G.cx+Math.cos(a)*(G.R+15),G.cy+Math.sin(a)*(G.R+15)); } }
-// thermal only, purely visual: an old video monitor (static snow, a rolling bar, flicker)
-let snow=null;
-function tvEffect(G,now){
-  const cx=G.cx, cy=G.cy, R=G.V;
-  g.save(); g.beginPath(); g.arc(cx,cy,R-1,0,6.283); g.clip();
-  const f=Math.floor(now/50);
-  // TV with no signal: snow. A few noise tiles made once, shuffled and shifted ~20 times a second (cheap)
-  if(!snow) snow=[0,1,2].map(()=>{ const t=document.createElement("canvas"); t.width=t.height=128; const x=t.getContext("2d"), im=x.createImageData(128,128), d=im.data;
-    for(let k=0;k<d.length;k+=4){ const v=Math.random(); d[k]=d[k+2]=v*190; d[k+1]=v*255; d[k+3]=v*v*150; } x.putImageData(im,0,0); return g.createPattern(t,"repeat"); });
-  { const ox=Math.floor(noise(f,5)*128), oy=Math.floor(noise(f,9)*128); g.save(); g.globalAlpha=0.5; g.translate(ox,oy); g.fillStyle=snow[f%3]; g.fillRect(cx-R-ox,cy-R-oy,2*R,2*R); g.restore(); }
-  const y=cy-R-40+((now/3200)%1)*(2*R+40), gr=g.createLinearGradient(0,y,0,y+40); gr.addColorStop(0,"rgba(150,255,170,0)"); gr.addColorStop(0.5,"rgba(150,255,170,.09)"); gr.addColorStop(1,"rgba(150,255,170,0)"); g.fillStyle=gr; g.fillRect(cx-R,y,2*R,40);
-  g.fillStyle="rgba(0,0,0,"+(0.08*noise(f,11)).toFixed(3)+")"; g.fillRect(cx-R,cy-R,2*R,2*R);
-  g.restore();
+// monitor effects (snow, rolling bar, flicker, passive sweep) are CSS layers over the canvas: the GPU animates them, the canvas is only repainted when the picture changes
+const fx=document.createElement("div"); fx.id="fx"; cv.after(fx); let fxKey="";
+function fxSet(G,mode){
+  const key=mode?[mode,W,H,G.full,Math.round(G.V),ship.dead[1]].join("|"):""; if(key===fxKey) return; fxKey=key; fx.textContent=""; fx.style.display=mode?"block":"none"; if(!mode) return;
+  fx.style.cssText="display:block;left:0;top:0;width:100px;height:100px";
+  const k=100/(fx.getBoundingClientRect().width||100), R=G.full?G.V:G.V-1; // the sensors page is zoomed: convert canvas px into this layer's px
+  fx.style.cssText="display:block;left:0;top:0;width:"+W*k+"px;height:"+H*k+"px;clip-path:circle("+R*k+"px at "+G.cx*k+"px "+G.cy*k+"px)";
+  const add=(cls,css)=>{ const d=document.createElement("div"); d.className=cls; if(css) d.style.cssText=css; fx.append(d); };
+  if(mode===2){ add("snow","background-image:url("+snowTile()+")"); add("bar"); add("flick"); }
+  else if(!ship.dead[1]) add("sweep","left:"+(G.cx-G.V)*k+"px;top:"+(G.cy-G.V)*k+"px;width:"+2*G.V*k+"px;height:"+2*G.V*k+"px");
+}
+let snowUrl="";
+function snowTile(){ if(snowUrl) return snowUrl; const t=document.createElement("canvas"); t.width=t.height=128; const x=t.getContext("2d"), im=x.createImageData(128,128), d=im.data;
+  for(let k=0;k<d.length;k+=4){ const v=Math.random(); d[k]=d[k+2]=v*190; d[k+1]=v*255; d[k+3]=v*v*150; } x.putImageData(im,0,0); return snowUrl=t.toDataURL(); }
+// a ship close enough to make out: one solid hull along its heading (pointed bow), warmer superstructure and funnel
+function hull(c,x,y,a,L,i,al){
+  c.save(); c.globalAlpha=al; c.translate(x,y); c.rotate(a);
+  const shape=(pts,col)=>{ c.fillStyle=col; c.beginPath(); for(const [u,v] of pts) c.lineTo(u*L,v*L); c.closePath(); c.fill(); };
+  shape([[0.5,0],[0.24,0.11],[-0.46,0.11],[-0.5,0.07],[-0.5,-0.07],[-0.46,-0.11],[0.24,-0.11]],green(Math.max(0.45,i*0.8),0.95));
+  shape([[0.17,0.065],[-0.24,0.065],[-0.24,-0.065],[0.17,-0.065]],green(Math.min(1,i+0.2),1));
+  shape([[-0.06,0.04],[-0.17,0.04],[-0.17,-0.04],[-0.06,-0.04]],"#e6ffe6");
+  c.restore();
 }
 function paintThermal(c,G,range,px,rot,f){
   const cx=G.cx, cy=G.cy, R=G.R, A=b=>(b-rot-90)*Math.PI/180, at=(x,y)=>{ const dx=x-ship.x, dy=y-ship.y, b=Math.atan2(dx,dy)-rot*Math.PI/180, r=Math.hypot(dx,dy)*px; return [cx+Math.sin(b)*r,cy-Math.cos(b)*r]; };
@@ -635,11 +650,12 @@ function paintThermal(c,G,range,px,rot,f){
     c.restore();
     P.forEach((q,i)=>{ const s=P[(i+1)%P.length]; for(let n=0;n<4;n++){ if(noise(li+n,i+20)<0.4) continue; const t=(n+noise(i,n))/4; c.fillStyle=green(0.35+0.6*noise(i*7+n,li),0.8); frag(c,q[0]+(s[0]-q[0])*t,q[1]+(s[1]-q[1])*t,Math.max(1.3,(0.25+0.6*noise(n,i+li))*px),li*300+i*9+n); } }); });
   // heat sources: a ragged cluster each. Near: compact, with a hint of the real axis. Far: broken up and smeared across the bearing, like the shore returns
-  for(const q of heat){ const [x,y]=at(q.x,q.y), d=Math.hypot(q.x-ship.x,q.y-ship.y), far=Math.min(1,d/35+(1-ship.tq)*0.5), seed=q.q+Math.floor((f+q.q%9)/9)*13;
+  for(const q of heat){ const h=q.h||0, [x,y]=at(q.x,q.y), d=Math.hypot(q.x-ship.x,q.y-ship.y), far=Math.min(1,d/35+(1-ship.tq)*0.5), seed=q.q+Math.floor((f+q.q%9)/9)*13;
     const size=Math.max(4.5,q.s*px*1.2), cross=Math.atan2(y-cy,x-cx)+Math.PI/2, axis=noise(seed,8)<far?cross:A(q.hd)+(noise(seed,9)-0.5)*2.4*far, ux=Math.cos(axis), uy=Math.sin(axis);
     const n=Math.max(2,Math.round((4+Math.floor(noise(seed,2)*7))*(0.45+0.55*ship.tq)));
-    for(let m=0;m<n;m++){ const u=(noise(seed,m+11)-0.5)*size*(1.6+1.6*far), v=(noise(m+23,seed)-0.5)*size*(0.7+far*noise(seed,m)), i=Math.max(0.1,Math.min(1,q.i*(0.55+0.8*noise(seed+m,f>>1))));
-      c.fillStyle=green(i,0.4+0.5*i); frag(c,x+ux*u-uy*v,y+uy*u+ux*v,Math.max(1.2,size*(0.14+0.3*noise(m,seed+3))*(1-0.3*far)),seed+m*17); }
+    if(h>0) hull(c,x,y,A(q.hd),Math.max(20,Math.min(64,q.s*px*1.6)),q.i,h);
+    if(h<1) for(let m=0;m<n;m++){ const u=(noise(seed,m+11)-0.5)*size*(1.6+1.6*far), v=(noise(m+23,seed)-0.5)*size*(0.7+far*noise(seed,m)), i=Math.max(0.1,Math.min(1,q.i*(0.55+0.8*noise(seed+m,f>>1))));
+      c.fillStyle=green(i,(0.4+0.5*i)*(1-h)); frag(c,x+ux*u-uy*v,y+uy*u+ux*v,Math.max(1.2,size*(0.14+0.3*noise(m,seed+3))*(1-0.3*far)),seed+m*17); }
     if(q.k){ c.strokeStyle="rgba(230,255,230,.8)"; c.lineWidth=1.5; for(let m=0;m<7;m++){ const b=m*0.9+f; c.beginPath(); c.moveTo(x,y); c.lineTo(x+Math.cos(b)*size*2,y+Math.sin(b)*size*2); c.stroke(); } } }
   scopeMarks(c,G,range,px,rot,at,"rgba(190,255,200,.28)","#6fcf85");
   c.restore(); scopeRim(c,G,rot,"#6fcf85");
@@ -647,10 +663,9 @@ function paintThermal(c,G,range,px,rot,f){
 function allyMark(x,y,a){ g.beginPath(); if(a===null) g.arc(x,y,8,0,Math.PI*2); else g.arc(x,y,8,a+0.7,a-0.7+Math.PI*2); g.stroke();
   g.fillStyle=g.strokeStyle; g.beginPath(); g.arc(x,y,2,0,Math.PI*2); g.fill();
   if(a!==null){ g.beginPath(); g.moveTo(x,y); g.lineTo(x+Math.cos(a)*22,y+Math.sin(a)*22); g.stroke(); } }
-let altDrawn=0; // passive/thermal: capped at ~25 fps (the canvas keeps the last picture between draws)
 function draw(){
-  if(altView()){ const now=performance.now(); if(now-altDrawn<38) return; altDrawn=now; }
-  g.setTransform(dpr,0,0,dpr,0,0); g.clearRect(0,0,W,H);
+  if(!altView()){ thKey=""; fxSet(null,0); }
+  g.setTransform(dpr,0,0,dpr,0,0); if(!altView()) g.clearRect(0,0,W,H);
   const G=scopeGeom(), cx=G.cx, cy=G.cy, R=G.R, V=G.V; if(R<40) return;
   const range=RANGES[S.ri], px=R/range, vis=V/px, rot=S.hup?ship.hdg:0;
   const A=b=>(b-rot-90)*Math.PI/180; // true bearing -> canvas angle
