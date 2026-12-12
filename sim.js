@@ -29,7 +29,7 @@
     DEFENSE: { ECM: { RANGE: 20, P: 0.04, EMIT: 40 }, DECOY: { P: 0.06, AMMO: 4, CD: 20, RANGE: 4 }, CIWS: { RANGE: 1, P: 0.04 }, SAM: { RANGE: 25, P: 0.10, AMMO: 16, SPEED: 2000, RELOAD: 20 }, X_TIME: 10, STRAY: 60,
       LRSAM: { RANGE: 60, P: 0.30, AMMO: 8, SPEED: 2000, RELOAD: 40 } }, // combined cap: SAM+decoy+ECM+CIWS stack to about 22% per missile (each rolls once per missile); the long-range SAM is the one exception (30% alone). Not wired to a launch command yet (loadout system)
     
-    LINK: { EMIT: 25 }, FIX: { LIFE: 5, FRESH: 2.5, MIN_SIN: 0.05, MAXR: 120 }, ALLY: { OFFSET: 15 }, MAP: { SEPARATION: 70, SLOTS: 5 }, // MAP = Open sea: distance between the teams (nm) and spawn slots per side
+    LINK: { EMIT: 25 }, FIX: { LIFE: 5, FRESH: 2.5, MIN_SIN: 0.05, MAXR: 120 }, ALLY: { OFFSET: 15 }, MAP: { SEP_MIN: 60, SEP_MAX: 80, WANDER: 20, SLOTS: 5 }, // MAP = Open sea: distance between the teams (nm) and spawn slots per side
      // LINK emits (enemy ESM hears it); FIX = marker where two ESM bearing lines cross: lives LIFE s, bearings count as fresh for FRESH s, lines must cross at > MIN_SIN and < MAXR nm; ALLY = formation slot nm abeam (starboard)
     WEAPON: { COUNTDOWN: 5, ARRIVE: 0.5, SEEKER: 5 }, // SEEKER = nm: a missile reaching the last known position hits only if the target is truly within this; // launch countdown (s, real time); arrive radius (nm)
     AI: { DUTY_PERIOD: 60, DUTY_ON: 20, SWEEP: 4, SHIP_RCS: 10000, SHIP_H: 60, H_ANT: 100, COAST: 0.02, TURN: 3, WP_NM: 1, FIRE_Q: 0.5, FIRE_CD: 30, FIX_CD: 180, HOLD: 0.8, BAND: 4, GIVE_UP: 180, REACT_MIN: 2, REACT_MAX: 5, INV_HOLD: 60 }, // HOLD = fraction of its radar range it tries to keep us at (detection edge), BAND = +- nm around that, GIVE_UP = real s without a track before it goes back to patrol; // enemy radar on 20 s of every 60 s; FIRE_Q = min track quality to fire, FIRE_CD = seconds between launches
@@ -517,15 +517,24 @@
   // Match builder: turns a room (lobby.js state) into units. Team A = blue, B = red. Crew mode: one human ship per crewed ship (seats from the roles; call Lobby.autoRoles first), empty ships = AI. Solo mode: one human ship per player on a team, AI fills each team up to Lobby cap (ceil(max/2)). Spectators get no unit.
   // Returns { units, ships: [{ id, team, type, pids, unit }] } (units = every ship incl. AI; ship.unit.pids lists the crew player ids, [] for AI).
   function buildMatch(room, seed) {
-    const g = room.goal, out = [], TEAM = { A: "blue", B: "red" }, SIDE = { A: -1, B: 1 }, GAP = 8, NM = CFG.MAP.SEPARATION; // Open sea: the teams start NM apart (half each side of the origin), 5 spawn slots per side spread along x (centre slot first), extra ships queue behind
-    const SLOTS = CFG.MAP.SLOTS, ORDER = [2, 1, 3, 0, 4], spot = (t, k) => ({ x: (ORDER[k % SLOTS] - (SLOTS - 1) / 2) * GAP, y: SIDE[t] * (NM / 2 + Math.floor(k / SLOTS) * GAP) });
-    const place = (u, t, k) => { const p = spot(t, k); u.x = p.x; u.y = p.y; u.hdg = t === "A" ? 0 : 180; u.ordHdg = u.hdg; };
+    const g = room.goal, out = [], TEAM = { A: "blue", B: "red" }, GAP = 8, SLOTS = CFG.MAP.SLOTS, ORDER = [2, 1, 3, 0, 4];
+    // spawns: a random layout each match. The teams start SEP_MIN..SEP_MAX nm apart on a random axis, the midpoint up to WANDER nm from the map centre, each facing the other. 5 slots per side spread abeam (centre first), extra ships queue behind
+    const lay = (() => { const r = { seed: (seed | 0) ^ 0x5eed }; for (let i = 0; i < 4; i++) rand(r);
+      const roll = () => { const sep = CFG.MAP.SEP_MIN + rand(r) * (CFG.MAP.SEP_MAX - CFG.MAP.SEP_MIN), brg = Math.floor(rand(r) * 360), a = rand(r) * 2 * Math.PI, d = Math.sqrt(rand(r)) * CFG.MAP.WANDER; return { sep, brg, cx: Math.sin(a) * d, cy: Math.cos(a) * d }; };
+      const dry = L => ["A", "B"].every(t => [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].every(k => { const p = spotIn(L, t, k); return !onLand(p.x, p.y); }));
+      let L = roll(); for (let i = 0; room.land && i < 200 && !dry(L); i++) L = roll(); return L; })();
+    function frame(L, t) { const b = lay_brg(L, t), a = L.brg * Math.PI / 180; return { hdg: b, fx: Math.sin(b * Math.PI / 180), fy: Math.cos(b * Math.PI / 180), rx: Math.cos(a), ry: -Math.sin(a) }; } // f = toward the enemy, r = abeam (same for both teams)
+    function lay_brg(L, t) { return t === "A" ? L.brg : (L.brg + 180) % 360; }
+    function spotIn(L, t, k) { const F = frame(L, t), lat = (ORDER[k % SLOTS] - (SLOTS - 1) / 2) * GAP, back = L.sep / 2 + Math.floor(k / SLOTS) * GAP; return { x: L.cx - F.fx * back + F.rx * lat, y: L.cy - F.fy * back + F.ry * lat }; }
+    const spot = (t, k) => spotIn(lay, t, k);
+    const place = (u, t, k) => { const p = spot(t, k); u.x = p.x; u.y = p.y; u.hdg = frame(lay, t).hdg; u.ordHdg = u.hdg; };
     const mkHuman = (id, t, type, pids, seats) => { const u = newShip(); u.id = id; u.pids = pids; u.type = type; u.emit = { name: classOf(u).rad, range: classOf(u).radar }; initUnit(u, TEAM[t], "human", (seed | 0) + out.length * 101 + 7); u.radar = newRadar((seed | 0) + out.length * 103 + 5);
       u.seats = [0, 1, 2, 3].map(i => seats(i)); return u; };
     const mkAi = (id, t, type, k, n) => { 
       const adv = g && g.type === "key" && t !== g.def; // key target mode: attacking AI patrols up to the defender's side instead of its own
-      const c = newContact(id, 0, 1, { side: "enemy", speed: 15, emit: { name: (SHIPS[type] || SHIPS.ddg51).rad, range: (SHIPS[type] || SHIPS.ddg51).radar } }); const { x, y } = spot(t, k), d = -SIDE[t]; // patrol box ahead of the spawn (toward the other team)
-      c.x = x; c.y = y; c.hdg = t === "A" ? 0 : 180; c.ordHdg = c.hdg; c.type = type; c.pids = []; c.ai = newAi((seed | 0) + out.length * 131 + 11, adv ? [[x, -y], [x + 10, -y], [x + 10, 0], [x - 10, 0], [x - 10, -y]] : [[x, y + 14 * d], [x + 10, y + 14 * d], [x + 10, y + 2 * d], [x - 10, y + 2 * d], [x - 10, y + 14 * d]]); initUnit(c, TEAM[t], "ai", (seed | 0) + out.length * 137 + 13); return c; };
+      const c = newContact(id, 0, 1, { side: "enemy", speed: 15, emit: { name: (SHIPS[type] || SHIPS.ddg51).rad, range: (SHIPS[type] || SHIPS.ddg51).radar } }); const { x, y } = spot(t, k), F = frame(lay, t), at = (lat, fwd) => [x + F.rx * lat + F.fx * fwd, y + F.ry * lat + F.fy * fwd]; // patrol box ahead of the spawn (toward the other team)
+      const far = lay.sep + 2 * Math.floor(k / SLOTS) * GAP, box = adv ? [at(0, far), at(10, far), at(10, far / 2), at(-10, far / 2), at(-10, far)] : [at(0, 14), at(10, 14), at(10, 2), at(-10, 2), at(-10, 14)];
+      c.x = x; c.y = y; c.hdg = F.hdg; c.ordHdg = c.hdg; c.type = type; c.pids = []; c.ai = newAi((seed | 0) + out.length * 131 + 11, box); initUnit(c, TEAM[t], "ai", (seed | 0) + out.length * 137 + 13); return c; };
     const hulls = Object.keys(SHIPS), hr = { seed: (room.hullSeed != null ? room.hullSeed : seed) | 0 }, anyHull = () => hulls[Math.floor(rand(hr) * hulls.length)]; // AI ships: any hull (room.hullSeed = a fresh draw each game)
     for (const t of ["A", "B"]) {
       const list = [];
@@ -534,7 +543,7 @@
       list.forEach((e, k) => { const id = t.toLowerCase() + (k + 1);
         const u = e.pids.length ? mkHuman(id, t, e.type, e.pids, i => (e.roles ? (e.roles[i] ? [e.roles[i]] : []) : e.pids.slice())) : mkAi(id, t, e.type, k, list.length);
         applyLoad(u, e.load); if (u.ctl === "human") place(u, t, k, list.length); out.push({ id, team: t, type: e.type, pids: e.pids.slice(), unit: u }); }); }
-    if (room.land) for (const { unit: u } of out) { u.land = true; const d = u.team === "blue" ? -1 : 1; while (onLand(u.x, u.y)) u.y += d; } // spawns stay in water
+    if (room.land) for (const { id, team, unit: u } of out) { u.land = true; const F = frame(lay, team); while (onLand(u.x, u.y)) { u.x -= F.fx; u.y -= F.fy; } } // spawns stay in water (backs away from the enemy if no dry layout was found)
     let goal = null;
     if (g && g.type === "key") { // mark the key ship: the picked player's, else a random crewed ship of the defenders, else their first AI ship
       const mine = out.filter(o => o.team === g.def), hum = mine.filter(o => o.pids.length), k = mine.find(o => g.key && o.pids.includes(g.key)) || hum[Math.abs(seed | 0) % (hum.length || 1)] || mine[0];

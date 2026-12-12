@@ -37,7 +37,8 @@ function build(cv){
   scene.add(cam);
   const ship=new T.Group(); cam.add(ship);
   const flat=c=>{ const m=new T.MeshBasicMaterial({color:c,side:T.DoubleSide,depthTest:false,transparent:true}); m.userData.base=new T.Color(c); return m; };
-  const deck=flat(0x4a535c), side=flat(0x262d34), rail=flat(0xaab4bd);
+  // a few fixed tones, lit from above: enough to read as a solid deck
+  const side=flat(0x171d23), lip=flat(0x55606a), edge=flat(0x252c33), deck=flat(0x49535c), crown=flat(0x626d77), lit=flat(0x8b97a2), dark=flat(0x1b2127), rail=flat(0xc4ced7);
   const foamU={time:U.time,run:U.run,lum:U.lum,flow:U.flow,k:{value:1}};
   const foam=new T.ShaderMaterial({uniforms:foamU,transparent:true,depthTest:false,side:T.DoubleSide,
     vertexShader:"varying vec2 v;void main(){ v=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }",
@@ -50,24 +51,36 @@ function build(cv){
       float a=(band*smoothstep(.34,.7,n)+spray*.8*run)*min(1.,run*1.6);
       gl_FragColor=vec4(vec3(.86,.91,.95)*lum,clamp(a,0.,1.)); }`});
   const piece=(m,order,par)=>{ const o=new T.Mesh(new T.BufferGeometry(),m); o.renderOrder=order; o.frustumCulled=false; (par||ship).add(o); return o; };
-  const wake=piece(foam,1), hullM=piece(side,2), deckM=piece(deck,3), railM=piece(rail,4);
+  const wake=piece(foam,1), parts=[side,lip,edge,deck,crown,dark,lit,rail].map((m,i)=>piece(m,i+2));
   function layBow(){
     const th=Math.tan(cam.fov*Math.PI/360), z=10;
     const P=(u,f)=>new T.Vector3((u-.5)*2*th*cam.aspect*z, ((1-2*f)+cam.projectionMatrix.elements[9])*th*z, -z);
-    const half=Math.min(.16,.34*h/w), tip=.76, end=.98; // half width at the bottom edge
-    const at=(k,s)=>[.5+s*half*Math.pow(k,.75), tip+(end-tip)*k];
-    const set=(o,tri)=>{ o.geometry.dispose(); o.geometry=new T.BufferGeometry().setFromPoints(tri); };
-    const D=[], H=[], R=[], quad=(out,a,b,c,d)=>out.push(a,b,c,a,c,d);
-    const line=(a,b,px)=>{ const A=P(...a), B=P(...b), n=new T.Vector3(A.y-B.y,B.x-A.x,0).normalize().multiplyScalar(px*th*z/h); quad(R,A.clone().add(n),B.clone().add(n),B.clone().sub(n),A.clone().sub(n)); };
-    const up=(q,k)=>[q[0],q[1]-.035-.05*k];
-    for(let i=0;i<6;i++){ const a=i/6, b=(i+1)/6;
-      quad(D,P(...at(a,-1)),P(...at(a,1)),P(...at(b,1)),P(...at(b,-1)));
-      for(const s of [-1,1]){ const A=at(a,s), B=at(b,s); quad(H,P(...A),P(...B),P(B[0]+s*.008,B[1]+.05),P(A[0]+s*.004,A[1]+.03));
-        line(up(A,a),up(B,b),1.4); line(A,up(A,a),1.1); } }
-    line([.5,tip],[.5,tip-.1],2);
-    set(hullM,H); set(deckM,D); set(railM,R);
+    const half=Math.min(.19,.42*h/w), tip=.66, end=.98; // half width at the bottom edge
+    const at=(k,s)=>[.5+s*half*Math.pow(k,.75), tip+(end-tip)*k]; // k: 0 stem .. 1 window bottom, s: -1 port .. 1 starboard
+    const G=parts.map(()=>[]), [H,L,E,D,C,K,Lt,R]=G, quad=(out,a,b,c,d)=>{ const A=P(...a), B=P(...b), c3=P(...c), d3=P(...d); out.push(A,B,c3,A,c3,d3); };
+    const line=(out,a,b,px)=>{ const A=P(...a), B=P(...b), n=new T.Vector3(A.y-B.y,B.x-A.x,0).normalize().multiplyScalar(px*th*z/h), q=[A.clone().add(n),B.clone().add(n),B.clone().sub(n),A.clone().sub(n)]; out.push(q[0],q[1],q[2],q[0],q[2],q[3]); };
+    const up=(q,k)=>[q[0],q[1]-.03-.075*k];
+    const N=10;
+    for(let i=0;i<N;i++){ const a=i/N, b=(i+1)/N, strip=(out,s0,s1)=>quad(out,at(a,s0),at(a,s1),at(b,s1),at(b,s0));
+      strip(E,-1,1); strip(D,-.82,.82); strip(C,-.38,.38); // dark waterway, deck, raised crown
+      for(const s of [-1,1]){ const A=at(a,s), B=at(b,s), dr=k=>.025+.07*k;
+        quad(H,A,B,[B[0]+s*.012*b,B[1]+dr(b)],[A[0]+s*.012*a,A[1]+dr(a)]); // hull side, falling away into the sea
+        quad(L,A,B,[B[0]+s*.003,B[1]+dr(b)*.3],[A[0]+s*.003,A[1]+dr(a)*.3]);
+        line(Lt,A,B,.6+b);
+        line(R,up(A,a),up(B,b),.7+b); line(R,[A[0],(A[1]+up(A,a)[1])/2],[B[0],(B[1]+up(B,b)[1])/2],.4+.4*b); } }
+    // breakwater: a V across the foredeck, lit top edge over a shaded face, with its shadow aft of it
+    const bw=.56, V=[at(bw-.2,0),at(bw,-.8),at(bw,.8)];
+    for(const e of [V[1],V[2]]){ const low=(q,d)=>[q[0],q[1]+d];
+      quad(E,low(V[0],.012),low(e,.014),low(e,.04),low(V[0],.032)); quad(K,low(V[0],-.022),low(e,-.03),low(e,.014),low(V[0],.012)); line(Lt,low(V[0],-.022),low(e,-.03),1.2); }
+    // anchor chains and bollards
+    for(const s of [-1,1]){ line(K,at(.6,s*.16),at(1,s*.3),2);
+      for(const k of [.3,.74]){ const q=at(k,s*.62), r=.006+.008*k, t=.02+.03*k; quad(K,[q[0]-r,q[1]],[q[0]+r,q[1]],[q[0]+r+s*r,q[1]+t*.5],[q[0]-r+s*r,q[1]+t*.5]);
+        quad(L,[q[0]-r*.6,q[1]-t],[q[0]+r*.6,q[1]-t],[q[0]+r*.6,q[1]],[q[0]-r*.6,q[1]]); line(Lt,[q[0]-r,q[1]-t],[q[0]+r,q[1]-t],1+k); } }
+    for(let i=0;i<=6;i++){ const k=i/6; for(const s of [-1,1]){ const A=at(k,s); line(R,A,up(A,k),.6+.8*k); } }
+    line(R,[.5,tip],[.5,tip-.11],2);
+    G.forEach((tri,i)=>{ parts[i].geometry.dispose(); parts[i].geometry=new T.BufferGeometry().setFromPoints(tri); });
     const x=Math.min(.5,half*2.4), f0=tip-.07, q=[P(.5-x,f0),P(.5+x,f0),P(.5+x,end),P(.5-x,end)];
-    set(wake,[q[0],q[1],q[2],q[0],q[2],q[3]]);
+    wake.geometry.dispose(); wake.geometry=new T.BufferGeometry().setFromPoints([q[0],q[1],q[2],q[0],q[2],q[3]]);
     wake.geometry.setAttribute("uv",new T.Float32BufferAttribute([0,1, 1,1, 1,0, 0,1, 1,0, 0,0],2));
   }
   const C=new T.Color(); let t=0, w=0, h=0;
@@ -87,7 +100,7 @@ function build(cv){
     const low=Math.max(0,1-el*2.5);
     U.sunCol.value.set(day?"#fff2d8":"#8fa6cc"); if(day) U.sunCol.value.lerp(C.set("#ff8a3a"),low); else U.sunCol.value.multiplyScalar(.45);
     const sw=s.sway?1:0; cam.rotation.z=Math.sin(t*.7)*.022*sw; cam.position.y=10+Math.sin(t*.6)*.6*sw;
-    const lum=day?1-low*.4:.3; U.lum.value=lum; for(const m of [deck,side,rail]) m.color.copy(m.userData.base).multiplyScalar(lum);
+    const lum=day?1-low*.4:.3; U.lum.value=lum; for(const m of [side,lip,edge,deck,crown,dark,lit,rail]) m.color.copy(m.userData.base).multiplyScalar(lum);
     ren.render(scene,cam);
   }
   return {draw};

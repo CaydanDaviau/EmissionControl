@@ -742,7 +742,7 @@ test("buildMatch: crew mode builds human ships with seats from roles, empty ship
   assert.equal(m.ships.length, 4); assert.deepEqual(m.ships.map(s => s.unit.ctl), ["human", "ai", "ai", "human"]);
   const a1 = m.ships[0].unit; assert.equal(a1.team, "blue"); assert.deepEqual(a1.seats[0], ["g1"]); assert.ok(a1.seats.every(s => s.length === 1)); assert.deepEqual(a1.pids, ["host", "g1"]);
   assert.equal(m.ships[3].unit.team, "red"); assert.equal(m.ships[3].unit.id, "b2"); assert.ok(m.ships[1].unit.ai && m.ships[1].unit.dead);
-  assert.ok(m.ships[0].unit.y < 0 && m.ships[3].unit.y > 0); assert.equal(new Set(m.units.map(u => u.id)).size, 4);
+  assert.ok(Math.abs(Sim.diff(m.ships[0].unit.hdg, m.ships[3].unit.hdg + 180)) < 1e-6, "teams face each other"); assert.equal(new Set(m.units.map(u => u.id)).size, 4);
 });
 test("buildMatch: solo mode gives each team player one ship with all seats, AI fills each team to ceil(max/2)", () => {
   const L = require("../lobby.js"), r = L.newRoom({ name: "R", mode: "solo", max: 6 }, "host", "H"); L.add(r, "g1", "A"); L.add(r, "g2", "B");
@@ -780,16 +780,25 @@ test("offlineScenario: player (key own), escort ally A1 and enemies 1,2 run unde
   const L = require("../lobby.js"), r = L.newRoom({ name: "o", mode: "solo", max: 4 }, "me", "P"); L.move(r, "me", "A");
   const m = Sim.offlineScenario(Sim.buildMatch(r, 20261114)), W = Sim.newWorld(m), me = W.ref, al = W.units.find(u => u.id === "A1"), en = W.units.filter(u => u.team === "red");
   assert.equal(me.id, undefined); assert.equal(W.units.length, 4); assert.deepEqual(en.map(e => e.id), [1, 2]);
-  assert.ok(Math.abs(en[0].y - me.y - 70) < 1e-6, "teams start 70 nm apart"); assert.equal(me.x, 0); assert.ok(en[0].x !== en[1].x);
+  const d = Math.hypot(en[0].x - me.x, en[0].y - me.y); assert.ok(d >= 60 && d < 81, "teams start 60-80 nm apart"); assert.ok(en[0].x !== en[1].x || en[0].y !== en[1].y); const x0 = me.x, y0 = me.y, h = me.hdg * Math.PI / 180;
   me.ordSpd = 15; for (let i = 0; i < 600; i++) Sim.stepWorld(W, 0.1, 0.1); // 60 s
-  assert.ok(me.y > -34.9); assert.ok(al.spd > 0); assert.ok(!al.escort, "no escort special case");
+  assert.ok((me.x - x0) * Math.sin(h) + (me.y - y0) * Math.cos(h) > 0.05, "moves ahead"); assert.ok(al.spd > 0); assert.ok(!al.escort, "no escort special case");
 });
 
 test("buildMatch: per-team counts (uneven) and 5 spawn slots per side, extra ships queue behind", () => {
   const L = require("../lobby.js"), r = L.newRoom({ name: "c", mode: "solo", max: 4 }, "me", "P"); L.move(r, "me", "A"); r.counts = { A: 1, B: 7 };
   const m = Sim.buildMatch(r, 3), A = m.ships.filter(s => s.team === "A"), B = m.ships.filter(s => s.team === "B");
   assert.equal(A.length, 1); assert.equal(B.length, 7);
-  const xs = B.slice(0, 5).map(s => s.unit.x).sort((a, b) => a - b); assert.equal(new Set(xs).size, 5); assert.ok(B.slice(0, 5).every(s => Math.abs(s.unit.y - 35) < 1e-6)); assert.ok(B[5].unit.y > 35);
+  const h = B[0].unit.hdg * Math.PI / 180, lat = u => u.x * Math.cos(h) - u.y * Math.sin(h), fwd = u => u.x * Math.sin(h) + u.y * Math.cos(h);
+  assert.equal(new Set(B.slice(0, 5).map(s => Math.round(lat(s.unit)))).size, 5); assert.ok(B.slice(0, 5).every(s => Math.abs(fwd(s.unit) - fwd(B[0].unit)) < 1e-6)); assert.ok(fwd(B[5].unit) < fwd(B[0].unit));
+});
+
+test("buildMatch: random spawns, teams 60-80 nm apart, facing each other, varying by seed", () => {
+  const L = require("../lobby.js"), r = L.newRoom({ name: "s", mode: "solo", max: 4 }, "me", "P"); L.move(r, "me", "A"); r.counts = { A: 1, B: 1 }; r.land = true; const seen = new Set();
+  for (let seed = 1; seed <= 100; seed++) { const [a, b] = Sim.buildMatch(r, seed).units, d = Math.hypot(b.x - a.x, b.y - a.y), brg = (Math.atan2(b.x - a.x, b.y - a.y) * 180 / Math.PI + 360) % 360;
+    assert.ok(d >= 60 - 1e-6 && d <= 80 + 1e-6, "distance " + d); assert.ok(Math.abs(Sim.diff(a.hdg, brg)) < 0.01 && Math.abs(Sim.diff(b.hdg, brg + 180)) < 0.01, "facing"); assert.ok(!Sim.onLand(a.x, a.y) && !Sim.onLand(b.x, b.y));
+    assert.ok(Math.hypot(a.x + b.x, a.y + b.y) / 2 <= 20 + 1e-6); seen.add(Math.round(a.x) + "," + Math.round(a.y)); }
+  assert.ok(seen.size > 90);
 });
 
 test("teamLinkStep: linked units share tracks and cross ESM bearings team-wide; unlinked humans get nothing; AI always shares", () => {
@@ -811,11 +820,11 @@ test("teamLinkStep: linked units share tracks and cross ESM bearings team-wide; 
 
 test("buildMatch: AI patrol boxes lie ahead of the spawn, toward the other team", () => {
   const L = require("../lobby.js"), r = L.newRoom({ name: "p", mode: "solo", max: 4 }, "me", "P"); L.move(r, "me", "A"); r.counts = { A: 2, B: 2 };
-  const m = Sim.buildMatch(r, 5); for (const s of m.ships) { const u = s.unit; if (!u.ai) continue; const toward = s.team === "A" ? 1 : -1; assert.ok(u.ai.wp.every(w => (w[1] - u.y) * toward > 0), s.id + " patrols toward the enemy"); }
+  const m = Sim.buildMatch(r, 5); for (const s of m.ships) { const u = s.unit; if (!u.ai) continue; const h = u.hdg * Math.PI / 180; assert.ok(u.ai.wp.every(w => (w[0] - u.x) * Math.sin(h) + (w[1] - u.y) * Math.cos(h) > 0), s.id + " patrols toward the enemy"); }
 });
 test("AI patrol: first waypoint is straight ahead, not sideways", () => {
-  const room = require("../lobby.js").newRoom({ name: "R", mode: "solo", max: 4 }, "host", "H"), m = Sim.buildMatch(room, 1), c = m.units.find(u => u.ctl === "ai"), w0 = c.ai.wp[0];
-  assert.equal(w0[0], c.x); assert.ok(Math.abs(w0[1] - c.y) > 10);
+  const room = require("../lobby.js").newRoom({ name: "R", mode: "solo", max: 4 }, "host", "H"), m = Sim.buildMatch(room, 1), c = m.units.find(u => u.ctl === "ai"), w0 = c.ai.wp[0], brg = Math.atan2(w0[0] - c.x, w0[1] - c.y) * 180 / Math.PI;
+  assert.ok(Math.abs(Sim.diff(c.hdg, brg)) < 0.01); assert.ok(Math.hypot(w0[0] - c.x, w0[1] - c.y) > 10);
 });
 test("two human ships (host a1 vs guest b1): per-unit commands, viewer-relative missile sides, AI FIX shot hits the nearest foe", () => {
   const L = require("../lobby.js"), r = L.newRoom({ name: "R", mode: "solo", max: 4 }, "host", "H"); L.add(r, "g1", "G"); L.move(r, "host", "A"); L.move(r, "g1", "B");
