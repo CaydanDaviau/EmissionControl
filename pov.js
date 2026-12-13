@@ -107,7 +107,7 @@ function build(cv,soft){ // soft = blurred (menu): the scene is drawn at this sc
     // the bow has one size in pixels (from the screen's short side), in the window and behind the menu, so portrait does not thin it
     const M=Math.min(innerWidth,innerHeight), u=soft?.45*M/h:1; // u: unit for the small heights below
     const half=.18*M/w*(nat==="RU"?.92:nat==="CN"?1.05:1), tip=soft?1-.12*M/h:.66, end=tip+.18*M/h; // only the front of it shows
-    for(const [m,red,grey] of [[deck,0x7e342c,0x49535c],[crown,0x8f3f35,0x626d77],[edge,0x58251f,0x252c33]]) m.userData.base.set(nat==="RU"?red:grey);
+    for(const [m,red,grey,pale] of [[deck,0x7e342c,0x49535c,0x7d868e],[crown,0x8f3f35,0x626d77,0x9aa2a9],[edge,0x58251f,0x252c33,0x454d55]]) m.userData.base.set(nat==="RU"?red:nat==="CN"?pale:grey);
     const at=(k,s)=>[.5+s*half*Math.pow(k,.75), tip+(end-tip)*k]; // k: 0 stem .. 1 window bottom, s: -1 port .. 1 starboard
     const G=parts.map(()=>[]), [H,L,E,D,C,K,Lt,R]=G, quad=(out,a,b,c,d)=>{ const A=P(...a), B=P(...b), c3=P(...c), d3=P(...d); out.push(A,B,c3,A,c3,d3); };
     const line=(out,a,b,px)=>{ const A=P(...a), B=P(...b), n=new T.Vector3(A.y-B.y,B.x-A.x,0).normalize().multiplyScalar(px*th*z/h), q=[A.clone().add(n),B.clone().add(n),B.clone().sub(n),A.clone().sub(n)]; out.push(q[0],q[1],q[2],q[0],q[2],q[3]); };
@@ -128,8 +128,8 @@ function build(cv,soft){ // soft = blurred (menu): the scene is drawn at this sc
     for(const s of [-1,1]){ line(K,at(.6,s*.16),at(1,s*.3),2);
       for(const k of [.3,.74]){ const q=at(k,s*.62), r=(.006+.008*k)*u*h/w*2, t=(.02+.03*k)*u; quad(K,[q[0]-r,q[1]],[q[0]+r,q[1]],[q[0]+r+s*r,q[1]+t*.5],[q[0]-r+s*r,q[1]+t*.5]);
         quad(L,[q[0]-r*.6,q[1]-t],[q[0]+r*.6,q[1]-t],[q[0]+r*.6,q[1]],[q[0]-r*.6,q[1]]); line(Lt,[q[0]-r,q[1]-t],[q[0]+r,q[1]-t],1+k); } }
-    for(let i=0;i<=6;i++){ const k=i/6; for(const s of [-1,1]){ const A=at(k,s); line(R,A,up(A,k),.6+.8*k); } }
-    line(R,[.5,tip],[.5,tip-.11*u],2);
+    for(let i=0,n=nat==="US"?14:6;i<=n;i++){ const k=i/n; for(const s of [-1,1]){ const A=at(k,s); line(R,A,up(A,k),.6+.8*k); } }
+    line(R,[.5,tip],[.5,tip-.11*u],.8);
     G.forEach((tri,i)=>{ parts[i].geometry.dispose(); parts[i].geometry=new T.BufferGeometry().setFromPoints(tri); });
     const x=Math.min(.5,half*2.4), f0=tip-.07*u, q=[P(.5-x,f0),P(.5+x,f0),P(.5+x,end),P(.5-x,end)];
     wake.geometry.dispose(); wake.geometry=new T.BufferGeometry().setFromPoints([q[0],q[1],q[2],q[0],q[2],q[3]]);
