@@ -948,7 +948,7 @@ function ui(){
 }
 function sensUi(){
   { const pOn=ship.esmOn!==false; $("v1").disabled=!pOn; if(!pOn&&view===1){ view=0; [0,1,2].forEach(k=>$("v"+k).classList.toggle("on",k===0)); } } // passive picture needs the passive receiver (ESM) on
-  for(const [id,name,on] of [["radB","RADAR (active)",radar.on],["esmB","ESM (passive)",ship.esmOn!==false],["linkB","LINK",!!ship.link]]){ const b=$(id); b.textContent=name+"  "+(on?"ON":"OFF"); b.classList.toggle("on",on); }
+  for(const [id,name,on] of [["radB","Active Radar",radar.on],["esmB","ESM",ship.esmOn!==false],["linkB","LINK",!!ship.link]]){ const b=$(id); b.textContent=name+"  "+(on?"ON":"OFF"); b.classList.toggle("on",on); }
   $("linkB").disabled=!radar.on&&!ship.link;
   $("linkNote").textContent=ship.linkMsg||"";
   const L=contacts.filter(c=>TK(c).esm).sort((a,b)=>TK(a).esmNo-TK(b).esmNo);
