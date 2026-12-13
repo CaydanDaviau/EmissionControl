@@ -1,12 +1,12 @@
 // Main menu background: a real AI-vs-AI battle (Sim) shown like the in-game expanded scope, from one blue ship. Always on, whatever the settings.
 (function(){
 "use strict";
-const Sim=window.Sim, Lobby=window.Lobby, SPEED=15, HALF=45, M=20, Z=1.6; // game speed, nm from the centre to the near screen edge, canvas bleed (hides the blurred border), zoom of lines and symbols (so they survive the blur)
+const Sim=window.Sim, Lobby=window.Lobby, SPEED=15, HALF=45, M=20, Z=1.6, SOFT=.25; // game speed, nm from the centre to the near screen edge, canvas bleed (hides the blurred border), zoom of lines and symbols (so they survive the blur)
 const COL={ally:"#4da3ff",unk:"#ffd83a",host:"#ff4a4a"}, TAU=Math.PI*2;
-const cv=document.getElementById("menuRadar"), g=cv.getContext("2d"), menu=document.getElementById("menu");
+const cv=document.getElementById("menuRadar"), out=cv.getContext("2d"), big=document.createElement("canvas"), g=big.getContext("2d"), small=document.createElement("canvas"), sg=small.getContext("2d"); // drawn on `big`, halved onto `small`, spread back onto `cv`: a cheap blur (a CSS filter lags phones)
 let W=null, me=null, trk=new Map(), ang=0, last=0, warm=0, quiet=0;
 function start(){
-  const room=Lobby.newRoom({name:"menu",mode:"solo",max:10},"v","V"); room.counts={A:4,B:4}; room.land=true;
+  const room=Lobby.newRoom({name:"menu",mode:"solo",max:10},"v","V"); room.counts={A:2,B:2}; room.land=true;
   W=Sim.newWorld(Sim.buildMatch(room,Math.floor(Math.random()*1e9)),[]); me=null; trk=new Map(); warm=600; quiet=0; }
 const centre=()=>{ if(!me||me.sunk) me=W.units.find(u=>u.team==="blue"&&!u.sunk); return me; };
 function paint(prev,adv){ // contacts move only when the sweep passes them, as in the game
@@ -15,8 +15,8 @@ function paint(prev,adv){ // contacts move only when the sweep passes them, as i
     if((b-prev+360)%360<=adv) trk.set(u.id,{x:u.x,y:u.y,hdg:u.hdg,sunk:u.sunk,hits:t?t.hits+1:1,age:0,n:t?t.n:trk.size+1}); }
 }
 function draw(){
-  const w=(innerWidth+2*M)/Z, h=(innerHeight+2*M)/Z, k=Math.min(devicePixelRatio||1,1.5), s=Z*k;
-  if(cv.width!==Math.round(w*s)||cv.height!==Math.round(h*s)){ cv.width=Math.round(w*s); cv.height=Math.round(h*s); cv.style.width=w*Z+"px"; cv.style.height=h*Z+"px"; }
+  const w=(innerWidth+2*M)/Z, h=(innerHeight+2*M)/Z, s=Z*SOFT*2;
+  if(big.width!==Math.round(w*s)||big.height!==Math.round(h*s)){ big.width=Math.round(w*s); big.height=Math.round(h*s); cv.width=big.width; cv.height=big.height; small.width=Math.round(w*Z*SOFT); small.height=Math.round(h*Z*SOFT); cv.style.width=w*Z+"px"; cv.style.height=h*Z+"px"; }
   g.setTransform(s,0,0,s,0,0); g.fillStyle="#000"; g.fillRect(0,0,w,h);
   const cx=w/2, cy=h/2, px=Math.min(innerWidth,innerHeight)/Z/2/HALF, V=Math.hypot(w,h)/2; // min side: same size in portrait and landscape
   const X=x=>cx+(x-me.x)*px, Y=y=>cy-(y-me.y)*px, A=b=>(b-90)*Math.PI/180;
@@ -46,9 +46,11 @@ function draw(){
   for(const m of W.missiles){ if(m.state==="dead"){ g.strokeStyle="#fff"; g.lineWidth=1.5; cross(X(m.x),Y(m.y),4); continue; }
     const foe=m.team?m.team!=="blue":m.side==="enemy"; air(m,m.state?"#777":!foe?"#00e5ff":m.tid===me.id?"#ff3b3b":"#ff9a2e",m.lbl||"M"+m.n,10); }
   for(const u of W.units) for(const q of u.def?u.def.sams:[]) air(q,u.team==="blue"?(u===me?"#00e5ff":"#3d8bff"):"#ff3b3b","",7);
+  sg.drawImage(big,0,0,small.width,small.height);
+  [[-1,-1],[1,-1],[-1,1],[1,1]].forEach(([dx,dy],i)=>{ out.globalAlpha=1/(i+1); out.drawImage(small,dx,dy,cv.width,cv.height); }); // four shifted copies, averaged
 }
-function frame(now){ requestAnimationFrame(frame); if(now-last<32) return; const dt=Math.min(.1,(now-last)/1000); last=now;
-  if(!menu.classList.contains("show")) return;
+function frame(now){ requestAnimationFrame(frame); if(now-last<48) return; const dt=Math.min(.1,(now-last)/1000); last=now;
+  const on=!!document.querySelector(".ov.show:not(#endOv)"); cv.style.display=on?"":"none"; if(!on) return;
   if(!W||quiet>25||!centre()) start();
   if(warm>0){ for(let i=0;i<12&&warm>0;i++){ Sim.stepWorld(W,1,SPEED); warm=W.missiles.length?0:warm-1; } // open when the shooting starts
     if(warm>0||!centre()) return; paint(0,360); for(const t of trk.values()) t.hits=3; }

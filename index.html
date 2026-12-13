@@ -138,7 +138,7 @@ tr.sel{background:#2a2f33}
 #siShip{grid-column:1;grid-row:1;justify-self:center}#siName{grid-column:1;grid-row:2}#siYear{grid-column:1;grid-row:3}#siText{grid-column:1;grid-row:4}
 #siStats{grid-column:2;grid-row:1/5;align-self:center}#siBtns{grid-column:1/3}}
 /* main menu background: a blurred scope showing a real AI battle (menuradar.js) */
-#menuRadar{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:-1;pointer-events:none;filter:blur(3.8px) brightness(1.5)}
+#menuRadar{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:19;pointer-events:none;background:#000}
 /* a destroyed station: the whole screen is dead. Only the station arrows and the menu button stay */
 #deadOv{position:fixed;inset:0;z-index:13;background:#000;display:none;flex-direction:column;align-items:center;justify-content:center;gap:8px;color:#d0302c;letter-spacing:5px;text-shadow:0 0 6px #000,0 0 14px #000}
 #deadOv svg{position:absolute;left:12%;top:12%;width:76%;height:70%;fill:none;stroke:#6e0b0b;stroke-width:16;stroke-linecap:round}
@@ -176,8 +176,10 @@ button.off{color:#5f9a78;border-color:var(--line-dim)}
 input,select,#mp .mpi,#sp .spi{border-radius:4px;border:1px solid #2fe07a!important;background:#000!important}
 
 /* ---- menus ---- */
-.ov,body.pre .ov{background:linear-gradient(#0c1a12,#050a07 45%,#030604);overflow:auto;justify-content:safe center;padding:14px 0}
-body:not(.pre) .ov{background:rgba(3,8,5,.95)}
+.ov,body.pre .ov{background:rgba(0,0,0,.65);overflow:auto;justify-content:safe center;padding:14px 0}
+#menu.ov,body.pre #menu.ov{background:none}
+/* the radar shows through every menu, so a menu under a popup has to be hidden */
+body:has(:is(#shipSel,#loadSel,#shipInfo).show) .ov:not(#shipSel,#loadSel,#shipInfo){visibility:hidden}
 .ov>*{flex:none}
 .ov h1{color:var(--text);font-size:22px;border:1px solid var(--line-dim);border-radius:20px;padding:6px 26px;margin:0 0 4px;background:#07100b}
 .ov button{letter-spacing:2px}
@@ -383,7 +385,7 @@ body.sway #sea{animation:roll 9s ease-in-out infinite}
 #sp .spr,#mp .rm{font-size:16px}#mp .rm{border-bottom:1px solid var(--line-dim)}
 #sp #spGo,#mp #mpHost,#mp #mpJoin,#room #rmStart,#endOv #endNext{font-size:29px;color:#fff}
 #tech .tnode{background:none!important;border:1px solid var(--line-dim)!important}#tech .tnode.own{border-color:#3fbf8a!important}
-#shipInfo{background:#030604}#siCard{background:none;border:0}
+#siCard{background:none;border:0}
 /* room screen: header, then Team A | Spectators | Team B panels (scroll inside), actions at the bottom */
 #room.ov{justify-content:flex-start!important;gap:5px!important;padding:6px max(8px,env(safe-area-inset-right)) 8px max(8px,env(safe-area-inset-left))!important;overflow:hidden}
 #room.ov h1{font-size:22px!important;margin:0;align-self:flex-start}
@@ -551,7 +553,8 @@ body.sway #sea{animation:roll 9s ease-in-out infinite}
 </div>
 <button id="navL" class="nav" aria-label="Previous station">&#8249;</button><button id="navR" class="nav" aria-label="Next station">&#8250;</button>
 <div id="deadOv"><button id="deadMenu" aria-label="Menu">&#9776;</button><svg viewBox="0 0 100 100" preserveAspectRatio="none"><path d="M8 8L92 92M92 8L8 92"/></svg><b id="deadStn"></b><span>DESTROYED</span></div>
-<div class="ov show" id="menu"><canvas id="menuRadar"></canvas><h1><img src="art/title.webp" alt="Emission Control"></h1><button id="startB" style="display:none">RESUME</button><button id="leaveB">LEAVE</button><button id="spB">SINGLEPLAYER</button><button id="mpB">MULTIPLAYER</button><button id="techB">TECH TREE</button><button id="setB">SETTINGS</button></div>
+<canvas id="menuRadar"></canvas>
+<div class="ov show" id="menu"><h1><img src="art/title.webp" alt="Emission Control"></h1><button id="startB" style="display:none">RESUME</button><button id="leaveB">LEAVE</button><button id="spB">SINGLEPLAYER</button><button id="mpB">MULTIPLAYER</button><button id="techB">TECH TREE</button><button id="setB">SETTINGS</button></div>
 
 <button id="viewB">^</button>
 <div class="ov" id="mp" style="justify-content:flex-start;overflow:auto;padding:18px 0;gap:10px"><h1>MULTIPLAYER</h1>

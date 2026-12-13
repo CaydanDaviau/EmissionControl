@@ -176,7 +176,7 @@ const canvas=()=>document.querySelector("#scene canvas");
 function step(now){
   requestAnimationFrame(step); if(now-last<32) return; const gap=Math.min(1,(now-last)/1000), dt=Math.min(.1,gap); last=now;
   const cv=canvas(), s=get(), show=s.on&&!failed; watch(s,gap); s.heel=heel;
-  if(document.getElementById("menu").classList.contains("show")) return; // the menu (its own radar background) covers the bridge
+  if(document.querySelector(".ov.show:not(#endOv)")) return; // menus (radar background) cover the bridge
   cv.style.display=show&&gl?"":"none";
   if(!show||document.getElementById("scene").dataset.s!=="0"||!cv.parentNode.getClientRects().length) return; // #scene is hidden in portrait: do not even load three.js (the canvas itself starts hidden, so test its parent)
   if(!window.THREE) return load();
