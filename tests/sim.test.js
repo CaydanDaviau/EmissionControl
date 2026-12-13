@@ -928,7 +928,7 @@ test("thermal: anonymous blobs through islands, none for open sea or dead sensor
 
 test("passive radar echoes: anonymous, shadowed by islands (thermal is not)", () => {
   const mk = (x, y) => { const s = Sim.newShip(); s.land = true; s.x = x; s.y = y; return s; }, near = (h, f) => h.some(q => Math.hypot(q.x - f.x, q.y - f.y) < 0.6);
-  const l = Sim.LAND.find(k => k.name === "Naxos"), y = (l.box[1] + l.box[3]) / 2, me = mk(l.box[0] - 3, y), foe = mk(l.box[2] + 3, y), open = mk(l.box[0] - 3, y + 25);
+  const l = Sim.LAND.find(k => k.name === "Naxos"), y = (l.box[1] + l.box[3]) / 2, me = mk(l.box[0] - 3, y), foe = mk(l.box[2] + 3, y), open = mk(l.box[0] + 1, y - 10);
   assert.ok(!near(Sim.echoView([me, foe], [], me), foe)); assert.ok(near(Sim.heatView([me, foe], [], me), foe)); assert.ok(near(Sim.echoView([me, open], [], me), open));
   assert.deepEqual(Object.keys(Sim.echoView([me, open], [], me)[0]).sort(), ["i", "q", "s", "x", "y"]);
 });

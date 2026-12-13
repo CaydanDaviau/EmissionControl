@@ -50,7 +50,7 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--text);
 #fx>div{position:absolute;will-change:transform}
 #fx .snow{left:-128px;top:-128px;right:0;bottom:0;opacity:.5;animation:snow .4s steps(1) infinite}
 @keyframes snow{0%{transform:translate(0,0)}12%{transform:translate(83px,31px)}25%{transform:translate(17px,99px)}37%{transform:translate(110px,64px)}50%{transform:translate(45px,12px)}62%{transform:translate(96px,118px)}75%{transform:translate(6px,57px)}87%{transform:translate(70px,85px)}}
-#fx .bar{left:0;width:100%;top:-40px;height:100%;background:linear-gradient(rgba(150,255,170,0),rgba(150,255,170,.09),rgba(150,255,170,0)) top/100% 40px no-repeat;animation:bar 3.2s linear infinite}
+#fx .bar{border:0;margin:0;left:0;width:100%;top:-40px;height:100%;background:linear-gradient(rgba(150,255,170,0),rgba(150,255,170,.09),rgba(150,255,170,0)) top/100% 40px no-repeat;animation:bar 3.2s linear infinite}
 @keyframes bar{to{transform:translateY(calc(100% + 40px))}}
 #fx .flick{inset:0;background:#000;opacity:0;animation:flick .35s steps(1) infinite}
 @keyframes flick{0%{opacity:.01}15%{opacity:.06}30%{opacity:.02}45%{opacity:.08}60%{opacity:.03}75%{opacity:.05}90%{opacity:0}}
@@ -726,7 +726,8 @@ const noise=(a,b)=>{ const v=Math.sin(a*12.9898+b*78.233)*43758.5453; return v-M
 const thC=document.createElement("canvas"), thG=thC.getContext("2d"); let thKey="";
 // one ragged fragment: an uneven polygon
 function frag(c,x,y,r,seed){ c.beginPath(); const n=5+Math.floor(noise(seed,1)*4); for(let i=0;i<n;i++){ const a=(i+0.7*noise(seed,i+2))/n*6.283, q=r*(0.35+1.1*noise(i,seed)); c.lineTo(x+Math.cos(a)*q,y+Math.sin(a)*q); } c.closePath(); c.fill(); }
-const green=(i,al)=>"rgba("+Math.round(30+150*i*i)+","+Math.round(100+150*i)+","+Math.round(40+130*i*i)+","+al.toFixed(2)+")";
+let whiteHot=false; // Gen 3 thermal: white phosphor
+const green=(i,al)=>whiteHot?"rgba("+Math.round(25+225*i)+","+Math.round(27+228*i)+","+Math.round(30+225*i)+","+al.toFixed(2)+")":"rgba("+Math.round(30+150*i*i)+","+Math.round(100+150*i)+","+Math.round(40+130*i*i)+","+al.toFixed(2)+")";
 // the picture is expensive, so it is drawn off screen and copied to the scope only when it changes (a few times a second)
 function drawThermal(G,range,px,rot){
   const now=performance.now(), f=Math.floor(now/400), key=[altView(),f,W,H,range,Math.round(rot),Math.round(ship.hdg),G.full,Math.round(G.cx),Math.round(G.cy),aim?aim.px+","+aim.py:"",ship.dead[1]].join("|");
@@ -776,12 +777,12 @@ function scopeRim(c,G,rot){ if(G.full) return; c.strokeStyle="#fff"; c.fillStyle
 // monitor effects (snow, rolling bar, flicker, passive sweep) are CSS layers over the canvas: the GPU animates them, the canvas is only repainted when the picture changes
 const fx=document.createElement("div"); fx.id="fx"; cv.after(fx); let fxKey="";
 function fxSet(G,mode){
-  const key=mode?[mode,W,H,G.full,ship.dead[1]].join("|"):"", at=mode?[Math.round(G.cx),Math.round(G.cy),Math.round(G.V)].join():""; if(key===fxKey){ if(mode&&at!==fxAt){ fxAt=at; fxPlace(G); } return; } fxKey=key; fxAt=at; fx.textContent=""; fx.style.display=mode?"block":"none"; if(!mode) return;
+  const white=mode===2&&ship.tq>=0.85, key=mode?[mode,white,W,H,G.full,ship.dead[1]].join("|"):"", at=mode?[Math.round(G.cx),Math.round(G.cy),Math.round(G.V)].join():""; if(key===fxKey){ if(mode&&at!==fxAt){ fxAt=at; fxPlace(G); } return; } fxKey=key; fxAt=at; fx.textContent=""; fx.style.display=mode?"block":"none"; if(!mode) return;
   fx.style.cssText="display:block;left:0;top:0;width:100px;height:100px";
   const k=100/(fx.getBoundingClientRect().width||100); // the sensors page is zoomed: convert canvas px into this layer's px
   fx.style.cssText="display:block;left:0;top:0;width:"+W*k+"px;height:"+H*k +"px";
   const add=(cls,css)=>{ const d=document.createElement("div"); d.className=cls; if(css) d.style.cssText=css; fx.append(d); };
-  if(mode===2){ add("snow","background-image:url("+snowTile()+")"); add("bar"); add("flick"); }
+  if(mode===2){ add("snow","background-image:url("+snowTile(white)+")"); add("bar",white?"background-image:linear-gradient(rgba(255,255,255,0),rgba(255,255,255,.07),rgba(255,255,255,0))":""); add("flick"); }
   else if(!ship.dead[1]) add("sweep");
   fxPlace(G);
 }
@@ -791,21 +792,21 @@ function fxPlace(G){ // where the effects sit: follows the pan
   fx.style.clipPath="circle("+R*k+"px at "+G.cx*k+"px "+G.cy*k+"px)";
   const s=fx.querySelector(".sweep"); if(s){ s.style.left=(G.cx-G.V)*k+"px"; s.style.top=(G.cy-G.V)*k+"px"; s.style.width=s.style.height=2*G.V*k+"px"; }
 }
-let snowUrl="";
-function snowTile(){ if(snowUrl) return snowUrl; const t=document.createElement("canvas"); t.width=t.height=128; const x=t.getContext("2d"), im=x.createImageData(128,128), d=im.data;
-  for(let k=0;k<d.length;k+=4){ const v=Math.random(); d[k]=d[k+2]=v*190; d[k+1]=v*255; d[k+3]=v*v*150; } x.putImageData(im,0,0); return snowUrl=t.toDataURL(); }
+let snowUrl=[];
+function snowTile(white){ const at=white?1:0; if(snowUrl[at]) return snowUrl[at]; const t=document.createElement("canvas"); t.width=t.height=128; const x=t.getContext("2d"), im=x.createImageData(128,128), d=im.data;
+  for(let k=0;k<d.length;k+=4){ const v=Math.random(); d[k]=d[k+2]=v*(white?235:190); d[k+1]=v*(white?235:255); d[k+3]=v*v*150; } x.putImageData(im,0,0); return snowUrl[at]=t.toDataURL(); }
 // a ship close enough to make out: one solid hull along its heading (pointed bow), warmer superstructure and funnel
 function hull(c,x,y,a,L,i,al){
   c.save(); c.globalAlpha=al; c.translate(x,y); c.rotate(a);
   const shape=(pts,col)=>{ c.fillStyle=col; c.beginPath(); for(const [u,v] of pts) c.lineTo(u*L,v*L); c.closePath(); c.fill(); };
   shape([[0.5,0],[0.24,0.11],[-0.46,0.11],[-0.5,0.07],[-0.5,-0.07],[-0.46,-0.11],[0.24,-0.11]],green(Math.max(0.45,i*0.8),0.95));
   shape([[0.17,0.065],[-0.24,0.065],[-0.24,-0.065],[0.17,-0.065]],green(Math.min(1,i+0.2),1));
-  shape([[-0.06,0.04],[-0.17,0.04],[-0.17,-0.04],[-0.06,-0.04]],"#e6ffe6");
+  shape([[-0.06,0.04],[-0.17,0.04],[-0.17,-0.04],[-0.06,-0.04]],whiteHot?"#fff":"#e6ffe6");
   c.restore();
 }
 function paintThermal(c,G,range,px,rot,f){
   const cx=G.cx, cy=G.cy, R=G.R, A=b=>(b-rot-90)*Math.PI/180, at=(x,y)=>{ const dx=x-ship.x, dy=y-ship.y, b=Math.atan2(dx,dy)-rot*Math.PI/180, r=Math.hypot(dx,dy)*px; return [cx+Math.sin(b)*r,cy-Math.cos(b)*r]; };
-  c.save(); c.beginPath(); c.arc(cx,cy,G.V,0,6.283); c.fillStyle="#031204"; c.fill(); c.clip();
+  c.save(); c.beginPath(); c.arc(cx,cy,G.V,0,6.283); c.fillStyle=(whiteHot=ship.tq>=0.85)?"#08090a":"#031204"; c.fill(); c.clip();
   const Vb=G.full?Math.hypot(W,H)/2+4:R;
   for(let n=0,N0=Math.round(260*Vb*Vb/R/R),N2=Math.round(260*G.V*G.V/R/R);n<N2;n++){ const r=n<N0?Math.pow(noise(n,f),0.8)*Vb:Math.sqrt(Vb*Vb+noise(n,f)*(G.V*G.V-Vb*Vb)), a=noise(n+7,f)*6.283; c.fillStyle=green(noise(n,3)*0.5,0.15+0.4*noise(n+3,f)*(1-r/R)); c.fillRect(cx+Math.cos(a)*r,cy+Math.sin(a)*r,1+3*noise(n,f+1),1+2*noise(f,n)); }
   if(ship.dead[1]){ c.restore(); c.fillStyle="#ff4a4a"; c.font="12px monospace"; c.textAlign="center"; c.fillText("SENSORS DESTROYED",cx,cy-20); return; }
@@ -822,8 +823,8 @@ function paintThermal(c,G,range,px,rot,f){
     if(h>0) hull(c,x,y,A(q.hd),Math.max(4,Math.min(64,q.s*R/RANGES[0]*1.6)*RANGES[0]/range),q.i,h);
     if(h<1) for(let m=0;m<n;m++){ const u=(noise(seed,m+11)-0.5)*size*(1.6+1.6*far), v=(noise(m+23,seed)-0.5)*size*(0.7+far*noise(seed,m)), i=Math.max(0.1,Math.min(1,q.i*(0.55+0.8*noise(seed+m,f>>1))));
       c.fillStyle=green(i,(0.4+0.5*i)*(1-h)); frag(c,x+ux*u-uy*v,y+uy*u+ux*v,Math.max(1.2,size*(0.14+0.3*noise(m,seed+3))*(1-0.3*far)),seed+m*17); }
-    if(q.k){ c.strokeStyle="rgba(230,255,230,.8)"; c.lineWidth=1.5; for(let m=0;m<7;m++){ const b=m*0.9+f; c.beginPath(); c.moveTo(x,y); c.lineTo(x+Math.cos(b)*size*2,y+Math.sin(b)*size*2); c.stroke(); } } }
-  scopeMarks(c,G,range,px,rot,at,"rgba(190,255,200,.28)","#6fcf85");
+    if(q.k){ c.strokeStyle=whiteHot?"rgba(255,255,255,.8)":"rgba(230,255,230,.8)"; c.lineWidth=1.5; for(let m=0;m<7;m++){ const b=m*0.9+f; c.beginPath(); c.moveTo(x,y); c.lineTo(x+Math.cos(b)*size*2,y+Math.sin(b)*size*2); c.stroke(); } } }
+  scopeMarks(c,G,range,px,rot,at,whiteHot?"rgba(235,240,245,.28)":"rgba(190,255,200,.28)",whiteHot?"#c4c9cc":"#6fcf85");
   c.restore(); scopeRim(c,G,rot);
 }
 function allyMark(x,y,a){ g.beginPath(); if(a===null) g.arc(x,y,8,0,Math.PI*2); else g.arc(x,y,8,a+0.7,a-0.7+Math.PI*2); g.stroke();
