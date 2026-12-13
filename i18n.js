@@ -4,7 +4,7 @@
 "use strict";
 const PT={
 // menus
-"RESUME":"CONTINUAR","LEAVE":"SAIR","SINGLEPLAYER":"UM JOGADOR","MULTIPLAYER":"MULTIJOGADOR","TECH TREE":"ÁRVORE TECNOLÓGICA","SETTINGS":"AJUSTES","BACK":"VOLTAR","DONE":"PRONTO","CLOSE":"FECHAR","MENU":"MENU","Menu":"Menu",
+"RESUME":"CONTINUAR","LEAVE":"SAIR","SINGLEPLAYER":"UM JOGADOR","MULTIPLAYER":"MULTIJOGADOR","TECH TREE":"PROGRESSO","SETTINGS":"AJUSTES","BACK":"VOLTAR","DONE":"PRONTO","CLOSE":"FECHAR","MENU":"MENU","Menu":"Menu",
 "VISUAL":"VISUAL","AUDIO":"ÁUDIO","LANGUAGES":"IDIOMAS","3D sea":"Mar 3D","Radar sweep":"Varredura do radar","Ship motion":"Balanço do navio","Time of day":"Hora do dia","REAL TIME":"HORA REAL","SET TIME":"DEFINIR","HH:MM":"HH:MM",
 "Ambient":"Ambiente","Engine":"Motor","Firing":"Disparos","Alarms":"Alarmes","On":"Sim","Off":"Não","ON":"LIGADO","OFF":"DESLIGADO",
 // single player and rooms
@@ -17,21 +17,21 @@ const PT={
 "Joining...":"Entrando...","Creating room...":"Criando sala...","Enter the room name.":"Digite o nome da sala.","Enter a room name.":"Digite um nome para a sala.","Left the room.":"Você saiu da sala.","by the host.":"pelo anfitrião.","the host changed the setup.":"o anfitrião mudou a configuração.",
 "TEAM A":"EQUIPE A","TEAM B":"EQUIPE B","a player":"um jogador",
 // header and bridge
-"BRIDGE":"PASSADIÇO","SENSORS":"SENSORES","WEAPONS":"ARMAS","DEFENSE":"DEFESA","BRG":"MARC","SENS":"SENS","WPN":"ARMAS","DEF":"DEF","POS":"POS","UTC":"UTC","CRS":"RUMO","SPD":"VEL","KT":"NÓS","kt":"nós",
+"BRIDGE":"PASSADIÇO","SENSORS":"SENSORES","WEAPONS":"ARMAS","DEFENSE":"DEFESA","BRG":"MARC","SENS":"SENS","WPN":"ARMAS","DEF":"DEF","POS":"POS","UTC":"UTC","CRS":"PROA","SPD":"VEL","KT":"NÓS","kt":"nós",
 "TRACKS:":"CONTATOS:","TRK":"CTT","TAG":"TIPO","RNG":"DIST","CONTACT":"CONTATO","No contact selected":"Nenhum contato selecionado","UNKNOWN":"DESCONHECIDO","ALLY":"ALIADO","HOSTILE":"HOSTIL","NEUTRAL":"NEUTRO","UNK":"DESC","HOST":"HOSTIL","LOST":"PERDIDO","IDENTIFIED":"IDENTIFICADO","MANUAL":"MANUAL",
-"BRIDGE DESTROYED":"PASSADIÇO DESTRUÍDO","SPEED":"VELOCIDADE","REVERSE":"RÉ","STOP":"PARAR","REV":"RÉ","CRUISE":"CRUZ","FLANK":"MÁX","HEADING":"RUMO","HDG":"RUMO","NORTH UP":"NORTE ACIMA","HEADING UP":"PROA ACIMA","DISPLAY":"TELA","Range":"Alcance","Rings":"Anéis","Labels":"Nomes","Grid":"Grade",
+"BRIDGE DESTROYED":"PASSADIÇO DESTRUÍDO","SPEED":"VELOCIDADE","REVERSE":"RÉ","STOP":"PARAR","REV":"RÉ","CRUISE":"1/2","FLANK":"MÁX","HEADING":"PROA","HDG":"PROA","NORTH UP":"NORTE ACIMA","HEADING UP":"PROA ACIMA","DISPLAY":"TELA","Range":"Alcance","Rings":"Anéis","Labels":"Nomes","Grid":"Grade",
 "VIEW":"VISÃO","ACTIVE":"ATIVO","PASSIVE":"PASSIVO","THERMAL":"TÉRMICO","Active Radar":"Radar ativo","IDENTIFY":"IDENTIFICAR","CANCEL":"CANCELAR","ESM CONTACTS":"CONTATOS ESM","No emitters heard.":"Nenhum emissor captado.","No contacts yet.":"Sem contatos ainda.","No contacts.":"Sem contatos.","Interrupted: track lost":"Interrompido: contato perdido","Radar silent (EMCON)":"Radar em silêncio (EMCON)","Track lost":"Contato perdido","OUT OF RANGE":"FORA DE ALCANCE",
 "TARGET":"ALVO","WEAPON":"ARMA","FIRE":"DISPARAR","IN FLIGHT":"EM VOO","None in flight.":"Nenhum em voo.","AIM":"MIRA","TORP":"TORP",
-"INCOMING MISSILES":"MÍSSEIS SE APROXIMANDO","No incoming missiles.":"Nenhum míssil se aproximando.","No missile selected":"Nenhum míssil selecionado","TARGETING YOU":"CONTRA VOCÊ","TARGETING ALLY":"CONTRA ALIADO","YOU":"VOCÊ","LAUNCH SAM":"LANÇAR SAM","LR SAM":"SAM LA","Long-range SAM":"SAM de longo alcance","TARGET SELECTED":"ALVEJAR SELECIONADO","AUTO":"AUTO","idle":"parado","JAMMING ON":"INTERFERÊNCIA LIGADA","JAMMING OFF":"INTERFERÊNCIA DESLIGADA","JAMMING OFF (EMCON)":"INTERFERÊNCIA DESLIGADA (EMCON)","DECOYS":"DESPISTADORES","DEPLOY DECOY":"LANÇAR DESPISTADOR","X DESTROYED":"X DESTRUÍDO","DECOYED":"DESPISTADO","JAMMED":"BLOQUEADO","CIWS SET":"CIWS MARCADO",
+"INCOMING MISSILES":"MÍSSEIS SE APROXIMANDO","No incoming missiles.":"Nenhum míssil se aproximando.","No missile selected":"Nenhum míssil selecionado","TARGETING YOU":"CONTRA VOCÊ","TARGETING ALLY":"CONTRA ALIADO","YOU":"VOCÊ","LAUNCH SAM":"LANÇAR SAM","LR SAM":"SAM LA","Long-range SAM":"SAM de longo alcance","TARGET SELECTED":"ALVEJAR SELECIONADO","AUTO":"AUTO","idle":"parado","JAMMING ON":"INTERFERÊNCIA LIGADA","JAMMING OFF":"INTERFERÊNCIA DESLIGADA","JAMMING OFF (EMCON)":"INTERFERÊNCIA DESLIGADA (EMCON)","DECOYS":"ISCAS","DEPLOY DECOY":"LANÇAR ISCA","X DESTROYED":"X DESTRUÍDO","DECOYED":"DESVIADO","JAMMED":"BLOQUEADO","CIWS SET":"CIWS MARCADO",
 "DESTROYED":"DESTRUÍDO","SENSORS DESTROYED":"SENSORES DESTRUÍDOS","SHIP DESTROYED":"NAVIO DESTRUÍDO","WRECK":"DESTROÇOS",
 // match end and goals
 "DRAW":"EMPATE","VICTORY":"VITÓRIA","DEFEAT":"DERROTA","RESTART":"REINICIAR","NEXT ROUND":"PRÓXIMA RODADA","VIEW MAP":"VER MAPA","Waiting for the host to start the next round...":"Aguardando o anfitrião iniciar a próxima rodada...","YOU ARE THE KEY TARGET":"VOCÊ É O ALVO PRINCIPAL","Key target sunk.":"Alvo principal afundado.","Key target sunk, attackers wiped out.":"Alvo principal afundado, atacantes eliminados.","Attackers wiped out.":"Atacantes eliminados.","Key target survived.":"O alvo principal sobreviveu.",
 // replies from the sim and the room
-"Weapons station destroyed.":"Estação de armas destruída.","Defense station destroyed.":"Estação de defesa destruída.","Sensors destroyed.":"Sensores destruídos.","Select a weapon.":"Selecione uma arma.","Select a tracked contact.":"Selecione um contato rastreado.","Target not tracked.":"Alvo não rastreado.","Target destroyed.":"Alvo destruído.","No ammo.":"Sem munição.","Launch aborted.":"Lançamento abortado.","EMCON active: jamming unavailable.":"EMCON ativo: interferência indisponível.","EMCON active: LINK unavailable.":"EMCON ativo: LINK indisponível.","Radar off: LINK unavailable.":"Radar desligado: LINK indisponível.","No decoys left.":"Sem despistadores.","Decoy deployed: no effect.":"Despistador lançado: sem efeito.","Select a live incoming missile.":"Selecione um míssil se aproximando.","A SAM cannot engage a torpedo.":"Um SAM não intercepta torpedo.","Bad station.":"Estação inválida.","Unknown command.":"Comando desconhecido.","Bad heading.":"Rumo inválido.","Bad speed.":"Velocidade inválida.","Select a contact.":"Selecione um contato.","Bad aim point.":"Ponto de mira inválido.","Refused.":"Recusado.","No unit.":"Sem unidade.",
+"Weapons station destroyed.":"Estação de armas destruída.","Defense station destroyed.":"Estação de defesa destruída.","Sensors destroyed.":"Sensores destruídos.","Select a weapon.":"Selecione uma arma.","Select a tracked contact.":"Selecione um contato rastreado.","Target not tracked.":"Alvo não rastreado.","Target destroyed.":"Alvo destruído.","No ammo.":"Sem munição.","Launch aborted.":"Lançamento abortado.","EMCON active: jamming unavailable.":"EMCON ativo: interferência indisponível.","EMCON active: LINK unavailable.":"EMCON ativo: LINK indisponível.","Radar off: LINK unavailable.":"Radar desligado: LINK indisponível.","No decoys left.":"Sem iscas.","Decoy deployed: no effect.":"Isca lançada: sem efeito.","Select a live incoming missile.":"Selecione um míssil se aproximando.","A SAM cannot engage a torpedo.":"Um SAM não intercepta torpedo.","Bad station.":"Estação inválida.","Unknown command.":"Comando desconhecido.","Bad heading.":"Rumo inválido.","Bad speed.":"Velocidade inválida.","Select a contact.":"Selecione um contato.","Bad aim point.":"Ponto de mira inválido.","Refused.":"Recusado.","No unit.":"Sem unidade.",
 "No such player.":"Jogador não existe.","Bad team.":"Equipe inválida.","Crew mode: assign players to ships.":"Modo tripulação: coloque os jogadores em navios.","Team is full.":"Equipe cheia.","Host only.":"Só o anfitrião.","Captain only.":"Só o capitão.","Not available.":"Indisponível.","Only your own ship.":"Só o seu navio.","No such ship.":"Navio não existe.","Ship is full.":"Navio cheio.","Not on that ship.":"Você não está nesse navio.","Unknown ship.":"Navio desconhecido.","Empty ship.":"Navio vazio.","Put at least one player on a team.":"Coloque pelo menos um jogador em uma equipe.",
 "Cannot reach the room.":"Não foi possível acessar a sala.","Room closed.":"Sala fechada.","Host left.":"O anfitrião saiu.","Kicked.":"Removido da sala.",
 // tech tree
-"OWNED":"DESBLOQUEADO","LOCKED":"BLOQUEADO","Destroyer":"Contratorpedeiro","Cruiser":"Cruzador","Top speed":"Velocidade máxima","Radar":"Radar","Radar signature":"Assinatura radar","Low":"Baixa","Medium":"Média","High":"Alta","Jammer":"Interferidor","Missiles carried":"Mísseis a bordo","Torpedo tubes":"Tubos de torpedo","Thermal":"Térmico","Already unlocked.":"Já desbloqueado.","Unlock the previous hull first.":"Desbloqueie o navio anterior primeiro.","Unknown hull.":"Navio desconhecido.",
+"OWNED":"POSSUIDO","LOCKED":"BLOQUEADO","Destroyer":"Contratorpedeiro","Cruiser":"Cruzador","Top speed":"Velocidade máxima","Radar":"Radar","Radar signature":"Assinatura radar","Low":"Baixa","Medium":"Média","High":"Alta","Jammer":"Jammer","Missiles carried":"Mísseis a bordo","Torpedo tubes":"Tubos de torpedo","Thermal":"Térmico","Already unlocked.":"Já possuido.","Unlock the previous hull first.":"Desbloqueie o navio anterior primeiro.","Unknown hull.":"Navio desconhecido.",
 "Large anti-submarine destroyer with a quiet gas-turbine hull. Later ships gained a vertical launcher for long-range strike.":"Grande contratorpedeiro antissubmarino, com casco silencioso e turbinas a gás. Os últimos ganharam lançador vertical para ataque de longo alcance.",
 "Aegis destroyer built around a phased-array radar, the backbone of the US surface fleet.":"Contratorpedeiro Aegis construído em torno de um radar de varredura eletrônica, a espinha dorsal da frota de superfície dos EUA.",
 "The first Aegis cruiser: a Spruance hull carrying a phased-array radar, made to command a group's air defense.":"O primeiro cruzador Aegis: casco do Spruance com radar de varredura eletrônica, feito para comandar a defesa aérea de um grupo.",
@@ -43,7 +43,7 @@ const PT={
 "Very large destroyer, often rated a cruiser, with an integrated mast and 112 launch cells.":"Contratorpedeiro muito grande, muitas vezes classificado como cruzador, com mastro integrado e 112 células de lançamento."};
 // text with changing parts; captured pieces are translated again
 const RULES=[
-[/^(FLANK|CRUISE) (\d+)$/,(a,n)=>(a==="FLANK"?"MÁXIMA ":"CRUZEIRO ")+n],
+[/^(FLANK|CRUISE) (\d+)$/,(a,n)=>(a==="FLANK"?"MÁXIMA ":"1/2  ")+n],
 [/^(Active Radar|ESM|LINK)  (ON|OFF)$/,(a,b)=>t(a)+"  "+t(b)],
 [/^(.+)  (ON|OFF)$/,(a,b)=>t(a)+"  "+t(b)],
 [/^On · (.+)$/,a=>"Sim · "+a],
@@ -57,7 +57,7 @@ const RULES=[
 [/^ABORT  (\d+)$/,n=>"ABORTAR  "+n],
 [/^RELOADING (\d+)$/,n=>"RECARREGANDO "+n],
 [/^(\d+) in flight$/,n=>n+" em voo"],
-[/^Decoys (\d+)$/,n=>"Despistadores "+n],
+[/^Decoys (\d+)$/,n=>"Iscas "+n],
 [/^range (.+)$/,a=>"alcance "+a],
 [/^MANUAL (.+)$/,a=>"MANUAL "+a],
 [/^ENGAGING (.+)$/,a=>"ENGAJANDO "+a],
@@ -126,9 +126,9 @@ const RULES=[
 [/^You do not hold (.+)\.$/,a=>"Você não ocupa: "+t(a)+"."],
 [/^(.+) jamming ON\.$/,a=>a+" interferindo."],
 [/^(.+) OFF\.$/,a=>a+" desligado."],
-[/^Decoy reloading: (.+)$/,a=>"Despistador recarregando: "+a],
-[/^Decoy deployed: (\d+) missile\(s\) seduced\.$/,n=>"Despistador lançado: "+n+" míssil(eis) desviado(s)."],
-[/^Decoy deployed: no missile within (.+)$/,a=>"Despistador lançado: nenhum míssil a menos de "+a],
+[/^Decoy reloading: (.+)$/,a=>"Isca recarregando: "+a],
+[/^Decoy deployed: (\d+) missile\(s\) seduced\.$/,n=>"Isca lançada: "+n+" míssil(eis) desviado(s)."],
+[/^Decoy deployed: no missile within (.+)$/,a=>"Isca lançada: nenhum míssil a menos de "+a],
 [/^No (.+) ammo\.$/,a=>"Sem munição de "+t(a)+"."],
 [/^(.+) reloading: (.+)$/,(a,b)=>t(a)+" recarregando: "+b],
 [/^Out of (.+) range: (.+)$/,(a,b)=>"Fora do alcance do "+t(a)+": "+b],
@@ -138,10 +138,11 @@ function t(s){ // one piece of text into Portuguese
   if(r===null&&x.includes("\n")) r=x.split("\n").map(t).join("\n");
   if(r===null&&x.includes(" · ")&&!/^On · /.test(x)) r=x.split(" · ").map(t).join(" · ");
   if(r===null) for(const [re,f] of RULES){ const g=re.exec(x); if(g){ r=f(...g.slice(1)); break; } }
-  return m[1]+(r===null?x:r)+m[3]; }
+  return m[1]+(r===null?x:r.replace(/[ÁÓÇáóç]/g,c=>PLAIN[c]))+m[3]; } // the game fonts draw these letters badly
+const PLAIN={"Á":"A","Ó":"O","Ç":"C","á":"a","ó":"o","ç":"c"}, seen=new Map(); // seen: the radars write the same labels every frame
 let lang=null; try{ lang=localStorage.getItem("emcon.lang"); }catch(e){}
 if(lang!=="en"&&lang!=="pt") lang=/^pt/i.test(navigator.language||"")?"pt":"en"; // the phone's language until the player picks one
-const tr=s=>lang==="pt"?t(s):s;
+function tr(s){ if(lang!=="pt") return s; let r=seen.get(s); if(r===undefined){ if(seen.size>2000) seen.clear(); seen.set(s,r=t(s)); } return r; }
 const P=CanvasRenderingContext2D.prototype, fill=P.fillText, meas=P.measureText;
 P.fillText=function(s,...a){ return fill.call(this,tr(String(s)),...a); };
 P.measureText=function(s){ return meas.call(this,tr(String(s))); };
