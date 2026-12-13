@@ -1286,8 +1286,8 @@ function roomCrew(rm,host){ const body=$("rmBody"), me=rm.you, nameOf=id=>{ cons
     body.appendChild(sec); } }
 let lsCur=null; // {lo, mk(item,n) -> room action}
 function loadShow(lo,type,mk,send){ lsCur={lo:Object.assign({},lo),type,mk,send:send||roomAct}; loadDraw(); $("loadSel").classList.add("show"); }
-function loadDraw(){ const lo=lsCur.lo, bud=Lobby.budgetOf(lsCur.type), el=$("lsList"); el.innerHTML=""; $("lsBud").textContent="Points "+Lobby.loadCost(lo,lsCur.type)+" / "+bud;
-  for(const it of Lobby.ITEMS){ const max=Lobby.maxOf(it,lsCur.type), r=document.createElement("div"); r.style.cssText="display:flex;align-items:center;justify-content:space-between;gap:4px;font-size:13px;color:#ddd"; r.innerHTML="<span style='flex:1'>"+it.name+(Lobby.costOf(it,lsCur.type)>1?" ("+Lobby.costOf(it,lsCur.type)+" pts)":"")+(it.id!=="tor"&&it.id!=="decoy"?"":" <small style='color:#888'>(max "+max+")</small>")+"</span>";
+function loadDraw(){ const lo=lsCur.lo, bud=Lobby.budgetOf(lsCur.type), el=$("lsList"); el.innerHTML=""; $("lsBud").textContent="Slots "+Lobby.loadCost(lo,lsCur.type)+" / "+bud;
+  for(const it of Lobby.ITEMS){ const max=Lobby.maxOf(it,lsCur.type), r=document.createElement("div"); r.style.cssText="display:flex;align-items:center;justify-content:space-between;gap:4px;font-size:13px;color:#ddd"; r.innerHTML="<span style='flex:1'>"+it.name+(Lobby.costOf(it,lsCur.type)>1?" ("+Lobby.costOf(it,lsCur.type)+" slots)":"")+"</span>";
     const count=document.createElement("b"); count.className="lsn"; count.textContent=lo[it.id]||0;
     for(const d of [-5,-1,0,1,5]){ if(!d){ r.appendChild(count); continue; } const b=document.createElement("button"); b.className="sps"; b.style.cssText="width:34px;min-width:0;padding-left:0;padding-right:0;font-size:11px;opacity:.65;letter-spacing:0"; b.textContent=(d>0?"+":"")+d;
       b.onclick=()=>{ const room=Math.floor((bud-Lobby.loadCost(lo,lsCur.type))/Lobby.costOf(it,lsCur.type)), n=Math.max(0,Math.min(max,lo[it.id]+Math.min(d,room))); if(n===lo[it.id]) return; lo[it.id]=n; lsSend(it.id,n); loadDraw(); }; r.appendChild(b); }
@@ -1369,8 +1369,8 @@ function techLinks(){ const tree=$("techTree"), old=$("techLinks"); if(old) old.
 addEventListener("resize",()=>{ if($("tech").classList.contains("show")) techLinks(); });
 function shipInfo(id){ const own=Tech.owned(techS,id), i=Tech.tierOf(id), n=Tech.nationOf(id), h=Sim.SHIPS[id], info=Tech.INFO[id], lo=Sim.defaultLoad(id);
   $("siShip").innerHTML=Tech.silhouette(id); $("siName").textContent=shipName(id); $("siYear").textContent=Tech.classNameOf(id)+" \u00b7 commissioned "+info.year+" \u00b7 tier "+["I","II","III"][i]; $("siText").textContent=info.text;
-  const q=v=>v>=0.9?"Excellent":v>=0.7?"Good":v>=0.6?"Fair":"Basic";
-  $("siStats").innerHTML=[["Top speed",h.kt+" kt"],["Radar",h.rad+", "+h.radar+" NM"],["Radar signature",h.rcs<=9000?"Low":h.rcs<=14000?"Medium":"High"],["Jammer",h.ecm],["Missiles carried",Lobby.budgetOf(id)],["SSM / long-range ASM",lo.ssm+" / "+lo.asm],["SAM / long-range SAM",lo.sam+" / "+lo.lrsam],["Torpedo tubes",h.tubes],["Passive picture",q(h.pq)],["Thermal",q(h.tq)]].map(([k,v])=>"<span>"+k+"</span><b>"+v+"</b>").join("");
+  const q=v=>"Gen "+(v>=0.85?3:v>=0.6?2:1);
+  $("siStats").innerHTML=[["Top speed",h.kt+" kt"],["Radar",h.rad+", "+h.radar+" NM"],["Radar signature",h.rcs<=9000?"Low":h.rcs<=14000?"Medium":"High"],["Jammer",h.ecm],["Missiles carried",Lobby.budgetOf(id)],["SSM / ASM",lo.ssm+" / "+lo.asm],["SAM / LR SAM",lo.sam+" / "+lo.lrsam],["Torpedo tubes",h.tubes],["ESM",q(h.pq)],["Thermal",q(h.tq)]].map(([k,v])=>"<span>"+k+"</span><b>"+v+"</b>").join("");
   const u=$("siUnlock"), prev=i===0||Tech.owned(techS,Tech.TREE[n][i-1]); u.disabled=own||!Tech.check(techS,id).ok; u.textContent=own?"OWNED":prev?"UNLOCK "+Tech.COST[i]:"LOCKED";
   u.onclick=()=>{ if(Tech.unlock(techS,id).ok) techSave(); techDraw(); shipInfo(id); };
   $("shipInfo").classList.add("show"); }

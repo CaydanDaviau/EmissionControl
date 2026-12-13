@@ -242,10 +242,10 @@ test("launching at an unknown enemy makes it hostile and engage", () => {
 test("enemy defenses: SAM at ASM after the reaction delay; decoy/ECM/CIWS only on SSM; ASM ignores soft-kill", () => {
   const c = mkEn(0), cfg = Sim.CFG;
   const asm = own(c, "asm", 0, 10, { uid: 1 }), ms = [asm]; run(dt => Sim.aiDefStep(c, ms, dt), 1); assert.equal(c.def.sam, 16, "still reacting");
-  run(dt => Sim.aiDefStep(c, ms, dt), 6); assert.equal(c.def.sam, 15); assert.equal(c.def.sams.length, 1); assert.equal(c.def.decoy, 4, "no decoy vs ASM");
+  run(dt => Sim.aiDefStep(c, ms, dt), 6); assert.equal(c.def.sam, 15); assert.equal(c.def.sams.length, 1); assert.equal(c.def.decoy, 20, "no decoy vs ASM");
   const c2 = mkEn(0), ssm = own(c2, "ssm", 0, 3.5, { uid: 2 }), m2 = [ssm];
-  run(dt => Sim.aiDefStep(c2, m2, dt), 7); assert.equal(c2.def.sam, 15, "SSM also gets a SAM"); assert.equal(c2.def.decoy, 3, "decoy deployed vs SSM inside 4 nm"); assert.equal(c2.ecm, true);
-  const c5 = mkEn(0), s5 = own(c5, "ssm", 0, 8, { uid: 5, aiT: 0 }); c5.def.sam = 0; run(dt => Sim.aiDefStep(c5, [s5], dt), 2); assert.equal(c5.def.decoy, 4, "no decoy beyond 4 nm");
+  run(dt => Sim.aiDefStep(c2, m2, dt), 7); assert.equal(c2.def.sam, 15, "SSM also gets a SAM"); assert.equal(c2.def.decoy < 20, true, "decoy deployed vs SSM inside 4 nm"); assert.equal(c2.ecm, true);
+  const c5 = mkEn(0), s5 = own(c5, "ssm", 0, 8, { uid: 5, aiT: 0 }); c5.def.sam = 0; run(dt => Sim.aiDefStep(c5, [s5], dt), 2); assert.equal(c5.def.decoy, 20, "no decoy beyond 4 nm");
   const c3 = mkEn(0), a3 = own(c3, "asm", 0, 0.5, { uid: 3, aiT: 0 }); c3.def.sam = 0; run(dt => Sim.aiDefStep(c3, [a3], dt), 200); assert.ok(!a3.state, "ASM: no decoy/ECM/CIWS effect");
   const c4 = mkEn(0), s4 = own(c4, "ssm", 0, 0.5, { uid: 4, aiT: 0 }); c4.def.sam = 0; c4.def.decoy = 0; Sim.CFG.DEFENSE.CIWS.P = Sim.CFG.DEFENSE.ECM.P = 1; run(dt => Sim.aiDefStep(c4, [s4], dt), 200); Sim.CFG.DEFENSE.CIWS.P = 0.04; Sim.CFG.DEFENSE.ECM.P = 0.04; assert.ok(s4.state, "SSM at 0.5 nm: CIWS/ECM get it (forced to 100% here)");
   // SAM flight resolves the kill
@@ -960,9 +960,9 @@ test("loadout: budget, host/captain rules, applied to the unit (counts, torpedo 
   assert.equal(L.loadCost(L.loadOf(r.players[0])), 98); // default hull (Burke) carries 98
   assert.equal(L.act(r, "g1", { a: "load", id: "host", item: "ssm", n: 1 }).ok, false, "not your ship");
   assert.equal(L.act(r, "g1", { a: "load", id: "g1", item: "asm", n: 17 }).ok, false, "over budget");
-  for (const [item, n] of [["ssm", 4], ["asm", 4], ["tor", 4], ["lrsam", 2]]) assert.ok(L.act(r, "g1", { a: "load", id: "g1", item, n }).ok, item);
+  for (const [item, n] of [["ssm", 4], ["asm", 4], ["lrsam", 2]]) assert.ok(L.act(r, "g1", { a: "load", id: "g1", item, n }).ok, item);
   const W = Sim.newWorld(Sim.buildMatch(r, 3), []), u = W.units.find(x => x.pids.includes("g1")), a = W.units.find(x => x.pids.includes("host"));
-  assert.deepEqual(u.loadout.map(l => [l.w, l.ammo]), [["ssm", 4], ["asm", 4], ["tor", 4]]); assert.equal(u.def.lrsam, 2); assert.equal(u.def.sam, 54); assert.equal(a.loadout.length, 2);
+  assert.deepEqual(u.loadout.map(l => [l.w, l.ammo]), [["ssm", 4], ["asm", 4], ["tor", 6]]); assert.equal(u.def.lrsam, 2); assert.equal(u.def.sam, 58); assert.equal(u.def.decoy, 20); assert.equal(a.loadout.length, 3);
   u.loadout[0].ammo = 0; Sim.resetShip(u); assert.equal(u.loadout[0].ammo, 4, "reset keeps the pick");
 });
 

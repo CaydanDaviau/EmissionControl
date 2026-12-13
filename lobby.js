@@ -9,13 +9,12 @@
   const SPEEDS = [1, 5, 15, 25]; // game speed (time compression) choices
   const speedOf = v => SPEEDS.includes(v) ? v : 1, nextSpeed = v => SPEEDS[(SPEEDS.indexOf(speedOf(v)) + 1) % SPEEDS.length];
   // goal: "annihilation" (sink every enemy ship) or "key" (team `def` must keep its key ship alive for `mins`; the other team must sink it). key = player id on the defending team, null = random
-  // loadout: each hull's budget = the number of missiles the real ship carries. Everything costs one point; torpedoes are also capped by the tubes, decoys at 8.
+  // loadout: each hull's slots = the number of missiles the real ship carries. Slots are for missiles only (torpedoes and decoys are fixed: Sim.defaultLoad).
   const S = typeof module !== "undefined" && module.exports ? require("./sim.js") : root.Sim;
-  const ITEMS = [{ id: "ssm", name: "SSM", cost: 1 }, { id: "asm", name: "ASM (long range)", cost: 1 }, { id: "tor", name: "Torpedo", cost: 1 },
-    { id: "sam", name: "SAM", cost: 1 }, { id: "lrsam", name: "Long-range SAM", cost: 1 }, { id: "decoy", name: "Decoy", cost: 1 }];
+  const ITEMS = [{ id: "ssm", name: "SSM", cost: 1 }, { id: "asm", name: "ASM", cost: 1 }, { id: "sam", name: "SAM", cost: 1 }, { id: "lrsam", name: "LR SAM", cost: 1 }];
   const shipOf = type => S.SHIPS[type] || S.SHIPS.ddg51, budgetOf = type => shipOf(type).ld.reduce((n, v) => n + v, 0);
   const costOf = (it, type) => it.id === "asm" && shipOf(type).asmCost || it.cost; // some hulls pay more for their heavy anti-ship round
-  const maxOf = (it, type) => it.id === "tor" ? shipOf(type).tubes : it.id === "decoy" ? 8 : it.id === "asm" && shipOf(type).asmCost ? shipOf(type).ld[1] : budgetOf(type);
+  const maxOf = (it, type) => it.id === "asm" && shipOf(type).asmCost ? shipOf(type).ld[1] : budgetOf(type);
   const loadOf = t => { const o = S.defaultLoad(t && t.type); if (t && t.load) for (const i of ITEMS) if (t.load[i.id] != null) o[i.id] = t.load[i.id]; return o; }, loadCost = (lo, type) => ITEMS.reduce((n, i) => n + costOf(i, type) * (lo[i.id] || 0), 0);
   const MINS = [5, 10, 15, 20, 30];
   const newGoal = g => { g = g || {}; return { type: g.type === "key" ? "key" : "annihilation", def: g.def === "B" ? "B" : "A", mins: MINS.includes(g.mins) ? g.mins : 15, key: typeof g.key === "string" ? g.key : null }; };
@@ -46,7 +45,7 @@
       case "goal": if (!host) return NO("Host only."); r.goal = newGoal({ ...r.goal, ...msg.goal }); return OK;
       case "load": { const it = ITEMS.find(x => x.id === msg.item); if (!it) return NO("Unknown item."); let tgt;
         if (sh) { if (!capOrHost()) return NO("Captain only."); tgt = sh; } else { const p = r.mode === "solo" && find(r, msg.id); if (!p) return NO("Not available."); if (!host && from !== p.id) return NO("Only your own ship."); tgt = p; }
-        const lo = loadOf(tgt), bud = budgetOf(tgt.type); lo[it.id] = Math.max(0, Math.min(maxOf(it, tgt.type), Math.round(+msg.n) || 0)); if (loadCost(lo, tgt.type) > bud) return NO("Over budget (" + bud + " points)."); tgt.load = lo; if (sh) sh.ready = false; return OK; }
+        const lo = loadOf(tgt), bud = budgetOf(tgt.type); lo[it.id] = Math.max(0, Math.min(maxOf(it, tgt.type), Math.round(+msg.n) || 0)); if (loadCost(lo, tgt.type) > bud) return NO("Not enough slots (" + bud + ")."); tgt.load = lo; if (sh) sh.ready = false; return OK; }
       case "move": if (!host) return NO("Host only."); return move(r, msg.id, msg.to);
       case "ships": { if (!host) return NO("Host only."); if (r.mode !== "crew" || !r.ships[msg.team]) return NO("Not available."); const n = Math.max(1, Math.min(MAX_SHIPS, Math.round(+msg.n) || 1)), L = r.ships[msg.team];
         while (L.length < n) L.push(mkShip()); if (L.length > n) { L.length = n; for (const p of r.players) if (p.team === msg.team && p.ship >= n) { p.team = "S"; p.ship = null; } } fixAll(r); return OK; }

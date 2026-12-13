@@ -55,7 +55,7 @@ Values you can change by hand. Everything in `sim.js` lives in the `CFG` object 
 | `DAMAGE.DEBUG_DIST` | 20 nm | debug missile start distance |
 
 ## Ships (`sim.js`, `SHIPS`)
-`kt` = top speed, `tubes` = torpedo cap, `ld` = default missiles. The sum of `ld` is the loadout budget; everything costs one point, decoys and torpedoes included. The default takes its 4 decoys out of the biggest of ASM / SAM / LR SAM, so the in-game defaults are 4 lower there. AI ships use the default. Game approximations of public figures.
+`kt` = top speed, `tubes` = torpedo tubes, `ld` = default missiles. The sum of `ld` is the hull's missile slots (missiles only, one slot each; `asmCost` hulls pay more). Torpedoes (one per tube) and decoys (`DECOY.AMMO`) are fixed and take no slots.
 
 | Hull | kt | SSM | ASM | SAM | LR SAM | total |
 |---|---|---|---|---|---|---|
@@ -73,8 +73,8 @@ Values you can change by hand. Everything in `sim.js` lives in the `CFG` object 
 | Key | Value | Meaning |
 |---|---|---|
 | `DECOY.P` | 0.2 | seduce chance per missile per deploy |
-| `DECOY.AMMO` | 4 | decoys |
-| `DECOY.CD` | 20 s | reload |
+| `DECOY.AMMO` | 20 | decoys |
+| `DECOY.CD` | 1 s | reload |
 | `DECOY.RANGE` | 4 nm | only missiles this close can be seduced |
 | `CIWS.RANGE` | 1 nm | engagement range |
 | `CIWS.P` | 0.1 per real s | kill chance (one target at a time) |
