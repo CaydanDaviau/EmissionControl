@@ -1,15 +1,19 @@
 // Sound: the user's .ogg files in sfx/. index.html calls Sfx.update() every frame with what is on screen; this decides what starts and stops.
 (function(){
 "use strict";
-const VOL={commandambience:1,sea:.4,enginestart:.7,enginecruise:.6,engineflank:.56,enginestop:.6,knobsound:5,CIWSfiring:.6,ssm:.8,asm:.8,sam:.8,generalquarters:.9,generalquartersRU:.9,generalquartersCN:.9};
+const VOL={commandambience:1,sea:.4,enginestart:.7,enginecruise:.6,engineflank:.7,enginestop:.6,knobsound:5,CIWSfiring:.6,ssm:.8,asm:.8,sam:.8,generalquarters:.9,generalquartersRU:.9,generalquartersCN:.9};
+const BUS={ambient:["commandambience","sea","knobsound"],engine:["enginestart","enginecruise","engineflank","enginestop"],firing:["CIWSfiring","ssm","asm","sam"],alarms:["generalquarters","generalquartersRU","generalquartersCN"]}; // the four volume settings
+const level={}; for(const k in BUS){ let v=null; try{ v=localStorage.getItem("emcon.vol."+k); }catch(e){} level[k]=v===null||isNaN(+v)?1:Math.max(0,Math.min(1,+v)); }
 const AC=window.AudioContext||window.webkitAudioContext, ctx=AC?new AC():null, buf={};
 if(ctx) for(const n in VOL){ const x=new XMLHttpRequest(); x.open("GET","sfx/"+n+".ogg"); x.responseType="arraybuffer"; // XHR, not fetch: the app loads from file://
   x.onload=()=>ctx.decodeAudioData(x.response,b=>{ buf[n]=b; },()=>{}); x.onerror=()=>{}; x.send(); }
+const bus={}, out={};
+if(ctx) for(const k in BUS){ const g=ctx.createGain(); g.gain.value=level[k]; g.connect(ctx.destination); bus[k]=g; for(const n of BUS[k]) out[n]=g; }
 const wake=()=>{ if(ctx&&ctx.state==="suspended"&&!document.hidden) ctx.resume(); };
 addEventListener("pointerdown",wake,true);
 document.addEventListener("visibilitychange",()=>{ if(!ctx) return; if(document.hidden) ctx.suspend(); else wake(); }); // silent in the background
 function play(n,loop,delay){ if(!ctx||!buf[n]||ctx.state!=="running") return null;
-  const s=ctx.createBufferSource(), g=ctx.createGain(), h={s,g,done:false}; s.buffer=buf[n]; s.loop=!!loop; g.gain.value=VOL[n]; s.connect(g); g.connect(ctx.destination);
+  const s=ctx.createBufferSource(), g=ctx.createGain(), h={s,g,done:false}; s.buffer=buf[n]; s.loop=!!loop; g.gain.value=VOL[n]; s.connect(g); g.connect(out[n]);
   s.onended=()=>{ h.done=true; }; s.start(ctx.currentTime+(delay||0)); return h; }
 function stop(h){ if(!h||h.done) return; const t=ctx.currentTime; h.g.gain.setValueAtTime(h.g.gain.value,t); h.g.gain.linearRampToValueAtTime(0,t+.15); h.s.stop(t+.16); h.done=true; }
 const live=h=>h&&!h.done;
@@ -37,5 +41,5 @@ function update(st){ // {menu, game, spd, cruise, sunk, nat, ciws, shots:[{uid,w
   seen=now;
   if(st.foe&&!gq){ const n="generalquarters"+(st.nat==="RU"||st.nat==="CN"?st.nat:""); if(play(n)) gq=true; } } // once a match; US call for any other nation
 function knob(deg){ const k=Math.floor(deg/10); if(notch!==null&&k!==notch) play("knobsound"); notch=k; }
-window.Sfx={update,knob,knobEnd(){ notch=null; },newMatch(){ quiet(); seen=null; gq=false; }};
+window.Sfx={update,knob,vol:k=>level[k],setVol(k,v){ level[k]=v; if(bus[k]) bus[k].gain.value=v; try{ localStorage.setItem("emcon.vol."+k,v); }catch(e){} },knobEnd(){ notch=null; },newMatch(){ quiet(); seen=null; gq=false; }};
 })();

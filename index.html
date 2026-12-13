@@ -386,6 +386,10 @@ body.sway #sea{animation:roll 9s ease-in-out infinite}
 #sp #spGo,#mp #mpHost,#mp #mpJoin,#room #rmStart,#endOv #endNext{font-size:29px;color:#fff}
 #tech .tnode{background:none!important;border:1px solid var(--line-dim)!important}#tech .tnode.own{border-color:#3fbf8a!important}
 #siCard{background:none;border:0}
+#settings .sp_{display:none;flex-direction:column;align-items:center;gap:14px}
+#settings[data-p=""] #setNav,#settings[data-p=vis] #setVis,#settings[data-p=aud] #setAud,#settings[data-p=lang] #setLang{display:flex}
+#setNav button,#setLang button{width:260px}
+#setAud .row{width:min(340px,92vw);gap:10px}#setAud .lbl{width:96px}#setAud input{flex:1;min-width:0;touch-action:none;accent-color:#3fbf8a}#setAud b{width:42px;text-align:right}
 /* room screen: header, then Team A | Spectators | Team B panels (scroll inside), actions at the bottom */
 #room.ov{justify-content:flex-start!important;gap:5px!important;padding:6px max(8px,env(safe-area-inset-right)) 8px max(8px,env(safe-area-inset-left))!important;overflow:hidden}
 #room.ov h1{font-size:22px!important;margin:0;align-self:flex-start}
@@ -588,9 +592,10 @@ body.sway #sea{animation:roll 9s ease-in-out infinite}
 <button id="spGo">START</button><button id="spBack">BACK</button></div></div>
 <div class="ov" id="loadSel" style="z-index:25"><h1 style="font-size:20px">LOADOUT</h1><div id="lsBud" style="color:#ffd83a;font-size:13px"></div><div id="lsList" style="width:290px;display:flex;flex-direction:column;gap:6px"></div><button id="lsBack" style="width:290px">DONE</button></div>
 <div class="ov" id="shipSel"><h1 style="font-size:20px">SELECT SHIP</h1><div id="ssTabs"></div><div id="ssList"></div><button id="ssBack" style="width:260px">BACK</button></div>
-<div class="ov" id="settings"><h1>SETTINGS</h1><div class="row"><span class="lbl">3D sea</span><button id="povB" style="width:100px">On</button></div><div class="row"><span class="lbl">Radar sweep</span><button id="sweepB" style="width:100px">On</button></div><div class="row"><span class="lbl">Ship motion</span><button id="swayB" style="width:100px">On</button></div><div class="row"><span class="lbl">Time of day</span><button id="dayB" style="width:120px;white-space:nowrap;letter-spacing:0"></button><input id="dayIn" inputmode="numeric" maxlength="5" placeholder="HH:MM" autocomplete="off"></div><button id="backB">BACK</button></div>
+<div class="ov" id="settings" data-p=""><h1>SETTINGS</h1><div class="sp_" id="setNav"><button data-p="vis">VISUAL</button><button data-p="aud">AUDIO</button><button data-p="lang">LANGUAGES</button></div><div class="sp_" id="setVis"><div class="row"><span class="lbl">3D sea</span><button id="povB" style="width:100px">On</button></div><div class="row"><span class="lbl">Radar sweep</span><button id="sweepB" style="width:100px">On</button></div><div class="row"><span class="lbl">Ship motion</span><button id="swayB" style="width:100px">On</button></div><div class="row"><span class="lbl">Time of day</span><button id="dayB" style="width:120px;white-space:nowrap;letter-spacing:0"></button><input id="dayIn" inputmode="numeric" maxlength="5" placeholder="HH:MM" autocomplete="off"></div></div><div class="sp_" id="setAud"><div class="row"><span class="lbl">Ambient</span><input type="range" class="vol" data-k="ambient" min="0" max="100" step="5" aria-label="Ambient"><b></b></div><div class="row"><span class="lbl">Engine</span><input type="range" class="vol" data-k="engine" min="0" max="100" step="5" aria-label="Engine"><b></b></div><div class="row"><span class="lbl">Firing</span><input type="range" class="vol" data-k="firing" min="0" max="100" step="5" aria-label="Firing"><b></b></div><div class="row"><span class="lbl">Alarms</span><input type="range" class="vol" data-k="alarms" min="0" max="100" step="5" aria-label="Alarms"><b></b></div></div><div class="sp_" id="setLang"><button data-l="en">English</button><button data-l="pt">Português</button></div><button id="backB">BACK</button></div>
 <div class="ov" id="tech" style="justify-content:flex-start;overflow:auto;padding:18px 0;gap:10px"><h1>TECH TREE</h1><div id="techPts"></div><div id="techBody"><div id="techTabs"></div><div id="techTree"></div></div><button id="techBack">BACK</button></div>
 <div class="ov" id="shipInfo"><div id="siCard"><div id="siShip"></div><div id="siName"></div><div id="siYear"></div><div id="siText"></div><div id="siStats"></div><div id="siBtns"><button id="siUnlock"></button><button id="siClose">CLOSE</button></div></div></div>
+<script src="i18n.js"></script>
 <script src="sim.js"></script>
 <script src="net.js"></script>
 <script src="lobby.js"></script>
@@ -1285,8 +1290,8 @@ function roomCrew(rm,host){ const body=$("rmBody"), me=rm.you, nameOf=id=>{ cons
         const c=document.createElement("div"); c.className="ctl";
         if(mgr){ const b=document.createElement("button"); b.textContent="SHIP"; b.onclick=()=>{ rmShip={team:t,idx:i}; shipSelShow(rm); }; c.appendChild(b); const l=document.createElement("button"); l.textContent="LOADOUT"; l.onclick=()=>loadShow(sh.load,sh.type,n=>({a:"load",team:t,ship:i,item:n.item,n:n.n})); c.appendChild(l); }
         if(host&&selP&&selP.team===t&&selP.ship===i&&sh.cap!==selP.id){ const b=document.createElement("button"); b.textContent="MAKE CAPTAIN"; b.onclick=()=>roomAct({a:"captain",team:t,ship:i,id:selP.id}); c.appendChild(b); }
-        if(sh.cap===me){ const b=document.createElement("button"); b.textContent=sh.ready?"NOT READY":"READY"; b.onclick=()=>roomAct({a:"ready",team:t,ship:i,on:!sh.ready}); c.appendChild(b); }
-        (open?drop:card).appendChild(c); if(!open) [...c.children].forEach(b=>{ if(!/READY/.test(b.textContent)) b.style.display="none"; }); }
+        if(sh.cap===me){ const b=document.createElement("button"); b.textContent=sh.ready?"NOT READY":"READY"; b.dataset.rdy="1"; b.onclick=()=>roomAct({a:"ready",team:t,ship:i,on:!sh.ready}); c.appendChild(b); }
+        (open?drop:card).appendChild(c); if(!open) [...c.children].forEach(b=>{ if(!b.dataset.rdy) b.style.display="none"; }); }
       sec.appendChild(card); });
     body.appendChild(sec); } }
 let lsCur=null; // {lo, mk(item,n) -> room action}
@@ -1382,7 +1387,12 @@ function shipInfo(id){ const own=Tech.owned(techS,id), i=Tech.tierOf(id), n=Tech
 $("siClose").onclick=()=>$("shipInfo").classList.remove("show");
 $("techB").onclick=()=>{ $("menu").classList.remove("show"); $("tech").classList.add("show"); techDraw(); };
 $("techBack").onclick=()=>{ $("tech").classList.remove("show"); $("menu").classList.add("show"); };
-$("backB").onclick=()=>{ $("settings").classList.remove("show"); $("menu").classList.add("show"); };
+$("backB").onclick=()=>{ if($("settings").dataset.p){ $("settings").dataset.p=""; return; } $("settings").classList.remove("show"); $("menu").classList.add("show"); }; // back goes up one level
+for(const b of $("setNav").children) b.onclick=()=>{ $("settings").dataset.p=b.dataset.p; };
+for(const i of document.querySelectorAll("#setAud input")){ const show=()=>{ i.nextElementSibling.textContent=i.value+"%"; }; i.value=Math.round(Sfx.vol(i.dataset.k)*100); show(); i.oninput=()=>{ Sfx.setVol(i.dataset.k,i.value/100); show(); }; }
+const langUi=()=>{ for(const b of $("setLang").children) b.classList.toggle("on",b.dataset.l===I18n.lang); };
+for(const b of $("setLang").children) b.onclick=()=>{ I18n.set(b.dataset.l); langUi(); };
+langUi();
 $("sweepB").onclick=()=>{ sweepOn=!sweepOn; try{localStorage.setItem("emcon.sweep",sweepOn?"1":"0");}catch(e){} sweepUi(); };
 sweepUi();
 let swayOn=true; try{ swayOn=localStorage.getItem("emcon.sway")!=="0"; }catch(e){}
