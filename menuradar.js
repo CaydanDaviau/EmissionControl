@@ -1,9 +1,10 @@
 // Main menu background: a real AI-vs-AI battle (Sim) shown like the in-game expanded scope, from one blue ship. Always on, whatever the settings.
 (function(){
 "use strict";
-const Sim=window.Sim, Lobby=window.Lobby, SPEED=15, HALF=45, M=20, Z=1.6, SOFT=.25; // game speed, nm from the centre to the near screen edge, canvas bleed (hides the blurred border), zoom of lines and symbols (so they survive the blur)
+const Sim=window.Sim, Lobby=window.Lobby, SPEED=15, HALF=45, M=20, Z=1.6, SOFT=1/3, RAD=1; // game speed, nm from the centre to the near screen edge, canvas bleed (hides the blurred border), zoom of lines and symbols (so they survive the blur), SOFT is the blur buffer's share of screen size, RAD the box blur radius in its pixels
 const COL={ally:"#4da3ff",unk:"#ffd83a",host:"#ff4a4a"}, TAU=Math.PI*2;
-const cv=document.getElementById("menuRadar"), out=cv.getContext("2d"), big=document.createElement("canvas"), g=big.getContext("2d"), small=document.createElement("canvas"), sg=small.getContext("2d"); // drawn on `big`, halved onto `small`, spread back onto `cv`: a cheap blur (a CSS filter lags phones)
+const cv=document.getElementById("menuRadar"), out=cv.getContext("2d"), big=document.createElement("canvas"), g=big.getContext("2d"), small=document.createElement("canvas"), sg=small.getContext("2d",{willReadFrequently:true}); // drawn on `big`, halved onto `small`, box blurred there, stretched smoothly onto `cv`: a clean blur without a CSS filter (lags phones)
+let tmp=null;
 let W=null, me=null, trk=new Map(), ang=0, last=0, warm=0, quiet=0;
 function start(){
   const room=Lobby.newRoom({name:"menu",mode:"solo",max:10},"v","V"); room.counts={A:2,B:2}; room.land=true;
@@ -16,7 +17,7 @@ function paint(prev,adv){ // contacts move only when the sweep passes them, as i
 }
 function draw(){
   const w=(innerWidth+2*M)/Z, h=(innerHeight+2*M)/Z, s=Z*SOFT*2;
-  if(big.width!==Math.round(w*s)||big.height!==Math.round(h*s)){ big.width=Math.round(w*s); big.height=Math.round(h*s); cv.width=big.width; cv.height=big.height; small.width=Math.round(w*Z*SOFT); small.height=Math.round(h*Z*SOFT); cv.style.width=w*Z+"px"; cv.style.height=h*Z+"px"; }
+  if(big.width!==Math.round(w*s)||big.height!==Math.round(h*s)){ big.width=Math.round(w*s); big.height=Math.round(h*s); small.width=Math.round(w*Z*SOFT); small.height=Math.round(h*Z*SOFT); cv.width=Math.round(w*Z); cv.height=Math.round(h*Z); tmp=new Uint8ClampedArray(small.width*small.height*4); cv.style.width=w*Z+"px"; cv.style.height=h*Z+"px"; }
   g.setTransform(s,0,0,s,0,0); g.fillStyle="#000"; g.fillRect(0,0,w,h);
   const cx=w/2, cy=h/2, px=Math.min(innerWidth,innerHeight)/Z/2/HALF, V=Math.hypot(w,h)/2; // min side: same size in portrait and landscape
   const X=x=>cx+(x-me.x)*px, Y=y=>cy-(y-me.y)*px, A=b=>(b-90)*Math.PI/180;
@@ -46,8 +47,20 @@ function draw(){
   for(const m of W.missiles){ if(m.state==="dead"){ g.strokeStyle="#fff"; g.lineWidth=1.5; cross(X(m.x),Y(m.y),4); continue; }
     const foe=m.team?m.team!=="blue":m.side==="enemy"; air(m,m.state?"#777":!foe?"#00e5ff":m.tid===me.id?"#ff3b3b":"#ff9a2e",m.lbl||"M"+m.n,10); }
   for(const u of W.units) for(const q of u.def?u.def.sams:[]) air(q,u.team==="blue"?(u===me?"#00e5ff":"#3d8bff"):"#ff3b3b","",7);
-  sg.drawImage(big,0,0,small.width,small.height);
-  [[-1,-1],[1,-1],[-1,1],[1,1]].forEach(([dx,dy],i)=>{ out.globalAlpha=1/(i+1); out.drawImage(small,dx,dy,cv.width,cv.height); }); // four shifted copies, averaged
+  sg.drawImage(big,0,0,small.width,small.height); soften();
+  out.imageSmoothingQuality="high"; out.drawImage(small,0,0,cv.width,cv.height);
+}
+// three box passes each way: close to a gaussian, so no doubled edges or visible blocks
+function soften(){
+  const W2=small.width, H=small.height, img=sg.getImageData(0,0,W2,H), d=img.data;
+  for(let i=0;i<3;i++){ box(d,tmp,H,W2,4,W2*4); box(tmp,d,W2,H,W2*4,4); }
+  sg.putImageData(img,0,0);
+}
+function box(src,dst,lines,len,step,next){ // running average along each line; edges repeat
+  const k=1/(2*RAD+1);
+  for(let l=0;l<lines;l++) for(let c=0;c<3;c++){ const o=l*next+c, last=o+(len-1)*step;
+    let sum=0; for(let j=-RAD;j<=RAD;j++) sum+=src[Math.min(last,Math.max(o,o+j*step))];
+    for(let j=0,p=o;j<len;j++,p+=step){ dst[p]=sum*k; dst[p-c+3]=255; sum+=src[Math.min(last,p+(RAD+1)*step)]-src[Math.max(o,p-RAD*step)]; } }
 }
 function frame(now){ requestAnimationFrame(frame); if(now-last<48) return; const dt=Math.min(.1,(now-last)/1000); last=now;
   const on=!!document.querySelector(".ov.show:not(#endOv)"); cv.style.display=on?"":"none"; if(!on) return;
