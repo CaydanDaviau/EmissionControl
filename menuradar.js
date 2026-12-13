@@ -1,55 +1,61 @@
-// Main menu background: a made-up fleet battle seen on a radar scope. Looks only (no Sim), always on, whatever the settings.
+// Main menu background: a real AI-vs-AI battle (Sim) shown like the in-game expanded scope, from one blue ship. Always on, whatever the settings.
 (function(){
 "use strict";
-const R=70, SWEEP=4, TAU=Math.PI*2; // scope radius (nm), seconds per turn
+const Sim=window.Sim, Lobby=window.Lobby, SPEED=15, HALF=45, M=20, Z=1.6; // game speed, nm from the centre to the near screen edge, canvas bleed (hides the blurred border), zoom of lines and symbols (so they survive the blur)
+const COL={ally:"#4da3ff",unk:"#ffd83a",host:"#ff4a4a"}, TAU=Math.PI*2;
 const cv=document.getElementById("menuRadar"), g=cv.getContext("2d"), menu=document.getElementById("menu");
-const rnd=(a,b)=>a+Math.random()*(b-a), pick=a=>a[Math.floor(Math.random()*a.length)];
-let ships=[], msls=[], booms=[], ang=0, last=0, size=0;
-function ship(side){ const a=(side?0:Math.PI)+rnd(-1,1), r=rnd(16,58); // side 0 = blue (south), 1 = red (north)
-  return {side, x:Math.sin(a)*r, y:Math.cos(a)*r, hdg:rnd(0,TAU), spd:rnd(.5,1.1), cd:rnd(0,5), lit:null, seen:-9, hp:3}; }
-for(let i=0;i<10;i++) ships.push(ship(i%2));
-function step(dt){
-  for(const s of ships){
-    if(Math.hypot(s.x,s.y)>60) s.hdg=Math.atan2(-s.x,-s.y)+rnd(-.5,.5);
-    s.x+=Math.sin(s.hdg)*s.spd*dt; s.y+=Math.cos(s.hdg)*s.spd*dt;
-    if((s.cd-=dt)<=0){ s.cd=rnd(4,11); const foes=ships.filter(f=>f.side!==s.side);
-      if(foes.length) msls.push({side:s.side, x:s.x, y:s.y, t:pick(foes), trail:[], icpt:Math.random()<.55?rnd(5,16):0}); } }
-  for(const m of msls){ const dx=m.t.x-m.x, dy=m.t.y-m.y, d=Math.hypot(dx,dy), mv=9*dt;
-    m.trail.push([m.x,m.y]); if(m.trail.length>18) m.trail.shift();
-    if(!ships.includes(m.t)){ m.done=true; continue; }
-    if(d<=Math.max(mv,m.icpt)){ m.done=true; booms.push({x:m.x,y:m.y,age:0,big:!m.icpt});
-      if(!m.icpt&&--m.t.hp<=0){ ships.splice(ships.indexOf(m.t),1); ships.push(ship(m.t.side)); } }
-    else { m.x+=dx/d*mv; m.y+=dy/d*mv; } }
-  msls=msls.filter(m=>!m.done);
-  for(const b of booms) b.age+=dt; booms=booms.filter(b=>b.age<1.5);
+let W=null, me=null, trk=new Map(), ang=0, last=0, warm=0, quiet=0;
+function start(){
+  const room=Lobby.newRoom({name:"menu",mode:"solo",max:10},"v","V"); room.counts={A:4,B:4}; room.land=true;
+  W=Sim.newWorld(Sim.buildMatch(room,Math.floor(Math.random()*1e9)),[]); me=null; trk=new Map(); warm=600; quiet=0; }
+const centre=()=>{ if(!me||me.sunk) me=W.units.find(u=>u.team==="blue"&&!u.sunk); return me; };
+function paint(prev,adv){ // contacts move only when the sweep passes them, as in the game
+  for(const u of W.units){ if(u.team==="blue") continue;
+    const b=(Math.atan2(u.x-me.x,u.y-me.y)*180/Math.PI+360)%360, t=trk.get(u.id);
+    if((b-prev+360)%360<=adv) trk.set(u.id,{x:u.x,y:u.y,hdg:u.hdg,sunk:u.sunk,hits:t?t.hits+1:1,age:0,n:t?t.n:trk.size+1}); }
 }
-function draw(t,dt){
-  const d=Math.ceil(Math.hypot(innerWidth,innerHeight)), k=.5; // the circle reaches the screen corners; drawn at half size
-  if(d!==size){ size=d; cv.width=cv.height=Math.round(d*k); cv.style.width=cv.style.height=d+"px"; }
-  const c=cv.width/2, px=c/R, X=x=>c+x*px, Y=y=>c-y*px;
-  g.fillStyle="#030907"; g.fillRect(0,0,c*2,c*2);
-  g.strokeStyle="#1f5a38"; g.lineWidth=1.2;
-  for(let i=1;i<=4;i++){ g.beginPath(); g.arc(c,c,c*i/4-1,0,TAU); g.stroke(); }
-  for(let i=0;i<12;i++){ g.beginPath(); g.moveTo(c,c); g.lineTo(c+Math.sin(i*TAU/12)*c,c-Math.cos(i*TAU/12)*c); g.stroke(); }
-  const prev=ang; ang=(ang+dt*TAU/SWEEP)%TAU;
-  for(let i=0;i<30;i++){ g.fillStyle="rgba(63,191,138,"+(.3*(1-i/30)).toFixed(3)+")"; const a=ang-Math.PI/2-i*.03;
-    g.beginPath(); g.moveTo(c,c); g.arc(c,c,c,a-.031,a); g.fill(); }
-  const u=Math.max(3,c*.012);
-  for(const s of ships){ // painted where the sweep last passed, then fading
-    const b=(Math.atan2(s.x,s.y)+TAU)%TAU; if((b-prev+TAU)%TAU<=(ang-prev+TAU)%TAU){ s.lit=[s.x,s.y,s.hdg]; s.seen=t; }
-    if(!s.lit) continue; const [x,y,h]=s.lit;
-    g.globalAlpha=Math.max(.2,1-(t-s.seen)/SWEEP); g.strokeStyle=g.fillStyle=s.side?"#ff3b3b":"#3d8bff"; g.lineWidth=2;
-    g.beginPath(); if(s.side){ g.moveTo(X(x),Y(y)-u); g.lineTo(X(x)+u,Y(y)); g.lineTo(X(x),Y(y)+u); g.lineTo(X(x)-u,Y(y)); g.closePath(); } else g.arc(X(x),Y(y),u,0,TAU); g.stroke();
-    g.beginPath(); g.moveTo(X(x),Y(y)); g.lineTo(X(x)+Math.sin(h)*u*2.6,Y(y)-Math.cos(h)*u*2.6); g.stroke(); }
+function draw(){
+  const w=(innerWidth+2*M)/Z, h=(innerHeight+2*M)/Z, k=Math.min(devicePixelRatio||1,1.5), s=Z*k;
+  if(cv.width!==Math.round(w*s)||cv.height!==Math.round(h*s)){ cv.width=Math.round(w*s); cv.height=Math.round(h*s); cv.style.width=w*Z+"px"; cv.style.height=h*Z+"px"; }
+  g.setTransform(s,0,0,s,0,0); g.fillStyle="#000"; g.fillRect(0,0,w,h);
+  const cx=w/2, cy=h/2, px=Math.min(innerWidth,innerHeight)/Z/2/HALF, V=Math.hypot(w,h)/2; // min side: same size in portrait and landscape
+  const X=x=>cx+(x-me.x)*px, Y=y=>cy-(y-me.y)*px, A=b=>(b-90)*Math.PI/180;
+  g.strokeStyle="#14402a"; g.fillStyle="#5fae7c"; g.lineWidth=1; g.font="11px monospace"; g.textAlign="left"; g.textBaseline="middle";
+  for(let d=0;d<360;d+=30){ g.beginPath(); g.moveTo(cx,cy); g.lineTo(cx+Math.cos(A(d))*V,cy+Math.sin(A(d))*V); g.stroke(); }
+  for(let r=20;r*px<V;r+=20){ g.beginPath(); g.arc(cx,cy,r*px,0,TAU); g.stroke(); g.fillText(r,cx+4,cy-r*px-6); }
+  g.strokeStyle="#fff"; g.lineWidth=1.3;
+  for(const L of Sim.LAND){ g.beginPath(); for(const [x,y] of L.p) g.lineTo(X(x),Y(y)); g.closePath(); g.stroke(); }
+  g.lineWidth=1.5; for(let i=0;i<22;i++){ g.strokeStyle="rgba(63,191,138,"+(.55*(1-i/22)).toFixed(3)+")"; g.beginPath(); g.moveTo(cx,cy); g.lineTo(cx+Math.cos(A(ang-i*2))*V,cy+Math.sin(A(ang-i*2))*V); g.stroke(); }
+  const line=(x,y,a,from,to)=>{ g.beginPath(); g.moveTo(x+Math.cos(a)*from,y+Math.sin(a)*from); g.lineTo(x+Math.cos(a)*to,y+Math.sin(a)*to); g.stroke(); };
+  const cross=(x,y,r)=>{ g.beginPath(); g.moveTo(x-r,y-r); g.lineTo(x+r,y+r); g.moveTo(x+r,y-r); g.lineTo(x-r,y+r); g.stroke(); };
+  g.lineWidth=1.6;
+  for(const t of trk.values()){ const x=X(t.x), y=Y(t.y), idd=t.hits>2; // unknown (yellow) first, then identified hostile
+    g.globalAlpha=1-.65*Math.min(1,t.age/Sim.CFG.RADAR.PERIOD); g.strokeStyle=g.fillStyle=idd?COL.host:COL.unk;
+    if(t.sunk){ g.strokeStyle=COL.host; cross(x,y,10); continue; }
+    g.strokeRect(x-7,y-7,14,14); if(idd) line(x,y,A(t.hdg),0,24);
+    g.fillText(String(t.n).padStart(4,"0"),x+14,y); }
   g.globalAlpha=1;
-  for(const m of msls){ g.strokeStyle=m.side?"rgba(255,90,80,.55)":"rgba(90,170,255,.55)"; g.lineWidth=1.5;
-    g.beginPath(); for(const [x,y] of m.trail) g.lineTo(X(x),Y(y)); g.lineTo(X(m.x),Y(m.y)); g.stroke();
-    g.fillStyle="#fff"; g.fillRect(X(m.x)-2,Y(m.y)-2,4,4); }
-  for(const b of booms){ const p=b.age/1.5; g.strokeStyle="rgba(255,216,58,"+(1-p).toFixed(2)+")"; g.lineWidth=2.5; g.beginPath(); g.arc(X(b.x),Y(b.y),u*(.5+p*(b.big?4:2)),0,TAU); g.stroke(); }
+  for(const u of W.units){ if(u.team!=="blue") continue; const x=X(u.x), y=Y(u.y), own=u===me;
+    g.strokeStyle=g.fillStyle=u.sunk?COL.host:own?"#fff":COL.ally;
+    if(u.sunk) cross(x,y,7);
+    else { if(own) g.strokeRect(x-7,y-7,14,14); else { g.beginPath(); g.arc(x,y,8,A(u.hdg)+.7,A(u.hdg)-.7+TAU); g.stroke(); g.fillRect(x-2,y-2,4,4); } line(x,y,A(u.hdg),0,own?24:22); }
+    if(!own) g.fillText(String(u.id).toUpperCase(),x+14,y); }
+  const air=(o,col,label,size)=>{ const x=X(o.x), y=Y(o.y); g.strokeStyle=g.fillStyle=col; g.lineWidth=1.8;
+    g.beginPath(); g.moveTo(x-size,y+1); g.lineTo(x,y+1-size); g.lineTo(x+size,y+1); g.stroke(); line(x,y,A(o.hdg||0),label?7:0,size*2+4);
+    if(label){ g.font="bold 8px monospace"; g.textAlign="center"; g.fillText(label,x,y+1); g.font="11px monospace"; g.textAlign="left"; } };
+  for(const m of W.missiles){ if(m.state==="dead"){ g.strokeStyle="#fff"; g.lineWidth=1.5; cross(X(m.x),Y(m.y),4); continue; }
+    const foe=m.team?m.team!=="blue":m.side==="enemy"; air(m,m.state?"#777":!foe?"#00e5ff":m.tid===me.id?"#ff3b3b":"#ff9a2e",m.lbl||"M"+m.n,10); }
+  for(const u of W.units) for(const q of u.def?u.def.sams:[]) air(q,u.team==="blue"?(u===me?"#00e5ff":"#3d8bff"):"#ff3b3b","",7);
 }
 function frame(now){ requestAnimationFrame(frame); if(now-last<32) return; const dt=Math.min(.1,(now-last)/1000); last=now;
   if(!menu.classList.contains("show")) return;
-  step(dt); draw(now/1000,dt); }
-for(let i=0;i<200;i++) step(.1); // open in mid-battle
+  if(!W||quiet>25||!centre()) start();
+  if(warm>0){ for(let i=0;i<12&&warm>0;i++){ Sim.stepWorld(W,1,SPEED); warm=W.missiles.length?0:warm-1; } // open when the shooting starts
+    if(warm>0||!centre()) return; paint(0,360); for(const t of trk.values()) t.hits=3; }
+  Sim.stepWorld(W,dt,dt*SPEED); if(!centre()) return;
+  quiet=W.missiles.length&&!W.over?0:quiet+dt; // battle over or nothing flying for a while: a new one
+  const prev=ang, adv=dt*360/Sim.CFG.RADAR.PERIOD; ang=(ang+adv)%360;
+  for(const t of trk.values()) t.age+=dt;
+  paint(prev,adv); draw(); }
 requestAnimationFrame(frame);
 })();
