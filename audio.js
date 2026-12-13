@@ -1,7 +1,7 @@
 // Sound: the user's .ogg files in sfx/. index.html calls Sfx.update() every frame with what is on screen; this decides what starts and stops.
 (function(){
 "use strict";
-const VOL={commandambience:1,sea:.4,enginestart:.7,enginecruise:.6,engineflank:.7,enginestop:.6,knobsound:5,CIWSfiring:.6,ssm:.8,asm:.8,sam:.8,generalquarters:.9,generalquartersRU:.9,generalquartersCN:.9};
+const VOL={commandambience:1,sea:.4,enginestart:.7,enginecruise:.6,engineflank:.56,enginestop:.6,knobsound:5,CIWSfiring:.6,ssm:.8,asm:.8,sam:.8,generalquarters:.9,generalquartersRU:.9,generalquartersCN:.9};
 const AC=window.AudioContext||window.webkitAudioContext, ctx=AC?new AC():null, buf={};
 if(ctx) for(const n in VOL){ const x=new XMLHttpRequest(); x.open("GET","sfx/"+n+".ogg"); x.responseType="arraybuffer"; // XHR, not fetch: the app loads from file://
   x.onload=()=>ctx.decodeAudioData(x.response,b=>{ buf[n]=b; },()=>{}); x.onerror=()=>{}; x.send(); }
