@@ -137,7 +137,8 @@ tr.sel{background:#2a2f33}
 #siCard{display:grid;grid-template-columns:1fr 1fr;column-gap:20px;width:min(96%,720px);max-width:none;align-content:center}
 #siShip{grid-column:1;grid-row:1;justify-self:center}#siName{grid-column:1;grid-row:2}#siYear{grid-column:1;grid-row:3}#siText{grid-column:1;grid-row:4}
 #siStats{grid-column:2;grid-row:1/5;align-self:center}#siBtns{grid-column:1/3}}
-#menuSea{position:fixed;left:0;top:0;width:100%;height:100%;z-index:-1;pointer-events:none;display:none;opacity:.85}
+/* main menu background: a blurred radar battle. Sized from the screen's diagonal, so turning the phone does not resize it */
+#menuRadar{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:-1;pointer-events:none;filter:blur(3px);opacity:.75}
 /* a destroyed station: the whole screen is dead. Only the station arrows and the menu button stay */
 #deadOv{position:fixed;inset:0;z-index:13;background:#000;display:none;flex-direction:column;align-items:center;justify-content:center;gap:8px;color:#d0302c;letter-spacing:5px;text-shadow:0 0 6px #000,0 0 14px #000}
 #deadOv svg{position:absolute;left:12%;top:12%;width:76%;height:70%;fill:none;stroke:#6e0b0b;stroke-width:16;stroke-linecap:round}
@@ -551,7 +552,7 @@ body.sway #sea{animation:roll 9s ease-in-out infinite}
 </div>
 <button id="navL" class="nav" aria-label="Previous station">&#8249;</button><button id="navR" class="nav" aria-label="Next station">&#8250;</button>
 <div id="deadOv"><button id="deadMenu" aria-label="Menu">&#9776;</button><svg viewBox="0 0 100 100" preserveAspectRatio="none"><path d="M8 8L92 92M92 8L8 92"/></svg><b id="deadStn"></b><span>DESTROYED</span></div>
-<div class="ov show" id="menu"><h1>EMCON</h1><button id="startB" style="display:none">RESUME</button><button id="leaveB">LEAVE</button><button id="spB">SINGLEPLAYER</button><button id="mpB">MULTIPLAYER</button><button id="techB">TECH TREE</button><button id="setB">SETTINGS</button></div>
+<div class="ov show" id="menu"><canvas id="menuRadar"></canvas><h1>EMCON</h1><button id="startB" style="display:none">RESUME</button><button id="leaveB">LEAVE</button><button id="spB">SINGLEPLAYER</button><button id="mpB">MULTIPLAYER</button><button id="techB">TECH TREE</button><button id="setB">SETTINGS</button></div>
 
 <button id="viewB">^</button>
 <div class="ov" id="mp" style="justify-content:flex-start;overflow:auto;padding:18px 0;gap:10px"><h1>MULTIPLAYER</h1>
@@ -593,6 +594,7 @@ body.sway #sea{animation:roll 9s ease-in-out infinite}
 <script src="lobby.js"></script>
 <script src="tech.js"></script>
 <script src="pov.js"></script>
+<script src="menuradar.js"></script>
 <script>
 "use strict";
 const $=id=>document.getElementById(id);
