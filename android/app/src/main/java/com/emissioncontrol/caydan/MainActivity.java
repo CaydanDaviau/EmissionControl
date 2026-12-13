@@ -26,6 +26,7 @@ public class MainActivity extends Activity {
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);          // localStorage (settings)
         s.setAllowFileAccess(true);            // file:///android_asset
+        s.setAllowFileAccessFromFileURLs(true); // the page reads its sound files (sfx/) from the same assets
         s.setMediaPlaybackRequiresUserGesture(false);
         web.setWebViewClient(new WebViewClient());
         setContentView(web);

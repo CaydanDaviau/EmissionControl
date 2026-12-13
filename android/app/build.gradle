@@ -6,7 +6,7 @@ plugins {
 def webAssets = layout.buildDirectory.dir("generated/webassets")
 tasks.register('copyWeb', Copy) {
     from(rootProject.projectDir.parentFile) {
-        include 'index.html', 'sim.js', 'net.js', 'lobby.js', 'tech.js', 'pov.js', 'menuradar.js', 'three.min.js', 'art/**'
+        include 'index.html', 'sim.js', 'net.js', 'lobby.js', 'tech.js', 'pov.js', 'menuradar.js', 'audio.js', 'three.min.js', 'art/**', 'sfx/**'
     }
     into webAssets
 }

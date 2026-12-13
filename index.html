@@ -597,6 +597,7 @@ body.sway #sea{animation:roll 9s ease-in-out infinite}
 <script src="tech.js"></script>
 <script src="pov.js"></script>
 <script src="menuradar.js"></script>
+<script src="audio.js"></script>
 <script>
 "use strict";
 const $=id=>document.getElementById(id);
@@ -638,8 +639,8 @@ THR.forEach(([,n],i)=>{ const l=document.createElement("span"); l.className="lb"
   el.onpointercancel=()=>{ thrDrag=null; }; }
 { const el=$("knob"), ang=e=>{ const r=el.getBoundingClientRect(); return Math.atan2(e.clientX-r.left-r.width/2,r.top+r.height/2-e.clientY)*180/Math.PI; };
   const send=()=>{ setOrdHdg(Sim.norm(Math.round(knobDrag.v))); knobDrag.t=performance.now(); };
-  el.onpointerdown=e=>{ el.setPointerCapture(e.pointerId); knobDrag={a:ang(e),v:ship.ordHdg,t:0}; };
-  el.onpointermove=e=>{ if(!knobDrag) return; const a=ang(e); knobDrag.v+=((a-knobDrag.a+540)%360)-180; knobDrag.a=a; if(performance.now()-knobDrag.t>120) send(); };
+  el.onpointerdown=e=>{ el.setPointerCapture(e.pointerId); knobDrag={a:ang(e),v:ship.ordHdg,t:0}; Sfx.knobEnd(); Sfx.knob(knobDrag.v); };
+  el.onpointermove=e=>{ if(!knobDrag) return; const a=ang(e); knobDrag.v+=((a-knobDrag.a+540)%360)-180; knobDrag.a=a; Sfx.knob(knobDrag.v); if(performance.now()-knobDrag.t>120) send(); };
   el.onpointerup=()=>{ if(!knobDrag) return; send(); knobDrag=null; };
   el.onpointercancel=()=>{ knobDrag=null; }; }
 const bugHdg=()=>Sim.norm(Math.round(knobDrag?knobDrag.v:ship.ordHdg));
@@ -686,7 +687,7 @@ const radar=ship.radar, esm=ship.esmS;
 let sweepOn=true; try{ sweepOn=localStorage.getItem("emcon.sweep")!=="0"; }catch(e){}
 const S={paused:true,ri:4,rings:true,labels:true,grid:true,sel:null,hup:false,ws:null};
 let blink=0,seenHit=0,seenStrike=0,bannerT=0,msel=null,defMsg=""; // msel = selected incoming missile uid
-let spectating=false, remote=false, gFoeSams=[]; // remote = a guest in someone else's room (the local world is not stepped)
+let spectating=false, remote=false, gFoeSams=[], gFoe=false; // remote = a guest in someone else's room (the local world is not stepped)
 let hostDay=null; const gHold={hdg:0,spd:0}, gC=new Map(), gPend={}, gM=new Map(); let gTs=1; // gTs = host time scale (0 = paused); gM = guest missile objects by uid (kept so they move smoothly)
 const angD=(a,b)=>((b-a+540)%360)-180;
 function gSet(e,x,y,hdg,spd){ if(e.bx===undefined||Math.hypot(x-e.x,y-e.y)>2){ e.x=x; e.y=y; e.hdg=hdg; } e.bx=x; e.by=y; e.bh=hdg; e.spd=spd; } // new host sample: becomes the base; the displayed position eases toward the moving base
@@ -1165,7 +1166,7 @@ function applyView(v){
   if(remote&&typeof v.day==="number") hostDay=v.day; // everyone in a room sees the host's time of day
   const switched=specCheck(v); if(switched){ ship.trk={}; gC.clear(); gA.clear(); gM.clear(); S.sel=null; aim=null; msel=null; bannerT=0; defMsg=""; ship.linkMsg=""; }
   const o=v.own, oh=ship.ordHdg, os=ship.ordSpd, now=performance.now();
-  spectating=!!v.spec; if(v.hull) ship.type=v.hull; gSet(ship,o.x,o.y,o.hdg,o.spd); ship.pq=o.pq; ship.tq=o.tq; ship.rr=o.rr; ship.vmax=o.vmax; Object.assign(ship,{ordHdg:o.ordHdg,ordSpd:o.ordSpd,dead:o.dead,sunk:!!o.sunk,wreck:!!o.wreck,holds:o.holds,link:o.link,loadout:o.loadout,fire:o.fire,fireMsg:o.fireMsg,hitMsg:o.hitMsg,hitSeq:o.hitSeq,strikeMsg:o.strikeMsg,strikeSeq:o.strikeSeq});
+  spectating=!!v.spec; gFoe=!!v.foe; if(v.hull) ship.type=v.hull; gSet(ship,o.x,o.y,o.hdg,o.spd); ship.pq=o.pq; ship.tq=o.tq; ship.rr=o.rr; ship.vmax=o.vmax; Object.assign(ship,{ordHdg:o.ordHdg,ordSpd:o.ordSpd,dead:o.dead,sunk:!!o.sunk,wreck:!!o.wreck,holds:o.holds,link:o.link,loadout:o.loadout,fire:o.fire,fireMsg:o.fireMsg,hitMsg:o.hitMsg,hitSeq:o.hitSeq,strikeMsg:o.strikeMsg,strikeSeq:o.strikeSeq});
   if(now<gHold.hdg) ship.ordHdg=oh; if(now<gHold.spd) ship.ordSpd=os; // an order just sent stays shown until the host's view catches up
   Object.assign(ship.def,{decoy:o.def.decoy,sam:o.def.sam,lrsam:o.def.lrsam,lrCd:o.def.lrCd,cd:o.def.cd,samCd:o.def.samCd,ciws:o.def.ciws,ciwsOn:o.def.ciwsOn,ecm:o.ecm});
   radar.on=o.radarOn; ship.esmOn=o.esmOn; ship.land=v.land; heat=v.heat||[]; echo=v.echo||[]; // clocks: blend toward the host's value instead of snapping (the local clock drifts a little between views, a snap made the sweep jump back and forth)
@@ -1215,7 +1216,7 @@ function nextRound(){ // host: back to the room with everyone (mid-match joiners
   $("endOv").classList.remove("show"); roomSend(); roomRender(Lobby.view(mpRoom,"host")); }
 let gFresh=false;
 function guestView(v,ts){ gTs=ts===undefined?1:ts;
-  const first=!remote, fresh=first||gFresh; gFresh=false; remote=true; if(first) $("room").classList.remove("show"); if(fresh){ dayRun=0; ship.trk={}; aim=null; gC.clear(); gA.clear(); gM.clear(); wMissiles.length=0; S.sel=null; msel=null; bannerT=0; defMsg=""; ship.linkMsg=""; } // drop the track records of the local game: the shadow contacts get their own
+  const first=!remote, fresh=first||gFresh; gFresh=false; remote=true; if(first) $("room").classList.remove("show"); if(fresh){ dayRun=0; ship.trk={}; aim=null; gC.clear(); gA.clear(); gM.clear(); Sfx.newMatch(); wMissiles.length=0; S.sel=null; msel=null; bannerT=0; defMsg=""; ship.linkMsg=""; } // drop the track records of the local game: the shadow contacts get their own
   applyView(v);
   if(fresh&&!first){ seenHit=ship.hitSeq; seenStrike=ship.strikeSeq||0; applyDmg(); sensUi(); }
   if(first){ document.body.classList.add("guest"); $("mp").classList.remove("show"); showMenu(false); document.body.classList.remove("pre"); $("startB").style.display=""; seenHit=ship.hitSeq; seenStrike=ship.strikeSeq||0; ui(); sensUi(); applyDmg(); }
@@ -1332,7 +1333,7 @@ function startMatch(){ // the host's server builds the match from the room; ever
   if(mpRoom.mode==="crew") Lobby.autoRoles(mpRoom,Math.random);
   speed=Lobby.speedOf(mpRoom.speed); mpRoom.land=true; const match=Sim.buildMatch(mpRoom,Date.now()%1e9), hu=Sim.unitOf({units:match.units},"host"), hum=match.units.filter(u=>u.ctl==="human");
   specSel.clear(); wMissiles.length=0; WORLD=Sim.newWorld(match,wMissiles,hu||hum[0]); wShip=WORLD.ref; wContacts=WORLD.units.filter(u=>u.team!==wShip.team); wAllies=WORLD.units.filter(u=>u!==wShip&&u.team===wShip.team); localPid="host";
-  dayRun=0; ship.trk={}; aim=null; ship.fixes.length=0; ship.linkMsg=""; gC.clear(); gA.clear(); gM.clear(); contacts.length=0; allies.length=0; missiles.length=0; S.sel=null; msel=null; bannerT=0; defMsg=""; remote=false;
+  dayRun=0; ship.trk={}; aim=null; ship.fixes.length=0; ship.linkMsg=""; gC.clear(); gA.clear(); gM.clear(); Sfx.newMatch(); contacts.length=0; allies.length=0; missiles.length=0; S.sel=null; msel=null; bannerT=0; defMsg=""; remote=false;
   pumpView(); seenHit=ship.hitSeq||0; seenStrike=ship.strikeSeq||0; applyDmg(); sensUi();
   mpRun=true; mpS.meta(true); for(const id of mpOpen) mpS.send(id,{t:"start"}); $("room").classList.remove("show"); $("startB").click(); }
 let cdT=null; const roomPush=()=>{ roomSend(); roomRender(Lobby.view(mpRoom,"host")); };
@@ -1424,6 +1425,9 @@ let deadKey="";
 function deadUi(){ const on=!document.body.classList.contains("pre")&&!spectating&&!!(ship.sunk||ship.dead[stIdx]), key=on?(ship.sunk?"SHIP":STATIONS[stIdx]):""; if(key===deadKey) return; deadKey=key; document.body.classList.toggle("hit",on); $("deadStn").textContent=key; }
 $("deadMenu").onclick=()=>showMenu(true);
 // ---- loop ----
+function sound(){ const menu=!!document.querySelector(".ov.show:not(#endOv)"), game=!menu&&!spectating&&!document.body.classList.contains("pre");
+  Sfx.update({menu,game,spd:ship.ordSpd,cruise:Sim.CFG.CRUISE,sunk:!!ship.sunk,nat:Tech.nationOf(ship.type||SPO.ship),ciws:!ship.sunk&&ship.def.ciwsOn!=null,foe:gFoe,
+    shots:missiles.filter(m=>m.side==="own"&&(m.w==="ssm"||m.w==="asm")).map(m=>({uid:m.uid,w:m.w})).concat(ship.def.sams.map(q=>({uid:"s"+q.uid,w:"sam"})))}); }
 let last=performance.now(), lastView=0;
 const specUnit=()=>WORLD.units.find(u=>u.ctl==="human"&&!u.sunk)||WORLD.units.find(u=>!u.sunk)||WORLD.units[0], specSel=new Map(); // spectators (view only) start on the first live human ship, then cycle through any ship
 const specPick=pid=>{ let u=specSel.get(pid); if(!WORLD.units.includes(u)) specSel.set(pid,u=specUnit()); return u; };
@@ -1444,7 +1448,7 @@ function frame(t){
   if(ship.hitSeq!==seenHit){ seenHit=ship.hitSeq; $("banner").style.color="#ff4a4a"; $("banner").textContent=ship.hitMsg; bannerT=8; applyDmg(); }
   if((ship.strikeSeq||0)!==seenStrike){ seenStrike=ship.strikeSeq; $("banner").style.color="#3fbf8a"; $("banner").textContent=ship.strikeMsg; bannerT=8; } // our missile result on an enemy (green)
   if(bannerT>0) bannerT-=rdt; $("banner").style.display=bannerT>0?"block":"none";
-  hud(); ctlUi(); deadUi(); draw(); if(stIdx===1) identPanel(); if(stIdx===2) wpnPanel(); if(stIdx===3) defPanel(); requestAnimationFrame(frame);
+  hud(); ctlUi(); sound(); deadUi(); draw(); if(stIdx===1) identPanel(); if(stIdx===2) wpnPanel(); if(stIdx===3) defPanel(); requestAnimationFrame(frame);
 }
 setInterval(()=>{ for(const f of [fillTable,sensUi,wpnList,defList,applyDmg]) try{ f(); }catch(e){} },500); // one failing refresh must not stop the others
 pumpView(); resize(); ui(); sensUi(); identPanel(); wpnList(); wpnPanel(); defList(); defPanel(); requestAnimationFrame(frame);
