@@ -188,6 +188,8 @@ body:not(.pre) .ov{background:rgba(3,8,5,.95)}
 #room .rsec h3{border:1px solid var(--line-dim);border-radius:12px;padding:4px 10px}
 #room .shp{border-radius:8px}
 #lsList>div{background:#07100b;border:1px solid var(--line-dim);border-radius:8px;padding:4px 8px}
+#wpnPage .sec:has(#fireNote:empty):has(#fireMsg:empty):not(:has(button)){display:none}
+#lsList .lsn{flex:none;width:46px;margin:0 3px;text-align:center;font:bold 22px/32px monospace;color:#000;background:#ffd83a;border-radius:6px}
 #endOv{background:rgba(2,8,4,.8)!important}
 @media (orientation:landscape){
   .ov h1{font-size:18px;padding:4px 22px}
@@ -460,7 +462,7 @@ body.sway #sea{animation:roll 9s ease-in-out infinite}
               <div class="row tags"><button data-t="unk">UNKNOWN</button><button data-t="ally">ALLY</button><button data-t="host">HOSTILE</button></div>
             </div>
 
-            <div class="sec" id="navDeadSec">BRIDGE DESTROYED<div class="note">No steering or speed control. Ship holds its last course and speed.</div></div>
+            <div class="sec" id="navDeadSec">BRIDGE DESTROYED</div>
             <div class="sec" id="secSpd">
               <h5>SPEED</h5>
               <div class="row spd">
@@ -584,7 +586,7 @@ body.sway #sea{animation:roll 9s ease-in-out infinite}
 <div class="ov" id="loadSel" style="z-index:25"><h1 style="font-size:20px">LOADOUT</h1><div id="lsBud" style="color:#ffd83a;font-size:13px"></div><div id="lsList" style="width:290px;display:flex;flex-direction:column;gap:6px"></div><button id="lsBack" style="width:290px">DONE</button></div>
 <div class="ov" id="shipSel"><h1 style="font-size:20px">SELECT SHIP</h1><div id="ssTabs"></div><div id="ssList"></div><button id="ssBack" style="width:260px">BACK</button></div>
 <div class="ov" id="settings"><h1>SETTINGS</h1><div class="row"><span class="lbl">3D sea</span><button id="povB" style="width:100px">On</button></div><div class="row"><span class="lbl">Radar sweep</span><button id="sweepB" style="width:100px">On</button></div><div class="row"><span class="lbl">Ship motion</span><button id="swayB" style="width:100px">On</button></div><div class="row"><span class="lbl">Time of day</span><button id="dayB" style="width:120px;white-space:nowrap;letter-spacing:0"></button><input id="dayIn" inputmode="numeric" maxlength="5" placeholder="HH:MM" autocomplete="off"></div><button id="backB">BACK</button></div>
-<div class="ov" id="tech" style="justify-content:flex-start;overflow:auto;padding:18px 0;gap:10px"><h1>TECH TREE</h1><div id="techPts"></div><div id="techBody"><div id="techTabs"></div><div id="techTree"></div></div><div id="techNote">Points come from the nation of the hull you play: ships sunk, hostiles identified, missiles intercepted, wins. Unlock each nation's hulls in order.</div><button id="techBack">BACK</button></div>
+<div class="ov" id="tech" style="justify-content:flex-start;overflow:auto;padding:18px 0;gap:10px"><h1>TECH TREE</h1><div id="techPts"></div><div id="techBody"><div id="techTabs"></div><div id="techTree"></div></div><button id="techBack">BACK</button></div>
 <div class="ov" id="shipInfo"><div id="siCard"><div id="siShip"></div><div id="siName"></div><div id="siYear"></div><div id="siText"></div><div id="siStats"></div><div id="siBtns"><button id="siUnlock"></button><button id="siClose">CLOSE</button></div></div></div>
 <script src="sim.js"></script>
 <script src="net.js"></script>
@@ -748,7 +750,7 @@ function paintPassive(c,G,range,px,rot,f){ const old=ship.pq<0.6; FINE=old?5:1.4
   { const d=new Uint32Array(wxImg.data.buffer), lut=new Uint32Array(wxLut.buffer); for(let k=0;k<wxField.length;k++){ const n=(!old?Math.round(Math.min(255,wxField[k]*255)/43)*43:Math.min(255,Math.round(wxField[k]*255))) ; d[k]=lut[n]; }
     wxG.putImageData(wxImg,0,0); c.imageSmoothingEnabled=!old; c.imageSmoothingQuality="high"; c.drawImage(wxC,x0-FINE/2,y0-FINE/2,N*FINE,N*FINE); }
   scopeMarks(c,G,range,px,rot,at,"rgba(170,200,240,.25)","#8fb4dd");
-  c.restore(); scopeRim(c,G,rot,"#8fb4dd");
+  c.restore(); scopeRim(c,G,rot);
 }
 function scopeMarks(c,G,range,px,rot,at,ring,ink){
   const cx=G.cx, cy=G.cy, R=G.R, A=b=>(b-rot-90)*Math.PI/180, st=niceStep(range);
@@ -758,7 +760,7 @@ function scopeMarks(c,G,range,px,rot,at,ring,ink){
     c.fillStyle="#fff"; c.fillText("BRG "+pad3(Sim.norm(Math.atan2(aim.px-ship.x,aim.py-ship.y)*180/Math.PI))+"  RNG "+Math.hypot(aim.px-ship.x,aim.py-ship.y).toFixed(1),6,12); }
   const a=A(ship.hdg); c.strokeStyle="#fff"; c.beginPath(); c.moveTo(cx,cy); c.lineTo(cx+Math.cos(a)*18,cy+Math.sin(a)*18); c.stroke(); c.strokeRect(cx-3,cy-3,6,6);
 }
-function scopeRim(c,G,rot,ink){ if(G.full) return; c.strokeStyle=ink; c.fillStyle=ink; c.textAlign="center"; c.textBaseline="middle"; c.font="11px monospace";
+function scopeRim(c,G,rot){ if(G.full) return; c.strokeStyle="#fff"; c.fillStyle="#fff"; c.textAlign="center"; c.textBaseline="middle"; c.font="11px monospace";
   c.beginPath(); c.arc(G.cx,G.cy,G.R,0,6.283); c.stroke();
   for(let d=0;d<360;d+=30){ const a=(d-rot-90)*Math.PI/180; c.fillText(String(d),G.cx+Math.cos(a)*(G.R+15),G.cy+Math.sin(a)*(G.R+15)); } }
 // monitor effects (snow, rolling bar, flicker, passive sweep) are CSS layers over the canvas: the GPU animates them, the canvas is only repainted when the picture changes
@@ -812,7 +814,7 @@ function paintThermal(c,G,range,px,rot,f){
       c.fillStyle=green(i,(0.4+0.5*i)*(1-h)); frag(c,x+ux*u-uy*v,y+uy*u+ux*v,Math.max(1.2,size*(0.14+0.3*noise(m,seed+3))*(1-0.3*far)),seed+m*17); }
     if(q.k){ c.strokeStyle="rgba(230,255,230,.8)"; c.lineWidth=1.5; for(let m=0;m<7;m++){ const b=m*0.9+f; c.beginPath(); c.moveTo(x,y); c.lineTo(x+Math.cos(b)*size*2,y+Math.sin(b)*size*2); c.stroke(); } } }
   scopeMarks(c,G,range,px,rot,at,"rgba(190,255,200,.28)","#6fcf85");
-  c.restore(); scopeRim(c,G,rot,"#6fcf85");
+  c.restore(); scopeRim(c,G,rot);
 }
 function allyMark(x,y,a){ g.beginPath(); if(a===null) g.arc(x,y,8,0,Math.PI*2); else g.arc(x,y,8,a+0.7,a-0.7+Math.PI*2); g.stroke();
   g.fillStyle=g.strokeStyle; g.beginPath(); g.arc(x,y,2,0,Math.PI*2); g.fill();
@@ -826,8 +828,8 @@ function draw(){
   if(altView()){ drawThermal(G,range,px,rot); return; }
 
   if(!G.full){
-  g.strokeStyle="#3f9e63"; g.lineWidth=1; g.beginPath(); g.arc(cx,cy,R,0,Math.PI*2); g.stroke();
-  g.fillStyle="#7fd69b"; g.font="11px monospace"; g.textAlign="center"; g.textBaseline="middle";
+  g.strokeStyle="#fff"; g.lineWidth=1; g.beginPath(); g.arc(cx,cy,R,0,Math.PI*2); g.stroke();
+  g.fillStyle="#fff"; g.font="11px monospace"; g.textAlign="center"; g.textBaseline="middle";
   for(let d=0;d<360;d+=5){
     const a=A(d), l=d%10===0?9:5;
     g.beginPath(); g.moveTo(cx+Math.cos(a)*R,cy+Math.sin(a)*R); g.lineTo(cx+Math.cos(a)*(R-l),cy+Math.sin(a)*(R-l)); g.stroke();
@@ -948,7 +950,7 @@ function sensUi(){
   { const pOn=ship.esmOn!==false; $("v1").disabled=!pOn; if(!pOn&&view===1){ view=0; [0,1,2].forEach(k=>$("v"+k).classList.toggle("on",k===0)); } } // passive picture needs the passive receiver (ESM) on
   for(const [id,name,on] of [["radB","RADAR (active)",radar.on],["esmB","ESM (passive)",ship.esmOn!==false],["linkB","LINK",!!ship.link]]){ const b=$(id); b.textContent=name+"  "+(on?"ON":"OFF"); b.classList.toggle("on",on); }
   $("linkB").disabled=!radar.on&&!ship.link;
-  $("linkNote").textContent=ship.linkMsg||"Radar and LINK emit: enemy ESM can hear you. ESM only listens.";
+  $("linkNote").textContent=ship.linkMsg||"";
   const L=contacts.filter(c=>TK(c).esm).sort((a,b)=>TK(a).esmNo-TK(b).esmNo);
   identList();
   $("esmList").innerHTML=L.length?L.map(c=>{
@@ -981,10 +983,9 @@ function identPanel(){
   b.textContent=!c?"IDENTIFY":TK(c).idActive?"CANCEL":TK(c).identified?"IDENTIFIED":"IDENTIFY";
   b.disabled=!c||(!TK(c).idActive&&(TK(c).identified||!TK(c).tracked||!radar.on)); b.classList.toggle("on",!!c&&TK(c).idActive);
   $("idBar").style.width=(c?(TK(c).identified?100:100*TK(c).idProg):0)+"%";
-  $("idNote").textContent=!c?"Pick a contact from the list.":TK(c).identified?"Identified: "+IDN[TK(c).cls]+". Tag is locked.":
-    TK(c).idActive?"Identifying... "+Math.round(100*TK(c).idProg)+"% (~"+Math.ceil((1-TK(c).idProg)*T)+" s left). Keep the radar track.":
-    TK(c).idNote==="lost"?"Interrupted: track lost. Progress reset.":TK(c).idNote==="emcon"?"Interrupted: radar went silent (EMCON). Progress reset.":!radar.on?"Radar is silent (EMCON). Identify needs the radar on.":!TK(c).tracked?"Track lost. Identify needs a radar track.":
-    "Needs a continuous radar track for ~"+Math.round(T)+" s (longer at range / low RCS). Losing it resets progress.";
+  $("idNote").textContent=!c?"":TK(c).identified?"Identified: "+IDN[TK(c).cls]:
+    TK(c).idActive?"Identifying... "+Math.round(100*TK(c).idProg)+"% (~"+Math.ceil((1-TK(c).idProg)*T)+" s)":
+    TK(c).idNote==="lost"?"Interrupted: track lost":TK(c).idNote==="emcon"||!radar.on?"Radar silent (EMCON)":!TK(c).tracked?"Track lost":"~"+Math.round(T)+" s";
 }
 $("idList").addEventListener("pointerdown",e=>{ const r=e.target.closest(".idr"); if(!r) return;
   const id=+r.dataset.id; S.sel=S.sel===id?null:id; identList(); identPanel(); fillTable(); });
@@ -1020,7 +1021,7 @@ function wpnList(){
   const L=all().filter(c=>TK(c).seen&&!c.sunk).sort((a,b)=>(a.marker?1:0)-(b.marker?1:0)||a.id-b.id);
   const t=L.map(c=>{ const out=slot&&TK(c).tracked&&rng(c)>WR;
     return `<div class="idr ${TK(c).cls}${TK(c).tracked?"":" lost"}${S.sel===c.id?" sel":""}" data-id="${c.id}"><span>${lbl(c)}</span><span>${c.marker?"MANUAL":TK(c).tracked?TAGN[TK(c).cls]:"--"}</span><span>${rng(c).toFixed(1)} NM</span><span class="s">${!TK(c).tracked?"LOST":out?"OUT OF RANGE":""}</span></div>`; }).join("")
-    ||'<div class="note" style="padding:6px">No contacts. Tap the scope to aim manually.</div>';
+    ||'<div class="note" style="padding:6px">No contacts.</div>';
   const w=ship.loadout.map((l,i)=>{ const d=Sim.CFG.WEAPONS[l.w];
     return `<div class="wr${S.ws===i?" sel":""}" data-i="${i}"><span>${Sim.classOf(ship)[l.w]||d.model}</span><span>${d.name}</span><span>${d.range} NM</span><span class="s am">${l.ammo}</span></div>`; }).join("");
   const m=missiles.filter(k=>k.side==="own").map(k=>{ const c=k.tid==="mk"?{px:k.tx,py:k.ty}:contacts.find(q=>q.id===k.tid); if(!c) return ""; const d=Math.hypot(TK(c).px-k.x,TK(c).py-k.y);
@@ -1032,10 +1033,9 @@ function wpnList(){
 }
 function wpnPanel(){
   const c=all().find(k=>k.id===S.sel&&TK(k).seen&&!k.sunk), f=ship.fire, b=$("fireB"), why=Sim.fireCheck(ship,S.ws,c);
-  $("wtInfo").textContent=c?lbl(c)+"  BRG "+pad3(brg(c))+"  RNG "+rng(c).toFixed(1)+"  "+(c.marker?"tap the scope to move":TK(c).tracked?"Q "+Math.round(TK(c).q*100)+"%":"LOST"):"No contact selected";
+  $("wtInfo").textContent=c?lbl(c)+"  BRG "+pad3(brg(c))+"  RNG "+rng(c).toFixed(1)+"  "+(c.marker?"MANUAL":TK(c).tracked?"Q "+Math.round(TK(c).q*100)+"%":"LOST"):"No contact selected";
   b.textContent=f?"ABORT  "+Math.ceil(f.t):"FIRE"; b.classList.toggle("cd",!!f); b.disabled=!f&&!!why;
-  $("fireNote").textContent=f?"Launching in "+f.t.toFixed(1)+" s. Needs the radar track and range.":why?why:
-    "Ready: "+Sim.CFG.WEAPONS[ship.loadout[S.ws].w].name+" at "+lbl(c)+". Launch has a "+Sim.CFG.WEAPON.COUNTDOWN+" s countdown.";
+  $("fireNote").textContent=f||/^Select /.test(why)?"":why; // only real blockers, no how-to text
   $("fireMsg").textContent=f?"":ship.fireMsg;
 }
 function wpnRefresh(){ wpnList(); wpnPanel(); identList(); fillTable(); }
@@ -1068,18 +1068,18 @@ function defPanel(){
   if(rows!==samRows) $("samList").innerHTML=samRows=rows; // only on change, so a tap is not lost to a redraw
   $("samB").disabled=dead||!live||(samLr?df.lrsam:df.sam)<=0||m.w==="tor"; $("samNote").textContent=df.sams.length?df.sams.length+" in flight":""; 
   const cm=df.ciws!=null?missiles.find(k=>k.uid===df.ciws):null;
-  $("ciwsNote").textContent="Mode: "+(cm?"MANUAL "+mlbl(cm):"AUTO (closest)")+" · range "+D.CIWS.RANGE+" NM · "+(df.ciwsOn!=null?"ENGAGING "+mlbl(missiles.find(k=>k.uid===df.ciwsOn)||{n:"?"}):"idle");
+  $("ciwsNote").textContent=(cm?"MANUAL "+mlbl(cm):"AUTO")+" · "+(df.ciwsOn!=null?"ENGAGING "+mlbl(missiles.find(k=>k.uid===df.ciwsOn)||{n:"?"}):"idle");
   $("ciwsB").disabled=dead||!live; $("ciwsA").disabled=dead||df.ciws==null; $("ciwsA").classList.toggle("on",df.ciws==null);
-  $("ecmB").disabled=dead; $("ecmB").classList.toggle("on",df.ecm); $("ecmB").textContent=Sim.classOf(ship).ecm+(df.ecm?"  ON":"  OFF"); $("ecmNote").textContent="Jams incoming missiles within "+D.ECM.RANGE+" NM. Jammed missiles lose guidance and fly straight on. Jamming is an emission: enemy ESM can hear it. EMCON forces it off.";
+  $("ecmB").disabled=dead; $("ecmB").classList.toggle("on",df.ecm); $("ecmB").textContent=Sim.classOf(ship).ecm+(df.ecm?"  ON":"  OFF"); $("ecmNote").textContent=dead?"":df.ecm?"JAMMING ON":radar.on?"JAMMING OFF":"JAMMING OFF (EMCON)"; $("ecmNote").style.color=df.ecm?"#ffd83a":"";
   $("decB").disabled=dead||df.decoy<=0||df.cd>0; $("decB").textContent=df.cd>0?"RELOADING "+Math.ceil(df.cd):"DEPLOY DECOY";
   $("decNote").textContent="Decoys "+df.decoy+" \u00b7 range "+D.DECOY.RANGE+" NM"; $("defMsg").textContent=defMsg;
 }
 $("dmList").addEventListener("pointerdown",e=>{ const r=e.target.closest(".idr"); if(!r) return; const u=+r.dataset.u; msel=msel===u?null:u; defList(); defPanel(); });
 $("samList").onclick=e=>{ const r=e.target.closest("[data-lr]"); if(r){ samLr=r.dataset.lr==="1"; defPanel(); } };
-$("samB").onclick=()=>{ defMsg=cmdr({type:"launch_sam",uid:msel,lr:samLr}).msg; defList(); defPanel(); };
+$("samB").onclick=()=>{ cmdr({type:"launch_sam",uid:msel,lr:samLr}); defMsg=""; defList(); defPanel(); };
 $("ciwsB").onclick=()=>{ cmdr({type:"ciws",uid:msel}); defList(); defPanel(); };
 $("ciwsA").onclick=()=>{ cmdr({type:"ciws",uid:null}); defList(); defPanel(); };
-$("ecmB").onclick=()=>{ defMsg=cmdr({type:"ecm"}).msg; defPanel(); };
+$("ecmB").onclick=()=>{ cmdr({type:"ecm"}); defPanel(); };
 $("decB").onclick=()=>{ defMsg=cmdr({type:"deploy_decoy"}).msg; defList(); defPanel(); };
 
 // ---- controls ----
@@ -1219,7 +1219,7 @@ function guestView(v,ts){ gTs=ts===undefined?1:ts;
 function guestCmd(o){ const a=Object.assign({},o), now=performance.now(); delete a.type;
   if(o.type==="set_course"&&isFinite(+o.hdg)){ ship.ordHdg=Sim.norm(+o.hdg); gHold.hdg=now+1200; } else if(o.type==="set_speed"&&isFinite(+o.kt)){ ship.ordSpd=+o.kt; gHold.spd=now+1200; }
   mpCmd(o.type,a); gPend[mpSeq]=o.type; return {ok:true,msg:""}; }
-function guestAck(m){ const t=gPend[m.seq]; delete gPend[m.seq]; if(!m.msg) return; if(t==="link") ship.linkMsg=m.msg; else if(t==="ecm"||t==="launch_sam"||t==="deploy_decoy") defMsg=m.msg; } // the host's reply text goes to the panel that sent the command
+function guestAck(m){ const t=gPend[m.seq]; delete gPend[m.seq]; if(!m.msg) return; if(t==="link") ship.linkMsg=m.msg; else if(t==="deploy_decoy") defMsg=m.msg; } // the host's reply text goes to the panel that sent the command
 function guestErr(msg,seq){ guestAck({seq,msg}); $("banner").style.color="#ffd83a"; $("banner").textContent=msg; bannerT=4; } // the host refused a command (e.g. "You do not hold BRIDGE.")
 
 const mpCmd=(type,args)=>{ if(mpS&&mpS.role==="guest") mpS.send("host",{t:"cmd",seq:++mpSeq,type,args}); };
@@ -1288,8 +1288,8 @@ let lsCur=null; // {lo, mk(item,n) -> room action}
 function loadShow(lo,type,mk,send){ lsCur={lo:Object.assign({},lo),type,mk,send:send||roomAct}; loadDraw(); $("loadSel").classList.add("show"); }
 function loadDraw(){ const lo=lsCur.lo, bud=Lobby.budgetOf(lsCur.type), el=$("lsList"); el.innerHTML=""; $("lsBud").textContent="Points "+Lobby.loadCost(lo,lsCur.type)+" / "+bud;
   for(const it of Lobby.ITEMS){ const max=Lobby.maxOf(it,lsCur.type), r=document.createElement("div"); r.style.cssText="display:flex;align-items:center;justify-content:space-between;gap:4px;font-size:13px;color:#ddd"; r.innerHTML="<span style='flex:1'>"+it.name+(Lobby.costOf(it,lsCur.type)>1?" ("+Lobby.costOf(it,lsCur.type)+" pts)":"")+(it.id!=="tor"&&it.id!=="decoy"?"":" <small style='color:#888'>(max "+max+")</small>")+"</span>";
-    const count=document.createElement("b"); count.style.cssText="min-width:28px;text-align:center"; count.textContent=lo[it.id]||0;
-    for(const d of [-5,-1,0,1,5]){ if(!d){ r.appendChild(count); continue; } const b=document.createElement("button"); b.className="sps"; b.style.cssText="width:36px;min-width:0;padding-left:0;padding-right:0"; b.textContent=(d>0?"+":"")+d;
+    const count=document.createElement("b"); count.className="lsn"; count.textContent=lo[it.id]||0;
+    for(const d of [-5,-1,0,1,5]){ if(!d){ r.appendChild(count); continue; } const b=document.createElement("button"); b.className="sps"; b.style.cssText="width:34px;min-width:0;padding-left:0;padding-right:0;font-size:11px;opacity:.65;letter-spacing:0"; b.textContent=(d>0?"+":"")+d;
       b.onclick=()=>{ const room=Math.floor((bud-Lobby.loadCost(lo,lsCur.type))/Lobby.costOf(it,lsCur.type)), n=Math.max(0,Math.min(max,lo[it.id]+Math.min(d,room))); if(n===lo[it.id]) return; lo[it.id]=n; lsSend(it.id,n); loadDraw(); }; r.appendChild(b); }
     el.appendChild(r); } }
 function lsSend(item,n){ lsCur.send(lsCur.mk({item,n})); }
