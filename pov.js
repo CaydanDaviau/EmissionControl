@@ -6,20 +6,20 @@
 // Pov.snap(canvas): copy the current picture (for the still copy of the room used when changing station).
 (function(){
 "use strict";
-let get=null, gl=null, mc=null, loading=false, failed=false, last=0, seen=null, shots=[], heel=0, lastHdg=null, menu=null, menuShots=[], menuWait=1;
+let get=null, gl=null, mc=null, loading=false, failed=false, last=0, seen=null, shots=[], heel=0, lean=0, lastHdg=null, menu=null, menuShots=[], menuWait=1;
 const MAXP=240, TRAIL=3.2, FLY={sam:3.2,ssm:3}, STEP={sam:.022,ssm:.028}; // smoke puff cap, seconds a puff lasts, seconds of flight, seconds between puffs
 function watch(s,dt){
-  const now=new Set(); for(const k of ["ssm","sam"]) for(const id of s[k]||[]){ const key=k+id; now.add(key); if(seen&&!seen.has(key)) shots.push({kind:k,age:0,n:id,tube:s.nat==="RU"}); }
+  const now=new Set(); for(const k of ["ssm","sam"]) for(const id of s[k]||[]){ const key=k+id; now.add(key); if(seen&&!seen.has(key)) shots.push({kind:k,age:0,n:id}); }
   seen=now; shots=age(shots,dt);
   // heel: the ship leans away from the turn (turning right = lean to port), more at speed
   let d=lastHdg===null?0:((s.hdg-lastHdg+540)%360)-180; lastHdg=s.hdg; if(Math.abs(d)>30||!dt) d=0;
-  const want=Math.max(-.13,Math.min(.13,d/(dt||1)*s.spd*.0022)); heel+=(want-heel)*Math.min(1,dt*1.5);
+  const want=Math.max(-.13,Math.min(.13,d/(dt||1)*s.spd*.0022)); const a=Math.min(1,dt*.8); lean+=(want-lean)*a; heel+=(lean-heel)*a;
 }
 const age=(list,dt)=>{ for(const q of list) q.age+=dt; return list.filter(q=>q.age<FLY[q.kind]+TRAIL).slice(-12); };
 // where a round is t seconds after launch: x = window heights right of centre, f = window height from the top, k = size (smaller as it goes away)
 function path(q,t){
   const r=((q.n*37)%11-5)/5, x0=r*.09, f0=q.f0||.84; // the menu launches from below the screen
-  if(q.kind==="ssm") return {x:(q.tube?(q.n%2?.16:-.16):x0)+r*.015*t, f:f0-.06*t-.11*t*t, k:1/(1+.12*t)}; // SSM/ASM: straight up
+  if(q.kind==="ssm") return {x:x0+r*.015*t, f:f0-.06*t-.11*t*t, k:1/(1+.12*t)}; // SSM/ASM: straight up
   const s=q.n%2?1:-1; return {x:x0+s*(.11*t+.045*t*t), f:f0-.27*t-.012*t*t, k:1/(1+.4*t)}; // SAM: climbs away, leaning a little
 }
 // all points for this frame, oldest smoke first: {x,f,size (window heights),a}
@@ -76,7 +76,7 @@ function build(cv,soft){ // soft = blurred (menu): the scene is drawn at this sc
       vec3 R=reflect(-V,N); R.y=abs(R.y);
       float fr=.04+.96*pow(1.-max(dot(N,V),0.),5.);
       vec3 blue=vec3(.03,.2,.4)*lum;
-      vec3 c=mix(mix(mix(deep,sea,max(dot(N,V),0.)),blue,.5),mix(skyCol(R),blue*1.5,.6),fr*.75);
+      vec3 c=mix(mix(mix(deep,sea,max(dot(N,V),0.)),blue,.42),mix(skyCol(R),blue*1.5,.42),fr*.85);
       vec2 q=p*vec2(.22,.07); float fl=noise(q)*noise(q*2.7+11.); fl=smoothstep(.5,.72,fl)*run*(1.-smoothstep(.5,1.5,fwidth(q.x)+fwidth(q.y)));
       c=mix(c,mix(hor,vec3(1.),.45)*lum,fl*.7); c=mix(c,mix(hor,blue*1.5,.5),smoothstep(700.,6000.,dist)); gl_FragColor=vec4(c,1.); }`}));
   water.rotation.x=-Math.PI/2; scene.add(water);
@@ -99,8 +99,7 @@ function build(cv,soft){ // soft = blurred (menu): the scene is drawn at this sc
       gl_FragColor=vec4(vec3(.86,.91,.95)*lum,clamp(a,0.,1.)); }`});
   const piece=(m,order,par)=>{ const o=new T.Mesh(new T.BufferGeometry(),m); o.renderOrder=order; o.frustumCulled=false; (par||ship).add(o); return o; };
   const wake=piece(foam,1), parts=[side,lip,edge,deck,crown,dark,lit,rail].map((m,i)=>piece(m,i+2));
-  // deck fittings, painted over the deck in this order: shadow, side faces, front faces, tops, highlights, barrels
-  const fit=[0x1b2128,0x56626e,0x6f7d8a,0x9aa9b6,0xdbe5ee,0x39434d].map((c,i)=>piece(flat(c),i+10)), mats=[side,lip,edge,deck,crown,dark,lit,rail,...fit.map(o=>o.material)];
+  const mats=[side,lip,edge,deck,crown,dark,lit,rail];
   let nat="US";
   function layBow(){
     const th=Math.tan(cam.fov*Math.PI/360), z=10;
@@ -131,27 +130,6 @@ function build(cv,soft){ // soft = blurred (menu): the scene is drawn at this sc
         quad(L,[q[0]-r*.6,q[1]-t],[q[0]+r*.6,q[1]-t],[q[0]+r*.6,q[1]],[q[0]-r*.6,q[1]]); line(Lt,[q[0]-r,q[1]-t],[q[0]+r,q[1]-t],1+k); } }
     for(let i=0;i<=6;i++){ const k=i/6; for(const s of [-1,1]){ const A=at(k,s); line(R,A,up(A,k),.6+.8*k); } }
     line(R,[.5,tip],[.5,tip-.11*u],2);
-    const F=fit.map(()=>[]), [Sh,Sd,Fr,Tp,Hi,Br]=F, poly=(out,q)=>{ for(let i=1;i<q.length-1;i++) out.push(P(...q[0]),P(...q[i]),P(...q[i+1])); };
-    const sc=k=>.75+.25*k, lift=(q,d)=>[q[0],q[1]-d*u];
-    // a raised block on the deck from k0 (forward) to k1 (aft), s0..s1 across; taper pulls the roof in
-    const block=(k0,k1,s0,s1,ht,tp)=>{ const sm=(s0+s1)/2, km=(k0+k1)/2, base=[at(k0,s0),at(k0,s1),at(k1,s1),at(k1,s0)],
-        roof=[[k0,s0],[k0,s1],[k1,s1],[k1,s0]].map(([k,s])=>lift(at(k+(km-k)*tp,s+(sm-s)*tp),ht*sc(k)));
-      poly(Sh,[at(k0+.04,s0*1.2),at(k0+.04,s1*1.2),at(k1+.07,s1*1.2),at(k1+.07,s0*1.2)]);
-      poly(Sd,[base[0],base[3],roof[3],roof[0]]); poly(Sd,[base[1],base[2],roof[2],roof[1]]); poly(Fr,[base[3],base[2],roof[2],roof[3]]); poly(Tp,roof);
-      line(Hi,roof[3],roof[2],1); line(Hi,roof[0],roof[3],.7); };
-    // flush launch hatches: nx by ny cells inside a plate
-    const cells=(k0,k1,s0,s1,nx,ny,up)=>{ const q=(i,j)=>{ const k=k0+(k1-k0)*j; return lift(at(k,s0+(s1-s0)*i),up*sc(k)); };
-      poly(Fr,[q(-.06,-.08),q(1.06,-.08),q(1.06,1.08),q(-.06,1.08)]);
-      for(let j=0;j<ny;j++) for(let i=0;i<nx;i++){ const a=(i+.12)/nx, b=(i+.88)/nx, c=(j+.16)/ny, d=(j+.84)/ny; poly(Br,[q(a,c),q(b,c),q(b,d),q(a,d)]); line(Hi,q(a,c),q(b,c),.6); } };
-    if(nat==="US"){ // one wide flush hatch field
-      cells(.16,.34,-.5,.5,8,3,0);
-    } else if(nat==="RU"){ // big slanted tubes down both sides
-      for(const s of [-1,1]) for(const o of [.72,.4]){ const a=lift(at(.42,s*o),.008), b=lift(at(.2,s*o),.05), d=Math.max(3,h*u*.022);
-        line(Sh,at(.44,s*o*1.08),at(.24,s*o*1.08),d); line(Sd,a,b,d); line(Tp,lift(a,.012),lift(b,.012),d*.45); line(Hi,lift(a,.02),lift(b,.02),.7); }
-    } else { // two raised blocks of large square hatches, port and starboard
-      for(const s of [-1,1]){ block(.18,.36,s*.08,s*.64,.026,.06); cells(.2,.34,s*.14,s*.58,3,2,.026); }
-    }
-    F.forEach((tri,i)=>{ fit[i].geometry.dispose(); fit[i].geometry=new T.BufferGeometry().setFromPoints(tri); });
     G.forEach((tri,i)=>{ parts[i].geometry.dispose(); parts[i].geometry=new T.BufferGeometry().setFromPoints(tri); });
     const x=Math.min(.5,half*2.4), f0=tip-.07*u, q=[P(.5-x,f0),P(.5+x,f0),P(.5+x,end),P(.5-x,end)];
     wake.geometry.dispose(); wake.geometry=new T.BufferGeometry().setFromPoints([q[0],q[1],q[2],q[0],q[2],q[3]]);
@@ -225,7 +203,7 @@ function drawMenu(s,show,dt,gap){
   try{
     if(!menu){ mc=document.createElement("canvas"); mc.id="menuSea"; m.prepend(mc); menu=build(mc,.45); mc.style.display="block"; }
     menuShots=age(menuShots,gap); menuWait-=gap;
-    if(menuWait<=0){ menuWait=2.5+Math.random()*4; menuShots.push({f0:1.08,kind:Math.random()<.5?"ssm":"sam",age:0,n:1+Math.floor(Math.random()*99),tube:s.nat==="RU"}); }
+    if(menuWait<=0){ menuWait=2.5+Math.random()*4; menuShots.push({f0:1.08,kind:Math.random()<.5?"ssm":"sam",age:0,n:1+Math.floor(Math.random()*99)}); }
     const k=((s.hour-(s.hour>6&&s.hour<19?6:19)+24)%24)/(s.hour>6&&s.hour<19?13:11); // face near the sun or moon
     menu.draw(dt,{nat:s.nat,sky:s.sky,hour:s.hour,hdg:115+k*180,spd:14,sway:true},menuShots);
   }catch(e){ console.warn(e); menu=null; if(mc) mc.remove(); mc=null; return false; }
