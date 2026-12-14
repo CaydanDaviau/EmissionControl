@@ -139,3 +139,14 @@ Points are saved per nation on the device (`localStorage` key `emcon.tech`) and 
 | `TREE` | US dd963 > ddg51 > cg47, RU pr956 > pr11551 > pr1164, CN t052c > t052d > t055 | unlock order |
 
 Locks apply to the ship pickers (singleplayer and room); AI ships and room defaults are not locked. The menu button `DEBUG: +500 POINTS EACH` grants points for testing.
+
+## Neutral traffic (`sim.js`, `TRAFFIC`)
+| Key | Value | Meaning |
+|---|---|---|
+| `CARGO` | 6 | cargo ships per match |
+| `KT` | 10-18 kt | cruise speed |
+| `HALF` / `MIN_HALF` | 40 / 12 nm | half length of a lane |
+| `AREA` | 30 nm | lane centres around the battle area |
+| `RADAR` | 12 nm | navigation radar (ESM hears it at about 2x) |
+
+Points: `PAY.civ` in `tech.js` = 25 lost per cargo ship sunk (from that match's earnings only). Stationary identify: `IDENTIFY.STILL` = 1.5.

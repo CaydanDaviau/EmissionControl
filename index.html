@@ -143,6 +143,10 @@ tr.sel{background:#2a2f33}
 #deadOv{position:fixed;inset:0;z-index:13;background:#000;display:none;flex-direction:column;align-items:center;justify-content:center;gap:8px;color:#d0302c;letter-spacing:5px;text-shadow:0 0 6px #000,0 0 14px #000}
 #deadOv svg{position:absolute;left:12%;top:12%;width:76%;height:70%;fill:none;stroke:#6e0b0b;stroke-width:16;stroke-linecap:round}
 #deadOv svg path{vector-effect:non-scaling-stroke}
+#deadOv::after{content:"";position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(to bottom,transparent 0 2px,rgba(0,0,0,.6) 2px 4px)}
+#deadOv svg,#deadOv b,#deadOv span{animation:deadFlick 5.3s steps(1,end) infinite}
+@keyframes deadFlick{0%,100%{opacity:1}41%{opacity:.35}42%{opacity:1}43.5%{opacity:.6}44.5%{opacity:1}78%{opacity:.5}79%{opacity:1}}
+@media (prefers-reduced-motion:reduce){#deadOv svg,#deadOv b,#deadOv span{animation:none}}
 #deadOv b,#deadOv span{position:relative;font-size:clamp(22px,7vmin,40px)}
 #deadMenu{position:absolute;left:calc(env(safe-area-inset-left) + 8px);top:calc(env(safe-area-inset-top) + 8px);width:44px;min-width:0;height:36px;padding:0;background:#000;color:#e3f3ea;border:1px solid #ffffff66;border-radius:5px}
 body.hit #deadOv{display:flex}body.hit #app~#viewB{display:none}
@@ -589,6 +593,7 @@ body.sway #sea{animation:roll 9s ease-in-out infinite}
 <div class="spr"><span>Mission</span><button id="spGoal" class="sps"></button></div>
 <div class="spr" id="spMinsRow"><span>Match time</span><button id="spMins" class="sps"></button></div>
 <div class="spr"><span>Loadout</span><button id="spLoad" class="sps">EDIT</button></div>
+<div class="spr"><span>Neutral traffic</span><button id="spTraf" class="sps"></button></div>
 <div class="spr"><span>Game speed</span><button id="spSpeed" class="sps"></button></div>
 <button id="spGo">START</button><button id="spBack">BACK</button></div></div>
 <div class="ov" id="loadSel" style="z-index:25"><h1 style="font-size:20px">LOADOUT</h1><div id="lsBud" style="color:#ffd83a;font-size:13px"></div><div id="lsList" style="width:290px;display:flex;flex-direction:column;gap:6px"></div><button id="lsBack" style="width:290px">DONE</button></div>
@@ -680,7 +685,7 @@ let SPO={a:2,b:2,ship:"ddg51"}; try{ Object.assign(SPO,JSON.parse(localStorage.g
 let techS; try{ techS=Tech.load(localStorage); }catch(e){ techS=Tech.fresh(); } const techSave=()=>{ try{ Tech.save(localStorage,techS); }catch(e){} }; // per-nation points + unlocked hulls, saved on this device
 if(!Tech.owned(techS,SPO.ship)) SPO.ship=Tech.TREE[Tech.nationOf(SPO.ship)||"US"][0]; // a locked saved pick falls back to that nation's free hull
 if(SPO.loadShip!==SPO.ship) delete SPO.load; // a saved loadout belongs to one hull
-const room0=Lobby.newRoom({name:"offline",mode:"solo",max:10},"me","Player"); Lobby.move(room0,"me","A"); room0.counts={A:SPO.a,B:SPO.b}; room0.land=true; room0.hullSeed=Math.floor(Math.random()*1e9); room0.players[0].type=SPO.ship; room0.players[0].load=SPO.load||null; SPO.speed=Lobby.speedOf(SPO.speed); let speed=SPO.speed; // game speed of the running match (offline: singleplayer option, host: room setting)
+const room0=Lobby.newRoom({name:"offline",mode:"solo",max:10},"me","Player"); Lobby.move(room0,"me","A"); room0.counts={A:SPO.a,B:SPO.b}; room0.land=true; room0.traffic=SPO.traffic!==false; room0.hullSeed=Math.floor(Math.random()*1e9); room0.players[0].type=SPO.ship; room0.players[0].load=SPO.load||null; SPO.speed=Lobby.speedOf(SPO.speed); let speed=SPO.speed; // game speed of the running match (offline: singleplayer option, host: room setting)
  // offline = a solo room on Open sea: you + (a-1) AI allies vs b AI enemies (singleplayer options screen)
 room0.goal=Lobby.newGoal({type:SPO.goal==="defend"||SPO.goal==="attack"?"key":"annihilation",def:SPO.goal==="attack"?"B":"A",mins:SPO.mins,key:"me"}); SPO.mins=room0.goal.mins; 
 const wMissiles=[]; let WORLD=Sim.newWorld(Sim.offlineScenario(Sim.buildMatch(room0,Math.floor(Math.random()*1e9))),wMissiles), wShip=WORLD.ref; delete wShip.seats; // SERVER side: the world (sim). The UI never touches these; it reads views of it (below)
@@ -1245,11 +1250,12 @@ function sweepUi(){ $("sweepB").textContent=sweepOn?"On":"Off"; $("sweepB").clas
 $("startB").onclick=()=>{ document.body.classList.remove("pre"); $("startB").style.display=""; showMenu(false); }; // RESUME (hidden until a game is running)
 $("leaveB").onclick=()=>{ if(mpS){ mpS.close(); mpS=null; } location.reload(); }; // a fresh page is the main menu, with nothing of the match left over
 try{ if(sessionStorage.getItem("emcon.spgo")){ sessionStorage.removeItem("emcon.spgo"); $("startB").click(); } }catch(e){} // a singleplayer START reloads the page with the chosen options and goes straight into the game
-function spUi(){ $("spA").textContent=SPO.a; $("spB2").textContent=SPO.b; const t=Lobby.SHIP_TYPES.find(x=>x.id===SPO.ship); $("spShip").textContent=t?t.name:SPO.ship; $("spSpeed").textContent=SPO.speed+"x"; $("spGoal").textContent=SPGOAL[SPO.goal]||SPGOAL.all; $("spMinsRow").style.display=SPGOAL[SPO.goal]&&SPO.goal!=="all"?"":"none"; $("spMins").textContent=SPO.mins+" min"; }
+function spUi(){ $("spA").textContent=SPO.a; $("spB2").textContent=SPO.b; const t=Lobby.SHIP_TYPES.find(x=>x.id===SPO.ship); $("spShip").textContent=t?t.name:SPO.ship; $("spSpeed").textContent=SPO.speed+"x"; $("spTraf").textContent=SPO.traffic!==false?"On":"Off"; $("spGoal").textContent=SPGOAL[SPO.goal]||SPGOAL.all; $("spMinsRow").style.display=SPGOAL[SPO.goal]&&SPO.goal!=="all"?"":"none"; $("spMins").textContent=SPO.mins+" min"; }
 const SPGOAL={all:"Annihilation",defend:"Key target: defend",attack:"Key target: attack"};
 $("spGoal").onclick=()=>{ const k=Object.keys(SPGOAL); SPO.goal=k[(Math.max(0,k.indexOf(SPO.goal))+1)%k.length]; spUi(); };
 $("spMins").onclick=()=>{ SPO.mins=Lobby.MINS[(Lobby.MINS.indexOf(SPO.mins)+1)%Lobby.MINS.length]; spUi(); };
 $("spLoad").onclick=()=>loadShow(Lobby.loadOf({type:SPO.ship,load:SPO.load}),SPO.ship,n=>n,a=>{ SPO.load=Object.assign(Lobby.loadOf({type:SPO.ship,load:SPO.load}),{[a.item]:a.n}); SPO.loadShip=SPO.ship; });
+$("spTraf").onclick=()=>{ SPO.traffic=SPO.traffic===false; spUi(); };
 $("spSpeed").onclick=()=>{ SPO.speed=Lobby.nextSpeed(SPO.speed); spUi(); };
 $("spB").onclick=()=>{ $("menu").classList.remove("show"); $("sp").classList.add("show"); spUi(); };
 $("spBack").onclick=()=>{ $("sp").classList.remove("show"); $("menu").classList.add("show"); };
@@ -1306,7 +1312,7 @@ function endCheck(v){ const ov=v.over, inRoom=$("room").classList.contains("show
   const cnt=t=>"ships lost "+ov.sunk[t]+"/"+ov.total[t];
   $("endS").textContent=(ov.reason?ov.reason+"\n":"")+(v.spec?nm("blue")+": "+cnt("blue")+"  \u00b7  "+nm("red")+": "+cnt("red"):(off?"Your team: ":"Your team ("+nm(mine)+"): ")+cnt(mine)+"  \u00b7  Enemy: "+cnt(other)); $("endS").style.whiteSpace="pre-line";
   if(!v.spec&&v.hull&&Tech.nationOf(v.hull)){ const nat=Tech.nationOf(v.hull), pay=Tech.payout(v.st,ov.winner===mine); if(pay.total>0){ Tech.award(techS,v.hull,pay.total); techSave(); } // points go to the nation of the hull played, once per match (endShown guards it)
-    $("endS").textContent+="\n"+(pay.total>0?"+"+pay.total+" "+nat+" points":"No "+nat+" points this time")+" ("+pay.counts.kills+" sunk, "+pay.counts.ids+" identified, "+pay.counts.icpt+" intercepted"+(pay.win?", win":"")+") \u00b7 total "+techS.pts[nat]; }
+    $("endS").textContent+="\n"+(pay.total>0?"+"+pay.total+" "+nat+" points":"No "+nat+" points this time")+" ("+pay.counts.kills+" sunk, "+pay.counts.ids+" identified, "+pay.counts.icpt+" intercepted"+(pay.counts.civ?", "+pay.counts.civ+" neutral sunk":"")+(pay.win?", win":"")+") \u00b7 total "+techS.pts[nat]; }
   const nx=$("endNext"); nx.style.display=host||off?"":"none"; nx.textContent=off?"RESTART":"NEXT ROUND"; $("endLeave").textContent=off?"MENU":"LEAVE"; if(!host&&!off) $("endS").textContent+="\nWaiting for the host to start the next round...";
   $("endOv").classList.add("show"); }
 $("endHide").onclick=()=>{ endHidden=true; $("endOv").classList.remove("show"); };
@@ -1431,7 +1437,7 @@ function goalRows(rm,host,body){ const g=rm.goal, key=g.type==="key", cand=rm.pl
   const ids=[null].concat(cand.map(p=>p.id)); btn("KEY TARGET: "+name,{key:ids[(ids.indexOf(g.key)+1)%ids.length]}); }
 function roomRender(rm){ rmLast=rm; roomStatus(rm,mpS&&mpS.role==="host"); endShown=false; endHidden=false; $("endOv").classList.remove("show"); $("mp").classList.remove("show"); $("room").classList.add("show"); const host=mpS&&mpS.role==="host";
   $("rmTitle").textContent=rm.name; $("rmInfo").textContent=(rm.mode==="solo"?"Solo ship":"Crew")+" \u00b7 "+(rm.pvp==="pve"?"PvE":"PvP")+" \u00b7 "+rm.players.length+"/"+rm.max+" players"+(rm.mode==="solo"?" \u00b7 max "+Lobby.cap(rm)+" per team":"")+(host?"":" \u00b7 speed "+rm.speed+"x");
-  const body=$("rmBody"), scroll=body.scrollTop; body.innerHTML=""; requestAnimationFrame(()=>{ body.scrollTop=scroll; }); const opts=document.createElement("div"); opts.className="ropts"; body.appendChild(opts); if(host){ const b=document.createElement("button"); b.textContent="GAME SPEED: "+rm.speed+"x"; b.onclick=()=>roomAct({a:"speed",v:Lobby.nextSpeed(rm.speed)}); opts.appendChild(b); } goalRows(rm,host,opts); if(rm.mode==="crew"){ if(host&&rmSel&&!rm.players.some(p=>p.id===rmSel)) rmSel=null; roomCrew(rm,host); $("rmInfo").textContent+=host?(rmSel?" \u00b7 tap a free slot to place the selected player":" \u00b7 tap a player, then a free slot"):""; if(rmErr) $("rmInfo").textContent+=" \u00b7 \u26a0 "+rmErr; return; }
+  const body=$("rmBody"), scroll=body.scrollTop; body.innerHTML=""; requestAnimationFrame(()=>{ body.scrollTop=scroll; }); const opts=document.createElement("div"); opts.className="ropts"; body.appendChild(opts); if(host){ const b=document.createElement("button"); b.textContent="GAME SPEED: "+rm.speed+"x"; b.onclick=()=>roomAct({a:"speed",v:Lobby.nextSpeed(rm.speed)}); opts.appendChild(b); const n=document.createElement("button"); n.textContent="NEUTRAL TRAFFIC: "+(rm.traffic?"On":"Off"); n.onclick=()=>roomAct({a:"traffic",v:!rm.traffic}); opts.appendChild(n); } goalRows(rm,host,opts); if(rm.mode==="crew"){ if(host&&rmSel&&!rm.players.some(p=>p.id===rmSel)) rmSel=null; roomCrew(rm,host); $("rmInfo").textContent+=host?(rmSel?" \u00b7 tap a free slot to place the selected player":" \u00b7 tap a player, then a free slot"):""; if(rmErr) $("rmInfo").textContent+=" \u00b7 \u26a0 "+rmErr; return; }
   for(const [t,label] of [["A","TEAM A"],["S","SPECTATORS"],["B","TEAM B"]]){ const ps=rm.players.filter(p=>p.team===t), sec=document.createElement("div"); sec.className="rsec"; const h=document.createElement("h3"); h.innerHTML="<span></span><span></span>"; h.children[0].textContent=label; h.children[1].textContent=ps.length; sec.appendChild(h);
     if(!ps.length){ const n=document.createElement("div"); n.className="none"; n.textContent=t==="S"?"Nobody waiting":"Empty slots are filled by AI ships"; sec.appendChild(n); }
     for(const p of ps){ const row=document.createElement("div"); row.className="rp"; const nm=document.createElement("span"); nm.textContent=p.name+(p.id==="host"?" (host)":""); if(p.id===rm.you) nm.className="me"; row.appendChild(nm);
@@ -1546,9 +1552,9 @@ function sound(){ const menu=!!document.querySelector(".ov.show:not(#endOv)"), g
   Sfx.update({menu,game,spd:ship.ordSpd,cruise:Sim.CFG.CRUISE,sunk:!!ship.sunk,nat:Tech.nationOf(ship.type||SPO.ship),ciws:!ship.sunk&&ship.def.ciwsOn!=null,foe:gFoe,
     shots:missiles.filter(m=>m.side==="own"&&(m.w==="ssm"||m.w==="asm")).map(m=>({uid:m.uid,w:m.w})).concat(ship.def.sams.map(q=>({uid:"s"+q.uid,w:"sam"})))}); }
 let last=performance.now(), lastView=0;
-const specUnit=()=>WORLD.units.find(u=>u.ctl==="human"&&!u.sunk)||WORLD.units.find(u=>!u.sunk)||WORLD.units[0], specSel=new Map(); // spectators (view only) start on the first live human ship, then cycle through any ship
+const specUnit=()=>WORLD.units.find(u=>u.ctl==="human"&&!u.sunk)||WORLD.units.find(u=>!u.sunk&&!u.civ)||WORLD.units[0], specSel=new Map(); // spectators (view only) start on the first live human ship, then cycle through any ship
 const specPick=pid=>{ let u=specSel.get(pid); if(!WORLD.units.includes(u)) specSel.set(pid,u=specUnit()); return u; };
-function specStep(pid,d){ if(Sim.unitOf(WORLD,pid)) return; const U=WORLD.units, n=U.length, step=d<0?n-1:1; let i=U.indexOf(specPick(pid)); for(let k=0;k<n;k++){ i=(i+step)%n; if(!U[i].sunk) break; } specSel.set(pid,U[i]); }
+function specStep(pid,d){ if(Sim.unitOf(WORLD,pid)) return; const U=WORLD.units.filter(u=>!u.civ), n=U.length, step=d<0?n-1:1; let i=U.indexOf(specPick(pid)); for(let k=0;k<n;k++){ i=(i+step)%n; if(!U[i].sunk) break; } specSel.set(pid,U[i]); }
 const watchInfo=u=>({name:String(u.id===undefined?"OWN":u.id).toUpperCase(),who:u.ai?"AI":(u.pids||[]).map(id=>id==="host"?mpName():mpNames[id]||"Player").join(", ")});
 const specGo=d=>{ if(remote){ if(mpS) mpS.send("host",{t:"spec",d}); } else { specStep(localPid,d); pumpView(); } };
 $("specPrev").onclick=()=>specGo(-1); $("specNext").onclick=()=>specGo(1);

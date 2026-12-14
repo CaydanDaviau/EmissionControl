@@ -20,7 +20,7 @@
   const newGoal = g => { g = g || {}; return { type: g.type === "key" ? "key" : "annihilation", def: g.def === "B" ? "B" : "A", mins: MINS.includes(g.mins) ? g.mins : 15, key: typeof g.key === "string" ? g.key : null }; };
   const keyPick = r => r.goal.type === "key" && r.players.some(p => p.id === r.goal.key && p.team === r.goal.def) ? r.goal.key : null; // a pick that left the defending team falls back to random
   const newRoom = (o, hostId, hostName) => { const mode = o.mode === "solo" ? "solo" : "crew";
-    return { name: o.name, mode, pvp: o.pvp === "pve" ? "pve" : "pvp", max: o.max || 4, scenario: o.scenario || "default", speed: speedOf(o.speed), goal: newGoal(o.goal), players: [{ id: hostId, name: hostName, team: "S", ship: null, type: SHIP_TYPES[0].id }], ships: mode === "crew" ? { A: [mkShip()], B: [mkShip()] } : null }; }; // crew mode: ships per side (empty ship = AI)
+    return { name: o.name, mode, pvp: o.pvp === "pve" ? "pve" : "pvp", max: o.max || 4, scenario: o.scenario || "default", speed: speedOf(o.speed), traffic: o.traffic !== false, goal: newGoal(o.goal), players: [{ id: hostId, name: hostName, team: "S", ship: null, type: SHIP_TYPES[0].id }], ships: mode === "crew" ? { A: [mkShip()], B: [mkShip()] } : null }; }; // crew mode: ships per side (empty ship = AI)
   const cap = r => r.mode === "solo" ? Math.ceil(r.max / 2) : Infinity; // solo ship: one player per ship, so a team holds at most half the room (5v5 at 10)
   const find = (r, id) => r.players.find(p => p.id === id);
   const crewOf = (r, team, i) => r.players.filter(p => p.team === team && p.ship === i).sort((a, b) => (a.at || 0) - (b.at || 0)); // in the order they were placed (the first one is the default captain)
@@ -42,6 +42,7 @@
     const capOrHost = () => sh && (host || sh.cap === from);
     switch (msg.a) {
       case "speed": if (!host) return NO("Host only."); if (!SPEEDS.includes(msg.v)) return NO("Bad speed."); r.speed = msg.v; return OK;
+      case "traffic": if (!host) return NO("Host only."); r.traffic = !!msg.v; return OK;
       case "goal": if (!host) return NO("Host only."); r.goal = newGoal({ ...r.goal, ...msg.goal }); return OK;
       case "load": { const it = ITEMS.find(x => x.id === msg.item); if (!it) return NO("Unknown item."); let tgt;
         if (sh) { if (!capOrHost()) return NO("Captain only."); tgt = sh; } else { const p = r.mode === "solo" && find(r, msg.id); if (!p) return NO("Not available."); if (!host && from !== p.id) return NO("Only your own ship."); tgt = p; }
@@ -68,7 +69,7 @@
   const cancelCount = (r, why) => { if (r.count == null) return false; r.count = null; r.note = "Start cancelled: " + why; return true; };
   const tickCount = r => { if (r.count == null) return false; if (--r.count > 0) return false; r.count = null; return true; }; // true = start the match now
   const unready = r => { if (r.ships) for (const t of ["A", "B"]) r.ships[t].forEach(s => { s.ready = false; }); r.note = ""; };
-  const view = (r, you) => ({ count: r.count == null ? null : r.count, note: r.note || "", waiting: waiting(r),  name: r.name, speed: r.speed, goal: { ...r.goal, key: keyPick(r) }, mode: r.mode, pvp: r.pvp, max: r.max, scenario: r.scenario, you, players: r.players.map(p => ({ id: p.id, name: p.name, team: p.team, ship: p.ship, at: p.at || 0, type: p.type || SHIP_TYPES[0].id, load: loadOf(p) })), ships: r.ships ? { A: r.ships.A.map(s => ({ ...s, roles: s.roles.slice(), load: loadOf(s) })), B: r.ships.B.map(s => ({ ...s, roles: s.roles.slice(), load: loadOf(s) })) } : null });
+  const view = (r, you) => ({ count: r.count == null ? null : r.count, note: r.note || "", waiting: waiting(r),  name: r.name, speed: r.speed, traffic: r.traffic, goal: { ...r.goal, key: keyPick(r) }, mode: r.mode, pvp: r.pvp, max: r.max, scenario: r.scenario, you, players: r.players.map(p => ({ id: p.id, name: p.name, team: p.team, ship: p.ship, at: p.at || 0, type: p.type || SHIP_TYPES[0].id, load: loadOf(p) })), ships: r.ships ? { A: r.ships.A.map(s => ({ ...s, roles: s.roles.slice(), load: loadOf(s) })), B: r.ships.B.map(s => ({ ...s, roles: s.roles.slice(), load: loadOf(s) })) } : null });
   const api = { ITEMS, costOf, budgetOf, maxOf, loadOf, loadCost, MINS, newGoal, keyPick, SPEEDS, speedOf, nextSpeed, newRoom, cap, add, remove, move, view, find, act, autoRoles, crewOf, COUNT, waiting, startCount, cancelCount, tickCount, unready, SHIP_TYPES, ROLES, CREW, MAX_SHIPS };
   if (typeof module !== "undefined" && module.exports) module.exports = api; else root.Lobby = api;
 })(typeof self !== "undefined" ? self : this);

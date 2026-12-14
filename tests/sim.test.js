@@ -738,7 +738,7 @@ test("lobby solo: each player picks their own ship type; host may set anyone; gu
 });
 
 test("buildMatch: crew mode builds human ships with seats from roles, empty ships are AI, spectators get nothing", () => {
-  const L = require("../lobby.js"), r = L.newRoom({ name: "R", mode: "crew", max: 8 }, "host", "H"); L.add(r, "g1", "A"); L.add(r, "g2", "B"); L.add(r, "g3", "C");
+  const L = require("../lobby.js"), r = L.newRoom({ name: "R", mode: "crew", max: 8 }, "host", "H"); r.traffic = false; L.add(r, "g1", "A"); L.add(r, "g2", "B"); L.add(r, "g3", "C");
   L.act(r, "host", { a: "ships", team: "A", n: 2 }); L.act(r, "host", { a: "ships", team: "B", n: 2 });
   L.act(r, "host", { a: "assign", id: "host", team: "A", ship: 0 }); L.act(r, "host", { a: "assign", id: "g1", team: "A", ship: 0 }); L.act(r, "host", { a: "assign", id: "g2", team: "B", ship: 1 });
   L.act(r, "host", { a: "role", team: "A", ship: 0, stn: 0, id: "g1" }); L.autoRoles(r, () => 0.3);
@@ -781,7 +781,7 @@ test("world: stepWorld runs a 2-human + AI match (moves, sensors, AI, missiles) 
 });
 
 test("offlineScenario: player (key own), escort ally A1 and enemies 1,2 run under stepWorld", () => {
-  const L = require("../lobby.js"), r = L.newRoom({ name: "o", mode: "solo", max: 4 }, "me", "P"); L.move(r, "me", "A");
+  const L = require("../lobby.js"), r = L.newRoom({ name: "o", mode: "solo", max: 4 }, "me", "P"); L.move(r, "me", "A"); r.traffic = false;
   const m = Sim.offlineScenario(Sim.buildMatch(r, 20261114)), W = Sim.newWorld(m), me = W.ref, al = W.units.find(u => u.id === "A1"), en = W.units.filter(u => u.team === "red");
   assert.equal(me.id, undefined); assert.equal(W.units.length, 4); assert.deepEqual(en.map(e => e.id), [1, 2]);
   const d = Math.hypot(en[0].x - me.x, en[0].y - me.y); assert.ok(d >= 60 && d < 81, "teams start 60-80 nm apart"); assert.ok(en[0].x !== en[1].x || en[0].y !== en[1].y); const x0 = me.x, y0 = me.y, h = me.hdg * Math.PI / 180;
@@ -1007,8 +1007,8 @@ test("match stats for points: a sinking hit credits the shooter once; SAM, CIWS 
 });
 
 test("views carry the hull and the stats (the end screen pays points from them)", () => {
-  const u = Sim.newShip(); u.type = "cg47"; let v = Sim.viewFor([u], [], u, null); assert.equal(v.hull, "cg47"); assert.deepEqual(v.st, { kills: 0, ids: 0, icpt: 0 });
-  u.st = { kills: 2, ids: 3, icpt: 4 }; v = Sim.viewFor([u], [], u, null); assert.deepEqual(v.st, { kills: 2, ids: 3, icpt: 4 }); assert.notEqual(v.st, u.st, "a copy, not the live object");
+  const u = Sim.newShip(); u.type = "cg47"; let v = Sim.viewFor([u], [], u, null); assert.equal(v.hull, "cg47"); assert.deepEqual(v.st, { civ: 0, kills: 0, ids: 0, icpt: 0 });
+  u.st = { kills: 2, ids: 3, icpt: 4 }; v = Sim.viewFor([u], [], u, null); assert.deepEqual(v.st, { civ: 0, kills: 2, ids: 3, icpt: 4 }); assert.notEqual(v.st, u.st, "a copy, not the live object");
 });
 
 test("Slava: faster SAM reloads, heavy ASM carries a sink chance, per-hull RCS", () => {
@@ -1085,8 +1085,8 @@ test("AI radar lights up when an enemy missile is detected, outside its normal o
   Sim.aiStep(c, ship, 0.1, null, [], [{ uid: 1, side: "own", w: "asm", tid: 1, x: c.x, y: c.y - 2, hdg: 0, fuel: 50 }]); assert.equal(c.radar.on, true);
 });
 
-test("stationary echoes: flagged still, take 2.5x to identify; speed shows one sweep after marking; numbers follow marking order", () => {
-  Sim.CFG.IDENTIFY.STILL = 2.5;
+test("stationary echoes: flagged still, take 1.5x to identify; speed shows one sweep after marking; numbers follow marking order", () => {
+  Sim.CFG.IDENTIFY.STILL = 1.5;
   const me = Sim.newShip(), foe = Sim.newShip(); me.radar = Sim.newRadar(1); foe.team = "red"; foe.id = 1; foe.y = 20; foe.spd = foe.ordSpd = 0;
   const ctx = { contacts: [foe], missiles: [] }, view = () => Sim.viewFor([me, foe], [], me, null), W = Sim.newWorld({ units: [me, foe] }, []);
   const echoOf = () => view().echo.find(q => Math.abs(q.x) < 0.3 && Math.abs(q.y - 20) < 0.5);
@@ -1097,9 +1097,33 @@ test("stationary echoes: flagged still, take 2.5x to identify; speed shows one s
   Sim.command(me, { type: "mark", x: 0, y: 20, tol: 1 }, ctx);
   const t = () => view().tracks.find(k => k.id === "1");
   assert.equal(t().no, 2); assert.equal(t().spd, null, "speed not yet measured"); me.radar.t += 4.1; assert.equal(t().spd, 0);
-  const still = Sim.identifyTime(foe, me); foe.spd = 12; assert.ok(Math.abs(still - 2.5 * Sim.identifyTime(foe, me)) < 1e-9); foe.spd = 0;
+  const still = Sim.identifyTime(foe, me); foe.spd = 12; assert.ok(Math.abs(still - 1.5 * Sim.identifyTime(foe, me)) < 1e-9); foe.spd = 0;
   const g = view().tracks.find(k => k.id >= 9000); assert.ok(Sim.command(me, { type: "identify", id: g.id }, ctx).ok);
   run(dt => Sim.stepWorld(W, dt, 0), g.idT + 1);
   assert.equal(view().tracks.find(k => k.id === g.id).idNote, "novessel");
   Sim.CFG.IDENTIFY.STILL = 1;
+});
+
+test("neutral traffic: cargo ships sail clear water, identify as neutral, never hold the match open, and cost points when sunk", () => {
+  const Lobby = require("../lobby.js"), Tech = require("../tech.js");
+  const room = Lobby.newRoom({ name: "t", mode: "solo", max: 10 }, "me", "P"); Lobby.move(room, "me", "A"); room.counts = { A: 1, B: 1 }; room.land = true;
+  for (let seed = 1; seed <= 8; seed++) {
+    const W = Sim.newWorld(Sim.offlineScenario(Sim.buildMatch(room, seed)), []), civ = W.units.filter(u => u.civ);
+    assert.equal(civ.length, Sim.TRAFFIC.CARGO);
+    for (const c of civ) assert.ok(c.spd >= 10 && c.spd <= 18);
+    for (let i = 0; i < 3600; i++) Sim.stepWorld(W, 0, 10); // 10 hours of sailing
+    for (const c of civ) assert.ok(!Sim.onLand(c.x, c.y) && Math.hypot(c.x, c.y) < 150);
+    assert.equal(Sim.matchStatus(W), null);
+    W.units.filter(u => u.team === "red").forEach(u => u.sunk = true); assert.equal(Sim.matchStatus(W).winner, "blue");
+  }
+  const W = Sim.newWorld(Sim.offlineScenario(Sim.buildMatch(room, 3)), []), me = W.ref, c = W.units.find(u => u.civ), foe = W.units.find(u => u.team === "red");
+  const t = Sim.trkOf(me, c); Object.assign(t, { seen: true, tracked: true, q: 1, px: c.x, py: c.y, idActive: true, idProg: 0.999 });
+  Sim.identifyStep([c], 1, true, me); assert.equal(t.cls, "unk"); assert.equal(t.known, "neutral"); assert.equal((me.st || {}).ids || 0, 0);
+  const a = foe.ai.trk[c.id] = Sim.newTrk(); Object.assign(a, { tracked: true, q: 1, idActive: true, idProg: 0.999, px: c.x, py: c.y });
+  Sim.identifyStep([c], 1, true, foe); assert.equal(a.known, "neutral");
+  const P = Sim.CFG.DAMAGE.P_HIT; Sim.CFG.DAMAGE.P_HIT = 1;
+  const m = { uid: 1, n: 1, side: "own", team: me.team, w: "ssm", tid: "mk", tx: c.x, ty: c.y, x: c.x, y: c.y, hdg: 0, spd: 400, fuel: 10 };
+  Sim.stepMissiles([m], W.units.filter(u => u !== me), 0.01, me); Sim.CFG.DAMAGE.P_HIT = P;
+  assert.ok(c.sunk); assert.equal(me.st.civ, 1); assert.equal(me.st.kills, 0); assert.match(me.strikeMsg, /NEUTRAL/);
+  assert.equal(Tech.payout({ kills: 1, civ: 1 }, true).total, 40); assert.equal(Tech.payout({ civ: 3 }, false).total, 0);
 });
