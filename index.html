@@ -179,7 +179,9 @@ input,select,#mp .mpi,#sp .spi{border-radius:4px;border:1px solid #2fe07a!import
 .ov,body.pre .ov{background:rgba(0,0,0,.65);overflow:auto;justify-content:safe center;padding:14px 0}
 #menu.ov,body.pre #menu.ov{background:none}
 /* the radar shows through every menu, so a menu under a popup has to be hidden */
-body:has(:is(#shipSel,#loadSel,#shipInfo).show) .ov:not(#shipSel,#loadSel,#shipInfo){visibility:hidden}
+body:has(:is(#shipSel,#loadSel,#shipInfo,#mapSel).show) .ov:not(#shipSel,#loadSel,#shipInfo,#mapSel){visibility:hidden}
+#mapPrev{position:static;height:auto!important;width:min(92vw,440px,88vh);aspect-ratio:4/3;border:1px solid var(--line-dim);background:#000;flex:none}
+@media (orientation:landscape){#mapSel #mapPrev{width:min(60vw,88vh)}}
 .ov>*{flex:none}
 .ov h1{color:var(--text);font-size:22px;border:1px solid var(--line-dim);border-radius:20px;padding:6px 26px;margin:0 0 4px;background:#07100b}
 .ov button{letter-spacing:2px}
@@ -570,7 +572,7 @@ body.sway #sea{animation:roll 9s ease-in-out infinite}
 <div class="mpr"><span>Mode</span><button id="mpCMode" class="mps"></button></div>
 <div class="mpr"><span>Players</span><span class="mpstep"><button id="mpCDec" class="mps">-</button><b id="mpCMax"></b><button id="mpCInc" class="mps">+</button></span></div>
 <div class="mpr"><span>Type</span><button id="mpCPvp" class="mps"></button></div>
-<div class="mpr"><span>Map</span><select id="mpCMap" class="mpi" style="width:60%"><option value="default">Aegean</option></select></div>
+<div class="mpr"><span>Map</span><button id="mpCMap" class="mpi mapb">Aegean</button></div>
 <div class="mpr"><span>Visibility</span><button id="mpCPub" class="mps"></button></div>
 <button id="mpHost">CREATE</button></div>
 <div id="mpLog" class="mpw" style="font-size:12px;min-height:40px;white-space:pre-wrap"></div>
@@ -583,7 +585,7 @@ body.sway #sea{animation:roll 9s ease-in-out infinite}
 <div class="ov" id="sp" style="justify-content:flex-start;overflow:auto;padding:18px 0;gap:10px"><h1>SINGLEPLAYER</h1>
 <div class="spw"><div class="spr"><span>Your team (you + AI)</span><span class="spst"><button id="spADec" class="sps">-</button><b id="spA"></b><button id="spAInc" class="sps">+</button></span></div>
 <div class="spr"><span>Enemy team (AI)</span><span class="spst"><button id="spBDec" class="sps">-</button><b id="spB2"></b><button id="spBInc" class="sps">+</button></span></div>
-<div class="spr"><span>Map</span><select id="spMap" class="spi"><option value="default">Aegean: eastern Cyclades</option></select></div>
+<div class="spr"><span>Map</span><button id="spMap" class="sps mapb">Aegean: eastern Cyclades</button></div>
 <div class="spr"><span>Ship</span><button id="spShip" class="sps"></button></div>
 <div class="spr"><span>Mission</span><button id="spGoal" class="sps"></button></div>
 <div class="spr" id="spMinsRow"><span>Match time</span><button id="spMins" class="sps"></button></div>
@@ -591,6 +593,7 @@ body.sway #sea{animation:roll 9s ease-in-out infinite}
 <div class="spr"><span>Game speed</span><button id="spSpeed" class="sps"></button></div>
 <button id="spGo">START</button><button id="spBack">BACK</button></div></div>
 <div class="ov" id="loadSel" style="z-index:25"><h1 style="font-size:20px">LOADOUT</h1><div id="lsBud" style="color:#ffd83a;font-size:13px"></div><div id="lsList" style="width:290px;display:flex;flex-direction:column;gap:6px"></div><button id="lsBack" style="width:290px">DONE</button></div>
+<div class="ov" id="mapSel" style="z-index:25"><h1 style="font-size:20px">SELECT MAP</h1><button class="on" style="width:300px">Aegean: eastern Cyclades</button><canvas id="mapPrev"></canvas><button id="mapBack" style="width:260px">DONE</button></div>
 <div class="ov" id="shipSel"><h1 style="font-size:20px">SELECT SHIP</h1><div id="ssTabs"></div><div id="ssList"></div><button id="ssBack" style="width:260px">BACK</button></div>
 <div class="ov" id="settings" data-p=""><h1>SETTINGS</h1><div class="sp_" id="setNav"><button data-p="vis">VISUAL</button><button data-p="aud">AUDIO</button><button data-p="lang">LANGUAGES</button></div><div class="sp_" id="setVis"><div class="row"><span class="lbl">3D sea</span><button id="povB" style="width:100px">On</button></div><div class="row"><span class="lbl">Radar sweep</span><button id="sweepB" style="width:100px">On</button></div><div class="row"><span class="lbl">Ship motion</span><button id="swayB" style="width:100px">On</button></div><div class="row"><span class="lbl">Time of day</span><button id="dayB" style="width:120px;white-space:nowrap;letter-spacing:0"></button><input id="dayIn" inputmode="numeric" maxlength="5" placeholder="HH:MM" autocomplete="off"></div></div><div class="sp_" id="setAud"><div class="row"><span class="lbl">Ambient</span><input type="range" class="vol" data-k="ambient" min="0" max="100" step="5" aria-label="Ambient"><b></b></div><div class="row"><span class="lbl">Engine</span><input type="range" class="vol" data-k="engine" min="0" max="100" step="5" aria-label="Engine"><b></b></div><div class="row"><span class="lbl">Firing</span><input type="range" class="vol" data-k="firing" min="0" max="100" step="5" aria-label="Firing"><b></b></div><div class="row"><span class="lbl">Alarms</span><input type="range" class="vol" data-k="alarms" min="0" max="100" step="5" aria-label="Alarms"><b></b></div></div><div class="sp_" id="setLang"><button data-l="en">English</button><button data-l="pt">Português</button></div><button id="backB">BACK</button></div>
 <div class="ov" id="tech" style="justify-content:flex-start;overflow:auto;padding:18px 0;gap:10px"><h1>TECH TREE</h1><div id="techPts"></div><div id="techBody"><div id="techTabs"></div><div id="techTree"></div></div><button id="techBack">BACK</button></div>
@@ -741,6 +744,13 @@ const WX=["#12406e","#1673b8","#18a558","#8fd12f","#f2d21f","#f28c1f","#e23b2e"]
 // echo strength is collected on a fine grid, mapped to a smooth colour ramp (256 steps) and scaled up with filtering
 const wxLut=(()=>{ const c=WX.map(h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16))), out=new Uint8ClampedArray(1024); for(let n=0;n<256;n++){ const v=n/255*(c.length-1), i=Math.min(c.length-2,Math.floor(v)), t=v-i; for(let k=0;k<3;k++) out[n*4+k]=c[i][k]+(c[i+1][k]-c[i][k])*t; out[n*4+3]=Math.min(255,n*9); } return out; })();
 const wxC=document.createElement("canvas"), wxG=wxC.getContext("2d"); let wxField=new Float32Array(0), wxImg=null;
+// shore points in line of sight (only those echo), recomputed after the ship moves 0.25 nm
+let shoreKey="", shore=[];
+function shoreSeen(){ const key=Math.round(ship.x*4)+","+Math.round(ship.y*4); if(key===shoreKey) return shore; shoreKey=key; shore=[];
+  Sim.LAND.forEach((L,li)=>L.p.forEach((q,i)=>{ const s=L.p[(i+1)%L.p.length], n=Math.max(1,Math.round(Math.hypot(s[0]-q[0],s[1]-q[1])/0.8));
+    for(let m=0;m<n;m++){ const t=m/n, x=q[0]+(s[0]-q[0])*t, y=q[1]+(s[1]-q[1])*t, dx=ship.x-x, dy=ship.y-y, d=Math.hypot(dx,dy)||1;
+      if(d<=Sim.ECHO.RANGE&&!Sim.masked(ship,{x:x+dx/d*0.15,y:y+dy/d*0.15})) shore.push([x,y,li*997+i*37+m,li*31+i+m*0.01]); } }));
+  return shore; }
 function paintPassive(c,G,range,px,rot,f){ const old=ship.pq<0.6; FINE=old?5:1.4; // old hulls: coarse blocky picture
   const cx=G.cx, cy=G.cy, R=G.R, A=b=>(b-rot-90)*Math.PI/180, at=(x,y)=>{ const dx=x-ship.x, dy=y-ship.y, b=Math.atan2(dx,dy)-rot*Math.PI/180, r=Math.hypot(dx,dy)*px; return [cx+Math.sin(b)*r,cy-Math.cos(b)*r]; };
   c.save(); c.beginPath(); c.arc(cx,cy,G.V,0,6.283); c.fillStyle="#04080f"; c.fill(); c.clip();
@@ -753,10 +763,7 @@ function paintPassive(c,G,range,px,rot,f){ const old=ship.pq<0.6; FINE=old?5:1.4
   const blot=(x,y,size,i,seed)=>{ const dist=Math.hypot(x-cx,y-cy), a=Math.atan2(y-cy,x-cx)+Math.PI/2, ux=Math.cos(a), uy=Math.sin(a), wide=1+1.6*Math.min(1,dist/R), n=6+Math.floor(size*size/5);
     for(let m=0;m<n;m++){ const u=(noise(seed,m)+noise(m,seed+1)-1)*size*wide, v=(noise(seed+2,m)+noise(m,seed+3)-1)*size*0.7, near=1-Math.min(1,Math.hypot(u/wide,v)/size);
       put(x+ux*u-uy*v,y+uy*u+ux*v,i*(0.35+0.65*near)*(0.8+0.4*noise(seed+m,f>>2))); } };
-  if(ship.land) Sim.LAND.forEach((L,li)=>L.p.forEach((q,i)=>{ const s=L.p[(i+1)%L.p.length], n=Math.max(1,Math.round(Math.hypot(s[0]-q[0],s[1]-q[1])/0.8));
-    for(let m=0;m<n;m++){ const t=m/n, x=q[0]+(s[0]-q[0])*t, y=q[1]+(s[1]-q[1])*t, dx=ship.x-x, dy=ship.y-y, d=Math.hypot(dx,dy)||1;
-      if(d>Sim.ECHO.RANGE||Sim.masked(ship,{x:x+dx/d*0.15,y:y+dy/d*0.15})) continue; // only shores in line of sight echo
-      const [sx,sy]=at(x,y); blot(sx,sy,Math.max(4,0.9*px),0.45+0.55*noise(li*31+i,m),li*997+i*37+m); } }));
+  if(ship.land) for(const [x,y,seed,v] of shoreSeen()){ const [sx,sy]=at(x,y); if(sx>-30&&sy>-30&&sx<W+30&&sy<H+30) blot(sx,sy,Math.max(4,0.9*px),0.45+0.55*noise(v,seed%997),seed); }
   for(const q of echo){ const [x,y]=at(q.x,q.y); blot(x,y,Math.max(5,q.s*px*1.1),q.i,q.q); }
   { const d=new Uint32Array(wxImg.data.buffer), lut=new Uint32Array(wxLut.buffer); for(let k=0;k<wxField.length;k++){ const n=(!old?Math.round(Math.min(255,wxField[k]*255)/43)*43:Math.min(255,Math.round(wxField[k]*255))) ; d[k]=lut[n]; }
     wxG.putImageData(wxImg,0,0); c.imageSmoothingEnabled=!old; c.imageSmoothingQuality="high"; c.drawImage(wxC,x0-FINE/2,y0-FINE/2,N*FINE,N*FINE); }
@@ -804,26 +811,71 @@ function hull(c,x,y,a,L,i,al){
   shape([[-0.06,0.04],[-0.17,0.04],[-0.17,-0.04],[-0.06,-0.04]],whiteHot?"#fff":"#e6ffe6");
   c.restore();
 }
+// GPU painter for the thermal picture: the few canvas calls it needs, collected as triangles and drawn in one go (thousands of separate canvas fills lagged phones when panning)
+const thGL=(()=>{ const cv=document.createElement("canvas"), gl=cv.getContext("webgl",{premultipliedAlpha:true,antialias:true}); if(!gl) return null;
+  let pos=new Float32Array(1<<16), col=new Uint8Array(1<<17), n=0, bP=null, bC=null, uS=null;
+  const init=()=>{ const pr=gl.createProgram(), sh=(t,src)=>{ const o=gl.createShader(t); gl.shaderSource(o,src); gl.compileShader(o); gl.attachShader(pr,o); };
+    sh(gl.VERTEX_SHADER,"attribute vec2 p; attribute vec4 c; uniform vec2 s; varying vec4 v; void main(){ v=vec4(c.rgb*c.a,c.a); gl_Position=vec4(p.x*s.x-1.,1.-p.y*s.y,0.,1.); }");
+    sh(gl.FRAGMENT_SHADER,"precision mediump float; varying vec4 v; void main(){ gl_FragColor=v; }");
+    gl.bindAttribLocation(pr,0,"p"); gl.bindAttribLocation(pr,1,"c"); gl.linkProgram(pr); gl.useProgram(pr); uS=gl.getUniformLocation(pr,"s"); bP=gl.createBuffer(); bC=gl.createBuffer();
+    gl.enableVertexAttribArray(0); gl.enableVertexAttribArray(1); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA); };
+  init(); cv.addEventListener("webglcontextlost",e=>e.preventDefault()); cv.addEventListener("webglcontextrestored",init);
+  const cache=new Map(), rgba=s=>{ let c=cache.get(s); if(!c){ if(cache.size>4000) cache.clear(); const m=s[0]==="#"?(s.length===4?[...s.slice(1)].map(h=>parseInt(h+h,16)):[1,3,5].map(i=>parseInt(s.slice(i,i+2),16))):s.slice(s.indexOf("(")+1,-1).split(",").map(Number); cache.set(s,c=[m[0],m[1],m[2],m[3]===undefined?1:m[3]]); } return c; };
+  let fill=[0,0,0,1], al=1, m=[1,0,0,1,0,0], path=[], stack=[];
+  const vert=(x,y,a)=>{ if(2*n+2>pos.length){ const p=new Float32Array(pos.length*2); p.set(pos); pos=p; const q=new Uint8Array(col.length*2); q.set(col); col=q; }
+    pos[2*n]=m[0]*x+m[2]*y+m[4]; pos[2*n+1]=m[1]*x+m[3]*y+m[5]; col[4*n]=fill[0]; col[4*n+1]=fill[1]; col[4*n+2]=fill[2]; col[4*n+3]=a; n++; };
+  const tri=(x1,y1,x2,y2,x3,y3)=>{ const a=fill[3]*al*255; vert(x1,y1,a); vert(x2,y2,a); vert(x3,y3,a); };
+  return { cv, tri,
+    set fillStyle(s){ fill=rgba(s); }, set globalAlpha(a){ al=a; },
+    beginPath(){ path.length=0; }, lineTo(x,y){ path.push(x,y); }, closePath(){},
+    fill(){ for(let i=2;i+3<path.length;i+=2) tri(path[0],path[1],path[i],path[i+1],path[i+2],path[i+3]); }, // fan: the shapes are convex enough
+    fillRect(x,y,w,h){ tri(x,y,x+w,y,x+w,y+h); tri(x,y,x+w,y+h,x,y+h); },
+    save(){ stack.push([m.slice(),al]); }, restore(){ [m,al]=stack.pop(); },
+    translate(x,y){ m[4]+=m[0]*x+m[2]*y; m[5]+=m[1]*x+m[3]*y; }, rotate(t){ const c=Math.cos(t), s=Math.sin(t), [a,b,d,e]=m; m[0]=a*c+d*s; m[1]=b*c+e*s; m[2]=d*c-a*s; m[3]=e*c-b*s; },
+    begin(w,h,k){ const W2=Math.round(w*k), H2=Math.round(h*k); if(cv.width!==W2||cv.height!==H2){ cv.width=W2; cv.height=H2; } n=0; m=[1,0,0,1,0,0]; al=1; stack.length=0; gl.viewport(0,0,W2,H2); gl.uniform2f(uS,2/w,2/h); },
+    end(){ gl.clear(gl.COLOR_BUFFER_BIT);
+      gl.bindBuffer(gl.ARRAY_BUFFER,bP); gl.bufferData(gl.ARRAY_BUFFER,pos.subarray(0,2*n),gl.STREAM_DRAW); gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);
+      gl.bindBuffer(gl.ARRAY_BUFFER,bC); gl.bufferData(gl.ARRAY_BUFFER,col.subarray(0,4*n),gl.STREAM_DRAW); gl.vertexAttribPointer(1,4,gl.UNSIGNED_BYTE,true,0,0);
+      gl.drawArrays(gl.TRIANGLES,0,n); } };
+})();
+// cut a coastline into triangles (ear clipping)
+function triangles(p){ const out=[], ix=p.map((q,i)=>i), cr=(a,b,c)=>(p[b][0]-p[a][0])*(p[c][1]-p[a][1])-(p[b][1]-p[a][1])*(p[c][0]-p[a][0]);
+  let area=0; p.forEach((q,i)=>{ const r=p[(i+1)%p.length]; area+=q[0]*r[1]-r[0]*q[1]; }); const w=area<0?-1:1;
+  for(let guard=p.length*p.length;ix.length>2&&guard>0;){ let cut=false;
+    for(let i=0;i<ix.length&&ix.length>2;i++,guard--){ const a=ix[(i+ix.length-1)%ix.length], b=ix[i], c=ix[(i+1)%ix.length]; if(cr(a,b,c)*w<=0) continue;
+      if(ix.some(j=>j!==a&&j!==b&&j!==c&&cr(a,b,j)*w>=0&&cr(b,c,j)*w>=0&&cr(c,a,j)*w>=0)) continue; out.push(a,b,c); ix.splice(i,1); cut=true; }
+    if(!cut) break; }
+  return out.map(i=>p[i]); }
+// per island, worked out once: fill triangles, patch spots inside the coast, centre and radius
+const landShape=new Map(); function shapeOf(L,li){ let s=landShape.get(L); if(!s){ const [x0,y0,x1,y1]=L.box, spots=[];
+    for(let n=0;n<28;n++){ const x=x0+(x1-x0)*noise(li,n), y=y0+(y1-y0)*noise(n,li+9); let c=false; L.p.forEach((a,i)=>{ const b=L.p[(i+1)%L.p.length]; if((a[1]>y)!==(b[1]>y)&&x<a[0]+(y-a[1])/(b[1]-a[1])*(b[0]-a[0])) c=!c; }); if(c) spots.push([x,y,n]); }
+    landShape.set(L,s={tri:triangles(L.p),spots,x:(x0+x1)/2,y:(y0+y1)/2,r:Math.hypot(x1-x0,y1-y0)/2}); } return s; }
 function paintThermal(c,G,range,px,rot,f){
-  const cx=G.cx, cy=G.cy, R=G.R, A=b=>(b-rot-90)*Math.PI/180, at=(x,y)=>{ const dx=x-ship.x, dy=y-ship.y, b=Math.atan2(dx,dy)-rot*Math.PI/180, r=Math.hypot(dx,dy)*px; return [cx+Math.sin(b)*r,cy-Math.cos(b)*r]; };
+  const cx=G.cx, cy=G.cy, R=G.R, A=b=>(b-rot-90)*Math.PI/180, co=Math.cos(rot*Math.PI/180), si=Math.sin(rot*Math.PI/180), at=(x,y)=>{ const dx=x-ship.x, dy=y-ship.y; return [cx+(dx*co-dy*si)*px,cy-(dy*co+dx*si)*px]; };
   c.save(); c.beginPath(); c.arc(cx,cy,G.V,0,6.283); c.fillStyle=(whiteHot=ship.tq>=0.85)?"#08090a":"#031204"; c.fill(); c.clip();
+  const gp=thGL||c, seen=(x,y,m)=>x>-m&&y>-m&&x<W+m&&y<H+m; if(thGL) thGL.begin(W,H,c.getTransform().a);
   const Vb=G.full?Math.hypot(W,H)/2+4:R;
-  for(let n=0,N0=Math.round(260*Vb*Vb/R/R),N2=Math.round(260*G.V*G.V/R/R);n<N2;n++){ const r=n<N0?Math.pow(noise(n,f),0.8)*Vb:Math.sqrt(Vb*Vb+noise(n,f)*(G.V*G.V-Vb*Vb)), a=noise(n+7,f)*6.283; c.fillStyle=green(noise(n,3)*0.5,0.15+0.4*noise(n+3,f)*(1-r/R)); c.fillRect(cx+Math.cos(a)*r,cy+Math.sin(a)*r,1+3*noise(n,f+1),1+2*noise(f,n)); }
-  if(ship.dead[1]){ c.restore(); c.fillStyle="#ff4a4a"; c.font="12px monospace"; c.textAlign="center"; c.fillText("SENSORS DESTROYED",cx,cy-20); return; }
-  if(ship.land) Sim.LAND.forEach((L,li)=>{ const P=L.p.map(q=>at(q[0],q[1])); // terrain: broken patches inside, ragged shores (the same fragments as every other return)
-    const w=L.box[2]-L.box[0], h=L.box[3]-L.box[1];
-    c.save(); c.beginPath(); P.forEach(q=>c.lineTo(q[0],q[1])); c.closePath(); c.fillStyle=green(0.15,0.4); c.fill(); c.clip();
-    for(let n=0;n<28;n++){ const [x,y]=at(L.box[0]+w*noise(li,n),L.box[1]+h*noise(n,li+9)); c.fillStyle=green(0.2+0.5*noise(n,li+4),0.65); frag(c,x,y,Math.max(1.5,(0.3+1.1*noise(n,5))*px),li*50+n); }
-    c.restore();
-    P.forEach((q,i)=>{ const s=P[(i+1)%P.length]; for(let n=0;n<4;n++){ if(noise(li+n,i+20)<0.4) continue; const t=(n+noise(i,n))/4; c.fillStyle=green(0.35+0.6*noise(i*7+n,li),0.8); frag(c,q[0]+(s[0]-q[0])*t,q[1]+(s[1]-q[1])*t,Math.max(1.3,(0.25+0.6*noise(n,i+li))*px),li*300+i*9+n); } }); });
+  for(let n=0,N0=Math.round(260*Vb*Vb/R/R),N2=Math.round(260*G.V*G.V/R/R);n<N2;n++){ const r=n<N0?Math.pow(noise(n,f),0.8)*Vb:Math.sqrt(Vb*Vb+noise(n,f)*(G.V*G.V-Vb*Vb)), a=noise(n+7,f)*6.283, x=cx+Math.cos(a)*r, y=cy+Math.sin(a)*r; if(!seen(x,y,4)) continue; gp.fillStyle=green(noise(n,3)*0.5,0.15+0.4*noise(n+3,f)*(1-r/R)); gp.fillRect(x,y,1+3*noise(n,f+1),1+2*noise(f,n)); }
+  const blit=()=>{ if(thGL){ thGL.end(); c.drawImage(thGL.cv,0,0,W,H); } };
+  if(ship.dead[1]){ blit(); c.restore(); c.fillStyle="#ff4a4a"; c.font="12px monospace"; c.textAlign="center"; c.fillText("SENSORS DESTROYED",cx,cy-20); return; }
+  if(ship.land) Sim.LAND.forEach((L,li)=>{ const sh=shapeOf(L,li), [ix,iy]=at(sh.x,sh.y); if(!seen(ix,iy,sh.r*px+10)) return; // terrain: broken patches inside, ragged shores (the same fragments as every other return)
+    if(thGL){ gp.fillStyle=green(0.15,0.4); for(let i=0;i<sh.tri.length;i+=3){ const u=at(...sh.tri[i]), v=at(...sh.tri[i+1]), w=at(...sh.tri[i+2]); thGL.tri(u[0],u[1],v[0],v[1],w[0],w[1]); } }
+    for(const [wx,wy,n] of sh.spots){ const [x,y]=at(wx,wy), r=Math.max(1.5,(0.3+1.1*noise(n,5))*px); if(!seen(x,y,r*2)) continue; gp.fillStyle=green(0.2+0.5*noise(n,li+4),0.65); frag(gp,x,y,r,li*50+n); }
+    const P=L.p.map(q=>at(q[0],q[1])); let q=P[0];
+    for(let i=1;i<=P.length;i++){ const s=P[i%P.length]; if(i<P.length&&Math.hypot(s[0]-q[0],s[1]-q[1])<4) continue; // zoomed out: points a few px apart share fragments
+      if(seen(q[0],q[1],60)) for(let n=0;n<4;n++){ if(noise(li+n,i+20)<0.4) continue; const t=(n+noise(i,n))/4; gp.fillStyle=green(0.35+0.6*noise(i*7+n,li),0.8); frag(gp,q[0]+(s[0]-q[0])*t,q[1]+(s[1]-q[1])*t,Math.max(1.3,(0.25+0.6*noise(n,i+li))*px),li*300+i*9+n); }
+      q=s; } });
+  const flashes=[];
   // heat sources: a ragged cluster each. Near: compact, with a hint of the real axis. Far: broken up and smeared across the bearing, like the shore returns
   for(const q of heat){ const h=q.h||0, [x,y]=at(q.x,q.y), d=Math.hypot(q.x-ship.x,q.y-ship.y), far=Math.min(1,d/35+(1-ship.tq)*0.5), seed=q.q+Math.floor((f+q.q%9)/9)*13;
     const size=Math.max(4.5,q.s*px*1.2), cross=Math.atan2(y-cy,x-cx)+Math.PI/2, axis=noise(seed,8)<far?cross:A(q.hd)+(noise(seed,9)-0.5)*2.4*far, ux=Math.cos(axis), uy=Math.sin(axis);
     const n=Math.max(2,Math.round((4+Math.floor(noise(seed,2)*7))*(0.45+0.55*ship.tq)));
-    if(h>0) hull(c,x,y,A(q.hd),Math.max(4,Math.min(64,q.s*R/RANGES[0]*1.6)*RANGES[0]/range),q.i,h);
+    if(h>0) hull(gp,x,y,A(q.hd),Math.max(4,Math.min(64,q.s*R/RANGES[0]*1.6)*RANGES[0]/range),q.i,h);
     if(h<1) for(let m=0;m<n;m++){ const u=(noise(seed,m+11)-0.5)*size*(1.6+1.6*far), v=(noise(m+23,seed)-0.5)*size*(0.7+far*noise(seed,m)), i=Math.max(0.1,Math.min(1,q.i*(0.55+0.8*noise(seed+m,f>>1))));
-      c.fillStyle=green(i,(0.4+0.5*i)*(1-h)); frag(c,x+ux*u-uy*v,y+uy*u+ux*v,Math.max(1.2,size*(0.14+0.3*noise(m,seed+3))*(1-0.3*far)),seed+m*17); }
-    if(q.k){ c.strokeStyle=whiteHot?"rgba(255,255,255,.8)":"rgba(230,255,230,.8)"; c.lineWidth=1.5; for(let m=0;m<7;m++){ const b=m*0.9+f; c.beginPath(); c.moveTo(x,y); c.lineTo(x+Math.cos(b)*size*2,y+Math.sin(b)*size*2); c.stroke(); } } }
+      gp.fillStyle=green(i,(0.4+0.5*i)*(1-h)); frag(gp,x+ux*u-uy*v,y+uy*u+ux*v,Math.max(1.2,size*(0.14+0.3*noise(m,seed+3))*(1-0.3*far)),seed+m*17); }
+    if(q.k) flashes.push([x,y,size]); }
+  blit(); c.strokeStyle=whiteHot?"rgba(255,255,255,.8)":"rgba(230,255,230,.8)"; c.lineWidth=1.5;
+  for(const [x,y,size] of flashes) for(let m=0;m<7;m++){ const b=m*0.9+f; c.beginPath(); c.moveTo(x,y); c.lineTo(x+Math.cos(b)*size*2,y+Math.sin(b)*size*2); c.stroke(); }
   scopeMarks(c,G,range,px,rot,at,whiteHot?"rgba(235,240,245,.28)":"rgba(190,255,200,.28)",whiteHot?"#c4c9cc":"#6fcf85");
   c.restore(); scopeRim(c,G,rot);
 }
@@ -1313,6 +1365,16 @@ function shipPick(cur,onPick){ let nat=Tech.nationOf(cur)||"US";
     for(const n of Tech.NATIONS){ const b=document.createElement("button"); b.textContent=n; b.classList.toggle("on",n===nat); b.onclick=()=>{ nat=n; draw(); }; tabs.appendChild(b); }
     for(const id of Tech.TREE[nat]){ if(!Tech.owned(techS,id)) continue; const t=Lobby.SHIP_TYPES.find(x=>x.id===id), b=document.createElement("button"); b.className="ssc"+(id===cur?" on":""); b.innerHTML=Tech.silhouette(id)+"<span></span>"; b.lastChild.textContent=t?t.name.replace(/^[A-Z]{2} \u00b7 /,""):id; b.onclick=()=>{ $("shipSel").classList.remove("show"); onPick(id); }; el.appendChild(b); } };
   draw(); $("shipSel").classList.add("show"); }
+// map choice: one map so far; the preview is drawn from the same coastlines the match uses
+function mapDraw(){ const cv=$("mapPrev"), k=window.devicePixelRatio||1, w=cv.clientWidth, h=cv.clientHeight, c=cv.getContext("2d"); cv.width=Math.round(w*k); cv.height=Math.round(h*k); c.setTransform(k,0,0,k,0,0);
+  const B=Sim.LAND.map(L=>L.box), x0=Math.min(...B.map(b=>b[0])), y0=Math.min(...B.map(b=>b[1])), x1=Math.max(...B.map(b=>b[2])), y1=Math.max(...B.map(b=>b[3])), px=Math.min(w/(x1-x0),h/(y1-y0))*0.94;
+  const X=x=>w/2+(x-(x0+x1)/2)*px, Y=y=>h/2-(y-(y0+y1)/2)*px;
+  c.strokeStyle="#14402a"; c.lineWidth=1; for(let x=Math.ceil(x0/50)*50-50;X(x)<w;x+=50){ c.beginPath(); c.moveTo(X(x),0); c.lineTo(X(x),h); c.stroke(); } for(let y=Math.ceil(y0/50)*50-50;Y(y)>0;y+=50){ c.beginPath(); c.moveTo(0,Y(y)); c.lineTo(w,Y(y)); c.stroke(); }
+  c.fillStyle="#123522"; c.strokeStyle="#e8e6dc"; for(const L of Sim.LAND){ c.beginPath(); for(const [x,y] of L.p) c.lineTo(X(x),Y(y)); c.closePath(); c.fill(); c.stroke(); }
+  c.strokeStyle=c.fillStyle="#3fbf8a"; c.font="11px monospace"; c.textAlign="left"; c.beginPath(); c.moveTo(10,h-14); c.lineTo(10,h-10); c.lineTo(10+50*px,h-10); c.lineTo(10+50*px,h-14); c.stroke(); c.fillText("50 NM",14,h-15); }
+for(const id of ["spMap","mpCMap"]) $(id).onclick=()=>{ $("mapSel").classList.add("show"); mapDraw(); };
+$("mapBack").onclick=()=>$("mapSel").classList.remove("show");
+addEventListener("resize",()=>{ if($("mapSel").classList.contains("show")) mapDraw(); });
 $("ssBack").onclick=()=>$("shipSel").classList.remove("show");
 function roomStatus(rm,host){ const counting=rm.count!=null, c=$("rmCount"), b=$("rmStart");
   c.textContent=counting?"STARTING IN "+rm.count:rm.note; c.style.display=c.textContent?"":"none"; c.style.fontSize=counting?"18px":"12px";
