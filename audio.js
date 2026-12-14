@@ -31,8 +31,7 @@ function engine(spd,sunk,cruise){
     gear=g; } }
 function update(st){ // {menu, game, spd, cruise, sunk, nat, ciws, shots:[{uid,w}], foe}
   if(!ctx) return;
-  if(!live(sea)) sea=play("sea",true);
-  if(st.menu){ if(!live(amb)) amb=play("commandambience",true); } else { stop(amb); amb=null; }
+  if(st.menu){ stop(sea); sea=null; if(!live(amb)) amb=play("commandambience",true); } else { stop(amb); amb=null; if(!live(sea)) sea=play("sea",true); } // sea only outside the menus
   if(!st.game){ quiet(); return; }
   engine(st.spd,st.sunk,st.cruise);
   if(st.ciws&&!live(ciws)) ciws=play("CIWSfiring"); // never over itself
