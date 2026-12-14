@@ -31,7 +31,7 @@ const PT={
 "No such player.":"Jogador não existe.","Bad team.":"Equipe inválida.","Crew mode: assign players to ships.":"Modo tripulação: coloque os jogadores em navios.","Team is full.":"Equipe cheia.","Host only.":"Só o anfitrião.","Captain only.":"Só o capitão.","Not available.":"Indisponível.","Only your own ship.":"Só o seu navio.","No such ship.":"Navio não existe.","Ship is full.":"Navio cheio.","Not on that ship.":"Você não está nesse navio.","Unknown ship.":"Navio desconhecido.","Empty ship.":"Navio vazio.","Put at least one player on a team.":"Coloque pelo menos um jogador em uma equipe.",
 "Cannot reach the room.":"Não foi possível acessar a sala.","Room closed.":"Sala fechada.","Host left.":"O anfitrião saiu.","Kicked.":"Removido da sala.",
 // tech tree
-"OWNED":"POSSUIDO","LOCKED":"BLOQUEADO","Destroyer":"Contratorpedeiro","Cruiser":"Cruzador","Top speed":"Velocidade máxima","Radar":"Radar","Radar signature":"Assinatura radar","Low":"Baixa","Medium":"Média","High":"Alta","Jammer":"Jammer","Missiles carried":"Mísseis a bordo","Torpedo tubes":"Tubos de torpedo","Thermal":"Térmico","Already unlocked.":"Já possuido.","Unlock the previous hull first.":"Desbloqueie o navio anterior primeiro.","Unknown hull.":"Navio desconhecido.",
+"OWNED":"POSSUÍDO","LOCKED":"BLOQUEADO","Destroyer":"Contratorpedeiro","Cruiser":"Cruzador","Top speed":"Velocidade máxima","Radar":"Radar","Radar signature":"Assinatura radar","Low":"Baixa","Medium":"Média","High":"Alta","ECM":"ECM","Missiles carried":"Mísseis a bordo","Torpedo tubes":"Tubos de torpedo","Thermal":"Térmico","Already unlocked.":"Já possuído.","Unlock the previous hull first.":"Desbloqueie o navio anterior primeiro.","Unknown hull.":"Navio desconhecido.",
 "Large anti-submarine destroyer with a quiet gas-turbine hull. Later ships gained a vertical launcher for long-range strike.":"Grande contratorpedeiro antissubmarino, com casco silencioso e turbinas a gás. Os últimos ganharam lançador vertical para ataque de longo alcance.",
 "Aegis destroyer built around a phased-array radar, the backbone of the US surface fleet.":"Contratorpedeiro Aegis construído em torno de um radar de varredura eletrônica, a espinha dorsal da frota de superfície dos EUA.",
 "The first Aegis cruiser: a Spruance hull carrying a phased-array radar, made to command a group's air defense.":"O primeiro cruzador Aegis: casco do Spruance com radar de varredura eletrônica, feito para comandar a defesa aérea de um grupo.",
@@ -138,8 +138,8 @@ function t(s){ // one piece of text into Portuguese
   if(r===null&&x.includes("\n")) r=x.split("\n").map(t).join("\n");
   if(r===null&&x.includes(" · ")&&!/^On · /.test(x)) r=x.split(" · ").map(t).join(" · ");
   if(r===null) for(const [re,f] of RULES){ const g=re.exec(x); if(g){ r=f(...g.slice(1)); break; } }
-  return m[1]+(r===null?x:r.replace(/[ÁÓÇáóç]/g,c=>PLAIN[c]))+m[3]; } // the game fonts draw these letters badly
-const PLAIN={"Á":"A","Ó":"O","Ç":"C","á":"a","ó":"o","ç":"c"}, seen=new Map(); // seen: the radars write the same labels every frame
+  return m[1]+(r===null?x:r)+m[3]; }
+const seen=new Map(); // the radars write the same labels every frame
 let lang=null; try{ lang=localStorage.getItem("emcon.lang"); }catch(e){}
 if(lang!=="en"&&lang!=="pt") lang=/^pt/i.test(navigator.language||"")?"pt":"en"; // the phone's language until the player picks one
 function tr(s){ if(lang!=="pt") return s; let r=seen.get(s); if(r===undefined){ if(seen.size>2000) seen.clear(); seen.set(s,r=t(s)); } return r; }

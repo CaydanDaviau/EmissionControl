@@ -1381,7 +1381,7 @@ addEventListener("resize",()=>{ if($("tech").classList.contains("show")) techLin
 function shipInfo(id){ const own=Tech.owned(techS,id), i=Tech.tierOf(id), n=Tech.nationOf(id), h=Sim.SHIPS[id], info=Tech.INFO[id], lo=Sim.defaultLoad(id);
   $("siShip").innerHTML=Tech.silhouette(id); $("siName").textContent=shipName(id); $("siYear").textContent=Tech.classNameOf(id)+" \u00b7 commissioned "+info.year+" \u00b7 tier "+["I","II","III"][i]; $("siText").textContent=info.text;
   const q=v=>"Gen "+(v>=0.85?3:v>=0.6?2:1);
-  $("siStats").innerHTML=[["Top speed",h.kt+" kt"],["Radar",h.rad+", "+h.radar+" NM"],["Radar signature",h.rcs<=9000?"Low":h.rcs<=14000?"Medium":"High"],["Jammer",h.ecm],["Missiles carried",Lobby.budgetOf(id)],["SSM / ASM",lo.ssm+" / "+lo.asm],["SAM / LR SAM",lo.sam+" / "+lo.lrsam],["Torpedo tubes",h.tubes],["ESM",q(h.pq)],["Thermal",q(h.tq)]].map(([k,v])=>"<span>"+k+"</span><b>"+v+"</b>").join("");
+  $("siStats").innerHTML=[["Top speed",h.kt+" kt"],["Radar",h.rad+", "+h.radar+" NM"],["Radar signature",h.rcs<=9000?"Low":h.rcs<=14000?"Medium":"High"],["ECM",h.ecm],["Missiles carried",Lobby.budgetOf(id)],["SSM / ASM",lo.ssm+" / "+lo.asm],["SAM / LR SAM",lo.sam+" / "+lo.lrsam],["Torpedo tubes",h.tubes],["ESM",q(h.pq)],["Thermal",q(h.tq)]].map(([k,v])=>"<span>"+k+"</span><b>"+v+"</b>").join("");
   const u=$("siUnlock"), prev=i===0||Tech.owned(techS,Tech.TREE[n][i-1]); u.disabled=own||!Tech.check(techS,id).ok; u.textContent=own?"OWNED":prev?"UNLOCK "+Tech.COST[i]:"LOCKED";
   u.onclick=()=>{ if(Tech.unlock(techS,id).ok) techSave(); techDraw(); shipInfo(id); };
   $("shipInfo").classList.add("show"); }
