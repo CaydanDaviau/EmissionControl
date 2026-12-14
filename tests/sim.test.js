@@ -983,7 +983,7 @@ test("ship classes: nine hulls, older = shorter radar, smaller thermal range, bl
   const old = Sim.newShip(), mod = Sim.newShip(); old.type = "dd963"; mod.type = "t055"; const tgt = mk(0, 60, {}); tgt.rcs = 10000;
   assert.ok(Sim.pDetectU ? true : true); const v = Sim.viewFor([old, tgt], [], old, null); assert.equal(v.own.pq, 0.5); assert.equal(v.own.rr, 55); assert.equal(Sim.viewFor([mod], [], mod, null).own.rr, 80);
   old.land = mod.land = true; old.x = mod.x = 0; old.y = mod.y = 0; const f = { x: 0, y: 50, hdg: 0, spd: 0, dead: [false, false, false, false], team: "red" };
-  assert.ok(Sim.echoView([old, f], [], old).length < Sim.echoView([mod, f], [], mod).length, "old hull sees fewer echoes (shorter passive range)"); assert.ok(Sim.heatView([old, f], [], old).length < Sim.heatView([mod, f], [], mod).length, "and fewer heat sources");
+  assert.ok(Sim.echoView([old, f], [], old).length < Sim.echoView([mod, f], [], mod).length, "old hull sees fewer echoes (shorter passive range)"); const far = Object.assign({}, f, { y: 35 }); assert.ok(Sim.heatView([old, far], [], old).length < Sim.heatView([mod, far], [], mod).length, "and shorter thermal range");
 });
 
 test("match stats for points: a sinking hit credits the shooter once; SAM, CIWS and decoy credit the defender; a hostile ID counts once, ally/neutral never", () => {
