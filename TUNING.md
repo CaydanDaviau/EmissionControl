@@ -156,3 +156,13 @@ Locks apply to the ship pickers (singleplayer and room); AI ships and room defau
 `CFG.AIR_KT` = 40: a track faster than this shows the helicopter symbol.
 
 Points: `PAY.civ` in `tech.js` = 25 lost per cargo ship sunk (from that match's earnings only). Stationary identify: `IDENTIFY.STILL` = 1.5.
+
+## Sonar (`sim.js`, `SONAR`)
+| Key | Value | Meaning |
+|---|---|---|
+| `PASSIVE` | 2 / 7 / 14 nm | hearing range on a target stopped / 15 kt / 30 kt |
+| `TORP` / `A_TORP` | 6 / 3 nm | torpedo, passive / active |
+| `ACTIVE` | 6 nm | active range, `ARC` 120 deg ahead, every `PING` 6 s |
+| `HEARD` | 2 | ping heard at this x its range |
+| `SELF_KT` / `SELF_MIN` | 8 kt / 0.3 | own noise: hearing drops above `SELF_KT`, to `SELF_MIN` at flank |
+| `HULL` | per hull | n = noise, p = passive, a = active |

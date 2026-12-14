@@ -686,6 +686,40 @@
     const want = norm(Math.atan2(tx - u.x, ty - u.y) * 180 / Math.PI), dh = diff(want, u.hdg), mt = TRAFFIC.TURN * dt;
     u.hdg = norm(Math.abs(dh) <= mt ? want : u.hdg + Math.sign(dh) * mt); advance(u, dt);
   }
+  // ---- sonar (engine only; the Sonar page comes later). A "platform" is anything with x, y, hdg, spd and a sonar spec (ship now; submarine or sonobuoy later). Real dt, like the other sensors.
+  // Passive: 360 deg, bearing only, silent. Active: a sector ahead, bearing and range, one ping per PING s; others hear the ping at HEARD x the range it detects at. Land blocks sound.
+  const SONAR = { INTERVAL: 2, PING: 6, HOLD: 14, ARC: 120, HEARD: 2, EDGE: 0.08, SIGMA: 4, A_SIGMA: 1, A_RERR: 0.02,
+    PASSIVE: [[0, 2], [15, 7], [30, 14]], ACTIVE: 6, TORP: 6, A_TORP: 3, // nm against an average surface hull; PASSIVE = [target kt, range]
+    SELF_KT: 8, SELF_MIN: 0.3, // own noise: full hearing up to SELF_KT, down to SELF_MIN of the range at flank
+    // per hull: n = noise it makes, p = passive hearing, a = active range (1 = average). Game values
+    HULL: { dd963: { n: 0.8, p: 1.2, a: 1.1 }, ddg51: { n: 0.85, p: 1, a: 1 }, cg47: { n: 0.9, p: 1.05, a: 1 }, pr956: { n: 1.3, p: 0.7, a: 0.8 }, pr11551: { n: 1, p: 1.25, a: 1.3 }, pr1164: { n: 1.25, p: 0.8, a: 0.9 },
+      t052c: { n: 1.1, p: 0.85, a: 0.9 }, t052d: { n: 0.95, p: 1, a: 1 }, t055: { n: 0.85, p: 1.1, a: 1.1 }, cargo: { n: 1.2, p: 1, a: 1 }, rig: { n: 1, p: 1, a: 1 } } };
+  const sonarSpec = u => u.sonarSpec || SONAR.HULL[u.kind || u.type] || { n: 1, p: 1, a: 1 };
+  const newSonar = seed => ({ t: 0, acc: 0, ping: 0, seed: seed | 0, active: false, con: {} }); // con[key] = {brg, t, ping?, rng?, x?, y?, at?}
+  function baseRange(kt) { const P = SONAR.PASSIVE, s = Math.abs(kt || 0); let i = 1; while (i < P.length - 1 && s > P[i][0]) i++; const [a, ra] = P[i - 1], [b, rb] = P[i]; return ra + (rb - ra) * (s - a) / (b - a); }
+  const selfNoise = kt => Math.max(SONAR.SELF_MIN, Math.min(1, 1 - (1 - SONAR.SELF_MIN) * (Math.abs(kt || 0) - SONAR.SELF_KT) / (CFG.FLANK - SONAR.SELF_KT)));
+  const noiseOf = f => sonarSpec(f).n * (f.coat || 1); // coat = anechoic coating (submarines later)
+  const passiveRange = (l, f) => (f.w === "tor" ? SONAR.TORP : baseRange(f.spd) * noiseOf(f)) * sonarSpec(l).p * selfNoise(l.spd);
+  const activeRange = (l, f) => (f.w === "tor" ? SONAR.A_TORP : SONAR.ACTIVE) * sonarSpec(l).a;
+  const inWater = f => !f.fly && !f.sunk; // aircraft and wrecks make no sound we use
+  function sonarStep(u, units, missiles, dt) {
+    const s = u.sonar || (u.sonar = newSonar(((u.rng && u.rng.seed) || 0) ^ 0x50a2));
+    if ((u.dead && u.dead[1]) || u.sunk) { s.active = false; s.con = {}; return; }
+    s.t += dt; s.acc += dt; s.ping = Math.max(0, s.ping - dt);
+    const hit = (R, d) => R > 0 && d < 2 * R && rand(s) < 1 / (1 + Math.exp(-(R - d) / (SONAR.EDGE * R)));
+    const brgTo = (f, sigma) => norm(Math.atan2(f.x - u.x, f.y - u.y) * 180 / Math.PI + gauss(s) * sigma), dist = f => Math.hypot(f.x - u.x, f.y - u.y);
+    const list = units.filter(f => f !== u && inWater(f)).map(f => [String(keyOf(f)), f]).concat(missiles.filter(m => m.w === "tor" && !m.state && m.from !== keyOf(u)).map(m => ["m" + m.uid, m]));
+    const put = (k, o) => { const c = s.con[k], fix = c && c.at !== undefined && s.t - c.at <= SONAR.HOLD ? { rng: c.rng, x: c.x, y: c.y, at: c.at } : null; s.con[k] = Object.assign({}, fix, o, { t: s.t }); }; // a passive hit keeps the last active fix
+    if (s.acc >= SONAR.INTERVAL) { s.acc %= SONAR.INTERVAL;
+      for (const [k, f] of list) if (!masked(u, f) && hit(passiveRange(u, f), dist(f))) put(k, { brg: brgTo(f, SONAR.SIGMA) }); }
+    if (s.active && s.ping <= 0) { s.ping = SONAR.PING;
+      for (const [k, f] of list) { const d = dist(f), off = Math.abs(diff(norm(Math.atan2(f.x - u.x, f.y - u.y) * 180 / Math.PI), u.hdg));
+        if (off <= SONAR.ARC / 2 && !masked(u, f) && hit(activeRange(u, f), d)) { const brg = brgTo(f, SONAR.A_SIGMA), rng = d * (1 + gauss(s) * SONAR.A_RERR), a = brg * Math.PI / 180; put(k, { brg, rng, x: u.x + Math.sin(a) * rng, y: u.y + Math.cos(a) * rng, at: s.t }); } }
+      // the ping is heard by everyone around, at any bearing
+      for (const f of units) { if (f === u || f.civ || f.sunk || (f.dead && f.dead[1]) || masked(u, f) || !hit(SONAR.HEARD * SONAR.ACTIVE * sonarSpec(u).a, dist(f))) continue;
+        const o = f.sonar || (f.sonar = newSonar(((f.rng && f.rng.seed) || 0) ^ 0x50a2)), k = String(keyOf(u)); o.con[k] = Object.assign({}, o.con[k], { brg: norm(Math.atan2(u.x - f.x, u.y - f.y) * 180 / Math.PI + gauss(s) * SONAR.SIGMA), t: o.t, ping: o.t }); } }
+    for (const k in s.con) if (s.t - s.con[k].t > SONAR.HOLD) delete s.con[k];
+  }
   function buildMatch(room, seed) {
     const g = room.goal, out = [], TEAM = { A: "blue", B: "red" }, GAP = 8, SLOTS = CFG.MAP.SLOTS, ORDER = [2, 1, 3, 0, 4];
     // spawns: a random layout each match. The teams start SEP_MIN..SEP_MAX nm apart on a random axis, the midpoint up to WANDER nm from the map centre, each facing the other. 5 slots per side spread abeam (centre first), extra ships queue behind
@@ -780,6 +814,7 @@
     const U = W.units, M = W.missiles, ref = W.ref, rest = U.filter(u => u !== ref), foesOfU = u => U.filter(f => f !== u && f.team !== u.team);
     const warp = rdt > 0 ? sdt / rdt : 1, mf = Math.min(1, CFG.MSL_WARP / warp), tf = Math.min(1, CFG.TURN_WARP / warp); // missiles and turning are capped below the game speed
     while (sdt > 0) { const h = Math.min(0.5, sdt); for (const u of U) if (u.civ) civStep(u, h); else stepUnit(u, h, ref, h * tf); stepMissiles(M, rest, h * mf, ref, null, []); for (const u of U) if (u.def) stepDefense(u, M, h * mf); sdt -= h; }
+    for (const u of U) if (!u.civ) sonarStep(u, U, M, rdt);
     for (const u of U) { if (u.civ) continue; if (u.ai) { aiStep(u, ref, rdt, null, rest, M); aiFireStep(u, ref, M, rdt, null, rest); aiDefStep(u, M, rdt); continue; }
       const foes = foesOfU(u); if (u.dead[1]) u.radar.on = false;
       radarSweep(u, u.radar, foes, rdt); if (!u.dead[1]) esmSweep(u, u.esmS, foes, rdt, "esm"); identifySweep(u, foes, rdt, u.radar.on); mslIdStep(u, M, rdt); ghostIdStep(u, rdt);
@@ -900,7 +935,7 @@
   // ---- command layer: every action a controller (the human UI now; a network client or the AI later) takes on a unit goes through command(unit, cmd, ctx) -> {ok, msg}.
   // cmd = {type, ...args}. ctx = {radar, contacts (incl. FIX markers), missiles}. The same validator for everyone: the owning station must be alive and, if the unit has `holds` (crew), held by the issuer.
   const AI_RADAR = { on: true }; // AI units are never in player EMCON for jamming/LINK rules (their radar duty cycle is separate)
-  const CMD_STN = { set_course: 0, set_speed: 0, emcon: 1, radar: 1, link: 1, identify: 1, cancel_identify: 1, tag: 1, fire: 2, cancel_fire: 2, ecm: 3, deploy_decoy: 3, launch_sam: 3, ciws: 3, mark: 1, unmark: 1 }; // index into dead[] / STN
+  const CMD_STN = { set_course: 0, set_speed: 0, emcon: 1, radar: 1, link: 1, identify: 1, cancel_identify: 1, tag: 1, fire: 2, cancel_fire: 2, ecm: 3, deploy_decoy: 3, launch_sam: 3, ciws: 3, mark: 1, unmark: 1, sonar: 1 }; // index into dead[] / STN
   const STN_LONG = ["BRIDGE", "SENSORS", "WEAPONS", "DEFENSE"];
   function command(u, cmd, ctx) {
     const R = (ok, msg) => ({ ok, msg: msg || "" }), st = cmd && CMD_STN[cmd.type];
@@ -938,6 +973,7 @@
       case "tag": { const gh = ghostOf(u, cmd.id); if (gh) { gh.cls = cmd.cls; return R(true); } const c = byId(ctx.contacts, cmd.id); return R(!!c && setTag(c.marker ? c : trkOf(u, c), cmd.cls)); }
       case "fire": { const aim = cmd.x !== undefined; if (aim && !(isFinite(cmd.x) && isFinite(cmd.y))) return R(false, "Bad aim point."); const c = aim ? { id: "AIM", marker: true, seen: true, tracked: true, px: +cmd.x, py: +cmd.y } : ghostOf(u, cmd.id) ? { id: "AIM", marker: true, seen: true, tracked: true, px: ghostOf(u, cmd.id).x, py: ghostOf(u, cmd.id).y } : ctx.contacts.find(k => k.id === cmd.id && k.seen && !k.sunk), why = fireCheck(u, cmd.slot, c); if (why) return R(false, why); return R(startFire(u, cmd.slot, c)); }
       case "cancel_fire": cancelFire(u); return R(true);
+      case "sonar": (u.sonar || (u.sonar = newSonar(((u.rng && u.rng.seed) || 0) ^ 0x50a2))).active = !!cmd.on; return R(true); // active sonar on/off
       case "ecm": { if (cmd.on !== undefined && !!u.def.ecm === !!cmd.on) return R(true); const m = toggleEcm(u, emcon); return R(!/unavailable/.test(m), m); } // on: true/false = set instead of toggle
       case "deploy_decoy": { const m = deployDecoy(u, ctx.missiles, ctx.mine); return R(/^Decoy deployed/.test(m), m); }
       case "launch_sam": { const m = launchSam(u, ctx.missiles, cmd.uid, ctx.mine, !!cmd.lr); return R(/ launched\.$/.test(m), m); }
@@ -1012,6 +1048,6 @@
     return out;
   }
   const unitOf = (W, pid) => W.units.find(u => u.pids && u.pids.includes(pid)) || null; // the unit a connected player crews (null = spectator / unknown)
-  const api = { TRAFFIC, SHIPS, vmax, defaultLoad, classOf, applyLoad, newLoadout, ECHO, echoView, THERM, heatView, aiThermal, markAt, seesMissile, DETECT, CLUTTER, COAST, nearCoast, LAND, MAP_ORIGIN, onLand, masked, matchStatus, goalView, teamLinkStep, newWorld, stepWorld, buildMatch, offlineScenario, newInbox, enqueue, drain, unitOf, dropPlayer, seatsOf, viewFor, linkShare, command, trkOf, reloadStep, newTrk, toggleLink, newAlly, resetAlly, allyStep, stepUnit, launchMissile, rays, fixStep, aiFixStep, initEnemy, resetEnemy, aiDefStep, aiSamMove, allyDefStep, allySamMove, resetAi, aiIdTime, aiFireStep, newAi, aiStep, ciwsStep, ecmStep, toggleEcm, deployDecoy, launchSam, setCiws, stepDefense, reap, defCheck, CFG, norm, diff, newShip, step, newRadar, newContact, pDetect, radarStep, setTag, stepContact, newEsm, pEsm, esmStep, startIdentify, cancelIdentify, identifyStep, identifyTime, fireCheck, startFire, cancelFire, fireStep, stepMissiles, hitShip, debugMissile, resetShip, STN };
+  const api = { SONAR, newSonar, sonarStep, sonarSpec, passiveRange, activeRange, TRAFFIC, SHIPS, vmax, defaultLoad, classOf, applyLoad, newLoadout, ECHO, echoView, THERM, heatView, aiThermal, markAt, seesMissile, DETECT, CLUTTER, COAST, nearCoast, LAND, MAP_ORIGIN, onLand, masked, matchStatus, goalView, teamLinkStep, newWorld, stepWorld, buildMatch, offlineScenario, newInbox, enqueue, drain, unitOf, dropPlayer, seatsOf, viewFor, linkShare, command, trkOf, reloadStep, newTrk, toggleLink, newAlly, resetAlly, allyStep, stepUnit, launchMissile, rays, fixStep, aiFixStep, initEnemy, resetEnemy, aiDefStep, aiSamMove, allyDefStep, allySamMove, resetAi, aiIdTime, aiFireStep, newAi, aiStep, ciwsStep, ecmStep, toggleEcm, deployDecoy, launchSam, setCiws, stepDefense, reap, defCheck, CFG, norm, diff, newShip, step, newRadar, newContact, pDetect, radarStep, setTag, stepContact, newEsm, pEsm, esmStep, startIdentify, cancelIdentify, identifyStep, identifyTime, fireCheck, startFire, cancelFire, fireStep, stepMissiles, hitShip, debugMissile, resetShip, STN };
   if (typeof module !== "undefined" && module.exports) module.exports = api; else root.Sim = api;
 })(typeof self !== "undefined" ? self : this);

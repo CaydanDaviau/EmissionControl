@@ -1142,3 +1142,22 @@ test("rigs stay put, helicopters shuttle and hover, show as air once fast, and a
   assert.equal(view().heli, false, "hovering and unidentified: looks like anything else"); t.spd = 120; assert.equal(view().heli, true); t.spd = 0; assert.equal(view().heli, true);
   assert.equal(Sim.fireCheck(me, 0, { tracked: true, heli: true, px: me.x, py: me.y + 10 }), "Air target: anti-ship missiles cannot engage it.");
 });
+
+test("sonar: ranges follow speed and hull; active is a sector with range; pings are heard farther; land, damage and aircraft", () => {
+  const unit = (id, x, y, spd) => ({ id, x, y, spd, hdg: 0, dead: [false, false, false, false], rng: { seed: id }, team: "t" + id, sonarSpec: { n: 1, p: 1, a: 1 } });
+  const me = unit(1, 0, 0, 0), foe = unit(2, 0, 5, 0), R = kt => Sim.passiveRange(me, { ...foe, spd: kt });
+  assert.equal(R(0), 2); assert.equal(R(15), 7); assert.equal(R(30), 14);
+  assert.equal(Sim.passiveRange(me, { w: "tor" }), 6); assert.ok(Sim.passiveRange({ ...me, spd: 30 }, foe) < 0.7);
+  const listen = (sec, ms) => { for (let i = 0; i < sec; i++) Sim.sonarStep(me, [me, foe], ms || [], 1); return me.sonar.con; };
+  assert.ok(!listen(30)["2"], "stopped at 5 nm: silent"); foe.spd = 30; const c = listen(10)["2"]; assert.ok(c && c.rng === undefined && Math.abs(Sim.diff(c.brg, 0)) < 15);
+  foe.fly = true; assert.ok(!listen(20)["2"]); foe.fly = false;
+  foe.spd = 0; foe.y = 4; listen(20); Sim.command(me, { type: "sonar", on: true }, { contacts: [], missiles: [] });
+  const a = listen(7)["2"]; assert.ok(Math.abs(a.rng - 4) < 0.4);
+  me.hdg = 180; me.sonar.con = {}; assert.ok(!listen(20)["2"], "behind the active sector"); me.hdg = 0;
+  foe.y = -9; Sim.sonarStep(foe, [foe], [], 1); listen(7); assert.ok(foe.sonar.con["1"] && foe.sonar.con["1"].ping !== undefined, "ping heard at 9 nm");
+  me.dead[1] = true; assert.deepEqual(listen(1), {}); assert.equal(me.sonar.active, false);
+});
+test("sonar: islands block sound", () => {
+  const L = Sim.LAND[0].box, y = (L[1] + L[3]) / 2, a = { id: 1, x: L[0] - 1, y, spd: 0, hdg: 0, land: true }, b = { id: 2, x: L[2] + 1, y, spd: 30, hdg: 0 };
+  assert.ok(Sim.masked(a, b)); for (let i = 0; i < 20; i++) Sim.sonarStep(a, [a, b], [], 1); assert.deepEqual(a.sonar.con, {});
+});
