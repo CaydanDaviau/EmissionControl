@@ -210,7 +210,7 @@
   }
   // ---- tracks: a player sees a symbol only for what somebody marked on the radar picture (friends are always shown)
   const GHOST_T = 60; // a mark on a rock drops after this long
-  const playerSees = (u, m) => mslD(u, m) <= DETECT.NEAR || seesClose(u, m) || seesThermal(u, m) || (!!(m.mk && m.mk[keyOf(u)]) && seesRadar(u, m));
+  const playerSees = (u, m) => (m.w === "tor" && mslD(u, m) <= DETECT.NEAR) || seesClose(u, m) || seesThermal(u, m) || (!!(m.mk && m.mk[keyOf(u)]) && seesRadar(u, m));
   function markAt(u, x, y, tol, foes, missiles) { // the tap, in world nm: the nearest thing that echoes there gets a track
     if (u.radar && !u.radar.on) return "Radar is off.";
     tol = Math.max(0.3, Math.min(6, +tol || 1));
@@ -892,7 +892,7 @@
       if (mine) friends.push({ id: keyOf(u), x: r1(u.x), y: r1(u.y), hdg: r1(u.hdg), spd: r1(u.spd || 0), sunk: !!u.sunk, wreck: !!u.wreck, et: r1(u.esmS ? u.esmS.t : 0), sensDead: !!(u.dead && u.dead[1]) });
       for (const q of (u.def && u.def.sams) || []) { if (!mine && Math.hypot(q.x - v.x, q.y - v.y) > CFG.RADAR.HORIZON) continue; sams.push({ x: r1(q.x), y: r1(q.y), hdg: r1(q.hdg || 0), mine }); } }
     for (const q of v.def.sams || []) sams.push({ x: r1(q.x), y: r1(q.y), hdg: r1(q.hdg || 0), mine: true, own: true, uid: q.uid, lr: !!q.lr });
-    const foe = ms.some(m => m.side === "enemy"); // general quarters: an incoming missile this ship (or a LINK partner) has detected
+    const foe = ms.some(m => m.side === "enemy") || tracks.some(t => t.seen && !t.sunk && t.cls === "host"); // general quarters: a hostile on this screen, or a detected incoming missile
     return { foe, heat: heatView(units, missiles, v), echo: echoView(units, missiles, v), id: me, team: v.team, land: !!v.land, spec: !!spec, hull: v.type || null, st: { kills: v.st ? v.st.kills : 0, ids: v.st ? v.st.ids : 0, icpt: v.st ? v.st.icpt : 0 }, friends, sams, own: { pq: classOf(v).pq, tq: classOf(v).tq, rr: classOf(v).radar, vmax: vmax(v), x: r1(v.x), y: r1(v.y), hdg: r1(v.hdg), spd: r1(v.spd), ordHdg: r1(v.ordHdg || 0), ordSpd: v.ordSpd || 0, dead: v.dead.slice(), sunk: v.sunk, wreck: v.wreck, holds: spec ? [false, false, false, false] : pid != null ? seatsOf(v, pid) : (v.holds ? v.holds.slice() : [true, true, true, true]), radarOn: !!(v.radar && v.radar.on), ecm: !!v.def.ecm, link: !!v.link, esmOn: !v.esmOff,
       loadout: v.loadout.map(l => ({ w: l.w, ammo: l.ammo })), def: { decoy: v.def.decoy, sam: v.def.sam, lrsam: v.def.lrsam || 0, lrCd: r1(v.def.lrCd || 0), cd: r1(v.def.cd), samCd: r1(v.def.samCd), ciws: v.def.ciws, ciwsOn: v.def.ciwsOn }, fire: v.fire ? { slot: v.fire.slot, tid: v.fire.tid, t: r1(v.fire.t) } : null, fireMsg: v.fireMsg || "", hitMsg: v.hitMsg || "", hitSeq: v.hitSeq || 0, strikeMsg: v.strikeMsg || "", strikeSeq: v.strikeSeq || 0,
       radar: { ang: r1((v.radar && v.radar.ang) || 0), t: r1((v.radar && v.radar.t) || 0) }, esmT: r1(v.esmS ? v.esmS.t : 0), allyEsmT: fr ? r1(fr.esmS.t) : 0 },
