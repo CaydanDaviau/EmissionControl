@@ -762,7 +762,7 @@ test("teams: a red human ship is hit by a blue AI missile (own banner), and its 
   m.x = B.x; m.y = B.y - 0.1; m.tx = undefined;
   Sim.stepMissiles(ms, [], 0.1, A, null, [B]); Sim.CFG.DAMAGE.P_HIT = 0.9;
   assert.equal(ms.length, 0); assert.ok(/HIT/.test(B.hitMsg) && B.hitSeq === 1 && B.dead.some(Boolean), B.hitMsg); assert.ok(!A.hitMsg);
-  const m2 = Sim.launchMissile(A, "ssm", { tid: "b1" }, ms, A); m2.x = B.x; m2.y = B.y + 2; const v = Sim.viewFor(mt.units, ms, B, "g1");
+  const m2 = Sim.launchMissile(A, "ssm", { tid: "b1" }, ms, A); m2.x = B.x; m2.y = B.y + 2; B.radar = { on: true }; const v = Sim.viewFor(mt.units, ms, B, "g1");
   assert.ok(v.missiles[0].atMe, "viewer b1 is the target");
 });
 
