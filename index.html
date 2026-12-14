@@ -754,7 +754,7 @@ const rdC=document.createElement("canvas"), rdG=rdC.getContext("2d"); let rdKey=
 function drawRadarRaw(G,range,px,rot){
   if(ship.dead[1]||!radar.on) trail=[];
   else if(radar.t-trailT>=4||radar.t<trailT){ trailT=radar.t; trail.push(echo); if(trail.length>6) trail.shift(); }
-  const key=[Math.floor(performance.now()/200),W,H,range,Math.round(rot),G.full,Math.round(G.cx),Math.round(G.cy),radar.on,ship.dead[1]].join("|");
+  const key=[Math.floor(performance.now()/300),W,H,range,Math.round(rot),G.full,Math.round(G.cx),Math.round(G.cy),radar.on,ship.dead[1]].join("|");
   if(key!==rdKey){ rdKey=key; const k=Math.min(dpr,1.5); if(rdC.width!==Math.round(W*k)||rdC.height!==Math.round(H*k)){ rdC.width=Math.round(W*k); rdC.height=Math.round(H*k); }
     const c=rdG, cx=G.cx, cy=G.cy, f=Math.floor(performance.now()/800); c.setTransform(k,0,0,k,0,0); c.clearRect(0,0,W,H);
     c.save(); c.beginPath(); c.arc(cx,cy,G.V,0,6.283); c.fillStyle="#040b17"; c.fill(); c.clip();
@@ -771,8 +771,11 @@ function drawRadarRaw(G,range,px,rot){
       const sweep=Math.floor(radar.t/4), blob=(q,al,col)=>{ const [x,y]=at(q.x,q.y), size=Math.max(2.5,Math.min(9,q.s*px*0.25+2.6*q.s)), a=Math.atan2(y-cy,x-cx)+1.5707963+(noise(q.q,sweep)-0.5)*1.1, ux=Math.cos(a), uy=Math.sin(a), long=size*(1+0.6*noise(q.q+1,sweep)), wide=size*(0.55+0.35*noise(q.q+2,sweep)), P=[];
         for(let m=0;m<7;m++){ const t=m/7*6.283185, k=0.65+0.7*noise(q.q+m*7,sweep+m), u=Math.cos(t)*long*k, v=Math.sin(t)*wide*k; P.push([x+ux*u-uy*v,y+uy*u+ux*v]); }
         c.globalAlpha=al; c.fillStyle=col; c.beginPath(); c.moveTo((P[6][0]+P[0][0])/2,(P[6][1]+P[0][1])/2); P.forEach((p,m)=>{ const n=P[(m+1)%7]; c.quadraticCurveTo(p[0],p[1],(p[0]+n[0])/2,(p[1]+n[1])/2); }); c.fill(); };
-      if(ship.land){ const S2=landEcho(), step=6.283185307/LRAYS, reach=Math.min(ship.rr||70,Sim.CFG.RADAR.HORIZON); // coastal clutter, same patches as ships
-        for(const q of Sim.COAST){ const dx=q.x-ship.x, dy=q.y-ship.y, d=Math.hypot(dx,dy); if(d>reach||d*px>G.V+10) continue; const L=S2[((Math.round(Math.atan2(dx,dy)/step)%LRAYS)+LRAYS)%LRAYS]; if(L&&d>L[0]+2) continue; blob(q,q.i*fade(q.x,q.y),"#ffc21a"); } }
+      if(ship.land){ const S2=landEcho(), step=6.283185307/LRAYS, reach=Math.min(ship.rr||70,Sim.CFG.RADAR.HORIZON), B=Array.from({length:6},()=>new Path2D()); // coastal clutter: patches like ship echoes, filled in a few batches by brightness (cheap)
+        for(const q of Sim.COAST){ const dx=q.x-ship.x, dy=q.y-ship.y, d=Math.hypot(dx,dy); if(d>reach||d*px>G.V+10) continue; const L=S2[((Math.round(Math.atan2(dx,dy)/step)%LRAYS)+LRAYS)%LRAYS]; if(L&&d>L[0]+2) continue;
+          const [x,y]=at(q.x,q.y), size=Math.max(2.5,Math.min(9,q.s*px*0.25+2.6*q.s)), turn=Math.atan2(y-cy,x-cx)+1.5707963+(noise(q.q,sweep)-0.5)*1.1, rx=size*(1+0.6*noise(q.q+1,sweep)), P=B[Math.max(0,Math.min(5,Math.floor(q.i*fade(q.x,q.y)*6)))];
+          P.moveTo(x+Math.cos(turn)*rx,y+Math.sin(turn)*rx); P.ellipse(x,y,rx,size*(0.55+0.35*noise(q.q+2,sweep)),turn,0,6.283185); }
+        c.fillStyle="#ffc21a"; B.forEach((P,n)=>{ c.globalAlpha=(n+0.5)/6; c.fill(P); }); }
       trail.forEach((list,i)=>{ for(const q of list) blob(q,0.05+0.04*i,"#c9771a"); });
       for(const q of echo){ const al=q.i*fade(q.x,q.y); blob(q,al,"#ffc21a"); }
       c.globalAlpha=1;
@@ -930,7 +933,7 @@ function draw(){
     g.closePath(); g.fill(); }
   // islands (chart): clipped to the scope
   if(ship.land){ g.save(); g.beginPath(); g.arc(cx,cy,V,0,Math.PI*2); g.clip(); g.strokeStyle="#fff"; g.lineWidth=1.3; // terrain: white outlines only
-    for(const L of Sim.LAND){ g.beginPath(); for(const [x,y] of L.p){ const dx=x-ship.x, dy=y-ship.y, b=Math.atan2(dx,dy)-rot*Math.PI/180, r=Math.hypot(dx,dy)*px; g.lineTo(cx+Math.sin(b)*r,cy-Math.cos(b)*r); } g.closePath(); g.stroke(); }
+    for(const L of Sim.LAND){ const B=L.box; if(Math.hypot(Math.max(B[0]-ship.x,0,ship.x-B[2]),Math.max(B[1]-ship.y,0,ship.y-B[3]))>vis) continue; g.beginPath(); for(const [x,y] of L.p){ const dx=x-ship.x, dy=y-ship.y, b=Math.atan2(dx,dy)-rot*Math.PI/180, r=Math.hypot(dx,dy)*px; g.lineTo(cx+Math.sin(b)*r,cy-Math.cos(b)*r); } g.closePath(); g.stroke(); }
     g.restore(); }
   // radar max range (dashed) + sweep
   { const rr=Sim.CFG.RADAR.RANGE*px;
@@ -1033,9 +1036,9 @@ const wCtx=u=>({radar:u.radar,contacts:WORLD.units.filter(f=>f.team!==u.team),mi
 function localCmd(o){ const a=Object.assign({},o); delete a.type; Sim.enqueue(hInbox,localPid,{t:"cmd",seq:++hSeq,type:o.type,args:a}); // the host player is a client of its own server: same queue, same seats, same validator as a guest
   const r=Sim.drain(hInbox,pid=>Sim.unitOf(WORLD,pid),wCtx)[0].reply; pumpView(); return {ok:r.t==="ack",msg:r.msg||""}; }
 const cmdr=o=>remote?guestCmd(o):localCmd(o); // every player action goes through the command layer: to the host for a remote guest, to the local server otherwise // every player action goes through the command layer (a guest sends it to the host instead)
-$("linkB").onclick=()=>{ ship.linkMsg=cmdr({type:"link"}).msg; sensUi(); };
-$("radB").onclick=()=>{ cmdr({type:"radar",on:!radar.on}); sensUi(); };
-$("esmB").onclick=()=>{ cmdr({type:"esm",on:ship.esmOn===false}); sensUi(); };
+$("linkB").onpointerdown=()=>{ ship.linkMsg=cmdr({type:"link"}).msg; sensUi(); };
+$("radB").onpointerdown=()=>{ cmdr({type:"radar",on:!radar.on}); sensUi(); };
+$("esmB").onpointerdown=()=>{ cmdr({type:"esm",on:ship.esmOn===false}); sensUi(); };
 const emcon=()=>!radar.on&&!ship.dead[1]; // radar silent by choice (a destroyed SENSORS station is not EMCON)
 // ---- identify (SENSORS tab) ----
 const IDN={unk:"NEUTRAL",ally:"ALLY",host:"HOSTILE"};
@@ -1515,7 +1518,7 @@ $("deadMenu").onclick=()=>showMenu(true);
 function sound(){ const menu=!!document.querySelector(".ov.show:not(#endOv)"), game=!menu&&!spectating&&!document.body.classList.contains("pre");
   Sfx.update({menu,game,spd:ship.ordSpd,cruise:Sim.CFG.CRUISE,sunk:!!ship.sunk,nat:Tech.nationOf(ship.type||SPO.ship),ciws:!ship.sunk&&ship.def.ciwsOn!=null,foe:gFoe,
     shots:missiles.filter(m=>m.side==="own"&&(m.w==="ssm"||m.w==="asm")).map(m=>({uid:m.uid,w:m.w})).concat(ship.def.sams.map(q=>({uid:"s"+q.uid,w:"sam"})))}); }
-let last=performance.now(), lastView=0;
+let last=performance.now(), lastView=0, lastDraw=0;
 const specUnit=()=>WORLD.units.find(u=>u.ctl==="human"&&!u.sunk)||WORLD.units.find(u=>!u.sunk)||WORLD.units[0], specSel=new Map(); // spectators (view only) start on the first live human ship, then cycle through any ship
 const specPick=pid=>{ let u=specSel.get(pid); if(!WORLD.units.includes(u)) specSel.set(pid,u=specUnit()); return u; };
 function specStep(pid,d){ if(Sim.unitOf(WORLD,pid)) return; const U=WORLD.units, n=U.length, step=d<0?n-1:1; let i=U.indexOf(specPick(pid)); for(let k=0;k<n;k++){ i=(i+step)%n; if(!U[i].sunk) break; } specSel.set(pid,U[i]); }
@@ -1535,7 +1538,7 @@ function frame(t){
   if(ship.hitSeq!==seenHit){ seenHit=ship.hitSeq; $("banner").style.color="#ff4a4a"; $("banner").textContent=ship.hitMsg; bannerT=8; applyDmg(); }
   if((ship.strikeSeq||0)!==seenStrike){ seenStrike=ship.strikeSeq; $("banner").style.color="#3fbf8a"; $("banner").textContent=ship.strikeMsg; bannerT=8; } // our missile result on an enemy (green)
   if(bannerT>0) bannerT-=rdt; $("banner").style.display=bannerT>0?"block":"none";
-  hud(); ctlUi(); sound(); deadUi(); draw(); if(stIdx===1) identPanel(); if(stIdx===2) wpnPanel(); if(stIdx===3) defPanel(); requestAnimationFrame(frame);
+  hud(); ctlUi(); sound(); deadUi(); if(drag||t-lastDraw>=48){ lastDraw=t; draw(); } if(stIdx===1) identPanel(); if(stIdx===2) wpnPanel(); if(stIdx===3) defPanel(); requestAnimationFrame(frame);
 }
 setInterval(()=>{ for(const f of [fillTable,sensUi,wpnList,defList,applyDmg]) try{ f(); }catch(e){} },500); // one failing refresh must not stop the others
 pumpView(); resize(); ui(); sensUi(); identPanel(); wpnList(); wpnPanel(); defList(); defPanel(); requestAnimationFrame(frame);

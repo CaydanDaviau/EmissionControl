@@ -666,8 +666,9 @@
       for (const a of M) for (const b of M) { if (a === b) continue;
         for (const f of foes) { const s = peekTrk(a, f); if (!s || !s.tracked || s.lk) continue; const d = trkOf(b, f); if (d.tracked && !d.lk) continue; // the receiver already holds its own track
           if (!d.lk || s.q >= d.q) { d.q = s.q; d.px = s.px; d.py = s.py; } d.seen = true; d.tracked = true; d.lk = true; d.lastHit = b.radar ? b.radar.t : d.lastHit;
-          if (!b.ai && s.identified && !d.identified) { d.identified = true; d.cls = s.cls; }
-          if (b.ai && s.identified && d.known === null) d.known = s.cls === "host" ? "host" : "neutral"; } }
+          if (b.ai && s.identified && d.known === null) d.known = s.cls === "host" ? "host" : "neutral"; }
+        for (const f of foes) { const s = peekTrk(a, f); if (!s || !s.identified) continue; const d = trkOf(b, f); if (d.identified) continue; // an identification is shared whoever holds the track
+          d.identified = true; d.cls = s.cls; if (b.ai) d.known = s.cls === "host" ? "host" : s.cls === "ally" ? "ally" : "neutral"; } }
       for (const f of foes) { const L = M.map(m => { const r = peekTrk(m, f); return r && r.esm && m.esmS && m.esmS.t - r.esm.t <= F.FRESH ? { m, r } : null; }).filter(Boolean); let best = null; // ESM FIX: the widest crossing of two fresh bearings from different members
         for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) { const p = rays(L[i].m.x, L[i].m.y, L[i].r.esm.brg, L[j].m.x, L[j].m.y, L[j].r.esm.brg); if (!p) continue;
           const sep = Math.abs(Math.sin((L[i].r.esm.brg - L[j].r.esm.brg) * Math.PI / 180)); if (!best || sep > best.sep) best = { p, sep, r: L[i].r }; }

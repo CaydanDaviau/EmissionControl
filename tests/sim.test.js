@@ -1047,3 +1047,12 @@ test("delete track: removes my mark and rock tracks, stays gone even if a LINK p
   assert.ok(Sim.command(me, { type: "mark", x: 0, y: 20, tol: 1 }, ctx).ok); assert.equal(n(), 1);
   me.ghosts = [{ id: 9001, x: 1, y: 1, t: 0 }]; assert.equal(n(), 2); assert.ok(Sim.command(me, { type: "unmark", id: 9001 }, ctx).ok); assert.equal(n(), 1);
 });
+
+test("link: an AI friend's identification reaches a player who already holds his own track", () => {
+  const L = require("../lobby.js"), r = L.newRoom({ name: "R", mode: "solo", max: 4 }, "host", "H");
+  L.add(r, "g1", "G"); L.move(r, "host", "A"); L.move(r, "g1", "B"); const W = Sim.newWorld(Sim.buildMatch(r, 11)), me = W.units.find(u => u.id === "a1"), ai = W.units.find(u => u.ai && u.team === me.team), foe = W.units.find(u => u.team !== me.team);
+  me.link = true; const mine = Sim.trkOf(me, foe); mine.tracked = true; mine.seen = true;
+  const his = Sim.trkOf(ai, foe); his.tracked = true; his.identified = true; his.cls = "host";
+  Sim.teamLinkStep(W, 0.1);
+  assert.equal(mine.cls, "host"); assert.ok(mine.identified);
+});
