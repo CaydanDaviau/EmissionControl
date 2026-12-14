@@ -23,7 +23,7 @@ const PT={
 "VIEW":"VISÃO","ACTIVE":"ATIVO","PASSIVE":"PASSIVO","THERMAL":"TÉRMICO","Active Radar":"Radar ativo","IDENTIFY":"IDENTIFICAR","CANCEL":"CANCELAR","ESM CONTACTS":"CONTATOS ESM","No emitters heard.":"Nenhum emissor captado.","No contacts yet.":"Sem contatos ainda.","No contacts.":"Sem contatos.","Interrupted: track lost":"Interrompido: contato perdido","Radar silent (EMCON)":"Radar em silêncio (EMCON)","Track lost":"Contato perdido","OUT OF RANGE":"FORA DE ALCANCE",
 "TARGET":"ALVO","WEAPON":"ARMA","FIRE":"DISPARAR","IN FLIGHT":"EM VOO","None in flight.":"Nenhum em voo.","AIM":"MIRA","TORP":"TORP",
 "INCOMING MISSILES":"MÍSSEIS SE APROXIMANDO","No incoming missiles.":"Nenhum míssil se aproximando.","No missile selected":"Nenhum míssil selecionado","TARGETING YOU":"CONTRA VOCÊ","TARGETING ALLY":"CONTRA ALIADO","YOU":"VOCÊ","LAUNCH SAM":"LANÇAR SAM","LR SAM":"SAM LA","Long-range SAM":"SAM de longo alcance","TARGET SELECTED":"ALVEJAR SELECIONADO","AUTO":"AUTO","idle":"parado","JAMMING ON":"INTERFERÊNCIA LIGADA","JAMMING OFF":"INTERFERÊNCIA DESLIGADA","JAMMING OFF (EMCON)":"INTERFERÊNCIA DESLIGADA (EMCON)","DECOYS":"ISCAS","DEPLOY DECOY":"LANÇAR ISCA","X DESTROYED":"X DESTRUÍDO","DECOYED":"DESPISTADO","JAMMED":"BLOQUEADO","CIWS SET":"CIWS MARCADO",
-"DESTROYED":"DESTRUÍDO","SENSORS DESTROYED":"SENSORES DESTRUÍDOS","SHIP DESTROYED":"NAVIO DESTRUÍDO","WRECK":"DESTROÇOS",
+"DESTROYED":"DESTRUÍDO","SENSORS DESTROYED":"SENSORES DESTRUÍDOS","SHIP DESTROYED":"NAVIO DESTRUÍDO","WEAPONS DESTROYED":"ARMAS DESTRUÍDAS","DEFENSE DESTROYED":"DEFESA DESTRUÍDA","WRECK":"DESTROÇOS",
 // match end and goals
 "DRAW":"EMPATE","VICTORY":"VITÓRIA","DEFEAT":"DERROTA","RESTART":"REINICIAR","NEXT ROUND":"PRÓXIMA RODADA","VIEW MAP":"VER MAPA","Waiting for the host to start the next round...":"Aguardando o anfitrião iniciar a próxima rodada...","YOU ARE THE KEY TARGET":"VOCÊ É O ALVO CHAVE","Key target sunk.":"Alvo chave afundado.","Key target sunk, attackers wiped out.":"Alvo chave afundado, atacantes eliminados.","Attackers wiped out.":"Atacantes eliminados.","Key target survived.":"O alvo chave sobreviveu.",
 // replies from the sim and the room
@@ -120,7 +120,8 @@ const RULES=[
 [/^(.+) \(locked\)$/,a=>a+" (bloqueado)"],
 [/^Out of range: (.+)$/,a=>"Fora de alcance: "+a],
 [/^Launch aborted: (.+)$/,a=>"Lançamento abortado: "+t(a)],
-[/^(.+) (MISSED|HIT: SHIP DESTROYED|DESTROYED)$/,(a,b)=>a+" "+({MISSED:"ERROU","HIT: SHIP DESTROYED":"ACERTOU: NAVIO DESTRUÍDO",DESTROYED:"DESTRUÍDO"})[b]],
+[/^(.+?) HIT: (.+) DESTROYED$/,(a,b)=>a+" ACERTOU: "+b.split(" + ").map(p=>t(p+" DESTROYED")).join(" + ")], // before the generic DESTROYED rule, which would translate only the last word
+[/^(.+) (MISSED|DESTROYED)$/,(a,b)=>a+" "+({MISSED:"ERROU",DESTROYED:"DESTRUÍDO"})[b]],
 [/^(.+) HIT: (.+)$/,(a,b)=>a+" ACERTOU: "+t(b)],
 [/^(.+) destroyed\.$/,a=>t(a)+": destruído."],
 [/^You do not hold (.+)\.$/,a=>"Você não ocupa: "+t(a)+"."],
