@@ -771,6 +771,8 @@ function drawRadarRaw(G,range,px,rot){
       const sweep=Math.floor(radar.t/4), blob=(q,al,col)=>{ const [x,y]=at(q.x,q.y), size=Math.max(2.5,Math.min(9,q.s*px*0.25+2.6*q.s)), a=Math.atan2(y-cy,x-cx)+1.5707963+(noise(q.q,sweep)-0.5)*1.1, ux=Math.cos(a), uy=Math.sin(a), long=size*(1+0.6*noise(q.q+1,sweep)), wide=size*(0.55+0.35*noise(q.q+2,sweep)), P=[];
         for(let m=0;m<7;m++){ const t=m/7*6.283185, k=0.65+0.7*noise(q.q+m*7,sweep+m), u=Math.cos(t)*long*k, v=Math.sin(t)*wide*k; P.push([x+ux*u-uy*v,y+uy*u+ux*v]); }
         c.globalAlpha=al; c.fillStyle=col; c.beginPath(); c.moveTo((P[6][0]+P[0][0])/2,(P[6][1]+P[0][1])/2); P.forEach((p,m)=>{ const n=P[(m+1)%7]; c.quadraticCurveTo(p[0],p[1],(p[0]+n[0])/2,(p[1]+n[1])/2); }); c.fill(); };
+      if(ship.land){ const S2=landEcho(), step=6.283185307/LRAYS, reach=Math.min(ship.rr||70,Sim.CFG.RADAR.HORIZON); // coastal clutter, same patches as ships
+        for(const q of Sim.COAST){ const dx=q.x-ship.x, dy=q.y-ship.y, d=Math.hypot(dx,dy); if(d>reach||d*px>G.V+10) continue; const L=S2[((Math.round(Math.atan2(dx,dy)/step)%LRAYS)+LRAYS)%LRAYS]; if(L&&d>L[0]+2) continue; blob(q,q.i*fade(q.x,q.y),"#ffc21a"); } }
       trail.forEach((list,i)=>{ for(const q of list) blob(q,0.05+0.04*i,"#c9771a"); });
       for(const q of echo){ const al=q.i*fade(q.x,q.y); blob(q,al,"#ffc21a"); }
       c.globalAlpha=1;
@@ -1194,7 +1196,7 @@ function tapScope(e){
   if(altView()) return;
   S.sel=best?best.id:null;
   if(!best&&stIdx===1&&!ship.dead[1]){ // tap an echo: ask for a track there
-    let q=null, qd=22; for(const e of echo){ const p=proj({marker:true,px:e.x,py:e.y},G,px,rot), d=Math.hypot(p.x-mx,p.y-my); if(d<qd){ qd=d; q=e; } }
+    let q=null, qd=22; for(const e of ship.land?echo.concat(Sim.COAST):echo){ const p=proj({marker:true,px:e.x,py:e.y},G,px,rot), d=Math.hypot(p.x-mx,p.y-my); if(d<qd){ qd=d; q=e; } }
     if(q){ pend={x:q.x,y:q.y,until:performance.now()+6000}; cmdr({type:"mark",x:q.x,y:q.y,tol:0.6}); } }
   fillTable();
 }
@@ -1455,7 +1457,7 @@ addEventListener("resize",()=>{ if($("tech").classList.contains("show")) techLin
 function shipInfo(id){ const own=Tech.owned(techS,id), i=Tech.tierOf(id), n=Tech.nationOf(id), h=Sim.SHIPS[id], info=Tech.INFO[id], lo=Sim.defaultLoad(id);
   $("siShip").innerHTML=Tech.silhouette(id); $("siName").textContent=shipName(id); $("siYear").textContent=Tech.classNameOf(id)+" \u00b7 commissioned "+info.year+" \u00b7 tier "+["I","II","III"][i]; $("siText").textContent=info.text;
   const q=v=>"Gen "+(v>=0.85?3:v>=0.6?2:1);
-  $("siStats").innerHTML=[["Top speed",h.kt+" kt"],["Radar",h.rad+", "+h.radar+" NM"],["Radar signature",h.rcs<=9000?"Low":h.rcs<=14000?"Medium":"High"],["ECM",h.ecm],["Missiles carried",Lobby.budgetOf(id)],["SSM / ASM",lo.ssm+" / "+lo.asm],["SAM / LR SAM",lo.sam+" / "+lo.lrsam],["Torpedo tubes",h.tubes],["ESM",q(h.pq)],["Thermal",q(h.tq)]].map(([k,v])=>"<span>"+k+"</span><b>"+v+"</b>").join("");
+  $("siStats").innerHTML=[["Top speed",h.kt+" kt"],["Radar",h.rad+", "+h.radar+" NM"],["Missile detection",h.md+" NM"],["Radar signature",h.rcs<=9000?"Low":h.rcs<=14000?"Medium":"High"],["ECM",h.ecm],["Missiles carried",Lobby.budgetOf(id)],["SSM / ASM",lo.ssm+" / "+lo.asm],["SAM / LR SAM",lo.sam+" / "+lo.lrsam],["Torpedo tubes",h.tubes],["ESM",q(h.pq)],["Thermal",q(h.tq)]].map(([k,v])=>"<span>"+k+"</span><b>"+v+"</b>").join("");
   const u=$("siUnlock"), prev=i===0||Tech.owned(techS,Tech.TREE[n][i-1]); u.disabled=own||!Tech.check(techS,id).ok; u.textContent=own?"OWNED":prev?"UNLOCK "+Tech.COST[i]:"LOCKED";
   u.onclick=()=>{ if(Tech.unlock(techS,id).ok) techSave(); techDraw(); shipInfo(id); };
   $("shipInfo").classList.add("show"); }
