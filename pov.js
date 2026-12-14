@@ -18,10 +18,10 @@ const age=(list,dt)=>{ for(const q of list) q.age+=dt; return list.filter(q=>q.a
 let asp=2; // width / height of the view, set on each draw
 // where a round is t seconds after launch: x = window heights right of centre, f = window height from the top, k = size (smaller as it goes away)
 function path(q,t){
-  const r=((q.n*37)%11-5)/5, x0=r*.09, f0=q.f0||.84;
-  if(q.side){ const s=q.n%2?1:-1, x=asp/2+.12; return {x:s*x/(1+.8*t), f:.92-.24*t-.02*t*t, k:1.6/(1+.6*t)}; } // Russian heavy missiles: from launchers beside and behind the bridge front (off screen), flying in past the side, forward and up
-  if(q.kind==="ssm") return {x:x0+r*.015*t, f:f0-.09*t-.2*t*t, k:1/(1+.12*t)}; // SSM/ASM: straight up
-  const s=q.n%2?1:-1; return {x:x0+s*(.15*t+.07*t*t), f:f0-.38*t-.02*t*t, k:1/(1+.4*t)}; // SAM: climbs away, leaning a little
+  const r=((q.n*37)%11-5)/5, x0=r*.09, f0=1.34; // f > 1 = below the window: rounds come into view from off screen
+  if(q.side){ const s=q.n%2?1:-1, x=asp/2+.5; return {x:s*x/(1+.8*t), f:1.05-.28*t-.02*t*t, k:1.6/(1+.6*t)}; } // Russian heavy missiles: from launchers beside and behind the bridge front (off screen), flying in past the side, forward and up
+  if(q.kind==="ssm") return {x:x0+r*.015*t, f:f0-.3*t-.2*t*t, k:1/(1+.12*t)}; // SSM/ASM: straight up
+  const s=q.n%2?1:-1; return {x:x0+s*(.15*t+.07*t*t), f:f0-.6*t-.02*t*t, k:1/(1+.4*t)}; // SAM: climbs away, leaning a little
 }
 // all points for this frame, oldest smoke first: {x,f,size (window heights),a}
 function points(shots,h,fx,xk){ // h, fx, xk: window height in px, sprite scale, sideways squeeze

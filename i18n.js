@@ -56,6 +56,7 @@ const RULES=[
 [/^Identifying\.\.\. (.+)$/,a=>"Identificando... "+a],
 [/^ABORT  (\d+)$/,n=>"ABORTAR  "+n],
 [/^RELOADING (\d+)$/,n=>"RECARREGANDO "+n],
+[/^LAUNCH (.+)$/,a=>"LANÇAR "+a],
 [/^(\d+) in flight$/,n=>n+" em voo"],
 [/^Decoys (\d+)$/,n=>"Iscas "+n],
 [/^range (.+)$/,a=>"alcance "+a],

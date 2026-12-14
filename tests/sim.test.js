@@ -4,6 +4,8 @@ const mk = (b, r, o) => Sim.newContact(1, b, r, o);
 // AI fire now goes through the fire command + countdown: start it, then run the countdown until the missile leaves
 const shoot = (c, ship, ms, al, cs) => { let m = Sim.aiFireStep(c, ship, ms, 0.1, al, cs); for (let i = 0; i < 80 && !m && c.fire; i++) m = Sim.aiFireStep(c, ship, ms, 0.1, al, cs); return m; };
 
+Sim.CFG.AI.JITTER = 0; // fixed radar cycle (on 20 of 60 s from t=0) so AI tests are repeatable
+
 test("ESM hears an emitter at 26 nm (no horizon cap); not one far beyond 2x its radar range", () => {
   const ship = Sim.newShip(), esm = Sim.newEsm(1);
   const near = mk(0, 26, { emit: { name: "X", range: 35 } }), far = mk(90, 200, { emit: { name: "X", range: 35 } });
@@ -409,9 +411,9 @@ test("ally AI switches to the enemy it actually tracks (primary foe out of reach
 
 test("player SAM reload: second launch refused for 20 s", () => {
   const ship = Sim.newShip(), ms = [{ uid: 1, n: 1, side: "enemy", w: "ssm", tid: "own", x: 0, y: 10, hdg: 180, spd: 480, fuel: 100 }, { uid: 2, n: 2, side: "enemy", w: "ssm", tid: "own", x: 0, y: 12, hdg: 180, spd: 480, fuel: 100 }];
-  assert.equal(Sim.launchSam(ship, ms, 1), "SAM launched.");
+  assert.equal(Sim.launchSam(ship, ms, 1), "RIM-162 ESSM launched.");
   assert.match(Sim.launchSam(ship, ms, 2), /reloading/);
-  Sim.ciwsStep(ship, [], 20); assert.equal(Sim.launchSam(ship, ms, 2), "SAM launched.");
+  Sim.ciwsStep(ship, [], 20); assert.equal(Sim.launchSam(ship, ms, 2), "RIM-162 ESSM launched.");
 });
 
 test("stepUnit: one movement entry point for human ship, ally and enemy", () => {
@@ -608,7 +610,7 @@ test("viewFor: missiles filtered (own team always; foes only once detected); sea
     { uid: 2, n: 1, side: "enemy", w: "ssm", tid: "own", x: 15, y: 0, hdg: 270, spd: 480 },
     { uid: 3, n: 2, side: "enemy", w: "ssm", tid: "A1", x: 90, y: 90, hdg: 0, spd: 480 },
     { uid: 4, n: 3, side: "enemy", w: "asm", tid: "A1", x: 10, y: 0, hdg: 0, spd: 500 } ];
-  ship.radar = Sim.newRadar(1); ms[1].mk = { own: 1 }; // caught on the radar picture
+  ship.radar = Sim.newRadar(1); ms[1].mk = { own: 1 }; ms[1].idd = { own: 1 }; // caught on the radar picture and identified
   const v = Sim.viewFor([ship, c], ms, ship, null), ids = v.missiles.map(m => m.uid);
   assert.deepEqual(ids, [1, 2, 4]); assert.equal(v.missiles[1].atMe, true); assert.equal(v.missiles[2].atMe, false); assert.equal(v.missiles[2].tid, null, "foe missile target not revealed");
   Sim.command(ship, { type: "take_station", stn: 2 }, { contacts: [], missiles: [], pid: "p1" });
@@ -860,7 +862,7 @@ test("spectator view: no station held, even on an AI unit", () => {
 test("SAM default target rule is team-based (red ship vs missile whose side is host-relative)", () => {
   const red = Sim.newShip(); red.team = "red";
   const m = { uid: 7, n: 1, side: "own", team: "blue", from: "a1", w: "ssm", tid: "b1", x: 0, y: 10, hdg: 180, spd: 480, fuel: 100 };
-  assert.equal(Sim.launchSam(red, [m], 7), "SAM launched.");
+  assert.equal(Sim.launchSam(red, [m], 7), "RIM-162 ESSM launched.");
   const blue = Sim.newShip(); blue.team = "blue";
   assert.match(Sim.launchSam(blue, [Object.assign({}, m, { uid: 8 })], 8), /Select a live/, "own-team missile is not a valid SAM target");
 });
@@ -897,13 +899,12 @@ test("leaver: the ship turns AI only when its whole crew is gone, then fights an
   const h = Sim.unitOf(W, "host"); Sim.dropPlayer(h, "host"); run(dt => Sim.stepWorld(W, dt, dt), 60, 0.5); assert.equal(h.ctl, "ai", "the reference ship can be taken over too");
 });
 
-test("manual aim fires at a point; ESM switch stops listening", () => {
+test("manual aim fires at a point", () => {
   const s = Sim.newShip(), ctx = { radar: { on: true }, contacts: [], missiles: [] };
   assert.equal(Sim.command(s, { type: "fire", slot: 0, x: NaN, y: 1 }, ctx).ok, false);
   assert.match(Sim.command(s, { type: "fire", slot: 0, x: 0, y: 9999 }, ctx).msg, /Out of range/);
   assert.ok(Sim.command(s, { type: "fire", slot: 0, x: 0, y: 20 }, ctx).ok);
   const ms = []; Sim.fireStep(s, [], ms, 6); assert.equal(ms[0].tid, "mk"); assert.equal(ms[0].ty, 20);
-  Sim.trkOf(s, { id: 1 }).esm = { brg: 0, t: 0 }; Sim.command(s, { type: "esm", on: false }, ctx); assert.ok(s.esmOff); assert.equal(Sim.trkOf(s, { id: 1 }).esm, null);
 });
 
 test("Aegean islands: block radar line of sight, stop ships, spawns in water; AI patrols without running aground", () => {
@@ -970,8 +971,8 @@ test("loadout: budget, host/captain rules, applied to the unit (counts, torpedo 
 test("long-range SAM: 30% alone, own reload, own ammo; torpedoes: no SAM/CIWS/ECM, decoy halved", () => {
   const D = Sim.CFG.DEFENSE, s = Sim.newShip(); s.def.lrsam = 2; const mkm = (w, uid) => ({ uid, n: uid, w, side: "enemy", team: "red", tid: "own", x: 0, y: 20, hdg: 180, spd: 400, fuel: 50 });
   const m = mkm("asm", 1), t = mkm("tor", 2), ms = [m, t];
-  assert.equal(Sim.launchSam(s, ms, 1, null, true), "Long-range SAM launched."); assert.equal(s.def.lrsam, 1); assert.equal(s.def.lrCd, D.LRSAM.RELOAD); assert.ok(s.def.sams[0].lr);
-  assert.equal(Sim.launchSam(s, ms, 1, null, false), "SAM launched.", "normal SAM has its own reload"); assert.ok(/reloading/.test(Sim.launchSam(s, ms, 1, null, true)));
+  assert.equal(Sim.launchSam(s, ms, 1, null, true), "RIM-174 SM-6 launched."); assert.equal(s.def.lrsam, 1); assert.equal(s.def.lrCd, D.LRSAM.RELOAD); assert.ok(s.def.sams[0].lr);
+  assert.equal(Sim.launchSam(s, ms, 1, null, false), "RIM-162 ESSM launched.", "normal SAM has its own reload"); assert.ok(/reloading/.test(Sim.launchSam(s, ms, 1, null, true)));
   assert.ok(/torpedo/.test(Sim.launchSam(s, ms, 2, null, false)));
   t.x = 0; t.y = 0.5; s.def.ecm = true; run(dt => { Sim.ciwsStep(s, ms, dt); Sim.ecmStep(s, ms, dt); }, 60, 0.5); assert.ok(!t.state, "CIWS and ECM ignore torpedoes");
   let hits = 0; const P = D.LRSAM.P; for (let i = 0; i < 400; i++) { const sh = Sim.newShip(); sh.rng = { seed: i + 1 }; sh.def.lrsam = 1; const mm = mkm("asm", 1); mm.y = 1; Sim.launchSam(sh, [mm], 1, null, true); run(dt => Sim.stepDefense(sh, [mm], dt), 5, 0.5); if (mm.state === "dead") hits++; }
@@ -1055,4 +1056,30 @@ test("link: an AI friend's identification reaches a player who already holds his
   const his = Sim.trkOf(ai, foe); his.tracked = true; his.identified = true; his.cls = "host";
   Sim.teamLinkStep(W, 0.1);
   assert.equal(mine.cls, "host"); assert.ok(mine.identified);
+});
+
+test("missile identification: a radar echo is an unknown fast track until identified (5 s); radar off restarts it", () => {
+  const me = Sim.newShip(); me.radar = Sim.newRadar(1);
+  const ms = [{ uid: 3, n: 1, side: "enemy", w: "asm", tid: "own", x: 0, y: 25, hdg: 180, spd: 600, fuel: 100 }], ctx = { radar: me.radar, contacts: [], missiles: ms };
+  const view = () => Sim.viewFor([me], ms, me, null), W = Sim.newWorld({ units: [me] }, ms);
+  assert.ok(Sim.command(me, { type: "mark", x: 0, y: 25, tol: 1 }, ctx).ok);
+  let v = view(); assert.equal(v.missiles.length, 0, "not yet known to be a missile"); assert.equal(v.tracks[0].id, 20003); assert.ok(v.tracks[0].air);
+  assert.ok(Sim.command(me, { type: "identify", id: 20003 }, ctx).ok);
+  run(dt => Sim.stepWorld(W, dt, 0), 3); me.radar.on = false; Sim.stepWorld(W, 0.1, 0); me.radar.on = true;
+  assert.equal(view().tracks[0].idActive, false);
+  assert.ok(Sim.command(me, { type: "identify", id: 20003 }, ctx).ok); run(dt => Sim.stepWorld(W, dt, 0), 5.2);
+  v = view(); assert.equal(v.missiles.length, 1); assert.equal(v.tracks.length, 0);
+});
+test("AI: identifies a radar-only missile for 5 s, then uses the long-range SAM, SSM or ASM", () => {
+  for (const w of ["asm", "ssm"]) {
+    const c = Sim.newContact(1, 0, 40); Sim.initEnemy(c, 1); c.type = "cg47"; Sim.applyLoad(c); c.radar = Sim.newRadar(1);
+    const m = { uid: 1, n: 1, side: "own", w, tid: 1, x: c.x, y: c.y - 17, hdg: 0, spd: 480, fuel: 50 };
+    run(dt => Sim.aiDefStep(c, [m], dt), 4.5); assert.equal(c.def.sams.length, 0, "still identifying");
+    run(dt => Sim.aiDefStep(c, [m], dt), 1); assert.equal(c.def.sams.length, 1); assert.ok(c.def.sams[0].lr);
+  }
+});
+test("AI radar lights up when an enemy missile is detected, outside its normal on time", () => {
+  const c = Sim.newContact(1, 0, 40); Sim.initEnemy(c, 1); c.ai = Sim.newAi(1, [[0, 40]]); c.ai.t = 30; const ship = Sim.newShip();
+  Sim.aiStep(c, ship, 0.1, null, [], []); assert.equal(c.radar.on, false);
+  Sim.aiStep(c, ship, 0.1, null, [], [{ uid: 1, side: "own", w: "asm", tid: 1, x: c.x, y: c.y - 2, hdg: 0, fuel: 50 }]); assert.equal(c.radar.on, true);
 });

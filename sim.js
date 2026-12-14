@@ -32,8 +32,8 @@
     LINK: { EMIT: 25 }, FIX: { LIFE: 5, FRESH: 2.5, MIN_SIN: 0.05, MAXR: 120 }, ALLY: { OFFSET: 15 }, MAP: { SEP_MIN: 60, SEP_MAX: 80, WANDER: 20, SLOTS: 5 }, // MAP = Open sea: distance between the teams (nm) and spawn slots per side
      // LINK emits (enemy ESM hears it); FIX = marker where two ESM bearing lines cross: lives LIFE s, bearings count as fresh for FRESH s, lines must cross at > MIN_SIN and < MAXR nm; ALLY = formation slot nm abeam (starboard)
     WEAPON: { COUNTDOWN: 5, ARRIVE: 0.5, SEEKER: 5 }, // SEEKER = nm: a missile reaching the last known position hits only if the target is truly within this; // launch countdown (s, real time); arrive radius (nm)
-    AI: { DUTY_PERIOD: 60, DUTY_ON: 20, SWEEP: 4, SHIP_RCS: 10000, SHIP_H: 60, H_ANT: 100, COAST: 0.02, TURN: 3, WP_NM: 1, FIRE_Q: 0.5, FIRE_CD: 30, FIX_CD: 180, HOLD: 0.8, BAND: 4, GIVE_UP: 180, REACT_MIN: 2, REACT_MAX: 5, INV_HOLD: 60 }, // HOLD = fraction of its radar range it tries to keep us at (detection edge), BAND = +- nm around that, GIVE_UP = real s without a track before it goes back to patrol; // enemy radar on 20 s of every 60 s; FIRE_Q = min track quality to fire, FIRE_CD = seconds between launches
-    IDENTIFY: { TIME: 20, D_REF: 10, MIN: 5, MAX: 90 } // TIME = seconds at D_REF nm for a normal (RCS_REF) contact
+    AI: { DUTY_PERIOD: 60, DUTY_ON: 20, ALERT: 30, QUIET: 1.7, JITTER: 1, SWEEP: 4, SHIP_RCS: 10000, SHIP_H: 60, H_ANT: 100, COAST: 0.02, TURN: 3, WP_NM: 1, FIRE_Q: 0.5, FIRE_CD: 30, FIX_CD: 180, HOLD: 0.8, BAND: 4, GIVE_UP: 180, REACT_MIN: 2, REACT_MAX: 5, INV_HOLD: 60 }, // HOLD = fraction of its radar range it tries to keep us at (detection edge), BAND = +- nm around that, GIVE_UP = real s without a track before it goes back to patrol; // enemy radar on 20 s of every 60 s; FIRE_Q = min track quality to fire, FIRE_CD = seconds between launches
+    IDENTIFY: { MSL: 5, TIME: 20, D_REF: 10, MIN: 5, MAX: 90 } // TIME = seconds at D_REF nm for a normal (RCS_REF) contact
   };
   const STN = ["BRIDGE", "SENSORS", "WEAPONS", "DEFENSE"];
   const norm = a => ((a % 360) + 360) % 360;
@@ -154,17 +154,17 @@
   // per hull: radar nm, passive/thermal picture quality, kt = top speed, tubes = torpedo tubes, ld = default missiles [ssm, asm, sam, lrsam].
   // The sum of ld = the missiles the real ship carries (launcher cells and canisters; point-defense mounts not counted) = its missile slots.
   const SHIPS = { dd963: { nation: "US", radar: 55, md: 5, pq: 0.5, tq: 0.5, kt: 32.5, tubes: 6, ld: [8, 45, 24, 0],
-      rcs: 14000, rad: "AN/SPS-40", ecm: "AN/SLQ-32", ssm: "RGM-84", asm: "BGM-109 TASM", tor: "Mk 46", sam: "RIM-7" },
+      rcs: 14000, rad: "AN/SPS-40", ecm: "AN/SLQ-32", ssm: "RGM-84", asm: "BGM-109 TASM", tor: "Mk 46", sam: "RIM-7 Sea Sparrow" },
     ddg51: { nation: "US", radar: 70, md: 8, pq: 0.75, tq: 0.5, kt: 31, tubes: 6, ld: [8, 16, 58, 16],
-      rcs: 8000, rad: "AN/SPY-1D", ecm: "AN/SLQ-32", ssm: "RGM-84", asm: "LRASM", tor: "Mk 54", sam: "ESSM", lrsam: "SM-6" },
+      rcs: 8000, rad: "AN/SPY-1D", ecm: "AN/SLQ-32", ssm: "RGM-84", asm: "LRASM", tor: "Mk 54", sam: "RIM-162 ESSM", lrsam: "RIM-174 SM-6" },
     cg47: { nation: "US", radar: 80, md: 10, pq: 1, tq: 0.75, kt: 32.5, tubes: 6, ld: [8, 26, 72, 24],
-      rcs: 14000, rad: "AN/SPY-1A", ecm: "AN/SLQ-32", ssm: "RGM-84", asm: "LRASM", tor: "Mk 54", sam: "SM-2", lrsam: "SM-6" },
+      rcs: 14000, rad: "AN/SPY-1A", ecm: "AN/SLQ-32", ssm: "RGM-84", asm: "LRASM", tor: "Mk 54", sam: "RIM-66 SM-2", lrsam: "RIM-174 SM-6" },
     pr956: { nation: "RU", radar: 50, md: 4, pq: 0.4, tq: 0.4, kt: 32.7, tubes: 4, ld: [8, 0, 48, 0],
-      rcs: 15000, rad: "MR-710", ecm: "MP-407", ssm: "P-270", asm: "P-270", tor: "SET-65", sam: "9M317" },
+      rcs: 15000, rad: "MR-710", ecm: "MP-407", ssm: "P-270", asm: "P-270", tor: "SET-65", sam: "9M317 Shtil" },
     pr11551: { nation: "RU", radar: 60, md: 6, pq: 0.7, tq: 0.65, kt: 29, tubes: 8, ld: [8, 0, 64, 0],
-      rcs: 13000, rad: "MR-760", ecm: "MP-407", ssm: "P-270", asm: "P-270", tor: "SET-65", sam: "9M330" },
+      rcs: 13000, rad: "MR-760", ecm: "MP-407", ssm: "P-270", asm: "P-270", tor: "SET-65", sam: "9M330 Kinzhal" },
     pr1164: { nation: "RU", radar: 70, md: 7, pq: 0.8, tq: 0.75, kt: 32, tubes: 10, ld: [0, 16, 40, 64],
-      rcs: 20000, rad: "MR-800", ecm: "MR-404", ssm: "P-1000", asm: "P-1000", tor: "SET-65", sam: "4K33", lrsam: "S-300F", samReload: 7, lrReload: 14, asmSink: 0.75, asmCost: 4, def: { asm: 8, sam: 24, lrsam: 64 } },
+      rcs: 20000, rad: "MR-800", ecm: "MR-404", ssm: "P-1000", asm: "P-1000", tor: "SET-65", sam: "4K33 Osa-M", lrsam: "S-300F Fort", samReload: 7, lrReload: 14, asmSink: 0.75, asmCost: 4, def: { asm: 8, sam: 24, lrsam: 64 } },
     t052c: { nation: "CN", radar: 60, md: 6, pq: 0.7, tq: 0.65, kt: 29, tubes: 6, ld: [0, 8, 0, 48],
       rcs: 10000, rad: "Type 346", ecm: "NRJ-6A", ssm: "YJ-62", asm: "YJ-62", tor: "Yu-7", sam: "HQ-10", lrsam: "HHQ-9" },
     t052d: { nation: "CN", radar: 70, md: 8, pq: 0.9, tq: 0.85, kt: 30, tubes: 6, ld: [0, 16, 16, 32],
@@ -210,7 +210,17 @@
   }
   // ---- tracks: a player sees a symbol only for what somebody marked on the radar picture (friends are always shown)
   const GHOST_T = 60; // a mark on a rock drops after this long
-  const playerSees = (u, m) => (m.w === "tor" && mslD(u, m) <= DETECT.NEAR) || seesClose(u, m) || seesThermal(u, m) || (!!(m.mk && m.mk[keyOf(u)]) && seesRadar(u, m));
+  // a missile is recognised at once when very close (md) or on thermal; a radar-only echo is just an unknown fast track until identified (MSL s, fixed)
+  const AIR_ID = 20000; // track id of an unidentified missile = AIR_ID + uid
+  const mslId = (u, m) => !!(m.idd && m.idd[keyOf(u)]);
+  const playerSees = (u, m) => (m.w === "tor" && mslD(u, m) <= DETECT.NEAR) || seesClose(u, m) || seesThermal(u, m) || (mslId(u, m) && seesRadar(u, m));
+  const unknownMsl = (u, m) => !m.state && !!(m.mk && m.mk[keyOf(u)]) && seesRadar(u, m) && !playerSees(u, m);
+  function mslIdStep(u, missiles, dt) { // REAL dt. Radar off or echo lost = start again
+    const k = keyOf(u);
+    for (const m of missiles) { if (!m.idp || m.idp[k] === undefined) continue;
+      if (m.state || !seesRadar(u, m)) { delete m.idp[k]; continue; }
+      if ((m.idp[k] += dt / CFG.IDENTIFY.MSL) >= 1) { delete m.idp[k]; (m.idd || (m.idd = {}))[k] = 1; } }
+  }
   function markAt(u, x, y, tol, foes, missiles) { // the tap, in world nm: the nearest thing that echoes there gets a track
     if (u.radar && !u.radar.on) return "Radar is off.";
     tol = Math.max(0.3, Math.min(6, +tol || 1));
@@ -403,6 +413,7 @@
     if (!c) return "Select a tracked contact.";
     if (!c.tracked) return "Target not tracked.";
     if (c.sunk) return "Target destroyed.";
+    if (c.air) return "Unidentified: identify it first.";
     const L = ship.loadout[slot], W = CFG.WEAPONS[L.w];
     if (L.ammo <= 0) return "No ammo.";
     const d = Math.hypot(c.px - ship.x, c.py - ship.y);
@@ -522,7 +533,7 @@
     return n ? "Decoy deployed: " + n + " missile(s) seduced." : near ? "Decoy deployed: no effect." : "Decoy deployed: no missile within " + D.RANGE + " NM.";
   }
   function launchSam(ship, missiles, uid, mine, lr) { // mine(m) = which missiles may be engaged (default: any live enemy missile)
-    const S = lr ? CFG.DEFENSE.LRSAM : CFG.DEFENSE.SAM, nm = lr ? "Long-range SAM" : "SAM", m = missiles.find(k => k.uid === uid), why = defCheck(ship), ok = mine || (k => !k.state && hostileTo(ship, k));
+    const S = lr ? CFG.DEFENSE.LRSAM : CFG.DEFENSE.SAM, nm = (lr ? classOf(ship).lrsam : classOf(ship).sam) || "SAM", m = missiles.find(k => k.uid === uid), why = defCheck(ship), ok = mine || (k => !k.state && hostileTo(ship, k));
     if (why) return why; if (!m || !ok(m)) return "Select a live incoming missile."; if (m.w === "tor") return "A SAM cannot engage a torpedo."; if ((lr ? ship.def.lrsam : ship.def.sam) <= 0) return "No " + nm + " ammo."; if (((lr ? ship.def.lrCd : ship.def.samCd) || 0) > 0) return nm + " reloading: " + Math.ceil(lr ? ship.def.lrCd : ship.def.samCd) + " s.";
     const d = mdist(ship, m); if (d > S.RANGE) return "Out of " + nm + " range: " + d.toFixed(1) + " / " + S.RANGE + " NM.";
     if (lr) { ship.def.lrsam--; ship.def.lrCd = classOf(ship).lrReload || S.RELOAD; } else { ship.def.sam--; ship.def.samCd = classOf(ship).samReload || S.RELOAD; } ship.def.sams.push({ uid, lr: !!lr, x: ship.x, y: ship.y, hdg: norm(Math.atan2(m.x - ship.x, m.y - ship.y) * 180 / Math.PI) }); return nm + " launched.";
@@ -594,13 +605,16 @@
     for (const m of missiles) { if (m.state || !mine(m) || m.w === "tor" || !seesMissile(c, m)) continue; // no SAM for torpedoes; nothing is done about a missile not yet detected
       const d = Math.hypot(m.x - c.x, m.y - c.y); if (d > (df.lrsam > 0 ? S.LRSAM.RANGE : S.SAM.RANGE)) continue;
       if (m.aiT === undefined) m.aiT = A.REACT_MIN + rand(c.rng) * (A.REACT_MAX - A.REACT_MIN);
-      if (m.aiT > 0) { m.aiT -= dt; continue; }
+      let wait = m.aiT > 0; if (wait) m.aiT -= dt;
+      if (!(mslD(c, m) <= DETECT.NEAR || seesClose(c, m) || seesThermal(c, m) || mslId(c, m))) { const k = keyOf(c), p = m.aiId || (m.aiId = {}); // radar echo only: same fixed identification time as a player
+        p[k] = (p[k] || 0) + dt / CFG.IDENTIFY.MSL; if (p[k] < 1) continue; (m.idd || (m.idd = {}))[k] = 1; }
+      if (wait) continue;
       th.push({ m, d }); }
     th.sort((a, b) => (b.m.w === "asm") - (a.m.w === "asm") || a.d - b.d);
     // the AI only decides; the actions are the same commands (and the same code) as the player's. Decoy, ECM and CIWS act on SSMs only; `mine` limits every command to the missiles it decided on
     const set = new Set(th.map(k => k.m)), ssmSet = new Set(th.filter(k => k.m.w === "ssm").map(k => k.m)), ctx = { radar: AI_RADAR, contacts: [], missiles }, cmd = (o, mine) => command(c, o, Object.assign({ mine }, ctx));
-    for (const { m } of th) if (df.lrsam > 0 && df.lrCd <= 0 && (m.w === "asm" || df.sam <= 0) && !df.sams.some(q => q.uid === m.uid)) cmd({ type: "launch_sam", uid: m.uid, lr: true }, k => set.has(k) && !k.state); // long-range SAM first, at ASMs
-    for (const { m } of th) if (Math.hypot(m.x - c.x, m.y - c.y) <= S.SAM.RANGE && df.samCd <= 0 && !df.sams.some(q => q.uid === m.uid) && df.sam > 0) cmd({ type: "launch_sam", uid: m.uid }, k => set.has(k) && !k.state); // SAMs: ASMs first (sorted), then SSMs while ammo lasts
+    for (const { m } of th) if (df.lrsam > 0 && df.lrCd <= 0 && !df.sams.some(q => q.uid === m.uid)) cmd({ type: "launch_sam", uid: m.uid, lr: true }, k => set.has(k) && !k.state); // long-range SAM first, at anything identified in its range (ASMs sorted first)
+    for (const { m } of th) if (Math.hypot(m.x - c.x, m.y - c.y) <= S.SAM.RANGE && df.samCd <= 0 && !df.sams.some(q => q.uid === m.uid) && df.sam > 0) cmd({ type: "launch_sam", uid: m.uid }, k => set.has(k) && !k.state); // short SAM fills in while LR reloads: ASMs first (sorted), then SSMs while ammo lasts
     const ssm = th.filter(k => k.m.w === "ssm");
     if (df.cd <= 0 && df.decoy > 0 && ssm.some(k => !k.m.state && k.d <= S.DECOY.RANGE)) cmd({ type: "deploy_decoy" }, k => ssmSet.has(k) && !k.state);
     const jm = ssm.some(k => !k.m.state && k.d <= S.ECM.RANGE); cmd({ type: "ecm", on: jm });
@@ -705,7 +719,7 @@
     while (sdt > 0) { const h = Math.min(0.5, sdt); for (const u of U) stepUnit(u, h, ref, h * tf); stepMissiles(M, rest, h * mf, ref, null, []); for (const u of U) if (u.def) stepDefense(u, M, h * mf); sdt -= h; }
     for (const u of U) { if (u.ai) { aiStep(u, ref, rdt, null, rest, M); aiFireStep(u, ref, M, rdt, null, rest); aiDefStep(u, M, rdt); continue; }
       const foes = foesOfU(u); if (u.dead[1]) u.radar.on = false;
-      radarSweep(u, u.radar, foes, rdt); if (!u.dead[1] && !u.esmOff) esmSweep(u, u.esmS, foes, rdt, "esm"); identifySweep(u, foes, rdt, u.radar.on);
+      radarSweep(u, u.radar, foes, rdt); if (!u.dead[1]) esmSweep(u, u.esmS, foes, rdt, "esm"); identifySweep(u, foes, rdt, u.radar.on); mslIdStep(u, M, rdt);
       fireStep(u, foes.concat(u.fixes || []), M, rdt, ref); reloadStep(u, rdt); ecmStep(u, M, rdt); ciwsStep(u, M, rdt, m => !m.state && hostileTo(u, m), true); }
     teamLinkStep(W, rdt); reap(M, rdt);
     if (W.goal) W.goal.left = Math.max(0, W.goal.left - rdt); // match clock: real seconds, not scaled by game speed
@@ -756,9 +770,14 @@
     const foes = foesOf(c, ship, ally, contacts); let P = bindPrimary(a, foes);
     if (c.sunk || (c.dead && c.dead[1])) { c.emitting = false; if (c.radar) c.radar.on = false; for (const k in a.trk) { if (k === String(a.pid)) { a.trk[k].tracked = false; a.trk[k].q = 0; } else delete a.trk[k]; } a.hears = null; if (a.state !== "patrol") { a.lost += dt; if (a.lost > A.GIVE_UP) { a.state = "patrol"; a.idp = 0; } } return; } // sensors destroyed: no radar, no ESM
     const unkT = () => Object.keys(a.trk).filter(k => k !== "_" && a.trk[k].tracked && a.trk[k].known === null); // tracked foes not yet identified
+    // radar timing: every ship has its own cycle (on time, period, start point); any detected enemy missile lights it up for ALERT s; hunting on a fresh ESM bearing it stays quiet longer
+    if (!a.duty) { const r = { seed: (a.seed ^ 0x3c6e) | 0 }, J = A.JITTER, on = A.DUTY_ON + (rand(r) - 0.5) * 10 * J, per = A.DUTY_PERIOD + (rand(r) - 0.5) * 20 * J; a.duty = { on, per, ph: rand(r) * per * J }; a.alert = 0; }
+    a.alert = Math.max(0, a.alert - dt);
+    if ((missiles || []).some(m => !m.state && hostileTo(c, m) && seesMissile(c, m))) a.alert = A.ALERT;
+    const quiet = a.hears && (a.state === "patrol" || a.state === "inv") ? A.QUIET : 1, cycle = (a.t + a.duty.ph) % (a.duty.per * quiet) < a.duty.on;
     if (!c.radar || c.radar.ang === undefined) c.radar = Object.assign(newRadar(a.seed ^ 0x2545), { on: c.radar ? c.radar.on : true }); // bare test contacts get a beam lazily
     if (!c.esmS) c.esmS = newEsm(a.seed ^ 0x5bd1);
-    { const idle = Object.keys(a.trk).some(k => k !== "_" && a.trk[k].idActive && a.trk[k].tracked), want = idle || (a.state === "id" && unkT().length > 0) || (a.t % A.DUTY_PERIOD) < A.DUTY_ON; if (c.dead) command(c, { type: "radar", on: want }, { contacts: [], missiles: [] }); else c.radar.on = want; } c.emitting = c.radar.on; // same SENSORS command as a player. 20/60 duty cycle; exception: while identifying a tracked foe the radar stays ON until identified or the track is lost
+    { const idle = Object.keys(a.trk).some(k => k !== "_" && a.trk[k].idActive && a.trk[k].tracked), want = idle || (a.state === "id" && unkT().length > 0) || a.alert > 0 || cycle; if (c.dead) command(c, { type: "radar", on: want }, { contacts: [], missiles: [] }); else c.radar.on = want; } c.emitting = c.radar.on; // same SENSORS command as a player. about 20 s on in 60; exceptions: missile alert, and while identifying a tracked foe the radar stays ON until identified or the track is lost
     const D = f => Math.hypot(f.x - c.x, f.y - c.y); let d = P ? D(P) : Infinity;
     radarSweep(c, c.radar, foes, dt); // the shared radar driver (beam, rolls, quality, drops)
     if (P && a.tracks) { a.dist = D(P); a.brg = norm(Math.atan2(P.x - c.x, P.y - c.y) * 180 / Math.PI); }
@@ -817,7 +836,7 @@
   // ---- command layer: every action a controller (the human UI now; a network client or the AI later) takes on a unit goes through command(unit, cmd, ctx) -> {ok, msg}.
   // cmd = {type, ...args}. ctx = {radar, contacts (incl. FIX markers), missiles}. The same validator for everyone: the owning station must be alive and, if the unit has `holds` (crew), held by the issuer.
   const AI_RADAR = { on: true }; // AI units are never in player EMCON for jamming/LINK rules (their radar duty cycle is separate)
-  const CMD_STN = { set_course: 0, set_speed: 0, emcon: 1, radar: 1, link: 1, identify: 1, cancel_identify: 1, tag: 1, esm: 1, fire: 2, cancel_fire: 2, ecm: 3, deploy_decoy: 3, launch_sam: 3, ciws: 3, mark: 1, unmark: 1 }; // index into dead[] / STN
+  const CMD_STN = { set_course: 0, set_speed: 0, emcon: 1, radar: 1, link: 1, identify: 1, cancel_identify: 1, tag: 1, fire: 2, cancel_fire: 2, ecm: 3, deploy_decoy: 3, launch_sam: 3, ciws: 3, mark: 1, unmark: 1 }; // index into dead[] / STN
   const STN_LONG = ["BRIDGE", "SENSORS", "WEAPONS", "DEFENSE"];
   function command(u, cmd, ctx) {
     const R = (ok, msg) => ({ ok, msg: msg || "" }), st = cmd && CMD_STN[cmd.type];
@@ -835,12 +854,16 @@
     if (!(ctx && ctx.pid != null) && u.holds && !u.holds[st]) return R(false, "You do not hold " + STN_LONG[st] + "."); // u.holds = the local (host/solo/AI) issuer's seats; network players are gated by u.seats below
     if (ctx && ctx.pid != null && u.seats && !u.seats[st].includes(ctx.pid)) return R(false, "You do not hold " + STN_LONG[st] + "."); // network issuer: unseated players (and unheld stations) are refused; no seats yet = solo, everything allowed
     const rad = u.radar || ctx.radar, emcon = false, byId = (list, id) => list.find(k => k.id === id && !k.marker && !k.sunk);
+    const air = cmd.id >= AIR_ID ? (ctx.missiles || []).find(m => AIR_ID + m.uid === cmd.id) : null;
+    if (air) { const k = keyOf(u);
+      if (cmd.type === "identify") { if (!unknownMsl(u, air)) return R(false, "Select a contact."); const p = air.idp || (air.idp = {}); if (p[k] === undefined) p[k] = 0; return R(true); }
+      if (cmd.type === "cancel_identify") { if (air.idp) delete air.idp[k]; return R(true); }
+      if (cmd.type === "unmark") { if (air.mk) delete air.mk[k]; if (air.idp) delete air.idp[k]; return R(true); } }
     switch (cmd.type) {
       case "set_course": { const v = +cmd.hdg; if (!isFinite(v)) return R(false, "Bad heading."); u.ordHdg = norm(v); return R(true); }
       case "set_speed": { const v = +cmd.kt; if (!isFinite(v)) return R(false, "Bad speed."); u.ordSpd = Math.max(CFG.REVERSE, Math.min(vmax(u), v)); return R(true); }
       case "radar": rad.on = !!cmd.on; if (!rad.on) u.link = false; return R(true); // radar off also drops LINK (LINK needs the radar); ECM is not touched
       case "emcon": rad.on = !cmd.on; if (cmd.on) { u.def.ecm = false; u.link = false; } return R(true); // EMCON on = radar silent; jamming and LINK are emissions, forced off
-      case "esm": u.esmOff = !cmd.on; if (u.esmOff) for (const r of Object.values(u.trk || {})) r.esm = null; return R(true); // passive receiver on/off
       case "link": { const m = toggleLink(u, emcon); return R(!/unavailable|destroyed/i.test(m), m); }
       case "mark": { if (!(isFinite(cmd.x) && isFinite(cmd.y))) return R(false, "Bad point."); const msg = markAt(u, +cmd.x, +cmd.y, cmd.tol, ctx.contacts.filter(k => !k.marker), ctx.missiles || []); return R(msg === "Tracking.", msg); }
       case "unmark": { const g = (u.ghosts || []).findIndex(x => x.id === cmd.id); if (g >= 0) { u.ghosts.splice(g, 1); return R(true); } // delete a track: mine only; no = stay hidden even if a LINK partner holds it
@@ -865,7 +888,7 @@
     const a = newAi((u.rng.seed ^ 0x6a09) | 0, [[x, y + 14 * d], [x + 10, y + 14 * d], [x + 10, y], [x - 10, y], [x - 10, y + 14 * d]]);
     for (const k in u.trk || {}) a.trk[k] = Object.assign(newTrk(), u.trk[k], { idActive: false, known: u.trk[k].identified ? "host" : null, lk: false });
     u.ai = a; u.ctl = "ai"; u.side = "enemy"; u.emit = u.emit || { name: classOf(u).rad, range: CFG.RADAR.RANGE }; u.emitting = !!(u.radar && u.radar.on);
-    u.holds = null; u.esmOff = false; u.fire = null; u.fireMsg = ""; }
+    u.holds = null; u.fire = null; u.fireMsg = ""; }
   const seatsOf = (u, pid) => [0, 1, 2, 3].map(i => !u.seats || u.seats[i].includes(pid)); // which stations player pid may use on unit u (no seats yet = all)
   // viewFor(units, missiles, viewer, pid): the ONLY data a client receives (plain JSON, never ground truth): own ship state, the viewer's own track table
   // (last detected positions, no real positions, RCS or hidden side), the viewer's FIX markers, and the missiles it may know about
@@ -884,6 +907,9 @@
         esmF: frs.map(f => { const q = (f.ai ? f.ai.trk : f.trk || {})[k]; return q && q.esm ? { id: keyOf(f), brg: r1(q.esm.brg), t: r1(q.esm.t) } : null; }).filter(Boolean) }); } // hdg only once identified (the scope draws that line); esmA = the friend's bearing (white line)
     const now = (v.radar && v.radar.t) || 0;
     for (const g of v.ghosts || []) if (now - g.t < GHOST_T) { const on = !!(v.radar && v.radar.on) && !(v.dead && v.dead[1]); tracks.push({ id: g.id, seen: true, esmNo: 0, tracked: on, q: on ? 0.5 : 0, brg: r1(norm(Math.atan2(g.x - v.x, g.y - v.y) * 180 / Math.PI)), rng: r1(Math.hypot(g.x - v.x, g.y - v.y)), px: r1(g.x), py: r1(g.y), cls: "unk", identified: false, idActive: false, idProg: 0, idNote: g.tried ? "still" : "", esm: null, sunk: false, lastHit: on ? v.radar.t : -1e9, hdg: null, emit: null, idT: 0, esmA: null, esmF: [] }); }
+    for (const m of missiles) { if (m.team === v.team || v.ai || !unknownMsl(v, m)) continue;
+      const p = m.idp && m.idp[me], on = p !== undefined;
+      tracks.push({ id: AIR_ID + m.uid, air: true, seen: true, esmNo: 0, tracked: true, q: 0.6, brg: r1(norm(Math.atan2(m.x - v.x, m.y - v.y) * 180 / Math.PI)), rng: r1(mslD(v, m)), px: r1(m.x), py: r1(m.y), cls: "unk", identified: false, idActive: on, idProg: on ? r1(p) : 0, idNote: "", esm: null, sunk: false, lastHit: r1(v.radar.t), hdg: null, emit: null, idT: CFG.IDENTIFY.MSL, esmA: null, esmF: [] }); }
     const ms = [];
     for (const m of missiles) { const atMe = m.tid === me, mine = m.team ? m.team === v.team : (m.side === "enemy") === (v.team === "red"); // m.team = the shooter's team (m.side stays relative to the local ship for the host UI)
       if (!(mine || (v.ai ? seesMissile(v, m) : playerSees(v, m) || mates.some(f => playerSees(f, m))))) continue; // own team's always; others only if this ship (or a LINK partner) detects them
@@ -894,7 +920,7 @@
       for (const q of (u.def && u.def.sams) || []) { if (!mine && Math.hypot(q.x - v.x, q.y - v.y) > CFG.RADAR.HORIZON) continue; sams.push({ x: r1(q.x), y: r1(q.y), hdg: r1(q.hdg || 0), mine }); } }
     for (const q of v.def.sams || []) sams.push({ x: r1(q.x), y: r1(q.y), hdg: r1(q.hdg || 0), mine: true, own: true, uid: q.uid, lr: !!q.lr });
     const foe = ms.some(m => m.side === "enemy") || tracks.some(t => t.seen && !t.sunk && t.cls === "host"); // general quarters: a hostile on this screen, or a detected incoming missile
-    return { foe, heat: heatView(units, missiles, v), echo: echoView(units, missiles, v), id: me, team: v.team, land: !!v.land, spec: !!spec, hull: v.type || null, st: { kills: v.st ? v.st.kills : 0, ids: v.st ? v.st.ids : 0, icpt: v.st ? v.st.icpt : 0 }, friends, sams, own: { pq: classOf(v).pq, tq: classOf(v).tq, rr: classOf(v).radar, vmax: vmax(v), x: r1(v.x), y: r1(v.y), hdg: r1(v.hdg), spd: r1(v.spd), ordHdg: r1(v.ordHdg || 0), ordSpd: v.ordSpd || 0, dead: v.dead.slice(), sunk: v.sunk, wreck: v.wreck, holds: spec ? [false, false, false, false] : pid != null ? seatsOf(v, pid) : (v.holds ? v.holds.slice() : [true, true, true, true]), radarOn: !!(v.radar && v.radar.on), ecm: !!v.def.ecm, link: !!v.link, esmOn: !v.esmOff,
+    return { foe, heat: heatView(units, missiles, v), echo: echoView(units, missiles, v), id: me, team: v.team, land: !!v.land, spec: !!spec, hull: v.type || null, st: { kills: v.st ? v.st.kills : 0, ids: v.st ? v.st.ids : 0, icpt: v.st ? v.st.icpt : 0 }, friends, sams, own: { pq: classOf(v).pq, tq: classOf(v).tq, rr: classOf(v).radar, vmax: vmax(v), x: r1(v.x), y: r1(v.y), hdg: r1(v.hdg), spd: r1(v.spd), ordHdg: r1(v.ordHdg || 0), ordSpd: v.ordSpd || 0, dead: v.dead.slice(), sunk: v.sunk, wreck: v.wreck, holds: spec ? [false, false, false, false] : pid != null ? seatsOf(v, pid) : (v.holds ? v.holds.slice() : [true, true, true, true]), radarOn: !!(v.radar && v.radar.on), ecm: !!v.def.ecm, link: !!v.link,
       loadout: v.loadout.map(l => ({ w: l.w, ammo: l.ammo })), def: { decoy: v.def.decoy, sam: v.def.sam, lrsam: v.def.lrsam || 0, lrCd: r1(v.def.lrCd || 0), cd: r1(v.def.cd), samCd: r1(v.def.samCd), ciws: v.def.ciws, ciwsOn: v.def.ciwsOn }, fire: v.fire ? { slot: v.fire.slot, tid: v.fire.tid, t: r1(v.fire.t) } : null, fireMsg: v.fireMsg || "", hitMsg: v.hitMsg || "", hitSeq: v.hitSeq || 0, strikeMsg: v.strikeMsg || "", strikeSeq: v.strikeSeq || 0,
       radar: { ang: r1((v.radar && v.radar.ang) || 0), t: r1((v.radar && v.radar.t) || 0) }, esmT: r1(v.esmS ? v.esmS.t : 0), allyEsmT: fr ? r1(fr.esmS.t) : 0 },
       tracks, missiles: ms };

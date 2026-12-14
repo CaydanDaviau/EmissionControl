@@ -515,8 +515,7 @@ body.sway #sea{animation:roll 9s ease-in-out infinite}
             <div class="row"><button id="v0" class="on" style="flex:1">ACTIVE</button><button id="v2" style="flex:1">THERMAL</button><button id="v3" style="flex:1">ESM</button></div>
             <div class="row"><span style="flex:1">Range</span><button id="srm">-</button><span id="srv" style="min-width:64px;text-align:center"></span><button id="srp">+</button></div>
             <div class="row"><button id="radB" style="flex:1"></button></div>
-            <div class="row"><button id="esmB" style="flex:1"></button></div>
-            <div class="row"><button id="linkB" style="flex:1"></button></div>
+                        <div class="row"><button id="linkB" style="flex:1"></button></div>
             <div class="note" id="linkNote"></div>
           </div>
           <div class="sec">
@@ -634,7 +633,7 @@ const canPan=()=>stIdx===1&&document.body.classList.contains("full");
 $("fullB").onclick=()=>{ document.body.classList.toggle("full"); pan.x=pan.y=0; resize(); };
 // combat controls are physical keys outside the screen: moved there once, ids and handlers unchanged
 { const put=(k,ids)=>ids.forEach(id=>{ const el=$(id), row=el.parentNode; $("act"+k).appendChild(el); if(!row.children.length) row.remove(); });
-  put(0,["sRev","sStop","sCru","sFlk"]); $("act0").insertAdjacentHTML("beforeend",'<div id="thr"><div class="slot"></div><div id="thrH"></div></div><div id="hdgW"><div id="hdgWin">000</div><div id="knob"><i></i></div><small>HDG</small></div>'); put(1,["radB","esmB","linkB","idB","delB"]);
+  put(0,["sRev","sStop","sCru","sFlk"]); $("act0").insertAdjacentHTML("beforeend",'<div id="thr"><div class="slot"></div><div id="thrH"></div></div><div id="hdgW"><div id="hdgWin">000</div><div id="knob"><i></i></div><small>HDG</small></div>'); put(1,["radB","linkB","idB","delB"]);
   $("act2").appendChild($("fireB").parentNode); $("act3").appendChild($("samB").parentNode); put(3,["ciwsB","ciwsA","ecmB","decB"]); }
 // throttle lever (top = flank) and heading knob; both drive the same commands as before
 const THR=[["sFlk","FLANK"],["sCru","CRUISE"],["sStop","STOP"],["sRev","REV"]], thrY=i=>14+i*24;
@@ -815,7 +814,7 @@ function drawEsm(){
   g.textAlign="right"; g.fillStyle="#5fae7c"; for(let a=0;a<=ESPAN;a+=60) g.fillText(a?a/60+"m":"0",x0-4,Y(a));
   tags.sort((a,b)=>a.n-b.n); // one fixed lane per emitter (by E number), so close labels never trade places
   tags.forEach((t,i)=>{ const w=g.measureText(t.text).width, x=Math.min(t.x+8,W-w-2), y=Y(Math.max(t.age,Sim.CFG.ESM.HOLD))+8+i*13; g.textAlign="left"; g.fillStyle=t.col; g.fillText(t.text,x,y); }); // live: fixed height under the newest dots; lost: follows its trace down
-  if(!tags.length||ship.esmOn===false){ g.textAlign="center"; g.fillStyle="#5fae7c"; g.fillText(ship.esmOn===false?"ESM OFF":"No emitters heard.",W/2,(y0+y1)/2); }
+  if(!tags.length){ g.textAlign="center"; g.fillStyle="#5fae7c"; g.fillText("No emitters heard.",W/2,(y0+y1)/2); }
 }
 function scopeMarks(c,G,range,px,rot,at,ring,ink){
   const cx=G.cx, cy=G.cy, R=G.R, A=b=>(b-rot-90)*Math.PI/180, st=niceStep(range);
@@ -1043,7 +1042,7 @@ function ui(){
   fillTable();
 }
 function sensUi(){
-  for(const [id,name,on] of [["radB","Active Radar",radar.on],["esmB","ESM",ship.esmOn!==false],["linkB","LINK",!!ship.link]]){ const b=$(id); b.textContent=name+"  "+(on?"ON":"OFF"); b.classList.toggle("on",on); }
+  for(const [id,name,on] of [["radB","Active Radar",radar.on],["linkB","LINK",!!ship.link]]){ const b=$(id); b.textContent=name+"  "+(on?"ON":"OFF"); b.classList.toggle("on",on); }
   $("linkB").disabled=!radar.on&&!ship.link;
   $("linkNote").textContent=ship.linkMsg||"";
   const L=contacts.filter(c=>TK(c).esm).sort((a,b)=>TK(a).esmNo-TK(b).esmNo);
@@ -1060,7 +1059,6 @@ function localCmd(o){ const a=Object.assign({},o); delete a.type; Sim.enqueue(hI
 const cmdr=o=>remote?guestCmd(o):localCmd(o); // every player action goes through the command layer: to the host for a remote guest, to the local server otherwise // every player action goes through the command layer (a guest sends it to the host instead)
 $("linkB").onpointerdown=()=>{ ship.linkMsg=cmdr({type:"link"}).msg; sensUi(); };
 $("radB").onpointerdown=()=>{ cmdr({type:"radar",on:!radar.on}); sensUi(); };
-$("esmB").onpointerdown=()=>{ cmdr({type:"esm",on:ship.esmOn===false}); sensUi(); };
 const emcon=()=>!radar.on&&!ship.dead[1]; // radar silent by choice (a destroyed SENSORS station is not EMCON)
 // ---- identify (SENSORS tab) ----
 const IDN={unk:"NEUTRAL",ally:"ALLY",host:"HOSTILE"};
@@ -1150,7 +1148,7 @@ function defList(){
   const L=missiles.filter(m=>m.side==="enemy"), df=ship.def;
   if(msel!=null&&!L.some(m=>m.uid===msel)) msel=null;
   const t=L.map(m=>{ const d=Math.hypot(m.x-ship.x,m.y-ship.y), cls=m.state==="dead"?"dx":m.state?"gry":m.tid==="own"?"inc":"ally2";
-    const st=m.state==="dead"?"X DESTROYED":m.state==="decoy"?"DECOYED":m.state==="jam"?"JAMMED":df.ciwsOn===m.uid?"CIWS":df.ciws===m.uid?"CIWS SET":ship.def.sams.some(q=>q.uid===m.uid)?"SAM":"";
+    const st=m.state==="dead"?"X DESTROYED":m.state==="decoy"?"DECOYED":m.state==="jam"?"JAMMED":df.ciwsOn===m.uid?"CIWS":df.ciws===m.uid?"CIWS SET":ship.def.sams.some(q=>q.uid===m.uid)?Sim.classOf(ship)[ship.def.sams.find(q=>q.uid===m.uid).lr?"lrsam":"sam"]:"";
     return `<div class="idr ${cls}${msel===m.uid?" sel":""}" data-u="${m.uid}"><span>${mlbl(m)}</span><span>${m.tid==="own"?"YOU":"ALLY"}</span><span>${d.toFixed(1)} NM</span><span class="s">${st}</span></div>`; }).join("")
     ||'<div class="note" style="padding:6px">No incoming missiles.</div>';
   if(t!==dh.m){ dh.m=t; $("dmList").innerHTML=t; }
@@ -1160,9 +1158,10 @@ function defPanel(){
   const df=ship.def, D=Sim.CFG.DEFENSE, m=missiles.find(k=>k.uid===msel&&k.side==="enemy"), live=m&&!m.state, dead=ship.dead[3];
   $("dmInfo").textContent=m?mlbl(m)+"  "+(m.tid==="own"?"TARGETING YOU":"TARGETING ALLY")+"  RNG "+Math.hypot(m.x-ship.x,m.y-ship.y).toFixed(1)+"  "+Sim.CFG.WEAPONS[m.w].name:"No missile selected";
   const hasLr=df.lrsam>0||df.sams.some(q=>q.lr); if(!hasLr) samLr=false; else if(df.sam<=0) samLr=true;
-  const rows=[[false,"SAM "+Sim.classOf(ship).sam,D.SAM.RANGE,df.sam,df.samCd]].concat(hasLr?[[true,"LR SAM "+(Sim.classOf(ship).lrsam||""),D.LRSAM.RANGE,df.lrsam,df.lrCd]]:[])
+  const rows=[[false,Sim.classOf(ship).sam,D.SAM.RANGE,df.sam,df.samCd]].concat(hasLr?[[true,Sim.classOf(ship).lrsam||"LR SAM",D.LRSAM.RANGE,df.lrsam,df.lrCd]]:[])
     .map(([lr,n,r,ammo,cd])=>`<div class="wr${samLr===lr?" sel":""}" data-lr="${lr?1:0}"><span>${n}</span><span>${r} NM</span><span class="s">${cd>0?Math.ceil(cd)+" s":""}</span><span class="am">${ammo}</span></div>`).join("");
   if(rows!==samRows) $("samList").innerHTML=samRows=rows; // only on change, so a tap is not lost to a redraw
+  $("samB").textContent="LAUNCH "+(Sim.classOf(ship)[samLr?"lrsam":"sam"]||"SAM").replace(/^RIM-\d+ /,"").split(/ (?=Shtil|Kinzhal|Osa|Fort)/)[0]; // short name: the button is small
   $("samB").disabled=dead||!live||(samLr?df.lrsam:df.sam)<=0||m.w==="tor"; $("samNote").textContent=df.sams.length?df.sams.length+" in flight":""; 
   const cm=df.ciws!=null?missiles.find(k=>k.uid===df.ciws):null;
   $("ciwsNote").textContent=(cm?"MANUAL "+mlbl(cm):"AUTO")+" · "+(df.ciwsOn!=null?"ENGAGING "+mlbl(missiles.find(k=>k.uid===df.ciwsOn)||{n:"?"}):"idle");
@@ -1266,7 +1265,7 @@ function applyView(v){
   spectating=!!v.spec; gFoe=!!v.foe; if(v.hull) ship.type=v.hull; gSet(ship,o.x,o.y,o.hdg,o.spd); ship.pq=o.pq; ship.tq=o.tq; ship.rr=o.rr; ship.vmax=o.vmax; Object.assign(ship,{ordHdg:o.ordHdg,ordSpd:o.ordSpd,dead:o.dead,sunk:!!o.sunk,wreck:!!o.wreck,holds:o.holds,link:o.link,loadout:o.loadout,fire:o.fire,fireMsg:o.fireMsg,hitMsg:o.hitMsg,hitSeq:o.hitSeq,strikeMsg:o.strikeMsg,strikeSeq:o.strikeSeq});
   if(now<gHold.hdg) ship.ordHdg=oh; if(now<gHold.spd) ship.ordSpd=os; // an order just sent stays shown until the host's view catches up
   Object.assign(ship.def,{decoy:o.def.decoy,sam:o.def.sam,lrsam:o.def.lrsam,lrCd:o.def.lrCd,cd:o.def.cd,samCd:o.def.samCd,ciws:o.def.ciws,ciwsOn:o.def.ciwsOn,ecm:o.ecm});
-  radar.on=o.radarOn; ship.esmOn=o.esmOn; ship.land=v.land; heat=v.heat||[]; echo=v.echo||[]; // clocks: blend toward the host's value instead of snapping (the local clock drifts a little between views, a snap made the sweep jump back and forth)
+  radar.on=o.radarOn; ship.land=v.land; heat=v.heat||[]; echo=v.echo||[]; // clocks: blend toward the host's value instead of snapping (the local clock drifts a little between views, a snap made the sweep jump back and forth)
   const e=((o.radar.ang-radar.ang+540)%360)-180; radar.ang=Math.abs(e)>60?o.radar.ang:Sim.norm(radar.ang+e*0.3);
   const bl=(a,b)=>Math.abs(b-a)>2?b:a+(b-a)*0.3; radar.t=bl(radar.t,o.radar.t); esm.t=bl(esm.t,o.esmT);
   const fs=new Set(); for(const fr of v.friends){ fs.add(fr.id); let a=gA.get(fr.id); if(!a){ a=Sim.newAlly(1e6,1e6); a.id=fr.id; gA.set(fr.id,a); }
@@ -1276,7 +1275,7 @@ function applyView(v){
   ship.def.sams=v.sams.filter(q=>q.own);  if(allies[0]) allies[0].def.sams=v.sams.filter(q=>q.mine&&!q.own); gFoeSams=v.sams.filter(q=>!q.mine);
   const seen=new Set(); // tracks -> the ship's track table (the UI reads it through TK); the contact objects are kept between views so their linked names stay valid
   for(const t of v.tracks){ const id=cid(t.id); seen.add(id); let c=gC.get(id); if(!c){ c={id}; gC.set(id,c); }
-    c.hdg=t.hdg||0; c.idT=t.idT; c.sunk=t.sunk; c.emit={name:t.emit||"?"}; c.esmF=t.esmF||[];
+    c.hdg=t.hdg||0; c.air=!!t.air; c.idT=t.idT; c.sunk=t.sunk; c.emit={name:t.emit||"?"}; c.esmF=t.esmF||[];
     Object.assign(Sim.trkOf(ship,c),{seen:t.seen,tracked:t.tracked,q:t.q,px:t.px,py:t.py,lastHit:t.lastHit,cls:t.cls,identified:t.identified,idActive:t.idActive,idProg:t.idProg,idNote:t.idNote,esm:t.esm,esmNo:t.esmNo}); }
   for(const id of [...gC.keys()]) if(!seen.has(id)){ gC.delete(id); delete ship.trk[id]; }
   contacts.length=0; for(const c of [...gC.values()].sort((a,b)=>String(a.id).localeCompare(String(b.id),undefined,{numeric:true}))) contacts.push(c);
@@ -1390,7 +1389,7 @@ function roomCrew(rm,host){ const body=$("rmBody"), me=rm.you, nameOf=id=>{ cons
 let lsCur=null; // {lo, mk(item,n) -> room action}
 function loadShow(lo,type,mk,send){ lsCur={lo:Object.assign({},lo),type,mk,send:send||roomAct}; loadDraw(); $("loadSel").classList.add("show"); }
 function loadDraw(){ const lo=lsCur.lo, bud=Lobby.budgetOf(lsCur.type), el=$("lsList"); el.innerHTML=""; $("lsBud").textContent="Slots "+Lobby.loadCost(lo,lsCur.type)+" / "+bud;
-  for(const it of Lobby.ITEMS){ const max=Lobby.maxOf(it,lsCur.type), r=document.createElement("div"); r.style.cssText="display:flex;align-items:center;justify-content:space-between;gap:4px;font-size:13px;color:#ddd"; r.innerHTML="<span style='flex:1'>"+it.name+(Lobby.costOf(it,lsCur.type)>1?" ("+Lobby.costOf(it,lsCur.type)+" slots)":"")+"</span>";
+  for(const it of Lobby.ITEMS){ const max=Lobby.maxOf(it,lsCur.type), r=document.createElement("div"); r.style.cssText="display:flex;align-items:center;justify-content:space-between;gap:4px;font-size:13px;color:#ddd"; r.innerHTML="<span style='flex:1'>"+((Sim.SHIPS[lsCur.type]||{})[it.id]&&/sam/.test(it.id)?Sim.SHIPS[lsCur.type][it.id]:it.name)+(Lobby.costOf(it,lsCur.type)>1?" ("+Lobby.costOf(it,lsCur.type)+" slots)":"")+"</span>";
     const count=document.createElement("b"); count.className="lsn"; count.textContent=lo[it.id]||0;
     for(const d of [-5,-1,0,1,5]){ if(!d){ r.appendChild(count); continue; } const b=document.createElement("button"); b.className="sps"; b.style.cssText="width:34px;min-width:0;padding-left:0;padding-right:0;font-size:11px;opacity:.65;letter-spacing:0"; b.textContent=(d>0?"+":"")+d;
       b.onclick=()=>{ const room=Math.floor((bud-Lobby.loadCost(lo,lsCur.type))/Lobby.costOf(it,lsCur.type)), n=Math.max(0,Math.min(max,lo[it.id]+Math.min(d,room))); if(n===lo[it.id]) return; lo[it.id]=n; lsSend(it.id,n); loadDraw(); }; r.appendChild(b); }
