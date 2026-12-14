@@ -15,10 +15,11 @@ function watch(s,dt){
   const want=Math.max(-.13,Math.min(.13,d/(dt||1)*s.spd*.0022)); const a=Math.min(1,dt*.8); lean+=(want-lean)*a; heel+=(lean-heel)*a;
 }
 const age=(list,dt)=>{ for(const q of list) q.age+=dt; return list.filter(q=>q.age<FLY[q.kind]+TRAIL).slice(-12); };
+let asp=2; // width / height of the view, set on each draw
 // where a round is t seconds after launch: x = window heights right of centre, f = window height from the top, k = size (smaller as it goes away)
 function path(q,t){
   const r=((q.n*37)%11-5)/5, x0=r*.09, f0=q.f0||.84;
-  if(q.side){ const s=q.n%2?1:-1; return {x:s*(.56-.16*t-.04*t*t), f:.82-.36*t-.1*t*t, k:1/(1+.45*t)}; } // Russian heavy missiles: out of the big angled canisters along the sides, forward and up
+  if(q.side){ const s=q.n%2?1:-1, x=asp/2+.12; return {x:s*x/(1+.8*t), f:.92-.24*t-.02*t*t, k:1.6/(1+.6*t)}; } // Russian heavy missiles: from launchers beside and behind the bridge front (off screen), flying in past the side, forward and up
   if(q.kind==="ssm") return {x:x0+r*.015*t, f:f0-.09*t-.2*t*t, k:1/(1+.12*t)}; // SSM/ASM: straight up
   const s=q.n%2?1:-1; return {x:x0+s*(.15*t+.07*t*t), f:f0-.38*t-.02*t*t, k:1/(1+.4*t)}; // SAM: climbs away, leaning a little
 }
@@ -120,8 +121,6 @@ function build(cv){
     for(const s of [-1,1]){ line(K,at(.6,s*.16),at(1,s*.3),2);
       for(const k of [.3,.74]){ const q=at(k,s*.62), r=(.006+.008*k)*u*h/w*2, t=(.02+.03*k)*u; quad(K,[q[0]-r,q[1]],[q[0]+r,q[1]],[q[0]+r+s*r,q[1]+t*.5],[q[0]-r+s*r,q[1]+t*.5]);
         quad(L,[q[0]-r*.6,q[1]-t],[q[0]+r*.6,q[1]-t],[q[0]+r*.6,q[1]],[q[0]-r*.6,q[1]]); line(Lt,[q[0]-r,q[1]-t],[q[0]+r,q[1]-t],1+k); } }
-    if(nat==="RU") for(const s of [-1,1]) for(const o of [0,.15]){ const X=v=>.5+s*v*h/w, a=[X(.6+o),1.02], b=[X(.46+o),.84]; // the canisters: two a side of the foredeck, inclined forward
-      line(H,a,b,h*.052); line(L,a,b,h*.04); line(Lt,[a[0],a[1]-.02],[b[0],b[1]-.02],1.2); line(D,b,[X(.44+o),.815],h*.042); }
     for(let i=0,n=nat==="US"?14:6;i<=n;i++){ const k=i/n; for(const s of [-1,1]){ const A=at(k,s); line(R,A,up(A,k),.6+.8*k); } }
     line(R,[.5,tip],[.5,tip-.11*u],.8);
     G.forEach((tri,i)=>{ parts[i].geometry.dispose(); parts[i].geometry=new T.BufferGeometry().setFromPoints(tri); });
@@ -162,7 +161,7 @@ function build(cv){
   }
   const C=new T.Color(); let t=0, w=0, h=0;
   function draw(dt,s,list){
-    if(cv.clientWidth!==w||cv.clientHeight!==h||nat!==(s.nat||"US")){ nat=s.nat||"US"; w=cv.clientWidth; h=cv.clientHeight; ren.setSize(w,h,false);
+    if(cv.clientWidth!==w||cv.clientHeight!==h||nat!==(s.nat||"US")){ nat=s.nat||"US"; w=cv.clientWidth; h=cv.clientHeight; ren.setSize(w,h,false); asp=w/h;
       cam.aspect=w/h; cam.fov=2*Math.atan(h/2/(.714*Math.min(innerWidth,innerHeight)))*180/Math.PI; // same scale either way round
       cam.updateProjectionMatrix();
       cam.projectionMatrix.elements[9]=.16; // horizon a little under the middle of the window
