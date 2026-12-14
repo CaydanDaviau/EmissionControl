@@ -750,38 +750,47 @@ function landEcho(){ const reach=Math.min(ship.rr||70,Sim.CFG.RADAR.HORIZON), ke
   landSeen=hits.map(h=>{ if(!h.length) return null; h.sort((x,y)=>x[0]-y[0]); const L=h[0][1], same=h.filter(x=>x[1]===L), inside=same.length%2===1, r0=inside?0:h[0][0], r1=inside?same[0][0]:same[1]?same[1][0]:h[0][0]+0.2; return r0<reach?[r0,Math.min(reach,Math.max(r1,r0+0.15))]:null; });
   return landSeen; }
 // the radar's raw picture, drawn like a ship's radar: amber echoes on navy, fading behind the sweep, short trails behind what moves. Nothing is labelled: a symbol appears only where somebody taps
-const rdC=document.createElement("canvas"), rdG=rdC.getContext("2d"); let rdKey="", trail=[], trailT=0;
+let trail=[], trailT=0;
+// drawn on the GPU every frame (rdGL; the 2D canvas is the fallback: the painter only uses calls both have), so panning and the sweep stay smooth
+function seg(p,x1,y1,x2,y2,w){ const l=Math.hypot(x2-x1,y2-y1); if(!l) return; const nx=(y1-y2)/l*w/2, ny=(x2-x1)/l*w/2; p.beginPath(); p.lineTo(x1+nx,y1+ny); p.lineTo(x2+nx,y2+ny); p.lineTo(x2-nx,y2-ny); p.lineTo(x1-nx,y1-ny); p.closePath(); p.fill(); }
+function ringSeg(p,cx,cy,r,w,dash){ const n=Math.max(48,Math.min(360,Math.round(r*(dash?6.283/5:0.4)))); for(let i=0;i<n;i+=dash?2:1){ const a=i/n*6.283185, b=(i+1)/n*6.283185; seg(p,cx+Math.cos(a)*r,cy+Math.sin(a)*r,cx+Math.cos(b)*r,cy+Math.sin(b)*r,w); } }
 function drawRadarRaw(G,range,px,rot){
   if(ship.dead[1]||!radar.on) trail=[];
   else if(radar.t-trailT>=4||radar.t<trailT){ trailT=radar.t; trail.push(echo); if(trail.length>6) trail.shift(); }
-  const key=[Math.floor(performance.now()/300),W,H,range,Math.round(rot),G.full,Math.round(G.cx),Math.round(G.cy),radar.on,ship.dead[1]].join("|");
-  if(key!==rdKey){ rdKey=key; const k=Math.min(dpr,1.5); if(rdC.width!==Math.round(W*k)||rdC.height!==Math.round(H*k)){ rdC.width=Math.round(W*k); rdC.height=Math.round(H*k); }
-    const c=rdG, cx=G.cx, cy=G.cy, f=Math.floor(performance.now()/800); c.setTransform(k,0,0,k,0,0); c.clearRect(0,0,W,H);
-    c.save(); c.beginPath(); c.arc(cx,cy,G.V,0,6.283); c.fillStyle="#040b17"; c.fill(); c.clip();
-    if(radar.on&&!ship.dead[1]){
-      const at=(x,y)=>{ const dx=x-ship.x, dy=y-ship.y, b=Math.atan2(dx,dy)-rot*Math.PI/180, r=Math.hypot(dx,dy)*px; return [cx+Math.sin(b)*r,cy-Math.cos(b)*r]; };
-      const fade=(x,y)=>1-0.55*(Sim.norm(radar.ang-Math.atan2(x-ship.x,y-ship.y)*180/Math.PI)/360); // brightest just behind the beam
-      c.fillStyle="#b98a12"; for(let n=0;n<260;n++){ const r=Math.pow(noise(n,f),2.2)*G.R*0.6, a=noise(n+7,f)*6.283; c.globalAlpha=0.12+0.35*noise(n,f+1)*(1-r/(G.R*0.6)); c.fillRect(cx+Math.cos(a)*r,cy+Math.sin(a)*r,1.6,1.6); } // sea clutter close in
-      if(ship.land){ const S2=landEcho(), step=6.283185307/LRAYS, turn=rot*Math.PI/180; c.fillStyle="#e0a615";
-        for(let k2=0;k2<72;k2++){ const mid=(k2+0.5)*20*step; c.globalAlpha=0.8*(1-0.55*(Sim.norm(radar.ang-mid*180/Math.PI)/360)); c.beginPath(); // one path per 5 degrees, so the whole slice shares a brightness
-          for(let n=k2*20;n<k2*20+20;n++){ const r=S2[n]; if(!r) continue; const a0=(n-0.6)*step-turn-1.5707963, a1=(n+0.6)*step-turn-1.5707963; c.moveTo(cx+Math.cos(a0)*r[0]*px,cy+Math.sin(a0)*r[0]*px);
-            c.lineTo(cx+Math.cos(a0)*r[1]*px,cy+Math.sin(a0)*r[1]*px); c.lineTo(cx+Math.cos(a1)*r[1]*px,cy+Math.sin(a1)*r[1]*px); c.lineTo(cx+Math.cos(a1)*r[0]*px,cy+Math.sin(a1)*r[0]*px); c.closePath(); }
-          c.fill(); } }
-      // one echo: a solid, uneven, soft-cornered patch, a bit wider across the beam; its outline shifts from sweep to sweep
-      const sweep=Math.floor(radar.t/4), blob=(q,al,col)=>{ const [x,y]=at(q.x,q.y), size=Math.max(2.5,Math.min(9,q.s*px*0.25+2.6*q.s)), a=Math.atan2(y-cy,x-cx)+1.5707963+(noise(q.q,sweep)-0.5)*1.1, ux=Math.cos(a), uy=Math.sin(a), long=size*(1+0.6*noise(q.q+1,sweep)), wide=size*(0.55+0.35*noise(q.q+2,sweep)), P=[];
-        for(let m=0;m<7;m++){ const t=m/7*6.283185, k=0.65+0.7*noise(q.q+m*7,sweep+m), u=Math.cos(t)*long*k, v=Math.sin(t)*wide*k; P.push([x+ux*u-uy*v,y+uy*u+ux*v]); }
-        c.globalAlpha=al; c.fillStyle=col; c.beginPath(); c.moveTo((P[6][0]+P[0][0])/2,(P[6][1]+P[0][1])/2); P.forEach((p,m)=>{ const n=P[(m+1)%7]; c.quadraticCurveTo(p[0],p[1],(p[0]+n[0])/2,(p[1]+n[1])/2); }); c.fill(); };
-      if(ship.land){ const S2=landEcho(), step=6.283185307/LRAYS, reach=Math.min(ship.rr||70,Sim.CFG.RADAR.HORIZON), B=Array.from({length:6},()=>new Path2D()); // coastal clutter: patches like ship echoes, filled in a few batches by brightness (cheap)
-        for(const q of Sim.COAST){ const dx=q.x-ship.x, dy=q.y-ship.y, d=Math.hypot(dx,dy); if(d>reach||d*px>G.V+10) continue; const L=S2[((Math.round(Math.atan2(dx,dy)/step)%LRAYS)+LRAYS)%LRAYS]; if(L&&d>L[0]+2) continue;
-          const [x,y]=at(q.x,q.y), size=Math.max(2.5,Math.min(9,q.s*px*0.25+2.6*q.s)), turn=Math.atan2(y-cy,x-cx)+1.5707963+(noise(q.q,sweep)-0.5)*1.1, rx=size*(1+0.6*noise(q.q+1,sweep)), P=B[Math.max(0,Math.min(5,Math.floor(q.i*fade(q.x,q.y)*6)))];
-          P.moveTo(x+Math.cos(turn)*rx,y+Math.sin(turn)*rx); P.ellipse(x,y,rx,size*(0.55+0.35*noise(q.q+2,sweep)),turn,0,6.283185); }
-        c.fillStyle="#ffc21a"; B.forEach((P,n)=>{ c.globalAlpha=(n+0.5)/6; c.fill(P); }); }
-      trail.forEach((list,i)=>{ for(const q of list) blob(q,0.05+0.04*i,"#c9771a"); });
-      for(const q of echo){ const al=q.i*fade(q.x,q.y); blob(q,al,"#ffc21a"); }
-      c.globalAlpha=1;
-    }
-    c.restore(); }
-  g.drawImage(rdC,0,0,W,H);
+  const cx=G.cx, cy=G.cy, V=G.V, f=Math.floor(performance.now()/800), turn=rot*Math.PI/180, p=rdGL||g;
+  g.save(); g.beginPath(); g.arc(cx,cy,V,0,6.283); g.fillStyle="#040b17"; g.fill(); g.clip();
+  if(rdGL) rdGL.begin(W,H,Math.min(dpr,2));
+  const at=(x,y)=>{ const dx=x-ship.x, dy=y-ship.y, b=Math.atan2(dx,dy)-turn, r=Math.hypot(dx,dy)*px; return [cx+Math.sin(b)*r,cy-Math.cos(b)*r]; };
+  const A=b=>(b-rot-90)*Math.PI/180;
+  if(radar.on&&!ship.dead[1]){
+    const fade=(x,y)=>1-0.55*(Sim.norm(radar.ang-Math.atan2(x-ship.x,y-ship.y)*180/Math.PI)/360); // brightest just behind the beam
+    p.fillStyle="#b98a12"; for(let n=0;n<260;n++){ const r=Math.pow(noise(n,f),2.2)*G.R*0.6, a=noise(n+7,f)*6.283; p.globalAlpha=0.12+0.35*noise(n,f+1)*(1-r/(G.R*0.6)); p.fillRect(cx+Math.cos(a)*r,cy+Math.sin(a)*r,1.6,1.6); } // sea clutter close in
+    const sweep=Math.floor(radar.t/4), step=6.283185307/LRAYS, S2=ship.land?landEcho():null;
+    if(S2){ p.fillStyle="#e0a615";
+      for(let k2=0;k2<72;k2++){ const mid=(k2+0.5)*20*step; p.globalAlpha=0.8*(1-0.55*(Sim.norm(radar.ang-mid*180/Math.PI)/360)); // one brightness per 5 degrees
+        for(let n=k2*20;n<k2*20+20;n++){ const r=S2[n]; if(!r) continue; const a0=(n-0.5)*step-turn-1.5707963, a1=(n+0.5)*step-turn-1.5707963, c0=Math.cos(a0), s0=Math.sin(a0), c1=Math.cos(a1), s1=Math.sin(a1); p.beginPath(); p.lineTo(cx+c0*r[0]*px,cy+s0*r[0]*px); p.lineTo(cx+c0*r[1]*px,cy+s0*r[1]*px); p.lineTo(cx+c1*r[1]*px,cy+s1*r[1]*px); p.lineTo(cx+c1*r[0]*px,cy+s1*r[0]*px); p.closePath(); p.fill(); } } }
+    // one echo: a solid, uneven, soft-cornered patch, a bit wider across the beam; its outline shifts from sweep to sweep
+    const blob=(q,al,col)=>{ const [x,y]=at(q.x,q.y); if(x<-30||y<-30||x>W+30||y>H+30) return; const size=Math.max(2.5,Math.min(9,q.s*px*0.25+2.6*q.s)), a=Math.atan2(y-cy,x-cx)+1.5707963+(noise(q.q,sweep)-0.5)*1.1, ux=Math.cos(a), uy=Math.sin(a), long=size*(1+0.6*noise(q.q+1,sweep)), wide=size*(0.55+0.35*noise(q.q+2,sweep)), P=[];
+      for(let m=0;m<7;m++){ const t=m/7*6.283185, k=0.65+0.7*noise(q.q+m*7,sweep+m), u=Math.cos(t)*long*k, v=Math.sin(t)*wide*k; P.push([x+ux*u-uy*v,y+uy*u+ux*v]); }
+      p.globalAlpha=al; p.fillStyle=col; p.beginPath();
+      P.forEach((c1,m)=>{ const o=P[(m+6)%7], n=P[(m+1)%7], ax=(o[0]+c1[0])/2, ay=(o[1]+c1[1])/2, bx=(c1[0]+n[0])/2, by=(c1[1]+n[1])/2; for(const t of [0,0.5]){ const i=1-t; p.lineTo(i*i*ax+2*i*t*c1[0]+t*t*bx,i*i*ay+2*i*t*c1[1]+t*t*by); } }); p.closePath(); p.fill(); };
+    if(S2){ const reach=Math.min(ship.rr||70,Sim.CFG.RADAR.HORIZON); // coastal clutter, same patches as ships
+      for(const q of Sim.COAST){ const dx=q.x-ship.x, dy=q.y-ship.y, d=Math.hypot(dx,dy); if(d>reach||d*px>V+10) continue; const L=S2[((Math.round(Math.atan2(dx,dy)/step)%LRAYS)+LRAYS)%LRAYS]; if(L&&d>L[0]+2) continue; blob(q,q.i*fade(q.x,q.y),"#ffc21a"); } }
+    trail.forEach((list,i)=>{ for(const q of list) blob(q,0.05+0.04*i,"#c9771a"); });
+    for(const q of echo) blob(q,q.i*fade(q.x,q.y),"#ffc21a");
+  }
+  // chart lines: grid, rings, island outlines, max range and sweep
+  p.globalAlpha=1; p.fillStyle="#14402a";
+  if(S.grid) for(let d=0;d<360;d+=30) seg(p,cx,cy,cx+Math.cos(A(d))*V,cy+Math.sin(A(d))*V,1);
+  if(S.rings){ const st=niceStep(range); for(let r=st;r<V/px-st*0.05;r+=st) ringSeg(p,cx,cy,r*px,1); }
+  if(ship.land){ p.fillStyle="#fff"; const vis=V/px; for(const L of Sim.LAND){ const B=L.box; if(Math.hypot(Math.max(B[0]-ship.x,0,ship.x-B[2]),Math.max(B[1]-ship.y,0,ship.y-B[3]))>vis) continue;
+      let a=at(...L.p[L.p.length-1]); for(const q of L.p){ const b=at(...q); if(Math.max(a[0],b[0])>=0&&Math.min(a[0],b[0])<=W&&Math.max(a[1],b[1])>=0&&Math.min(a[1],b[1])<=H) seg(p,a[0],a[1],b[0],b[1],1.3); a=b; } } }
+  const rr=Sim.CFG.RADAR.RANGE*px;
+  if(rr<V-4){ p.fillStyle="#1f5a38"; ringSeg(p,cx,cy,rr,1,true); }
+  if(sweepOn&&radar.on){ const L=Math.min(rr,V); p.fillStyle="#3fbf8a"; for(let k=0;k<22;k++){ const a=A(radar.ang-k*2); p.globalAlpha=0.55*(1-k/22); seg(p,cx,cy,cx+Math.cos(a)*L,cy+Math.sin(a)*L,1.5); } }
+  p.globalAlpha=1;
+  if(rdGL){ rdGL.end(); g.drawImage(rdGL.cv,0,0,W,H); }
+  g.restore();
 }
 function scopeMarks(c,G,range,px,rot,at,ring,ink){
   const cx=G.cx, cy=G.cy, R=G.R, A=b=>(b-rot-90)*Math.PI/180, st=niceStep(range);
@@ -825,7 +834,7 @@ function hull(c,x,y,a,L,i,al){
   c.restore();
 }
 // GPU painter for the thermal picture: the few canvas calls it needs, collected as triangles and drawn in one go (thousands of separate canvas fills lagged phones when panning)
-const thGL=(()=>{ const cv=document.createElement("canvas"), gl=cv.getContext("webgl",{premultipliedAlpha:true,antialias:true}); if(!gl) return null;
+function makeGL(){ const cv=document.createElement("canvas"), gl=cv.getContext("webgl",{premultipliedAlpha:true,antialias:true}); if(!gl) return null;
   let pos=new Float32Array(1<<16), col=new Uint8Array(1<<17), n=0, bP=null, bC=null, uS=null;
   const init=()=>{ const pr=gl.createProgram(), sh=(t,src)=>{ const o=gl.createShader(t); gl.shaderSource(o,src); gl.compileShader(o); gl.attachShader(pr,o); };
     sh(gl.VERTEX_SHADER,"attribute vec2 p; attribute vec4 c; uniform vec2 s; varying vec4 v; void main(){ v=vec4(c.rgb*c.a,c.a); gl_Position=vec4(p.x*s.x-1.,1.-p.y*s.y,0.,1.); }");
@@ -850,7 +859,8 @@ const thGL=(()=>{ const cv=document.createElement("canvas"), gl=cv.getContext("w
       gl.bindBuffer(gl.ARRAY_BUFFER,bP); gl.bufferData(gl.ARRAY_BUFFER,pos.subarray(0,2*n),gl.STREAM_DRAW); gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);
       gl.bindBuffer(gl.ARRAY_BUFFER,bC); gl.bufferData(gl.ARRAY_BUFFER,col.subarray(0,4*n),gl.STREAM_DRAW); gl.vertexAttribPointer(1,4,gl.UNSIGNED_BYTE,true,0,0);
       gl.drawArrays(gl.TRIANGLES,0,n); } };
-})();
+}
+const thGL=makeGL(), rdGL=makeGL();
 // cut a coastline into triangles (ear clipping)
 function triangles(p){ const out=[], ix=p.map((q,i)=>i), cr=(a,b,c)=>(p[b][0]-p[a][0])*(p[c][1]-p[a][1])-(p[b][1]-p[a][1])*(p[c][0]-p[a][0]);
   let area=0; p.forEach((q,i)=>{ const r=p[(i+1)%p.length]; area+=q[0]*r[1]-r[0]*q[1]; }); const w=area<0?-1:1;
@@ -910,12 +920,9 @@ function draw(){
     if(d%30===0) g.fillText(String(d),cx+Math.cos(a)*(R+15),cy+Math.sin(a)*(R+15));
   }
   }
-  if(S.grid){ g.strokeStyle="#14402a";
-    for(let d=0;d<360;d+=30){ const a=A(d); g.beginPath(); g.moveTo(cx,cy); g.lineTo(cx+Math.cos(a)*V,cy+Math.sin(a)*V); g.stroke(); } }
   if(S.rings){
-    const st=niceStep(range); g.strokeStyle="#14402a"; g.fillStyle="#5fae7c"; g.textAlign="left";
-    for(let r=st;r<vis-st*0.05;r+=st){ g.beginPath(); g.arc(cx,cy,r*px,0,Math.PI*2); g.stroke();
-      g.fillText(r%1?r.toFixed(1):r,cx+4,cy-r*px-6); }
+    const st=niceStep(range); g.fillStyle="#5fae7c"; g.textAlign="left";
+    for(let r=st;r<vis-st*0.05;r+=st) g.fillText(r%1?r.toFixed(1):r,cx+4,cy-r*px-6);
   }
   // heading arrow on the ring
   if(!G.full){ const a=A(ship.hdg), ux=Math.cos(a), uy=Math.sin(a), tx=-uy, ty=ux;
@@ -931,17 +938,6 @@ function draw(){
     g.lineTo(cx+ux*(R+5)+tx*5,cy+uy*(R+5)+ty*5);
     g.lineTo(cx+ux*(R+5)-tx*5,cy+uy*(R+5)-ty*5);
     g.closePath(); g.fill(); }
-  // islands (chart): clipped to the scope
-  if(ship.land){ g.save(); g.beginPath(); g.arc(cx,cy,V,0,Math.PI*2); g.clip(); g.strokeStyle="#fff"; g.lineWidth=1.3; // terrain: white outlines only
-    for(const L of Sim.LAND){ const B=L.box; if(Math.hypot(Math.max(B[0]-ship.x,0,ship.x-B[2]),Math.max(B[1]-ship.y,0,ship.y-B[3]))>vis) continue; g.beginPath(); for(const [x,y] of L.p){ const dx=x-ship.x, dy=y-ship.y, b=Math.atan2(dx,dy)-rot*Math.PI/180, r=Math.hypot(dx,dy)*px; g.lineTo(cx+Math.sin(b)*r,cy-Math.cos(b)*r); } g.closePath(); g.stroke(); }
-    g.restore(); }
-  // radar max range (dashed) + sweep
-  { const rr=Sim.CFG.RADAR.RANGE*px;
-    if(rr<V-4){ g.save(); g.setLineDash([4,5]); g.strokeStyle="#1f5a38"; g.beginPath(); g.arc(cx,cy,rr,0,Math.PI*2); g.stroke(); g.restore(); }
-    if(sweepOn&&radar.on){ const L=Math.min(rr,V); g.save(); g.lineWidth=1.5;
-      for(let k=0;k<22;k++){ const a=A(radar.ang-k*2); g.strokeStyle="rgba(63,191,138,"+(0.55*(1-k/22)).toFixed(3)+")";
-        g.beginPath(); g.moveTo(cx,cy); g.lineTo(cx+Math.cos(a)*L,cy+Math.sin(a)*L); g.stroke(); }
-      g.restore(); } }
   // contacts (only what the radar has seen)
   g.lineWidth=1.6;
   for(const c of all()){
