@@ -26,11 +26,13 @@ function points(shots,h,fx,xk){ // h, fx, xk: window height in px, sprite scale,
   const smoke=[], fire=[], round=[], rnd=(a,b)=>{ const v=Math.sin(a*12.9898+b*78.233)*43758.5453; return v-Math.floor(v); };
   for(let i=shots.length-1;i>=0;i--){ const q=shots[i], fly=FLY[q.kind], big=q.kind==="ssm", B=big?1.7:1, step=STEP[q.kind], padN=big?12:0;
     if(q.age<fly){ const p=path(q,q.age), ahead=path(q,q.age+.05), fl=1+.25*Math.sin(q.age*47);
-      const ang=Math.atan2((ahead.x-p.x)*xk,p.f-ahead.f), len=(big?.22:.18)*p.k, tx=-Math.sin(ang)*len*fx*.42/xk, tf=Math.cos(ang)*len*fx*.42; // tail of the round
+      const ang=Math.atan2((ahead.x-p.x)*xk,p.f-ahead.f), len=(big?.52:.32)*p.k; // p = the tail: the flame and the smoke start there, the round reaches ahead of it
       round.push({x:p.x,f:p.f,size:len,a:1,ang});
       for(let j=big?6:2;j>=1;j--){ const b=path(q,Math.max(0,q.age-.035*j)), w=rnd(j,Math.floor(q.age*30))-.5; // flame tongue behind the round
-        fire.push({x:b.x+tx+w*.025*(big?1:0),f:b.f+tf+.02*p.k*j*.6*fx,size:.14*p.k*fl*B*(1-.1*(j-1)),a:.85-.09*(j-1),c:0}); }
-      fire.push({x:p.x+tx,f:p.f+tf,size:.06*p.k*B,a:1,c:1});
+        fire.push({x:b.x+w*.025*(big?1:0),f:b.f+.02*p.k*j*.6*fx,size:.14*p.k*fl*B*(1-.1*(j-1)),a:.85-.09*(j-1),c:0}); }
+      fire.push({x:p.x,f:p.f,size:.06*p.k*B,a:1,c:1});
+      for(let j=1;j<=4;j++){ const d=len*.09*j, w=rnd(j,Math.floor(q.age*14)+q.n)-.5; // exhaust billowing up around the lower part of the round
+        smoke.push({x:p.x+Math.sin(ang)*d/xk+w*.02*p.k,f:p.f-Math.cos(ang)*d,size:(.13-.015*j)*p.k*(big?1.4:.7),a:(.8-.16*j)*(big?1:.7),age:.3}); }
       if(big&&q.age<.9){ const k=1-q.age/.9, o=path(q,0); for(const s of [-1,0,1]) fire.push({x:o.x+s*(.08+q.age*.25),f:o.f+.01,size:(s?.2:.42)*(.6+.4*k),a:.8*k,c:0}); } } // blast on the deck
     for(let n=Math.floor(Math.min(q.age,fly)/step);n>=0&&smoke.length<MAXP;n--){ const te=n*step, a=q.age-te; if(a>TRAIL) break;
       const p=path(q,te), j=rnd(q.n,n)-.5, j2=rnd(n,q.n)-.5, pad=n<padN?1:0; // the first puffs boil out sideways over the deck
@@ -132,20 +134,28 @@ function build(cv){
       fragmentShader:"varying vec4 c;void main(){ float a=1.-smoothstep(.25,1.,length(gl_PointCoord-.5)*2.); gl_FragColor=vec4(c.rgb,c.a*a); }"}));
     o.frustumCulled=false; o.renderOrder=blend===T.AdditiveBlending?21:20; ship.add(o); return o; };
   const smokeO=sprites(MAXP,T.NormalBlending), fireO=sprites(128,T.AdditiveBlending);
-  // a plain generic round: body, pointed nose, tail fins; ang = lean from upright, clockwise
-  const roundO=sprites(16,T.NormalBlending); roundO.renderOrder=22;
-  roundO.geometry.setAttribute("ang",new T.BufferAttribute(new Float32Array(16),1).setUsage(T.DynamicDrawUsage));
-  roundO.material.vertexShader="attribute float size,ang;attribute vec4 col;varying vec4 c;varying float r;void main(){ c=col; r=ang; gl_PointSize=size; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }";
-  roundO.material.fragmentShader=`varying vec4 c;varying float r;void main(){ vec2 p=gl_PointCoord-.5;
-    float y=dot(p,vec2(sin(r),-cos(r))), x=dot(p,vec2(cos(r),sin(r))), w=.07;
-    float body=step(-.36,y)*step(y,.24)*step(abs(x),w), nose=step(.24,y)*step(y,.46)*step(abs(x),w*(.46-y)/.22), fin=step(-.42,y)*step(y,-.2)*step(abs(x),w+(-.2-y)*.55);
-    if(body+nose+fin<.5) discard;
-    vec3 k=c.rgb*(x>.015?.62:1.); if(nose>.5) k*=.55; gl_FragColor=vec4(k,c.a); }`;
+  // the round: a long cruise-missile picture (painted here, no image file to load) on flat quads, drawn under the smoke so the exhaust covers its tail
+  const art=document.createElement("canvas"); art.width=96; art.height=288;
+  { const c=art.getContext("2d"), poly=(col,pts)=>{ c.fillStyle=col; c.beginPath(); for(const [x,y] of pts) c.lineTo(x,y); c.closePath(); c.fill(); };
+    for(const m of [1,-1]){ const X=x=>48+m*x; poly("#a9adb0",[[X(9),129],[X(46),135],[X(46),149],[X(9),149]]); poly("#b4b8bb",[[X(8),262],[X(28),275],[X(28),282],[X(8),281]]); } // wings, tail fins
+    const g=c.createLinearGradient(37,0,59,0); [[0,"#aeb3b6"],[.3,"#eef0f1"],[.6,"#dfe2e3"],[1,"#8f9599"]].forEach(([k,v])=>g.addColorStop(k,v));
+    c.fillStyle=g; c.beginPath(); c.moveTo(37,16); c.bezierCurveTo(37,-4,59,-4,59,16); c.lineTo(59,260); c.lineTo(56,286); c.lineTo(40,286); c.lineTo(37,260); c.closePath(); c.fill();
+    c.fillStyle="#15171a"; for(const y of [37,57,79,100,182,227]) c.fillRect(37,y,22,2.5); }
+  const roundG=new T.BufferGeometry(), RN=16;
+  for(const [n,size] of [["position",3],["uv",2]]) roundG.setAttribute(n,new T.BufferAttribute(new Float32Array(RN*6*size),size).setUsage(T.DynamicDrawUsage));
+  const roundM=new T.MeshBasicMaterial({map:new T.CanvasTexture(art),transparent:true,depthTest:false,depthWrite:false,side:T.DoubleSide});
+  const roundO=new T.Mesh(roundG,roundM); roundO.frustumCulled=false; roundO.renderOrder=19; ship.add(roundO);
+  function putRounds(list,lum){
+    const P=roundG.attributes.position, V=roundG.attributes.uv, th=Math.tan(cam.fov*Math.PI/360), z=10, H=2*th*z, n=Math.min(list.length,RN); // H: one window height in scene units
+    for(let i=0;i<n;i++){ const q=list[i], L=q.size*H, W=L/3, s=Math.sin(q.ang), c=Math.cos(q.ang), x=q.x*H, y=((1-2*q.f)+cam.projectionMatrix.elements[9])*th*z;
+      [[0,0],[1,0],[1,1],[0,0],[1,1],[0,1]].forEach(([u,v],k)=>{ const a=(u-.5)*W, l=v*L; P.setXYZ(i*6+k,x+a*c+l*s,y-a*s+l*c,-z); V.setXY(i*6+k,u,v); }); }
+    P.needsUpdate=V.needsUpdate=true; roundG.setDrawRange(0,n*6); roundM.color.setScalar(.9*lum);
+  }
   function put(o,list,color){
     const g=o.geometry, P=g.attributes.position, S=g.attributes.size, K=g.attributes.col, th=Math.tan(cam.fov*Math.PI/360), z=10, n=Math.min(list.length,S.count);
     for(let i=0;i<n;i++){ const q=list[i], c=color(q);
-      P.setXYZ(i,q.x*h/w*2*th*cam.aspect*z, ((1-2*q.f)+cam.projectionMatrix.elements[9])*th*z, -z); S.setX(i,q.size*h*px()); K.setXYZW(i,c[0],c[1],c[2],q.a); if(g.attributes.ang) g.attributes.ang.setX(i,q.ang); }
-    P.needsUpdate=S.needsUpdate=K.needsUpdate=true; if(g.attributes.ang) g.attributes.ang.needsUpdate=true; g.setDrawRange(0,n);
+      P.setXYZ(i,q.x*h/w*2*th*cam.aspect*z, ((1-2*q.f)+cam.projectionMatrix.elements[9])*th*z, -z); S.setX(i,q.size*h*px()); K.setXYZW(i,c[0],c[1],c[2],q.a); }
+    P.needsUpdate=S.needsUpdate=K.needsUpdate=true; g.setDrawRange(0,n);
   }
   const C=new T.Color(); let t=0, w=0, h=0;
   function draw(dt,s,list){
@@ -167,7 +177,7 @@ function build(cv){
     const sw=s.sway?1:0; cam.rotation.z=(Math.sin(t*.7)*.022+(s.heel||0))*sw; cam.position.y=10+Math.sin(t*.6)*.6*sw;
     const lum=day?1-low*.4:.3; U.lum.value=lum; for(const m of mats) m.color.copy(m.userData.base).multiplyScalar(lum);
     const pt=points(list,h,1,1), b=Math.max(.72,lum), grey=[.86*b,.87*b,.9*b];
-    put(smokeO,pt.smoke,q=>q.age<.25&&!q.thin?[1,.72,.42]:grey); put(fireO,pt.fire,q=>q.c?[1,.95,.75]:[1,.5,.12]); put(roundO,pt.round,()=>[.93*b,.94*b,.96*b]);
+    put(smokeO,pt.smoke,q=>q.age<.25&&!q.thin?[1,.72,.42]:grey); put(fireO,pt.fire,q=>q.c?[1,.95,.75]:[1,.5,.12]); putRounds(pt.round,b);
     ren.render(scene,cam);
   }
   return {draw};
