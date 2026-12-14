@@ -8,7 +8,7 @@
 let get=null, gl=null, loading=false, failed=false, last=0, seen=null, shots=[], heel=0, lean=0, lastHdg=null;
 const MAXP=240, TRAIL=3.2, FLY={sam:3.2,ssm:3}, STEP={sam:.022,ssm:.028}; // smoke puff cap, seconds a puff lasts, seconds of flight, seconds between puffs
 function watch(s,dt){
-  const now=new Set(); for(const k of ["ssm","sam"]) for(const id of s[k]||[]){ const key=k+id; now.add(key); if(seen&&!seen.has(key)) shots.push({kind:k,age:0,n:id}); }
+  const now=new Set(); for(const k of ["ssm","sam"]) for(const id of s[k]||[]){ const key=k+id; now.add(key); if(seen&&!seen.has(key)) shots.push({kind:k,age:0,n:id,side:k==="ssm"&&s.nat==="RU"}); }
   seen=now; shots=age(shots,dt);
   // heel: the ship leans away from the turn (turning right = lean to port), more at speed
   let d=lastHdg===null?0:((s.hdg-lastHdg+540)%360)-180; lastHdg=s.hdg; if(Math.abs(d)>30||!dt) d=0;
@@ -18,6 +18,7 @@ const age=(list,dt)=>{ for(const q of list) q.age+=dt; return list.filter(q=>q.a
 // where a round is t seconds after launch: x = window heights right of centre, f = window height from the top, k = size (smaller as it goes away)
 function path(q,t){
   const r=((q.n*37)%11-5)/5, x0=r*.09, f0=q.f0||.84;
+  if(q.side){ const s=q.n%2?1:-1; return {x:s*(.56-.16*t-.04*t*t), f:.82-.36*t-.1*t*t, k:1/(1+.45*t)}; } // Russian heavy missiles: out of the big angled canisters along the sides, forward and up
   if(q.kind==="ssm") return {x:x0+r*.015*t, f:f0-.09*t-.2*t*t, k:1/(1+.12*t)}; // SSM/ASM: straight up
   const s=q.n%2?1:-1; return {x:x0+s*(.15*t+.07*t*t), f:f0-.38*t-.02*t*t, k:1/(1+.4*t)}; // SAM: climbs away, leaning a little
 }
@@ -119,6 +120,8 @@ function build(cv){
     for(const s of [-1,1]){ line(K,at(.6,s*.16),at(1,s*.3),2);
       for(const k of [.3,.74]){ const q=at(k,s*.62), r=(.006+.008*k)*u*h/w*2, t=(.02+.03*k)*u; quad(K,[q[0]-r,q[1]],[q[0]+r,q[1]],[q[0]+r+s*r,q[1]+t*.5],[q[0]-r+s*r,q[1]+t*.5]);
         quad(L,[q[0]-r*.6,q[1]-t],[q[0]+r*.6,q[1]-t],[q[0]+r*.6,q[1]],[q[0]-r*.6,q[1]]); line(Lt,[q[0]-r,q[1]-t],[q[0]+r,q[1]-t],1+k); } }
+    if(nat==="RU") for(const s of [-1,1]) for(const o of [0,.15]){ const X=v=>.5+s*v*h/w, a=[X(.6+o),1.02], b=[X(.46+o),.84]; // the canisters: two a side of the foredeck, inclined forward
+      line(H,a,b,h*.052); line(L,a,b,h*.04); line(Lt,[a[0],a[1]-.02],[b[0],b[1]-.02],1.2); line(D,b,[X(.44+o),.815],h*.042); }
     for(let i=0,n=nat==="US"?14:6;i<=n;i++){ const k=i/n; for(const s of [-1,1]){ const A=at(k,s); line(R,A,up(A,k),.6+.8*k); } }
     line(R,[.5,tip],[.5,tip-.11*u],.8);
     G.forEach((tri,i)=>{ parts[i].geometry.dispose(); parts[i].geometry=new T.BufferGeometry().setFromPoints(tri); });

@@ -26,8 +26,8 @@
     DAMAGE: { P_HIT: 0.9, DRIFT_DECEL: 1, DEBUG_DIST: 20, SSM: { second: 0.15, nav: false }, ASM: { second: 0.55, nav: true } },
     // Defense (game data, tunable). Decoy: small chance per deploy to seduce each incoming missile (it then flies straight on, unguided). CIWS: fixed chance per second on ONE missile inside its range.
     // SAM: long range, highest kill chance, limited ammo; resolves after flight time. Dead missiles stay as a white X for X_TIME real seconds.
-    DEFENSE: { ECM: { RANGE: 20, P: 0.04, EMIT: 40 }, DECOY: { P: 0.06, AMMO: 20, CD: 1, RANGE: 4 }, CIWS: { RANGE: 1, P: 0.04 }, SAM: { RANGE: 25, P: 0.10, AMMO: 16, SPEED: 2000, RELOAD: 20 }, X_TIME: 10, STRAY: 60,
-      LRSAM: { RANGE: 60, P: 0.30, AMMO: 8, SPEED: 2000, RELOAD: 40 } }, // combined cap: SAM+decoy+ECM+CIWS stack to about 22% per missile (each rolls once per missile); the long-range SAM is the one exception (30% alone). Not wired to a launch command yet (loadout system)
+    DEFENSE: { ECM: { RANGE: 20, P: 0.04, EMIT: 40 }, DECOY: { P: 0.06, AMMO: 20, CD: 1, RANGE: 4 }, CIWS: { RANGE: 1, P: 0.04 }, SAM: { RANGE: 25, P: 0.35, AMMO: 16, SPEED: 2000, RELOAD: 20 }, X_TIME: 10, STRAY: 60,
+      LRSAM: { RANGE: 60, P: 0.50, AMMO: 8, SPEED: 2000, RELOAD: 40 } }, // each SAM round rolls once; decoy, ECM and CIWS roll once per missile (small)
     
     LINK: { EMIT: 25 }, FIX: { LIFE: 5, FRESH: 2.5, MIN_SIN: 0.05, MAXR: 120 }, ALLY: { OFFSET: 15 }, MAP: { SEP_MIN: 60, SEP_MAX: 80, WANDER: 20, SLOTS: 5 }, // MAP = Open sea: distance between the teams (nm) and spawn slots per side
      // LINK emits (enemy ESM hears it); FIX = marker where two ESM bearing lines cross: lives LIFE s, bearings count as fresh for FRESH s, lines must cross at > MIN_SIN and < MAXR nm; ALLY = formation slot nm abeam (starboard)
@@ -165,18 +165,24 @@
   const vmax = u => (SHIPS[u && u.type] || {}).kt || CFG.FLANK;
   const defaultLoad = type => { const h = SHIPS[type] || SHIPS.ddg51, [ssm, asm, sam, lrsam] = h.ld; // slots hold missiles only; torpedoes (one per tube) and decoys are fixed
     return Object.assign({ ssm, asm, sam, lrsam, tor: h.tubes, decoy: CFG.DEFENSE.DECOY.AMMO }, h.def); }; // h.def = hand-set where a missile takes more than 1 slot
-  const THERM = { RANGE: 45, MSL: 60, FLASH_NM: 1.5, JIT: 0.012 };
+  const THERM = { RANGE: 24, MSL: 16, FLASH: 30, FLASH_NM: 1.5, JIT: 0.012 }; // ranges are horizon-limited (earth curvature): hulls, missile exhaust, launch flash (seen higher, so farther)
   const hash = (a, b) => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v); };
   const CLUTTER = (() => { const out = []; for (let n = 1; out.length < 40; n++) { const x = (hash(n, 1) - 0.5) * 110, y = (hash(n, 2) - 0.5) * 100; if (!onLand(x, y)) out.push({ x, y, i: 0.35 + 0.55 * hash(n, 3), s: 0.6 + 1.1 * hash(n, 4), hd: hash(n, 7) * 360 }); } return out; })(); // warm / reflective rocks and shoals (they never move)
   const shipHeat = f => f.sunk ? (f.wreck ? 0.3 : 0.9) : Math.min(1, 0.4 + 0.5 * Math.abs(f.spd || 0) / 30 + (f.dead && f.dead.some(Boolean) ? 0.2 : 0)); // faster or burning = hotter
   const flashing = m => !m.state && CFG.WEAPONS[m.w] && CFG.WEAPONS[m.w].range - m.fuel < THERM.FLASH_NM;
+  // ---- missile detection: nobody sees a missile until a sensor does. Radar (only while on) is cut off by the radar horizon: sea skimmers (SSM) late, high flyers (ASM) earlier. Thermal is passive. NEAR = lookouts / torpedo wake
+  const DETECT = { ssm: 18, asm: 35, NEAR: 3 };
+  const thermK = u => 0.55 + 0.45 * classOf(u).tq, mslD = (u, m) => Math.hypot(m.x - u.x, m.y - u.y), eyes = u => !u.sunk && !(u.dead && u.dead[1]);
+  const seesThermal = (u, m) => m.w !== "tor" && eyes(u) && mslD(u, m) <= (flashing(m) ? THERM.FLASH : THERM.MSL) * thermK(u) && !masked(u, m);
+  const seesRadar = (u, m) => m.w !== "tor" && eyes(u) && !!(u.radar && u.radar.on) && mslD(u, m) <= DETECT[m.w] * classOf(u).radar / 70 && !masked(u, m);
+  const seesMissile = (u, m) => mslD(u, m) <= DETECT.NEAR || seesRadar(u, m) || seesThermal(u, m);
   function heatView(units, missiles, v) {
     if (!v.land || v.dead[1]) return [];
     const t = (v.radar && v.radar.t) || 0, tick = Math.floor(t / 2), out = [];
     const tq = classOf(v).tq, add = (b, range, n, k, ship) => { range *= 0.55 + 0.45 * tq; const d = Math.hypot(b.x - v.x, b.y - v.y); if (d > range || d < 0.01) return; const j = d * THERM.JIT / tq; // farther = fainter and less precise
-      out.push({ x: Math.round((b.x + (hash(n, tick) - 0.5) * j) * 100) / 100, y: Math.round((b.y + (hash(n + 0.5, tick) - 0.5) * j) * 100) / 100, i: Math.round(Math.max(0.12, b.i * (1 - 0.5 * d / range) * (0.85 + 0.3 * hash(n, t | 0))) * 100) / 100, s: b.s, hd: Math.round(b.hd || 0), k: k || 0, q: Math.floor(hash(n, 77) * 1e6), h: ship ? Math.round(Math.max(0.3, Math.min(1, (12 + 8 * tq - d) / 6)) * 100) / 100 : 0 }); /* q = anonymous shape seed; h = hull brightness (ships only: full close in, very dim far out; 0 = not a ship) */ };
+      out.push({ x: Math.round((b.x + (hash(n, tick) - 0.5) * j) * 100) / 100, y: Math.round((b.y + (hash(n + 0.5, tick) - 0.5) * j) * 100) / 100, i: Math.round(Math.max(0.12, b.i * (1 - 0.5 * d / range) * (0.85 + 0.3 * hash(n, t | 0))) * 100) / 100, s: b.s, hd: Math.round(b.hd || 0), k: k || 0, q: Math.floor(hash(n, 77) * 1e6), h: ship ? Math.round(Math.max(0.3, Math.min(1, (range - d) / (range * 0.5))) * 100) / 100 : 0 }); /* q = anonymous shape seed; h = hull brightness (ships only: full close in, very dim far out; 0 = not a ship) */ };
     units.forEach((f, n) => { if (f !== v) add({ x: f.x, y: f.y, i: shipHeat(f), s: 0.8 + 0.6 * hash(n, 9), hd: f.hdg }, THERM.RANGE, n + 1, 0, true); });
-    for (const m of missiles) if (!m.state) add({ x: m.x, y: m.y, i: 1, s: flashing(m) ? 1.8 : 0.35, hd: m.hdg }, THERM.MSL, m.uid + 1001, flashing(m) ? 1 : 0);
+    for (const m of missiles) if (!m.state && seesThermal(v, m)) add({ x: m.x, y: m.y, i: 1, s: flashing(m) ? 1.8 : 0.35, hd: m.hdg }, flashing(m) ? THERM.FLASH : THERM.MSL, m.uid + 1001, flashing(m) ? 1 : 0);
     return out.sort((a, b) => a.x - b.x); // order says nothing about what a blob is
   }
   // ---- passive radar picture (weather-radar style): anonymous echoes, brightness by reflecting size (not speed). Emits nothing; islands cast shadows
@@ -188,7 +194,7 @@
       out.push({ x: Math.round((b.x + (hash(n, tick) - 0.5) * j) * 100) / 100, y: Math.round((b.y + (hash(n + 0.5, tick) - 0.5) * j) * 100) / 100, i: Math.round(Math.max(0.15, i * (1 - 0.35 * d / range) * (0.8 + 0.4 * hash(n, tick + 3))) * 100) / 100, s: Math.round(s * 100) / 100, q: Math.floor(hash(n, 77) * 1e6) }); };
     units.forEach((f, n) => { if (f !== v) add(f, ECHO.RANGE, n + 1, f.sunk ? 0.35 : 0.55 + 0.4 * hash(n, 11), 0.8 + 0.6 * hash(n, 9)); });
     CLUTTER.forEach((c, n) => add(c, ECHO.RANGE, n + 101, c.i, c.s));
-    for (const m of missiles) if (!m.state) add(m, ECHO.MSL, m.uid + 1001, 0.35, 0.3);
+    for (const m of missiles) if (!m.state && seesMissile(v, m)) add(m, ECHO.MSL, m.uid + 1001, 0.35, 0.3);
     return out.sort((a, b) => a.x - b.x);
   }
   // AI reading of the same picture: no pixels, only a noisy "that is probably a ship" score per heat source that builds over time (so rocks can fool it). A launch flash is believed at once
@@ -199,7 +205,7 @@
     for (const q of src) { const d = Math.hypot(q.x - c.x, q.y - c.y); if (d > THERM.RANGE) { delete T.p[q.k]; continue; }
       const i = q.i * (1 - 0.5 * d / THERM.RANGE), p = T.p[q.k] = Math.max(0, Math.min(1, (T.p[q.k] || 0) + (i - 0.42) * 0.15 + (rand(T) - 0.5) * 0.12));
       if (p >= 1 && (!best || d < best.d)) best = { k: q.k, x: q.x, y: q.y, d }; }
-    for (const m of missiles || []) if (flashing(m) && m.team !== c.team && Math.hypot(m.x - c.x, m.y - c.y) <= THERM.MSL) best = { x: m.x, y: m.y };
+    for (const m of missiles || []) if (flashing(m) && m.team !== c.team && Math.hypot(m.x - c.x, m.y - c.y) <= THERM.FLASH) best = { x: m.x, y: m.y };
     if (best && best.k) T.p[best.k] = 0.4; // looked at: needs to build up again
     return best ? norm(Math.atan2(best.x - c.x, best.y - c.y) * 180 / Math.PI) : null;
   }
@@ -557,7 +563,7 @@
     reloadStep(c, dt); c.ecm = false;
     if (c.sunk || c.dead[3]) { df.sams.length = 0; df.ecm = false; df.ciwsOn = null; return; }
     const th = []; // our missiles aimed at it, inside SAM range, after its 2-5 s reaction delay
-    for (const m of missiles) { if (m.state || !mine(m) || m.w === "tor") continue; // no SAM for torpedoes
+    for (const m of missiles) { if (m.state || !mine(m) || m.w === "tor" || !seesMissile(c, m)) continue; // no SAM for torpedoes; nothing is done about a missile not yet detected
       const d = Math.hypot(m.x - c.x, m.y - c.y); if (d > (df.lrsam > 0 ? S.LRSAM.RANGE : S.SAM.RANGE)) continue;
       if (m.aiT === undefined) m.aiT = A.REACT_MIN + rand(c.rng) * (A.REACT_MAX - A.REACT_MIN);
       if (m.aiT > 0) { m.aiT -= dt; continue; }
@@ -829,7 +835,7 @@
   const seatsOf = (u, pid) => [0, 1, 2, 3].map(i => !u.seats || u.seats[i].includes(pid)); // which stations player pid may use on unit u (no seats yet = all)
   // viewFor(units, missiles, viewer, pid): the ONLY data a client receives (plain JSON, never ground truth): own ship state, the viewer's own track table
   // (last detected positions, no real positions, RCS or hidden side), the viewer's FIX markers, and the missiles it may know about
-  // (own team's always; others only if aimed at the viewer or inside the radar horizon).
+  // (own team's always; others only once detected).
   function viewFor(units, missiles, v, pid, spec) { // spec = spectator: the view of unit v, but no station is held (view only)
     const r1 = n => Math.round(n * 100) / 100, me = keyOf(v), T = v.ai ? v.ai.trk : (v.trk || {}), byKey = {};
     for (const u of units) byKey[keyOf(u)] = u;
@@ -841,7 +847,7 @@
         esmF: frs.map(f => { const q = (f.ai ? f.ai.trk : f.trk || {})[k]; return q && q.esm ? { id: keyOf(f), brg: r1(q.esm.brg), t: r1(q.esm.t) } : null; }).filter(Boolean) }); } // hdg only once identified (the scope draws that line); esmA = the friend's bearing (white line)
     const ms = [];
     for (const m of missiles) { const atMe = m.tid === me, mine = m.team ? m.team === v.team : (m.side === "enemy") === (v.team === "red"); // m.team = the shooter's team (m.side stays relative to the local ship for the host UI)
-      if (!(mine || atMe || Math.hypot(m.x - v.x, m.y - v.y) <= CFG.RADAR.HORIZON)) continue;
+      if (!(mine || seesMissile(v, m) || (linkOn(v) && units.some(f => f !== v && f.team === v.team && linkOn(f) && seesMissile(f, m))))) continue; // own team's always; others only if this ship (or a LINK partner) detects them
       ms.push({ uid: m.uid, n: m.n, lbl: m.lbl || null, side: m.from === undefined ? m.side : m.from === me ? "own" : mine ? "ally" : "enemy", w: m.w, x: r1(m.x), y: r1(m.y), hdg: r1(m.hdg), spd: m.spd, state: m.state || null, atMe, tid: mine ? m.tid : null, tx: mine && m.tx !== undefined ? r1(m.tx) : null, ty: mine && m.ty !== undefined ? r1(m.ty) : null }); }
     const friends = [], sams = [];
     for (const u of units) { if (u === v) continue; const mine = u.team === v.team;
@@ -872,6 +878,6 @@
     return out;
   }
   const unitOf = (W, pid) => W.units.find(u => u.pids && u.pids.includes(pid)) || null; // the unit a connected player crews (null = spectator / unknown)
-  const api = { SHIPS, vmax, defaultLoad, classOf, applyLoad, newLoadout, ECHO, echoView, THERM, heatView, aiThermal, CLUTTER, LAND, MAP_ORIGIN, onLand, masked, matchStatus, goalView, teamLinkStep, newWorld, stepWorld, buildMatch, offlineScenario, newInbox, enqueue, drain, unitOf, dropPlayer, seatsOf, viewFor, linkShare, command, trkOf, reloadStep, newTrk, toggleLink, newAlly, resetAlly, allyStep, stepUnit, launchMissile, rays, fixStep, aiFixStep, initEnemy, resetEnemy, aiDefStep, aiSamMove, allyDefStep, allySamMove, resetAi, aiIdTime, aiFireStep, newAi, aiStep, ciwsStep, ecmStep, toggleEcm, deployDecoy, launchSam, setCiws, stepDefense, reap, defCheck, CFG, norm, diff, newShip, step, newRadar, newContact, pDetect, radarStep, setTag, stepContact, newEsm, pEsm, esmStep, startIdentify, cancelIdentify, identifyStep, identifyTime, fireCheck, startFire, cancelFire, fireStep, stepMissiles, hitShip, debugMissile, resetShip, STN };
+  const api = { SHIPS, vmax, defaultLoad, classOf, applyLoad, newLoadout, ECHO, echoView, THERM, heatView, aiThermal, seesMissile, DETECT, CLUTTER, LAND, MAP_ORIGIN, onLand, masked, matchStatus, goalView, teamLinkStep, newWorld, stepWorld, buildMatch, offlineScenario, newInbox, enqueue, drain, unitOf, dropPlayer, seatsOf, viewFor, linkShare, command, trkOf, reloadStep, newTrk, toggleLink, newAlly, resetAlly, allyStep, stepUnit, launchMissile, rays, fixStep, aiFixStep, initEnemy, resetEnemy, aiDefStep, aiSamMove, allyDefStep, allySamMove, resetAi, aiIdTime, aiFireStep, newAi, aiStep, ciwsStep, ecmStep, toggleEcm, deployDecoy, launchSam, setCiws, stepDefense, reap, defCheck, CFG, norm, diff, newShip, step, newRadar, newContact, pDetect, radarStep, setTag, stepContact, newEsm, pEsm, esmStep, startIdentify, cancelIdentify, identifyStep, identifyTime, fireCheck, startFire, cancelFire, fireStep, stepMissiles, hitShip, debugMissile, resetShip, STN };
   if (typeof module !== "undefined" && module.exports) module.exports = api; else root.Sim = api;
 })(typeof self !== "undefined" ? self : this);

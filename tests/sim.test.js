@@ -249,7 +249,7 @@ test("enemy defenses: SAM at ASM after the reaction delay; decoy/ECM/CIWS only o
   const c3 = mkEn(0), a3 = own(c3, "asm", 0, 0.5, { uid: 3, aiT: 0 }); c3.def.sam = 0; run(dt => Sim.aiDefStep(c3, [a3], dt), 200); assert.ok(!a3.state, "ASM: no decoy/ECM/CIWS effect");
   const c4 = mkEn(0), s4 = own(c4, "ssm", 0, 0.5, { uid: 4, aiT: 0 }); c4.def.sam = 0; c4.def.decoy = 0; Sim.CFG.DEFENSE.CIWS.P = Sim.CFG.DEFENSE.ECM.P = 1; run(dt => Sim.aiDefStep(c4, [s4], dt), 200); Sim.CFG.DEFENSE.CIWS.P = 0.04; Sim.CFG.DEFENSE.ECM.P = 0.04; assert.ok(s4.state, "SSM at 0.5 nm: CIWS/ECM get it (forced to 100% here)");
   // SAM flight resolves the kill
-  Sim.CFG.DEFENSE.SAM.P = 1; run(dt => Sim.aiSamMove(c, ms, dt), 30); assert.equal(asm.state, "dead"); Sim.CFG.DEFENSE.SAM.P = 0.1;
+  Sim.CFG.DEFENSE.SAM.P = 1; run(dt => Sim.aiSamMove(c, ms, dt), 30); assert.equal(asm.state, "dead"); Sim.CFG.DEFENSE.SAM.P = 0.35;
 });
 
 test("horizon cap: radar and ESM detect nothing beyond it (radar 32 nm, ESM x1.3); both work inside", () => {
@@ -281,7 +281,7 @@ test("AI ESM investigation: hears us without a track -> heads along the bearing;
 });
 
 // ---- LINK, ally, ESM fixes ----
-test("defense chances: stacked <= 25% per missile; long-range SAM 30% alone; SAM reload 20 s; ASM seeker 10 nm", () => { const C = Sim.CFG, D = C.DEFENSE; assert.ok(1 - (1 - D.SAM.P) * (1 - D.DECOY.P) * (1 - D.ECM.P) * (1 - D.CIWS.P) <= 0.25); assert.equal(D.LRSAM.P, 0.3); assert.ok(D.LRSAM.RELOAD > D.SAM.RELOAD); assert.equal(D.SAM.RELOAD, 20); assert.equal(C.WEAPONS.asm.seeker, 10); assert.equal(C.WEAPONS.ssm.seeker, 5); });
+test("defense chances: SAM 35%, long-range SAM 50%; SAM reload 20 s; ASM seeker 10 nm", () => { const C = Sim.CFG, D = C.DEFENSE; assert.equal(D.SAM.P, 0.35); assert.equal(D.LRSAM.P, 0.5); assert.ok(D.LRSAM.RELOAD > D.SAM.RELOAD); assert.equal(D.SAM.RELOAD, 20); assert.equal(C.WEAPONS.asm.seeker, 10); assert.equal(C.WEAPONS.ssm.seeker, 5); });
 test("rays: crossing point, rejects parallel / behind / too far", () => {
   const p = Sim.rays(0, 0, 45, 10, 0, 315); assert.ok(Math.abs(p.x - 5) < 1e-6 && Math.abs(p.y - 5) < 1e-6);
   assert.equal(Sim.rays(0, 0, 0, 5, 0, 0), null, "parallel"); assert.equal(Sim.rays(0, 0, 45, 10, 0, 135), null, "crossing behind");
@@ -602,12 +602,13 @@ test("viewFor: plain JSON, no ground truth (no true positions/side/rcs of foes),
   c.sunk = true; const vs = Sim.viewFor(units, [], ship).tracks; assert.equal(vs.length, 1, "seen destroyed foe kept (the scope draws its red X)"); assert.equal(vs[0].sunk, true);
   T.seen = false; assert.equal(Sim.viewFor(units, [], ship).tracks.length, 0, "unseen destroyed foe dropped");
 });
-test("viewFor: missiles filtered (own team always; foes only if aimed at me or within the horizon); seats in own.holds", () => {
+test("viewFor: missiles filtered (own team always; foes only once detected); seats in own.holds", () => {
   const ship = Sim.newShip(), c = mkEn(20); c.id = 7;
   const ms = [ { uid: 1, n: 1, side: "own", w: "ssm", tid: 99, x: 50, y: 50, hdg: 0, spd: 480 },
-    { uid: 2, n: 1, side: "enemy", w: "ssm", tid: "own", x: 90, y: 0, hdg: 270, spd: 480 },
+    { uid: 2, n: 1, side: "enemy", w: "ssm", tid: "own", x: 15, y: 0, hdg: 270, spd: 480 },
     { uid: 3, n: 2, side: "enemy", w: "ssm", tid: "A1", x: 90, y: 90, hdg: 0, spd: 480 },
     { uid: 4, n: 3, side: "enemy", w: "asm", tid: "A1", x: 10, y: 0, hdg: 0, spd: 500 } ];
+  ship.radar = Sim.newRadar(1);
   const v = Sim.viewFor([ship, c], ms, ship, null), ids = v.missiles.map(m => m.uid);
   assert.deepEqual(ids, [1, 2, 4]); assert.equal(v.missiles[1].atMe, true); assert.equal(v.missiles[2].atMe, false); assert.equal(v.missiles[2].tid, null, "foe missile target not revealed");
   Sim.command(ship, { type: "take_station", stn: 2 }, { contacts: [], missiles: [], pid: "p1" });
@@ -761,7 +762,7 @@ test("teams: a red human ship is hit by a blue AI missile (own banner), and its 
   m.x = B.x; m.y = B.y - 0.1; m.tx = undefined;
   Sim.stepMissiles(ms, [], 0.1, A, null, [B]); Sim.CFG.DAMAGE.P_HIT = 0.9;
   assert.equal(ms.length, 0); assert.ok(/HIT/.test(B.hitMsg) && B.hitSeq === 1 && B.dead.some(Boolean), B.hitMsg); assert.ok(!A.hitMsg);
-  const m2 = Sim.launchMissile(A, "ssm", { tid: "b1" }, ms, A); m2.x = B.x; m2.y = B.y + 5; const v = Sim.viewFor(mt.units, ms, B, "g1");
+  const m2 = Sim.launchMissile(A, "ssm", { tid: "b1" }, ms, A); m2.x = B.x; m2.y = B.y + 2; const v = Sim.viewFor(mt.units, ms, B, "g1");
   assert.ok(v.missiles[0].atMe, "viewer b1 is the target");
 });
 
@@ -918,9 +919,9 @@ test("Aegean islands: block radar line of sight, stop ships, spawns in water; AI
 
 test("thermal: anonymous blobs through islands, none for open sea or dead sensors, launch flash; AI notices heat", () => {
   const mk = (x, y) => { const s = Sim.newShip(); s.land = true; s.x = x; s.y = y; return s; };
-  const me = mk(0, 40), foe = mk(0, 20); foe.team = "red"; foe.spd = 20;
+  const me = mk(0, 40), foe = mk(0, 25); foe.team = "red"; foe.spd = 20;
   const near = (h, x, y) => h.some(q => Math.hypot(q.x - x, q.y - y) < 1);
-  const h = Sim.heatView([me, foe], [], me); assert.ok(near(h, 0, 20)); assert.deepEqual(Object.keys(h[0]).sort(), ["h", "hd", "i", "k", "q", "s", "x", "y"]);
+  const h = Sim.heatView([me, foe], [], me); assert.ok(near(h, 0, 25)); assert.deepEqual(Object.keys(h[0]).sort(), ["h", "hd", "i", "k", "q", "s", "x", "y"]);
   const m = { uid: 1, w: "ssm", x: 5, y: 30, hdg: 0, fuel: Sim.CFG.WEAPONS.ssm.range }; assert.ok(Sim.heatView([me], [m], me).some(q => q.k === 1));
   me.dead[1] = true; assert.deepEqual(Sim.heatView([me, foe], [], me), []); assert.deepEqual(Sim.heatView([foe], [], Sim.newShip()), []);
   const c = { x: 0, y: 40, team: "blue", ai: Sim.newAi(5, null) }; let b = null; for (let i = 0; i < 60 && b === null; i++) b = Sim.aiThermal(c, [foe], [], 1); assert.ok(b !== null);
@@ -983,7 +984,7 @@ test("ship classes: nine hulls, older = shorter radar, smaller thermal range, bl
   const old = Sim.newShip(), mod = Sim.newShip(); old.type = "dd963"; mod.type = "t055"; const tgt = mk(0, 60, {}); tgt.rcs = 10000;
   assert.ok(Sim.pDetectU ? true : true); const v = Sim.viewFor([old, tgt], [], old, null); assert.equal(v.own.pq, 0.5); assert.equal(v.own.rr, 55); assert.equal(Sim.viewFor([mod], [], mod, null).own.rr, 80);
   old.land = mod.land = true; old.x = mod.x = 0; old.y = mod.y = 0; const f = { x: 0, y: 50, hdg: 0, spd: 0, dead: [false, false, false, false], team: "red" };
-  assert.ok(Sim.echoView([old, f], [], old).length < Sim.echoView([mod, f], [], mod).length, "old hull sees fewer echoes (shorter passive range)"); const far = Object.assign({}, f, { y: 35 }); assert.ok(Sim.heatView([old, far], [], old).length < Sim.heatView([mod, far], [], mod).length, "and shorter thermal range");
+  assert.ok(Sim.echoView([old, f], [], old).length < Sim.echoView([mod, f], [], mod).length, "old hull sees fewer echoes (shorter passive range)"); const far = Object.assign({}, f, { y: 22 }); assert.ok(Sim.heatView([old, far], [], old).length < Sim.heatView([mod, far], [], mod).length, "and shorter thermal range");
 });
 
 test("match stats for points: a sinking hit credits the shooter once; SAM, CIWS and decoy credit the defender; a hostile ID counts once, ally/neutral never", () => {
@@ -1015,4 +1016,12 @@ test("Slava: faster SAM reloads, heavy ASM carries a sink chance, per-hull RCS",
   }
   assert.equal(Sim.SHIPS.pr1164.asmSink, 0.75);
   for (const s of Object.values(Sim.SHIPS)) assert.ok(s.rcs > 0 && s.rad && s.ecm);
+});
+
+test("missiles are unseen until detected: radar horizon by type, radar off leaves only thermal, a LINK partner shares", () => {
+  const u = Sim.newShip(); u.team = "blue"; u.radar = Sim.newRadar(1); const at = (w, d) => ({ uid: 9, w, x: 0, y: d, hdg: 180, spd: 400, fuel: 40 });
+  assert.ok(Sim.seesMissile(u, at("ssm", 17)) && !Sim.seesMissile(u, at("ssm", 22)), "sea skimmer: late"); assert.ok(Sim.seesMissile(u, at("asm", 33)), "high flyer: earlier");
+  u.radar.on = false; assert.ok(Sim.seesMissile(u, at("ssm", 11)) && !Sim.seesMissile(u, at("asm", 25)), "radar off: thermal only"); assert.ok(!Sim.seesMissile(u, at("tor", 8)) && Sim.seesMissile(u, at("tor", 2)));
+  const pal = Sim.newShip(); pal.team = "blue"; pal.y = 40; pal.radar = Sim.newRadar(2); u.link = pal.link = true; const ms = [Object.assign(at("ssm", 30), { side: "enemy", team: "red" })];
+  assert.equal(Sim.viewFor([u, pal], ms, u, null).missiles.length, 1); u.link = false; assert.equal(Sim.viewFor([u, pal], ms, u, null).missiles.length, 0);
 });
