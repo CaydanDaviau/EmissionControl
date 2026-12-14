@@ -185,17 +185,33 @@
     for (const m of missiles) if (!m.state && seesThermal(v, m)) add({ x: m.x, y: m.y, i: 1, s: flashing(m) ? 1.8 : 0.35, hd: m.hdg }, flashing(m) ? THERM.FLASH : THERM.MSL, m.uid + 1001, flashing(m) ? 1 : 0);
     return out.sort((a, b) => a.x - b.x); // order says nothing about what a blob is
   }
-  // ---- passive radar picture (weather-radar style): anonymous echoes, brightness by reflecting size (not speed). Emits nothing; islands cast shadows
-  const ECHO = { RANGE: 60, MSL: 40, JIT: 0.01 };
+  // ---- raw radar echoes: what the active radar paints. Anonymous (ships, rocks, missiles), brightness by reflecting size. Nothing with the radar off; islands cast shadows
+  const ECHO = { JIT: 0.004 };
   function echoView(units, missiles, v) {
-    if (!v.land || v.dead[1] || v.esmOff) return []; // the passive picture needs the passive receiver on
-    const tick = Math.floor(((v.radar && v.radar.t) || 0) / 4), out = [];
-    const add = (b, range, n, i, s) => { range *= classOf(v).radar / 70; const d = Math.hypot(b.x - v.x, b.y - v.y); if (d > range || d < 0.01 || masked(v, b)) return; const j = d * ECHO.JIT;
-      out.push({ x: Math.round((b.x + (hash(n, tick) - 0.5) * j) * 100) / 100, y: Math.round((b.y + (hash(n + 0.5, tick) - 0.5) * j) * 100) / 100, i: Math.round(Math.max(0.15, i * (1 - 0.35 * d / range) * (0.8 + 0.4 * hash(n, tick + 3))) * 100) / 100, s: Math.round(s * 100) / 100, q: Math.floor(hash(n, 77) * 1e6) }); };
-    units.forEach((f, n) => { if (f !== v) add(f, ECHO.RANGE, n + 1, f.sunk ? 0.35 : 0.55 + 0.4 * hash(n, 11), 0.8 + 0.6 * hash(n, 9)); });
-    CLUTTER.forEach((c, n) => add(c, ECHO.RANGE, n + 101, c.i, c.s));
-    for (const m of missiles) if (!m.state && seesMissile(v, m)) add(m, ECHO.MSL, m.uid + 1001, 0.35, 0.3);
+    if ((v.radar && !v.radar.on) || v.dead[1]) return [];
+    const tick = Math.floor(((v.radar && v.radar.t) || 0) / 4), out = [], reach = Math.min(classOf(v).radar, CFG.RADAR.HORIZON);
+    const add = (b, n, i, s, m) => { const d = Math.hypot(b.x - v.x, b.y - v.y); if (d > reach || d < 0.01 || masked(v, b)) return; const j = d * ECHO.JIT;
+      out.push({ x: Math.round((b.x + (hash(n, tick) - 0.5) * j) * 100) / 100, y: Math.round((b.y + (hash(n + 0.5, tick) - 0.5) * j) * 100) / 100, i: Math.round(Math.max(0.2, i * (1 - 0.3 * d / reach) * (0.85 + 0.3 * hash(n, tick + 3))) * 100) / 100, s: Math.round(s * 100) / 100, q: Math.floor(hash(n, 5) * 1000) }); };
+    units.forEach((f, n) => { if (f !== v) add(f, n + 1, f.sunk ? 0.4 : 0.7 + 0.3 * hash(n, 11), 0.8 + 0.6 * hash(n, 9)); });
+    CLUTTER.forEach((c, n) => add(c, n + 101, c.i, c.s));
+    for (const m of missiles) if (!m.state && seesRadar(v, m)) add(m, m.uid + 1001, 0.45, 0.25);
     return out.sort((a, b) => a.x - b.x);
+  }
+  // ---- tracks: a player sees a symbol only for what somebody marked on the radar picture (friends are always shown)
+  const WARN_NM = 8, GHOST_T = 60; // the crew calls out a missile this close without a mark; a mark on a rock drops after this long
+  const playerSees = (u, m) => (mslD(u, m) <= WARN_NM && seesMissile(u, m)) || seesThermal(u, m) || (!!(m.mk && m.mk[keyOf(u)]) && seesRadar(u, m));
+  function markAt(u, x, y, tol, foes, missiles) { // the tap, in world nm: the nearest thing that echoes there gets a track
+    if (u.radar && !u.radar.on) return "Radar is off.";
+    tol = Math.max(0.3, Math.min(6, +tol || 1));
+    let best = null, bd = tol; const near = (o, kind) => { const d = Math.hypot(o.x - x, o.y - y); if (d <= bd && !masked(u, o) && Math.hypot(o.x - u.x, o.y - u.y) <= Math.min(classOf(u).radar, CFG.RADAR.HORIZON)) { bd = d; best = { o, kind }; } };
+    for (const f of foes) near(f, "ship");
+    for (const m of missiles) if (!m.state && m.team !== u.team && seesRadar(u, m)) near(m, "msl");
+    CLUTTER.forEach(c => near(c, "rock"));
+    if (!best) return "No echo there.";
+    if (best.kind === "ship") trkOf(u, best.o).mk = true;
+    else if (best.kind === "msl") (best.o.mk || (best.o.mk = {}))[keyOf(u)] = 1;
+    else { const t = (u.radar && u.radar.t) || 0, G = (u.ghosts || []).filter(g => t - g.t < GHOST_T); if (!G.some(g => g.x === best.o.x && g.y === best.o.y)) { u.gn = (u.gn || 0) + 1; G.push({ id: 9000 + u.gn, x: best.o.x, y: best.o.y, t }); } u.ghosts = G; }
+    return "Tracking.";
   }
   // AI reading of the same picture: no pixels, only a noisy "that is probably a ship" score per heat source that builds over time (so rocks can fool it). A launch flash is believed at once
   function aiThermal(c, foes, missiles, dt) {
@@ -787,7 +803,7 @@
   // ---- command layer: every action a controller (the human UI now; a network client or the AI later) takes on a unit goes through command(unit, cmd, ctx) -> {ok, msg}.
   // cmd = {type, ...args}. ctx = {radar, contacts (incl. FIX markers), missiles}. The same validator for everyone: the owning station must be alive and, if the unit has `holds` (crew), held by the issuer.
   const AI_RADAR = { on: true }; // AI units are never in player EMCON for jamming/LINK rules (their radar duty cycle is separate)
-  const CMD_STN = { set_course: 0, set_speed: 0, emcon: 1, radar: 1, link: 1, identify: 1, cancel_identify: 1, tag: 1, esm: 1, fire: 2, cancel_fire: 2, ecm: 3, deploy_decoy: 3, launch_sam: 3, ciws: 3 }; // index into dead[] / STN
+  const CMD_STN = { set_course: 0, set_speed: 0, emcon: 1, radar: 1, link: 1, identify: 1, cancel_identify: 1, tag: 1, esm: 1, fire: 2, cancel_fire: 2, ecm: 3, deploy_decoy: 3, launch_sam: 3, ciws: 3, mark: 1 }; // index into dead[] / STN
   const STN_LONG = ["BRIDGE", "SENSORS", "WEAPONS", "DEFENSE"];
   function command(u, cmd, ctx) {
     const R = (ok, msg) => ({ ok, msg: msg || "" }), st = cmd && CMD_STN[cmd.type];
@@ -812,7 +828,9 @@
       case "emcon": rad.on = !cmd.on; if (cmd.on) { u.def.ecm = false; u.link = false; } return R(true); // EMCON on = radar silent; jamming and LINK are emissions, forced off
       case "esm": u.esmOff = !cmd.on; if (u.esmOff) for (const r of Object.values(u.trk || {})) r.esm = null; return R(true); // passive receiver on/off
       case "link": { const m = toggleLink(u, emcon); return R(!/unavailable|destroyed/i.test(m), m); }
-      case "identify": { const c = byId(ctx.contacts, cmd.id); if (!c || !c.seen) return R(false, "Select a contact."); return R(startIdent(trkOf(u, c))); }
+      case "mark": { if (!(isFinite(cmd.x) && isFinite(cmd.y))) return R(false, "Bad point."); const msg = markAt(u, +cmd.x, +cmd.y, cmd.tol, ctx.contacts.filter(k => !k.marker), ctx.missiles || []); return R(msg === "Tracking.", msg); }
+      case "identify": { const gh = (u.ghosts || []).find(g => g.id === cmd.id); if (gh) { gh.tried = 1; return R(false, "Stationary return: cannot identify."); }
+        const c = byId(ctx.contacts, cmd.id); if (!c || !c.seen) return R(false, "Select a contact."); return R(startIdent(trkOf(u, c))); }
       case "cancel_identify": { const c = byId(ctx.contacts, cmd.id); if (!c) return R(false); cancelIdentify(trkOf(u, c)); return R(true); }
       case "tag": { const c = byId(ctx.contacts, cmd.id); return R(!!c && setTag(c.marker ? c : trkOf(u, c), cmd.cls)); }
       case "fire": { const aim = cmd.x !== undefined; if (aim && !(isFinite(cmd.x) && isFinite(cmd.y))) return R(false, "Bad aim point."); const c = aim ? { id: "AIM", marker: true, seen: true, tracked: true, px: +cmd.x, py: +cmd.y } : ctx.contacts.find(k => k.id === cmd.id && k.seen && !k.sunk), why = fireCheck(u, cmd.slot, c); if (why) return R(false, why); return R(startFire(u, cmd.slot, c)); }
@@ -840,14 +858,19 @@
     const r1 = n => Math.round(n * 100) / 100, me = keyOf(v), T = v.ai ? v.ai.trk : (v.trk || {}), byKey = {};
     for (const u of units) byKey[keyOf(u)] = u;
     const tracks = [], fr = v.link && !(v.dead && v.dead[1]) ? units.find(u => u !== v && u.team === v.team && u.esmS && !(u.dead && u.dead[1])) : null, FT = fr ? (fr.ai ? fr.ai.trk : fr.trk) : null, frs = v.link && !(v.dead && v.dead[1]) ? units.filter(u => u !== v && u.team === v.team && u.esmS && !u.sunk && !(u.dead && u.dead[1])) : []; // fr = the first friend whose ESM bearings LINK shares; frs = all of them
+    const mates = linkOn(v) ? units.filter(f => f !== v && f.team === v.team && linkOn(f)) : [], marked = (k, r) => !!(v.ai || r.mk || mates.some(f => ((f.trk || {})[k] || {}).mk)); // AI units (spectated) see all
     for (const k of Object.keys(T)) { const r = T[k], f = byKey[k]; if (k === "_" || !(r.seen || r.esm) || !f || (f.sunk && !isShip(f) && !r.seen)) continue;
+      if (!(r.seen && marked(k, r))) { if (r.esm) tracks.push({ id: k, seen: false, esmNo: r.esmNo, tracked: false, q: 0, brg: 0, rng: 0, px: 0, py: 0, cls: "unk", identified: false, idActive: false, idProg: 0, idNote: "", esm: { brg: r1(r.esm.brg), t: r.esm.t }, sunk: false, lastHit: -1e9, hdg: null, emit: f.emit ? f.emit.name : null, idT: 0, esmA: null,
+          esmF: frs.map(f => { const q = (f.ai ? f.ai.trk : f.trk || {})[k]; return q && q.esm ? { id: keyOf(f), brg: r1(q.esm.brg), t: r1(q.esm.t) } : null; }).filter(Boolean) }); continue; } // heard but not marked: a bearing only, no position
       const dx = r.px - v.x, dy = r.py - v.y; // from the last DETECTED position
       tracks.push({ id: k, seen: !!r.seen, esmNo: r.esmNo, tracked: r.tracked, q: r1(r.q), brg: r1(norm(Math.atan2(dx, dy) * 180 / Math.PI)), rng: r1(Math.hypot(dx, dy)), px: r1(r.px), py: r1(r.py), cls: r.cls, identified: r.identified, idActive: r.idActive, idProg: r1(r.idProg), idNote: r.idNote, esm: r.esm ? { brg: r1(r.esm.brg), t: r.esm.t } : null,
         sunk: !!f.sunk, lastHit: r1(r.lastHit), hdg: r.identified ? r1(f.hdg || 0) : null, emit: f.emit ? f.emit.name : null, idT: r.seen ? r1(identTime(v, f)) : 0, esmA: FT && FT[k] && FT[k].esm ? { brg: r1(FT[k].esm.brg), t: r1(FT[k].esm.t) } : null,
         esmF: frs.map(f => { const q = (f.ai ? f.ai.trk : f.trk || {})[k]; return q && q.esm ? { id: keyOf(f), brg: r1(q.esm.brg), t: r1(q.esm.t) } : null; }).filter(Boolean) }); } // hdg only once identified (the scope draws that line); esmA = the friend's bearing (white line)
+    const now = (v.radar && v.radar.t) || 0;
+    for (const g of v.ghosts || []) if (now - g.t < GHOST_T) { const on = !!(v.radar && v.radar.on) && !(v.dead && v.dead[1]); tracks.push({ id: g.id, seen: true, esmNo: 0, tracked: on, q: on ? 0.5 : 0, brg: r1(norm(Math.atan2(g.x - v.x, g.y - v.y) * 180 / Math.PI)), rng: r1(Math.hypot(g.x - v.x, g.y - v.y)), px: r1(g.x), py: r1(g.y), cls: "unk", identified: false, idActive: false, idProg: 0, idNote: g.tried ? "still" : "", esm: null, sunk: false, lastHit: on ? v.radar.t : -1e9, hdg: null, emit: null, idT: 0, esmA: null, esmF: [] }); }
     const ms = [];
     for (const m of missiles) { const atMe = m.tid === me, mine = m.team ? m.team === v.team : (m.side === "enemy") === (v.team === "red"); // m.team = the shooter's team (m.side stays relative to the local ship for the host UI)
-      if (!(mine || seesMissile(v, m) || (linkOn(v) && units.some(f => f !== v && f.team === v.team && linkOn(f) && seesMissile(f, m))))) continue; // own team's always; others only if this ship (or a LINK partner) detects them
+      if (!(mine || (v.ai ? seesMissile(v, m) : playerSees(v, m) || mates.some(f => playerSees(f, m))))) continue; // own team's always; others only if this ship (or a LINK partner) detects them
       ms.push({ uid: m.uid, n: m.n, lbl: m.lbl || null, side: m.from === undefined ? m.side : m.from === me ? "own" : mine ? "ally" : "enemy", w: m.w, x: r1(m.x), y: r1(m.y), hdg: r1(m.hdg), spd: m.spd, state: m.state || null, atMe, tid: mine ? m.tid : null, tx: mine && m.tx !== undefined ? r1(m.tx) : null, ty: mine && m.ty !== undefined ? r1(m.ty) : null }); }
     const friends = [], sams = [];
     for (const u of units) { if (u === v) continue; const mine = u.team === v.team;
@@ -878,6 +901,6 @@
     return out;
   }
   const unitOf = (W, pid) => W.units.find(u => u.pids && u.pids.includes(pid)) || null; // the unit a connected player crews (null = spectator / unknown)
-  const api = { SHIPS, vmax, defaultLoad, classOf, applyLoad, newLoadout, ECHO, echoView, THERM, heatView, aiThermal, seesMissile, DETECT, CLUTTER, LAND, MAP_ORIGIN, onLand, masked, matchStatus, goalView, teamLinkStep, newWorld, stepWorld, buildMatch, offlineScenario, newInbox, enqueue, drain, unitOf, dropPlayer, seatsOf, viewFor, linkShare, command, trkOf, reloadStep, newTrk, toggleLink, newAlly, resetAlly, allyStep, stepUnit, launchMissile, rays, fixStep, aiFixStep, initEnemy, resetEnemy, aiDefStep, aiSamMove, allyDefStep, allySamMove, resetAi, aiIdTime, aiFireStep, newAi, aiStep, ciwsStep, ecmStep, toggleEcm, deployDecoy, launchSam, setCiws, stepDefense, reap, defCheck, CFG, norm, diff, newShip, step, newRadar, newContact, pDetect, radarStep, setTag, stepContact, newEsm, pEsm, esmStep, startIdentify, cancelIdentify, identifyStep, identifyTime, fireCheck, startFire, cancelFire, fireStep, stepMissiles, hitShip, debugMissile, resetShip, STN };
+  const api = { SHIPS, vmax, defaultLoad, classOf, applyLoad, newLoadout, ECHO, echoView, THERM, heatView, aiThermal, markAt, seesMissile, DETECT, CLUTTER, LAND, MAP_ORIGIN, onLand, masked, matchStatus, goalView, teamLinkStep, newWorld, stepWorld, buildMatch, offlineScenario, newInbox, enqueue, drain, unitOf, dropPlayer, seatsOf, viewFor, linkShare, command, trkOf, reloadStep, newTrk, toggleLink, newAlly, resetAlly, allyStep, stepUnit, launchMissile, rays, fixStep, aiFixStep, initEnemy, resetEnemy, aiDefStep, aiSamMove, allyDefStep, allySamMove, resetAi, aiIdTime, aiFireStep, newAi, aiStep, ciwsStep, ecmStep, toggleEcm, deployDecoy, launchSam, setCiws, stepDefense, reap, defCheck, CFG, norm, diff, newShip, step, newRadar, newContact, pDetect, radarStep, setTag, stepContact, newEsm, pEsm, esmStep, startIdentify, cancelIdentify, identifyStep, identifyTime, fireCheck, startFire, cancelFire, fireStep, stepMissiles, hitShip, debugMissile, resetShip, STN };
   if (typeof module !== "undefined" && module.exports) module.exports = api; else root.Sim = api;
 })(typeof self !== "undefined" ? self : this);

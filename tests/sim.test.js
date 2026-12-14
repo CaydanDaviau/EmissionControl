@@ -590,7 +590,7 @@ test("per-player seats: unseated player refused, seated allowed, stations shared
 });
 test("viewFor: plain JSON, no ground truth (no true positions/side/rcs of foes), tracks from own picture only", () => {
   const ship = Sim.newShip(), c = mkEn(20); c.id = 7; c.side = "enemy"; c.rcs = 12345;
-  const units = [ship, c]; const T = Sim.trkOf(ship, c); T.seen = true; T.tracked = true; T.q = 0.8; T.px = 3; T.py = 4;
+  const units = [ship, c]; const T = Sim.trkOf(ship, c); T.seen = true; T.mk = true; T.tracked = true; T.q = 0.8; T.px = 3; T.py = 4;
   const far = mkEn(90); far.id = 8; Sim.trkOf(ship, far); // never seen -> must not appear
   const v = Sim.viewFor([ship, c, far], [], ship, null);
   assert.equal(v.tracks.length, 1); const t = v.tracks[0];
@@ -608,7 +608,7 @@ test("viewFor: missiles filtered (own team always; foes only once detected); sea
     { uid: 2, n: 1, side: "enemy", w: "ssm", tid: "own", x: 15, y: 0, hdg: 270, spd: 480 },
     { uid: 3, n: 2, side: "enemy", w: "ssm", tid: "A1", x: 90, y: 90, hdg: 0, spd: 480 },
     { uid: 4, n: 3, side: "enemy", w: "asm", tid: "A1", x: 10, y: 0, hdg: 0, spd: 500 } ];
-  ship.radar = Sim.newRadar(1);
+  ship.radar = Sim.newRadar(1); ms[1].mk = { own: 1 }; // caught on the radar picture
   const v = Sim.viewFor([ship, c], ms, ship, null), ids = v.missiles.map(m => m.uid);
   assert.deepEqual(ids, [1, 2, 4]); assert.equal(v.missiles[1].atMe, true); assert.equal(v.missiles[2].atMe, false); assert.equal(v.missiles[2].tid, null, "foe missile target not revealed");
   Sim.command(ship, { type: "take_station", stn: 2 }, { contacts: [], missiles: [], pid: "p1" });
@@ -655,7 +655,7 @@ test("viewFor: ESM-only record appears (seen=false), friends and SAMs filtered b
 });
 test("viewFor: scope fields (identified heading, emit name, LINK friend bearing, beam clock, own SAM flag)", () => {
   const ship = Sim.newShip(), al = Sim.newAlly(15, 0), c = mkEn(20); c.id = 7; c.hdg = 123;
-  const T = Sim.trkOf(ship, c); T.seen = true; T.px = 3; T.py = 4; T.lastHit = 5;
+  const T = Sim.trkOf(ship, c); T.seen = true; T.mk = true; T.px = 3; T.py = 4; T.lastHit = 5;
   let v = Sim.viewFor([ship, al, c], [], ship, null), t = v.tracks[0];
   assert.equal(t.hdg, null, "heading hidden until identified"); assert.equal(t.esmA, null); assert.equal(t.lastHit, 5); assert.equal(t.emit, c.emit.name);
   T.identified = true; ship.link = true; Sim.trkOf(al, c).esm = { brg: 40, t: 2 };
@@ -676,7 +676,7 @@ test("command: the local holds (host/solo) do not block a seated network player"
   assert.ok(!Sim.command(ship, { type: "set_speed", kt: 5 }, Object.assign({ pid: "g2" }, ctx)).ok, "other unseated guest refused");
 });
 test("viewFor: identify time and own SAM ids; drain acks carry the command message", () => {
-  const ship = Sim.newShip(), c = mkEn(20); c.id = 7; const T = Sim.trkOf(ship, c); T.seen = true; T.px = 3; T.py = 4;
+  const ship = Sim.newShip(), c = mkEn(20); c.id = 7; const T = Sim.trkOf(ship, c); T.seen = true; T.mk = true; T.px = 3; T.py = 4;
   ship.def.sams.push({ uid: 5, x: 1, y: 2, hdg: 0 });
   const v = Sim.viewFor([ship, c], [], ship, null);
   assert.ok(v.tracks[0].idT > 0, "identify time sent"); assert.equal(v.sams.find(s => s.own).uid, 5);
@@ -847,7 +847,7 @@ test("two human ships (host a1 vs guest b1): per-unit commands, viewer-relative 
 test("viewFor: friends carry ESM clock/sensor state; tracks carry every linked friend's bearing (esmF)", () => {
   const L = require("../lobby.js"), r = L.newRoom({ name: "R", mode: "solo", max: 6 }, "host", "H"); L.move(r, "host", "A"); r.counts = { A: 3, B: 1 };
   const M = Sim.buildMatch(r, 3), a1 = M.units[0], fr = M.units.filter(u => u.team === a1.team && u !== a1), en = M.units.find(u => u.team !== a1.team);
-  a1.link = true; Sim.trkOf(a1, en).seen = true; for (const f of fr) { const t = Sim.trkOf(f, en); t.esm = { brg: 45, t: 1 }; }
+  a1.link = true; Object.assign(Sim.trkOf(a1, en), { seen: true, mk: true }); for (const f of fr) { const t = Sim.trkOf(f, en); t.esm = { brg: 45, t: 1 }; }
   const v = Sim.viewFor(M.units, [], a1, null); assert.equal(v.friends.length, 2); assert.ok(v.friends.every(f => typeof f.et === "number" && f.sensDead === false));
   assert.equal(v.tracks.find(t => t.id === en.id).esmF.length, 2);
 });
@@ -984,7 +984,7 @@ test("ship classes: nine hulls, older = shorter radar, smaller thermal range, bl
   const old = Sim.newShip(), mod = Sim.newShip(); old.type = "dd963"; mod.type = "t055"; const tgt = mk(0, 60, {}); tgt.rcs = 10000;
   assert.ok(Sim.pDetectU ? true : true); const v = Sim.viewFor([old, tgt], [], old, null); assert.equal(v.own.pq, 0.5); assert.equal(v.own.rr, 55); assert.equal(Sim.viewFor([mod], [], mod, null).own.rr, 80);
   old.land = mod.land = true; old.x = mod.x = 0; old.y = mod.y = 0; const f = { x: 0, y: 50, hdg: 0, spd: 0, dead: [false, false, false, false], team: "red" };
-  assert.ok(Sim.echoView([old, f], [], old).length < Sim.echoView([mod, f], [], mod).length, "old hull sees fewer echoes (shorter passive range)"); const far = Object.assign({}, f, { y: 22 }); assert.ok(Sim.heatView([old, far], [], old).length < Sim.heatView([mod, far], [], mod).length, "and shorter thermal range");
+  const far = Object.assign({}, f, { y: 22 }); assert.ok(Sim.heatView([old, far], [], old).length < Sim.heatView([mod, far], [], mod).length, "and shorter thermal range");
 });
 
 test("match stats for points: a sinking hit credits the shooter once; SAM, CIWS and decoy credit the defender; a hostile ID counts once, ally/neutral never", () => {
@@ -1024,4 +1024,17 @@ test("missiles are unseen until detected: radar horizon by type, radar off leave
   u.radar.on = false; assert.ok(Sim.seesMissile(u, at("ssm", 11)) && !Sim.seesMissile(u, at("asm", 25)), "radar off: thermal only"); assert.ok(!Sim.seesMissile(u, at("tor", 8)) && Sim.seesMissile(u, at("tor", 2)));
   const pal = Sim.newShip(); pal.team = "blue"; pal.y = 40; pal.radar = Sim.newRadar(2); u.link = pal.link = true; const ms = [Object.assign(at("ssm", 30), { side: "enemy", team: "red" })];
   assert.equal(Sim.viewFor([u, pal], ms, u, null).missiles.length, 1); u.link = false; assert.equal(Sim.viewFor([u, pal], ms, u, null).missiles.length, 0);
+});
+
+test("radar picture: a symbol only for what was tapped; a rock gives a still track that drops; radar off paints nothing", () => {
+  const me = Sim.newShip(), foe = Sim.newShip(); me.radar = Sim.newRadar(1); foe.team = "red"; foe.id = "b1"; foe.y = 20;
+  Object.assign(Sim.trkOf(me, foe), { seen: true, tracked: true, px: 0, py: 20 });
+  const view = () => Sim.viewFor([me, foe], [], me, null), ctx = { contacts: [foe], missiles: [] };
+  assert.equal(view().tracks.length, 0, "detected but unmarked: echo only"); assert.ok(view().echo.some(q => Math.abs(q.y - 20) < 1));
+  assert.equal(Sim.command(me, { type: "mark", x: 40, y: 40, tol: 0.3 }, ctx).msg, "No echo there.");
+  assert.ok(Sim.command(me, { type: "mark", x: 0.2, y: 20, tol: 1 }, ctx).ok); assert.equal(view().tracks[0].id, "b1");
+  const rock = Sim.CLUTTER.find(c => Math.hypot(c.x, c.y) < 40); assert.ok(Sim.command(me, { type: "mark", x: rock.x, y: rock.y, tol: 0.3 }, ctx).ok);
+  const g = view().tracks.find(t => t.id >= 9000); assert.ok(g && g.cls === "unk"); assert.ok(!Sim.command(me, { type: "identify", id: g.id }, ctx).ok);
+  me.radar.t += 61; assert.equal(view().tracks.length, 1, "rock track dropped");
+  me.radar.on = false; assert.deepEqual(view().echo, []); assert.equal(Sim.command(me, { type: "mark", x: 0, y: 20, tol: 1 }, ctx).msg, "Radar is off.");
 });

@@ -45,6 +45,3 @@ test("slots = the hull's missile count; torpedoes and decoys are fixed outside t
   assert.equal(act({ a: "load", id: "host", item: "tor", n: 1 }).ok, false, "torpedoes are not a slot item"); assert.equal(Lobby.loadOf(r.players[0]).tor, 4, "one per tube"); assert.equal(Lobby.loadOf(r.players[0]).decoy, 20);
   act({ a: "ptype", id: "host", type: "t055" }); assert.equal(Lobby.loadOf(r.players[0]).sam, 24, "new hull, its own default loadout");
 });
-test("passive picture needs the passive receiver on", () => {
-  const u = Sim.newShip(); u.land = true; u.x = 0; u.y = 0; u.esmOff = true; assert.deepEqual(Sim.echoView([u], [], u), []);
-});
