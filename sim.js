@@ -208,7 +208,7 @@
     for (const m of missiles) if (!m.state && m.team !== u.team && seesRadar(u, m)) near(m, "msl");
     CLUTTER.forEach(c => near(c, "rock"));
     if (!best) return "No echo there.";
-    if (best.kind === "ship") trkOf(u, best.o).mk = true;
+    if (best.kind === "ship") Object.assign(trkOf(u, best.o), { mk: true, no: false });
     else if (best.kind === "msl") (best.o.mk || (best.o.mk = {}))[keyOf(u)] = 1;
     else { const t = (u.radar && u.radar.t) || 0, G = (u.ghosts || []).filter(g => t - g.t < GHOST_T); if (!G.some(g => g.x === best.o.x && g.y === best.o.y)) { u.gn = (u.gn || 0) + 1; G.push({ id: 9000 + u.gn, x: best.o.x, y: best.o.y, t }); } u.ghosts = G; }
     return "Tracking.";
@@ -803,7 +803,7 @@
   // ---- command layer: every action a controller (the human UI now; a network client or the AI later) takes on a unit goes through command(unit, cmd, ctx) -> {ok, msg}.
   // cmd = {type, ...args}. ctx = {radar, contacts (incl. FIX markers), missiles}. The same validator for everyone: the owning station must be alive and, if the unit has `holds` (crew), held by the issuer.
   const AI_RADAR = { on: true }; // AI units are never in player EMCON for jamming/LINK rules (their radar duty cycle is separate)
-  const CMD_STN = { set_course: 0, set_speed: 0, emcon: 1, radar: 1, link: 1, identify: 1, cancel_identify: 1, tag: 1, esm: 1, fire: 2, cancel_fire: 2, ecm: 3, deploy_decoy: 3, launch_sam: 3, ciws: 3, mark: 1 }; // index into dead[] / STN
+  const CMD_STN = { set_course: 0, set_speed: 0, emcon: 1, radar: 1, link: 1, identify: 1, cancel_identify: 1, tag: 1, esm: 1, fire: 2, cancel_fire: 2, ecm: 3, deploy_decoy: 3, launch_sam: 3, ciws: 3, mark: 1, unmark: 1 }; // index into dead[] / STN
   const STN_LONG = ["BRIDGE", "SENSORS", "WEAPONS", "DEFENSE"];
   function command(u, cmd, ctx) {
     const R = (ok, msg) => ({ ok, msg: msg || "" }), st = cmd && CMD_STN[cmd.type];
@@ -829,6 +829,8 @@
       case "esm": u.esmOff = !cmd.on; if (u.esmOff) for (const r of Object.values(u.trk || {})) r.esm = null; return R(true); // passive receiver on/off
       case "link": { const m = toggleLink(u, emcon); return R(!/unavailable|destroyed/i.test(m), m); }
       case "mark": { if (!(isFinite(cmd.x) && isFinite(cmd.y))) return R(false, "Bad point."); const msg = markAt(u, +cmd.x, +cmd.y, cmd.tol, ctx.contacts.filter(k => !k.marker), ctx.missiles || []); return R(msg === "Tracking.", msg); }
+      case "unmark": { const g = (u.ghosts || []).findIndex(x => x.id === cmd.id); if (g >= 0) { u.ghosts.splice(g, 1); return R(true); } // delete a track: mine only; no = stay hidden even if a LINK partner holds it
+        const c = byId(ctx.contacts, cmd.id) || (ctx.contacts || []).find(k => k.id === cmd.id); if (!c) return R(false, "Select a contact."); const t = trkOf(u, c); cancelIdentify(t); t.mk = false; t.no = true; return R(true); }
       case "identify": { const gh = (u.ghosts || []).find(g => g.id === cmd.id); if (gh) { gh.tried = 1; return R(false, "Stationary return: cannot identify."); }
         const c = byId(ctx.contacts, cmd.id); if (!c || !c.seen) return R(false, "Select a contact."); return R(startIdent(trkOf(u, c))); }
       case "cancel_identify": { const c = byId(ctx.contacts, cmd.id); if (!c) return R(false); cancelIdentify(trkOf(u, c)); return R(true); }
@@ -858,7 +860,7 @@
     const r1 = n => Math.round(n * 100) / 100, me = keyOf(v), T = v.ai ? v.ai.trk : (v.trk || {}), byKey = {};
     for (const u of units) byKey[keyOf(u)] = u;
     const tracks = [], fr = v.link && !(v.dead && v.dead[1]) ? units.find(u => u !== v && u.team === v.team && u.esmS && !(u.dead && u.dead[1])) : null, FT = fr ? (fr.ai ? fr.ai.trk : fr.trk) : null, frs = v.link && !(v.dead && v.dead[1]) ? units.filter(u => u !== v && u.team === v.team && u.esmS && !u.sunk && !(u.dead && u.dead[1])) : []; // fr = the first friend whose ESM bearings LINK shares; frs = all of them
-    const mates = linkOn(v) ? units.filter(f => f !== v && f.team === v.team && linkOn(f)) : [], marked = (k, r) => !!(v.ai || r.mk || mates.some(f => ((f.trk || {})[k] || {}).mk)); // AI units (spectated) see all
+    const mates = linkOn(v) ? units.filter(f => f !== v && f.team === v.team && linkOn(f)) : [], marked = (k, r) => !!(v.ai || r.mk || !r.no && mates.some(f => ((f.trk || {})[k] || {}).mk)); // AI units (spectated) see all
     for (const k of Object.keys(T)) { const r = T[k], f = byKey[k]; if (k === "_" || !(r.seen || r.esm) || !f || (f.sunk && !isShip(f) && !r.seen)) continue;
       if (!(r.seen && marked(k, r))) { if (r.esm) tracks.push({ id: k, seen: false, esmNo: r.esmNo, tracked: false, q: 0, brg: 0, rng: 0, px: 0, py: 0, cls: "unk", identified: false, idActive: false, idProg: 0, idNote: "", esm: { brg: r1(r.esm.brg), t: r.esm.t }, sunk: false, lastHit: -1e9, hdg: null, emit: f.emit ? f.emit.name : null, idT: 0, esmA: null,
           esmF: frs.map(f => { const q = (f.ai ? f.ai.trk : f.trk || {})[k]; return q && q.esm ? { id: keyOf(f), brg: r1(q.esm.brg), t: r1(q.esm.t) } : null; }).filter(Boolean) }); continue; } // heard but not marked: a bearing only, no position

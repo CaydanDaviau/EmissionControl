@@ -262,7 +262,7 @@ body.full #sensPage #scopeWrap{flex:1;height:auto;min-height:0;position:relative
 .act.nothold::before,.act.navnot::before{display:none}
 .act.nothold button,.act.navnot button{pointer-events:none;opacity:.4}
 .act.gone button{pointer-events:none;opacity:.2}
-#act1{grid-template-columns:repeat(4,minmax(0,1fr))}
+#act1{grid-template-columns:repeat(5,minmax(0,1fr))}
 /* throttle lever and heading knob */
 #act0.active{grid-template-columns:96px minmax(0,1fr);height:158px}
 #act0>button{display:none!important}
@@ -523,7 +523,7 @@ body.sway #sea{animation:roll 9s ease-in-out infinite}
             <h5>IDENTIFY</h5>
             <div id="idList"></div>
             <div id="idInfo" class="note" style="margin:0 0 6px">No contact selected</div>
-            <div class="row"><button id="idB" style="flex:1">IDENTIFY</button></div>
+            <div class="row"><button id="idB" style="flex:1">IDENTIFY</button><button id="delB" style="flex:1">DELETE TRACK</button></div>
             <div class="bar"><i id="idBar"></i></div>
             <div class="note" id="idNote"></div>
           </div>
@@ -634,7 +634,7 @@ const canPan=()=>stIdx===1&&document.body.classList.contains("full");
 $("fullB").onclick=()=>{ document.body.classList.toggle("full"); pan.x=pan.y=0; resize(); };
 // combat controls are physical keys outside the screen: moved there once, ids and handlers unchanged
 { const put=(k,ids)=>ids.forEach(id=>{ const el=$(id), row=el.parentNode; $("act"+k).appendChild(el); if(!row.children.length) row.remove(); });
-  put(0,["sRev","sStop","sCru","sFlk"]); $("act0").insertAdjacentHTML("beforeend",'<div id="thr"><div class="slot"></div><div id="thrH"></div></div><div id="hdgW"><div id="hdgWin">000</div><div id="knob"><i></i></div><small>HDG</small></div>'); put(1,["radB","esmB","linkB","idB"]);
+  put(0,["sRev","sStop","sCru","sFlk"]); $("act0").insertAdjacentHTML("beforeend",'<div id="thr"><div class="slot"></div><div id="thrH"></div></div><div id="hdgW"><div id="hdgWin">000</div><div id="knob"><i></i></div><small>HDG</small></div>'); put(1,["radB","esmB","linkB","idB","delB"]);
   $("act2").appendChild($("fireB").parentNode); $("act3").appendChild($("samB").parentNode); put(3,["ciwsB","ciwsA","ecmB","decB"]); }
 // throttle lever (top = flank) and heading knob; both drive the same commands as before
 const THR=[["sFlk","FLANK"],["sCru","CRUISE"],["sStop","STOP"],["sRev","REV"]], thrY=i=>14+i*24;
@@ -740,13 +740,15 @@ function drawThermal(G,range,px,rot){
   else return;
   g.clearRect(0,0,W,H); g.drawImage(thC,0,0,W,H);
 }
-// shore points in line of sight (only those echo), recomputed after the ship moves 0.25 nm
-let shoreKey="", shore=[];
-function shoreSeen(){ const reach=Math.min(ship.rr||70,Sim.CFG.RADAR.HORIZON), key=Math.round(ship.x*4)+","+Math.round(ship.y*4)+","+reach; if(key===shoreKey) return shore; shoreKey=key; shore=[];
-  Sim.LAND.forEach((L,li)=>L.p.forEach((q,i)=>{ const s=L.p[(i+1)%L.p.length], n=Math.max(1,Math.round(Math.hypot(s[0]-q[0],s[1]-q[1])/0.8));
-    for(let m=0;m<n;m++){ const t=m/n, x=q[0]+(s[0]-q[0])*t, y=q[1]+(s[1]-q[1])*t, dx=ship.x-x, dy=ship.y-y, d=Math.hypot(dx,dy)||1;
-      if(d<=reach&&!Sim.masked(ship,{x:x+dx/d*0.15,y:y+dy/d*0.15})) shore.push([x,y,li*997+i*37+m,li*31+i+m*0.01]); } }));
-  return shore; }
+// land as the radar sees it: along each bearing only the first stretch of land echoes, whatever is behind it is in shadow. Recomputed when the ship has moved 0.1 nm
+const LRAYS=1440; let landKey="", landSeen=[];
+function landEcho(){ const reach=Math.min(ship.rr||70,Sim.CFG.RADAR.HORIZON), key=Math.round(ship.x*10)+","+Math.round(ship.y*10)+","+reach; if(key===landKey) return landSeen; landKey=key;
+  const hits=Array.from({length:LRAYS},()=>[]), step=6.283185307/LRAYS;
+  for(const L of Sim.LAND) L.p.forEach((q,i)=>{ const s=L.p[(i+1)%L.p.length], ax=q[0]-ship.x, ay=q[1]-ship.y, ex=s[0]-q[0], ey=s[1]-q[1];
+    const a0=Math.atan2(ax,ay), d=((Math.atan2(ax+ex,ay+ey)-a0+9.42477796)%6.283185307)-3.14159265, from=d<0?a0+d:a0;
+    for(let n=Math.ceil(from/step);n<=(from+Math.abs(d))/step;n++){ const b=n*step, ux=Math.sin(b), uy=Math.cos(b), den=ux*ey-uy*ex; if(!den) continue; const r=(ax*ey-ay*ex)/den; if(r>0) hits[((n%LRAYS)+LRAYS)%LRAYS].push([r,L]); } });
+  landSeen=hits.map(h=>{ if(!h.length) return null; h.sort((x,y)=>x[0]-y[0]); const L=h[0][1], same=h.filter(x=>x[1]===L), inside=same.length%2===1, r0=inside?0:h[0][0], r1=inside?same[0][0]:same[1]?same[1][0]:h[0][0]+0.2; return r0<reach?[r0,Math.min(reach,Math.max(r1,r0+0.15))]:null; });
+  return landSeen; }
 // the radar's raw picture, drawn like a ship's radar: amber echoes on navy, fading behind the sweep, short trails behind what moves. Nothing is labelled: a symbol appears only where somebody taps
 const rdC=document.createElement("canvas"), rdG=rdC.getContext("2d"); let rdKey="", trail=[], trailT=0;
 function drawRadarRaw(G,range,px,rot){
@@ -760,10 +762,15 @@ function drawRadarRaw(G,range,px,rot){
       const at=(x,y)=>{ const dx=x-ship.x, dy=y-ship.y, b=Math.atan2(dx,dy)-rot*Math.PI/180, r=Math.hypot(dx,dy)*px; return [cx+Math.sin(b)*r,cy-Math.cos(b)*r]; };
       const fade=(x,y)=>1-0.55*(Sim.norm(radar.ang-Math.atan2(x-ship.x,y-ship.y)*180/Math.PI)/360); // brightest just behind the beam
       c.fillStyle="#b98a12"; for(let n=0;n<260;n++){ const r=Math.pow(noise(n,f),2.2)*G.R*0.6, a=noise(n+7,f)*6.283; c.globalAlpha=0.12+0.35*noise(n,f+1)*(1-r/(G.R*0.6)); c.fillRect(cx+Math.cos(a)*r,cy+Math.sin(a)*r,1.6,1.6); } // sea clutter close in
-      if(ship.land){ c.fillStyle="#c08a10"; for(const [x,y,seed] of shoreSeen()){ const [sx,sy]=at(x,y); if(sx>-20&&sy>-20&&sx<W+20&&sy<H+20){ c.globalAlpha=0.75*fade(x,y); frag(c,sx,sy,Math.max(2.5,0.45*px),seed); } } }
-      // one echo: a short arc across the beam (the beam has width, so far things smear sideways)
-      const blob=(q,al,col)=>{ const [x,y]=at(q.x,q.y), a=Math.atan2(y-cy,x-cx), d=Math.hypot(x-cx,y-cy), size=Math.max(2.5,Math.min(11,q.s*px*0.4+3*q.s)); c.globalAlpha=al; c.strokeStyle=col; c.lineCap="round"; c.lineWidth=size*(0.7+0.3*noise(q.q,f));
-        c.beginPath(); const half=Math.min(0.09,size*0.7/Math.max(d,1)); if(d>1) c.arc(cx,cy,d,a-half,a+half); else { c.moveTo(x,y); c.lineTo(x+0.1,y); } c.stroke(); };
+      if(ship.land){ const S2=landEcho(), step=6.283185307/LRAYS, turn=rot*Math.PI/180; c.fillStyle="#e0a615";
+        for(let k2=0;k2<72;k2++){ const mid=(k2+0.5)*20*step; c.globalAlpha=0.8*(1-0.55*(Sim.norm(radar.ang-mid*180/Math.PI)/360)); c.beginPath(); // one path per 5 degrees, so the whole slice shares a brightness
+          for(let n=k2*20;n<k2*20+20;n++){ const r=S2[n]; if(!r) continue; const a0=(n-0.6)*step-turn-1.5707963, a1=(n+0.6)*step-turn-1.5707963; c.moveTo(cx+Math.cos(a0)*r[0]*px,cy+Math.sin(a0)*r[0]*px);
+            c.lineTo(cx+Math.cos(a0)*r[1]*px,cy+Math.sin(a0)*r[1]*px); c.lineTo(cx+Math.cos(a1)*r[1]*px,cy+Math.sin(a1)*r[1]*px); c.lineTo(cx+Math.cos(a1)*r[0]*px,cy+Math.sin(a1)*r[0]*px); c.closePath(); }
+          c.fill(); } }
+      // one echo: a solid, uneven, soft-cornered patch, a bit wider across the beam; its outline shifts from sweep to sweep
+      const sweep=Math.floor(radar.t/4), blob=(q,al,col)=>{ const [x,y]=at(q.x,q.y), size=Math.max(2.5,Math.min(9,q.s*px*0.25+2.6*q.s)), a=Math.atan2(y-cy,x-cx)+1.5707963+(noise(q.q,sweep)-0.5)*1.1, ux=Math.cos(a), uy=Math.sin(a), long=size*(1+0.6*noise(q.q+1,sweep)), wide=size*(0.55+0.35*noise(q.q+2,sweep)), P=[];
+        for(let m=0;m<7;m++){ const t=m/7*6.283185, k=0.65+0.7*noise(q.q+m*7,sweep+m), u=Math.cos(t)*long*k, v=Math.sin(t)*wide*k; P.push([x+ux*u-uy*v,y+uy*u+ux*v]); }
+        c.globalAlpha=al; c.fillStyle=col; c.beginPath(); c.moveTo((P[6][0]+P[0][0])/2,(P[6][1]+P[0][1])/2); P.forEach((p,m)=>{ const n=P[(m+1)%7]; c.quadraticCurveTo(p[0],p[1],(p[0]+n[0])/2,(p[1]+n[1])/2); }); c.fill(); };
       trail.forEach((list,i)=>{ for(const q of list) blob(q,0.05+0.04*i,"#c9771a"); });
       for(const q of echo){ const al=q.i*fade(q.x,q.y); blob(q,al,"#ffc21a"); }
       c.globalAlpha=1;
@@ -1042,6 +1049,7 @@ function identPanel(){
   const c=contacts.find(k=>k.id===S.sel&&TK(k).seen&&!k.sunk), T=c?c.idT:0, b=$("idB");
   $("idInfo").textContent=c?String(c.id).padStart(4,"0")+"  BRG "+pad3(brg(c))+"  RNG "+rng(c).toFixed(1)+"  "+(TK(c).tracked?"Q "+Math.round(TK(c).q*100)+"%":"LOST"):"No contact selected";
   b.textContent=!c?"IDENTIFY":TK(c).idActive?"CANCEL":TK(c).identified?"IDENTIFIED":"IDENTIFY";
+  $("delB").disabled=!contacts.some(k=>k.id===S.sel&&TK(k).seen);
   b.disabled=!c||(!TK(c).idActive&&(TK(c).identified||!TK(c).tracked||!radar.on)); b.classList.toggle("on",!!c&&TK(c).idActive);
   $("idBar").style.width=(c?(TK(c).identified?100:100*TK(c).idProg):0)+"%";
   $("idNote").textContent=!c?"":TK(c).identified?"Identified: "+IDN[TK(c).cls]:
@@ -1050,6 +1058,7 @@ function identPanel(){
 }
 $("idList").addEventListener("pointerdown",e=>{ const r=e.target.closest(".idr"); if(!r) return;
   const id=+r.dataset.id; S.sel=S.sel===id?null:id; identList(); identPanel(); fillTable(); });
+$("delB").onclick=()=>{ if(S.sel===null) return; cmdr({type:"unmark",id:S.sel}); S.sel=null; pend=null; identList(); identPanel(); fillTable(); };
 $("idB").onclick=()=>{ const c=contacts.find(k=>k.id===S.sel&&TK(k).seen&&!k.sunk); if(!c) return;
   cmdr(TK(c).idActive?{type:"cancel_identify",id:c.id}:{type:"identify",id:c.id}); identPanel(); identList(); };
 const TAGN={unk:"UNK",ally:"ALLY",host:"HOST"};

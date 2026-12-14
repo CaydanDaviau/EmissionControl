@@ -1038,3 +1038,12 @@ test("radar picture: a symbol only for what was tapped; a rock gives a still tra
   me.radar.t += 61; assert.equal(view().tracks.length, 1, "rock track dropped");
   me.radar.on = false; assert.deepEqual(view().echo, []); assert.equal(Sim.command(me, { type: "mark", x: 0, y: 20, tol: 1 }, ctx).msg, "Radar is off.");
 });
+
+test("delete track: removes my mark and rock tracks, stays gone even if a LINK partner holds it, a new tap brings it back", () => {
+  const me = Sim.newShip(), pal = Sim.newShip(), foe = Sim.newShip(); me.radar = Sim.newRadar(1); pal.id = "a2"; pal.radar = Sim.newRadar(2); foe.team = "red"; foe.id = "b1"; foe.y = 20; me.link = pal.link = true;
+  for (const u of [me, pal]) Object.assign(Sim.trkOf(u, foe), { seen: true, tracked: true, px: 0, py: 20, mk: true });
+  const n = () => Sim.viewFor([me, pal, foe], [], me, null).tracks.length, ctx = { contacts: [foe], missiles: [] };
+  assert.equal(n(), 1); assert.ok(Sim.command(me, { type: "unmark", id: "b1" }, ctx).ok); assert.equal(n(), 0);
+  assert.ok(Sim.command(me, { type: "mark", x: 0, y: 20, tol: 1 }, ctx).ok); assert.equal(n(), 1);
+  me.ghosts = [{ id: 9001, x: 1, y: 1, t: 0 }]; assert.equal(n(), 2); assert.ok(Sim.command(me, { type: "unmark", id: 9001 }, ctx).ok); assert.equal(n(), 1);
+});
