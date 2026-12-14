@@ -512,7 +512,7 @@ body.sway #sea{animation:roll 9s ease-in-out infinite}
           <div class="stRow"><button class="stb" data-d="-1">&lsaquo;</button><div class="stc">SENSORS</div><button class="stb" data-d="1">&rsaquo;</button></div>
           <div class="sec">
             <h5>VIEW</h5>
-            <div class="row"><button id="v0" class="on" style="flex:1">ACTIVE</button><button id="v2" style="flex:1">THERMAL</button><button id="v3" style="flex:1">ESM</button></div>
+            <div class="row"><button id="v0" class="on" style="flex:1">RADAR</button><button id="v2" style="flex:1">THERMAL</button><button id="v3" style="flex:1">ESM</button></div>
             <div class="row"><span style="flex:1">Range</span><button id="srm">-</button><span id="srv" style="min-width:64px;text-align:center"></span><button id="srp">+</button></div>
             <div class="row"><button id="radB" style="flex:1"></button></div>
                         <div class="row"><button id="linkB" style="flex:1"></button></div>
@@ -768,11 +768,15 @@ function drawRadarRaw(G,range,px,rot){
     if(S2){ p.fillStyle="#e0a615";
       for(let k2=0;k2<72;k2++){ const mid=(k2+0.5)*20*step; p.globalAlpha=0.8*(1-0.55*(Sim.norm(radar.ang-mid*180/Math.PI)/360)); // one brightness per 5 degrees
         for(let n=k2*20;n<k2*20+20;n++){ const r=S2[n]; if(!r) continue; const a0=(n-0.5)*step-turn-1.5707963, a1=(n+0.5)*step-turn-1.5707963, c0=Math.cos(a0), s0=Math.sin(a0), c1=Math.cos(a1), s1=Math.sin(a1); p.beginPath(); p.lineTo(cx+c0*r[0]*px,cy+s0*r[0]*px); p.lineTo(cx+c0*r[1]*px,cy+s0*r[1]*px); p.lineTo(cx+c1*r[1]*px,cy+s1*r[1]*px); p.lineTo(cx+c1*r[0]*px,cy+s1*r[0]*px); p.closePath(); p.fill(); } } }
-    // one echo: a solid, uneven, soft-cornered patch, a bit wider across the beam; its outline shifts from sweep to sweep
-    const blob=(q,al,col)=>{ const [x,y]=at(q.x,q.y); if(x<-30||y<-30||x>W+30||y>H+30) return; const size=Math.max(2.5,Math.min(9,q.s*px*0.25+2.6*q.s)), a=Math.atan2(y-cy,x-cx)+1.5707963+(noise(q.q,sweep)-0.5)*1.1, ux=Math.cos(a), uy=Math.sin(a), long=size*(1+0.6*noise(q.q+1,sweep)), wide=size*(0.55+0.35*noise(q.q+2,sweep)), P=[];
-      for(let m=0;m<7;m++){ const t=m/7*6.283185, k=0.65+0.7*noise(q.q+m*7,sweep+m), u=Math.cos(t)*long*k, v=Math.sin(t)*wide*k; P.push([x+ux*u-uy*v,y+uy*u+ux*v]); }
-      p.globalAlpha=al; p.fillStyle=col; p.beginPath();
-      P.forEach((c1,m)=>{ const o=P[(m+6)%7], n=P[(m+1)%7], ax=(o[0]+c1[0])/2, ay=(o[1]+c1[1])/2, bx=(c1[0]+n[0])/2, by=(c1[1]+n[1])/2; for(const t of [0,0.5]){ const i=1-t; p.lineTo(i*i*ax+2*i*t*c1[0]+t*t*bx,i*i*ay+2*i*t*c1[1]+t*t*by); } }); p.closePath(); p.fill(); };
+    // one echo: what a rotating beam paints: a thin arc across the bearing (longer than it is deep), built of a few ragged slices, changing from sweep to sweep
+    const blob=(q,al,col)=>{ const [x,y]=at(q.x,q.y); if(x<-30||y<-30||x>W+30||y>H+30) return; const r=Math.hypot(x-cx,y-cy), mid=Math.atan2(y-cy,x-cx), size=Math.max(1.5,Math.min(7,q.s*px*0.2+2*q.s));
+      const half=Math.min(0.3,(size*1.3+r*0.012)/Math.max(r,1)), n=2+Math.round(Math.min(2,q.s*1.5)), deep=Math.max(1.6,size*0.55);
+      p.fillStyle=col;
+      for(let m=0;m<n;m++){ const k=q.q+m*13, edge=m===0||m===n-1, len=half*(edge?0.35+0.5*noise(k,sweep):0.8+0.35*noise(k,sweep)), c=mid+half*0.6*(noise(k+1,sweep)-0.5), r0=r+(m-n/2)*deep*0.6, r1=r0+deep*0.7;
+        p.globalAlpha=al*(edge?0.6:1); p.beginPath();
+        for(let t=0;t<=4;t++){ const a=c-len+len*t/2, rr=r1+(noise(k+t+2,sweep)-0.5)*deep*0.5; p.lineTo(cx+Math.cos(a)*rr,cy+Math.sin(a)*rr); }
+        for(let t=4;t>=0;t--){ const a=c-len+len*t/2; p.lineTo(cx+Math.cos(a)*r0,cy+Math.sin(a)*r0); }
+        p.closePath(); p.fill(); } };
     if(S2){ const reach=Math.min(ship.rr||70,Sim.CFG.RADAR.HORIZON); // coastal clutter, same patches as ships
       for(const q of Sim.COAST){ const dx=q.x-ship.x, dy=q.y-ship.y, d=Math.hypot(dx,dy); if(d>reach||d*px>V+10) continue; const L=S2[((Math.round(Math.atan2(dx,dy)/step)%LRAYS)+LRAYS)%LRAYS]; if(L&&d>L[0]+2) continue; blob(q,q.i*fade(q.x,q.y),"#ffc21a"); } }
     trail.forEach((list,i)=>{ for(const q of list) blob(q,0.05+0.04*i,"#c9771a"); });
@@ -1042,7 +1046,7 @@ function ui(){
   fillTable();
 }
 function sensUi(){
-  for(const [id,name,on] of [["radB","Active Radar",radar.on],["linkB","LINK",!!ship.link]]){ const b=$(id); b.textContent=name+"  "+(on?"ON":"OFF"); b.classList.toggle("on",on); }
+  for(const [id,name,on] of [["radB","Radar",radar.on],["linkB","LINK",!!ship.link]]){ const b=$(id); b.textContent=name+"  "+(on?"ON":"OFF"); b.classList.toggle("on",on); }
   $("linkB").disabled=!radar.on&&!ship.link;
   $("linkNote").textContent=ship.linkMsg||"";
   const L=contacts.filter(c=>TK(c).esm).sort((a,b)=>TK(a).esmNo-TK(b).esmNo);
