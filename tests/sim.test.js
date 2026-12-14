@@ -1108,7 +1108,7 @@ test("neutral traffic: cargo ships sail clear water, identify as neutral, never 
   const Lobby = require("../lobby.js"), Tech = require("../tech.js");
   const room = Lobby.newRoom({ name: "t", mode: "solo", max: 10 }, "me", "P"); Lobby.move(room, "me", "A"); room.counts = { A: 1, B: 1 }; room.land = true;
   for (let seed = 1; seed <= 8; seed++) {
-    const W = Sim.newWorld(Sim.offlineScenario(Sim.buildMatch(room, seed)), []), civ = W.units.filter(u => u.civ);
+    const W = Sim.newWorld(Sim.offlineScenario(Sim.buildMatch(room, seed)), []), civ = W.units.filter(u => u.kind === "cargo");
     assert.equal(civ.length, Sim.TRAFFIC.CARGO);
     for (const c of civ) assert.ok(c.spd >= 10 && c.spd <= 18);
     for (let i = 0; i < 3600; i++) Sim.stepWorld(W, 0, 10); // 10 hours of sailing
@@ -1126,4 +1126,19 @@ test("neutral traffic: cargo ships sail clear water, identify as neutral, never 
   Sim.stepMissiles([m], W.units.filter(u => u !== me), 0.01, me); Sim.CFG.DAMAGE.P_HIT = P;
   assert.ok(c.sunk); assert.equal(me.st.civ, 1); assert.equal(me.st.kills, 0); assert.match(me.strikeMsg, /NEUTRAL/);
   assert.equal(Tech.payout({ kills: 1, civ: 1 }, true).total, 40); assert.equal(Tech.payout({ civ: 3 }, false).total, 0);
+});
+
+test("rigs stay put, helicopters shuttle and hover, show as air once fast, and anti-ship missiles cannot take them", () => {
+  const Lobby = require("../lobby.js");
+  const room = Lobby.newRoom({ name: "t", mode: "solo", max: 10 }, "me", "P"); Lobby.move(room, "me", "A"); room.counts = { A: 1, B: 1 }; room.land = true;
+  const W = Sim.newWorld(Sim.offlineScenario(Sim.buildMatch(room, 5)), []), me = W.ref;
+  const rigs = W.units.filter(u => u.kind === "rig"), helis = W.units.filter(u => u.kind === "heli"), h = helis[0];
+  assert.equal(rigs.length, 2); assert.equal(helis.length, 2); for (const g of rigs) assert.ok(!Sim.onLand(g.x, g.y));
+  const at = rigs.map(g => [g.x, g.y]); let hovered = 0, fast = 0;
+  for (let i = 0; i < 4000; i++) { Sim.stepWorld(W, 0, 1); if (h.spd === 0) hovered++; if (h.spd >= 80) fast++; assert.ok(h.spd <= 140 && Math.hypot(h.x, h.y) < 160); }
+  assert.ok(hovered > 60 && fast > 1000); assert.deepEqual(rigs.map(g => [g.x, g.y]), at);
+  const t = Sim.trkOf(me, h); Object.assign(t, { seen: true, tracked: true, q: 1, mk: true, px: me.x, py: me.y + 10, spd: 0 });
+  const view = () => Sim.viewFor(W.units, [], me, null).tracks.find(k => k.id === String(h.id));
+  assert.equal(view().heli, false, "hovering and unidentified: looks like anything else"); t.spd = 120; assert.equal(view().heli, true); t.spd = 0; assert.equal(view().heli, true);
+  assert.equal(Sim.fireCheck(me, 0, { tracked: true, heli: true, px: me.x, py: me.y + 10 }), "Air target: anti-ship missiles cannot engage it.");
 });

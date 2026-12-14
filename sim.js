@@ -1,7 +1,7 @@
 "use strict";
 // Sim core (pure: no DOM, no Date, no Math.random). Used by the UI now; later by Worker/server.
 (function (root) {
-  const CFG = { STILL_KT: 1, // below this speed an echo counts as stationary
+  const CFG = { AIR_KT: 40, STILL_KT: 1, // below this speed an echo counts as stationary
    
     FLANK: 30,     // kt, Arleigh Burke top speed (tunable)
     CRUISE: 15,    // kt, all surface ships (formation speed)
@@ -310,7 +310,7 @@
       const dx = c.x - u.x, dy = c.y - u.y;
       const b = norm(Math.atan2(dx, dy) * 180 / Math.PI), sd = norm(b - a0);
       if (sd <= 0 || sd > inc) continue;               // beam did not pass this foe
-      if (r.on && !masked(u, c) && rand(r) < pDetectU(u, c, Math.hypot(dx, dy)) * (u.land && nearCoast(c.x, c.y) ? COAST_PD : 1)) {
+      if (r.on && !masked(u, c) && rand(r) < pDetectU(u, c, Math.hypot(dx, dy)) * (u.land && !c.fly && nearCoast(c.x, c.y) ? COAST_PD : 1)) {
         const first = !t.tracked;
         t.q += (1 - t.q) * CFG.RADAR.Q_HIT; t.lastHit = r.t;
         t.px = c.x; t.py = c.y; t.spd = Math.abs(c.spd || 0); t.seen = true; t.lk = false;
@@ -423,6 +423,7 @@
     if (!c.tracked) return "Target not tracked.";
     if (c.sunk) return "Target destroyed.";
     if (c.air) return "Unidentified: identify it first.";
+    if (c.heli || (c.fly && (peekTrk(ship, c) || {}).heli)) return "Air target: anti-ship missiles cannot engage it.";
     const L = ship.loadout[slot], W = CFG.WEAPONS[L.w];
     if (L.ammo <= 0) return "No ammo.";
     const d = Math.hypot(c.px - ship.x, c.py - ship.y);
@@ -466,7 +467,7 @@
     const D = CFG.DAMAGE, P = D[prof], res = { hit: false, lost: [], sunk: false };
     if (ship.sunk || rand(ship.rng) >= D.P_HIT) return res;
     res.hit = true;
-    if (ship.civ) { res.lost = [0, 1, 2, 3]; sink(ship); res.sunk = res.civ = true; return res; } // a merchant does not survive a hit
+    if (ship.civ) { res.lost = [0, 1, 2, 3]; sink(ship); res.sunk = res.civ = true; res.rig = ship.kind === "rig"; return res; } // a neutral does not survive a hit
     if (sinkP && rand(ship.rng) < sinkP) { res.lost = [0, 1, 2, 3].filter(i => !ship.dead[i]); sink(ship); res.sunk = true; return res; }
     const pool = [0, 1, 2, 3].filter(i => !ship.dead[i] && (i > 0 || P.nav));
     const n = rand(ship.rng) < P.second ? 2 : 1;
@@ -485,7 +486,7 @@
   function stepMissiles(missiles, contacts, dt, ship, ally, extra) { // scaled dt. Targets are found by key (tid: "own" = the local human ship, an id for any other unit); extra = further units (other human ships). A human shooter's missile follows its live track; an AI shooter's flies to the last known point (tx/ty) until its seeker finds the real unit
     const units = [ship, ally].concat(contacts || [], extra || []).filter(Boolean), byK = k => units.find(u => keyOf(u) === k), isHum = u => !!u && u.ctl === "human";
     const kill = (who, v, r) => { if (r && r.sunk && who && who.team !== v.team) bump(who, v.civ ? "civ" : "kills"); return r; }; // credit the shooter when its missile sinks a ship of the other team
-    const res = r => !r || !r.hit ? " MISSED" : r.sunk ? (r.civ ? " HIT: NEUTRAL SHIP DESTROYED" : " HIT: SHIP DESTROYED") : " HIT: " + r.lost.map(k => STN[k]).join(" + ") + " DESTROYED", pad = u => { const n = ship && ship.tnum && ship.tnum.map[String(u.id)]; return n ? String(n).padStart(4, "0") : /^\d+$/.test(String(u.id)) ? "----" : String(u.id); };
+    const res = r => !r || !r.hit ? " MISSED" : r.sunk ? (r.civ ? " HIT: NEUTRAL " + (r.rig ? "RIG" : "SHIP") + " DESTROYED" : " HIT: SHIP DESTROYED") : " HIT: " + r.lost.map(k => STN[k]).join(" + ") + " DESTROYED", pad = u => { const n = ship && ship.tnum && ship.tnum.map[String(u.id)]; return n ? String(n).padStart(4, "0") : /^\d+$/.test(String(u.id)) ? "----" : String(u.id); };
     for (let i = missiles.length - 1; i >= 0; i--) {
       const m = missiles[i], W = CFG.WEAPONS[m.w], fixed = m.tid === "mk", T = fixed ? null : byK(m.tid);
       const S = (m.from !== undefined ? byK(m.from) : null) || (m.side === "own" ? ship : m.side === "ally" ? ally : null), humanShot = isHum(S) || (!S && m.side === "own");
@@ -504,11 +505,11 @@
         const lbl = m.lbl || (humanShot ? "M" : m.side === "enemy" ? "H" : "A") + m.n, shooter = isHum(S) ? S : ship;
         if ((fixed && humanShot) || (humanShot && T && T.dead)) { // human shot reaches its aim point (last known position / FIX): hits only a ship really within the seeker radius
           const dd = k => Math.hypot(k.x - m.x, k.y - m.y), team = (S || ship || {}).team;
-          const v = fixed ? units.filter(k => k.dead && !k.sunk && k.team !== team && dd(k) <= W.seeker).sort((a, b) => dd(a) - dd(b))[0] : (dd(T) <= W.seeker ? T : null);
+          const v = fixed ? units.filter(k => k.dead && !k.sunk && !k.fly && k.team !== team && dd(k) <= W.seeker).sort((a, b) => dd(a) - dd(b))[0] : (!T.fly && dd(T) <= W.seeker ? T : null);
           const r = v ? kill(shooter, v, hitShip(v, W.dmg, m.sinkP)) : null; shooter.strikeSeq = (shooter.strikeSeq || 0) + 1;
           shooter.strikeMsg = lbl + " > " + (fixed ? "AIM" : "TRK " + pad(T)) + res(r); }
         else if (!humanShot && fixed) { // AI shot at a FIX point: hits the nearest foe ship within the seeker, if any (nothing otherwise)
-          const dd = k => Math.hypot(k.x - m.x, k.y - m.y), team = (S || {}).team, v = units.filter(k => k.dead && !k.sunk && k.team !== team && dd(k) <= W.seeker).sort((a, b) => dd(a) - dd(b))[0];
+          const dd = k => Math.hypot(k.x - m.x, k.y - m.y), team = (S || {}).team, v = units.filter(k => k.dead && !k.sunk && !k.fly && k.team !== team && dd(k) <= W.seeker).sort((a, b) => dd(a) - dd(b))[0];
           if (v) { const r = kill(S, v, hitShip(v, W.dmg, m.sinkP)); if (v.civ) {} else if (isHum(v)) { v.hitSeq = (v.hitSeq || 0) + 1; v.hitMsg = lbl + res(r); } else if (v.team === ship.team) { ship.hitSeq++; ship.hitMsg = lbl + " > " + keyOf(v) + res(r); } else { ship.strikeSeq = (ship.strikeSeq || 0) + 1; ship.strikeMsg = lbl + " > TRK " + pad(v) + res(r); } } }
         else if (!humanShot && T && T.dead) { // AI shot reaches its target (a miss if the seeker never found it)
           const r = m.tx !== undefined ? { hit: false } : kill(S, T, hitShip(T, W.dmg, m.sinkP));
@@ -636,7 +637,8 @@
   // Match builder: turns a room (lobby.js state) into units. Team A = blue, B = red. Crew mode: one human ship per crewed ship (seats from the roles; call Lobby.autoRoles first), empty ships = AI. Solo mode: one human ship per player on a team, AI fills each team up to Lobby cap (ceil(max/2)). Spectators get no unit.
   // Returns { units, ships: [{ id, team, type, pids, unit }] } (units = every ship incl. AI; ship.unit.pids lists the crew player ids, [] for AI).
   // ---- neutral traffic: cargo ships (ctl "civ", team "civ") shuttle along straight lanes at a steady speed; a navigation radar is their only emission ----
-  const TRAFFIC = { CARGO: 6, KT: [10, 18], HALF: 40, MIN_HALF: 12, AREA: 30, MARGIN: 1, CLEAR: 4, TURN: 1, RCS: 14000, RAD: "X-BAND NAV", RADAR: 12 };
+  const TRAFFIC = { CARGO: 6, KT: [10, 18], HALF: 40, MIN_HALF: 12, AREA: 30, MARGIN: 1, CLEAR: 4, TURN: 1, RCS: 14000, RAD: "X-BAND NAV", RADAR: 12,
+    RIGS: 2, RIG_RCS: 30000, HELIS: 2, HELI_KT: [80, 140], HELI_ACCEL: 5, HELI_TURN: 6, HELI_RCS: 3000, HELI_EDGE: 70, HOVER: [60, 180] }; // HOVER = sim-s over a rig
   function makeTraffic(seed, land, cx, cy, ships) {
     const r = { seed: (seed | 0) ^ 0x7a11 }, out = []; for (let i = 0; i < 4; i++) rand(r);
     const wet = (x, y) => !land || !(onLand(x, y) || onLand(x + TRAFFIC.MARGIN, y) || onLand(x - TRAFFIC.MARGIN, y) || onLand(x, y + TRAFFIC.MARGIN) || onLand(x, y - TRAFFIC.MARGIN));
@@ -649,11 +651,35 @@
       if (ships.some(u => Math.hypot(u.x - x, u.y - y) < TRAFFIC.CLEAR)) continue;
       const leg = rand(r) < 0.5 ? 0 : 1, hdg = norm(Math.atan2(route[leg][0] - x, route[leg][1] - y) * 180 / Math.PI), spd = Math.round(TRAFFIC.KT[0] + rand(r) * (TRAFFIC.KT[1] - TRAFFIC.KT[0]));
       const c = newContact("c" + (out.length + 1), 0, 1, { course: hdg, speed: spd, rcs: TRAFFIC.RCS, emit: { name: TRAFFIC.RAD, range: TRAFFIC.RADAR } });
-      initUnit(c, "civ", "civ", (seed | 0) + out.length * 149 + 17); Object.assign(c, { civ: true, x, y, ordHdg: hdg, ordSpd: spd, route, leg, land: !!land }); out.push(c);
+      initUnit(c, "civ", "civ", (seed | 0) + out.length * 149 + 17); Object.assign(c, { civ: true, kind: "cargo", x, y, ordHdg: hdg, ordSpd: spd, route, leg, land: !!land }); out.push(c);
+    }
+    // oil rigs: fixed, in open water. Work helicopters: shuttle between the rigs and the edge of the area, over land too, and hover over a rig for a while
+    const rigs = [], add = (kind, x, y, o) => { const c = newContact("c" + (out.length + 1), 0, 1, o); initUnit(c, "civ", "civ", (seed | 0) + out.length * 149 + 17); Object.assign(c, { civ: true, kind, x, y, ordHdg: c.hdg, ordSpd: c.spd, land: !!land }); out.push(c); return c; };
+    for (let tries = 0; rigs.length < TRAFFIC.RIGS && tries < 2000; tries++) {
+      const d = Math.sqrt(rand(r)) * TRAFFIC.AREA, th = rand(r) * 2 * Math.PI, x = cx + Math.sin(th) * d, y = cy + Math.cos(th) * d;
+      if (!wet(x, y) || ships.some(u => Math.hypot(u.x - x, u.y - y) < TRAFFIC.CLEAR) || rigs.some(u => Math.hypot(u.x - x, u.y - y) < 8)) continue;
+      rigs.push(add("rig", x, y, { rcs: TRAFFIC.RIG_RCS }));
+    }
+    for (let i = 0; rigs.length && i < TRAFFIC.HELIS; i++) {
+      const rig = rigs[i % rigs.length], a = rand(r) * 2 * Math.PI, edge = [cx + Math.sin(a) * TRAFFIC.HELI_EDGE, cy + Math.cos(a) * TRAFFIC.HELI_EDGE], k = 0.2 + 0.6 * rand(r), x = edge[0] + (rig.x - edge[0]) * k, y = edge[1] + (rig.y - edge[1]) * k;
+      const cruise = Math.round(TRAFFIC.HELI_KT[0] + rand(r) * (TRAFFIC.HELI_KT[1] - TRAFFIC.HELI_KT[0])), hdg = norm(Math.atan2(rig.x - x, rig.y - y) * 180 / Math.PI);
+      Object.assign(add("heli", x, y, { course: hdg, speed: cruise, rcs: TRAFFIC.HELI_RCS }), { fly: true, cruise, home: [cx, cy], rigs: rigs.map(u => [u.x, u.y]), dest: [rig.x, rig.y], atRig: true, hover: 0 });
     }
     return out;
   }
+  function heliStep(u, dt) { // SCALED dt
+    if (u.hover > 0) { u.hover -= dt; u.spd = 0; if (u.hover > 0) return;
+      const a = rand(u.rng) * 2 * Math.PI; u.dest = [u.home[0] + Math.sin(a) * TRAFFIC.HELI_EDGE, u.home[1] + Math.cos(a) * TRAFFIC.HELI_EDGE]; u.atRig = false; u.hdg = norm(Math.atan2(u.dest[0] - u.x, u.dest[1] - u.y) * 180 / Math.PI); }
+    let d = Math.hypot(u.dest[0] - u.x, u.dest[1] - u.y);
+    if (d < 0.8) {
+      if (u.atRig) { [u.x, u.y] = u.dest; u.spd = 0; u.hover = TRAFFIC.HOVER[0] + rand(u.rng) * (TRAFFIC.HOVER[1] - TRAFFIC.HOVER[0]); return; }
+      u.dest = u.rigs[Math.floor(rand(u.rng) * u.rigs.length)].slice(); u.atRig = true; d = Math.hypot(u.dest[0] - u.x, u.dest[1] - u.y); }
+    const want = norm(Math.atan2(u.dest[0] - u.x, u.dest[1] - u.y) * 180 / Math.PI), dh = diff(want, u.hdg), mt = TRAFFIC.HELI_TURN * dt;
+    u.hdg = norm(Math.abs(dh) <= mt ? want : u.hdg + Math.sign(dh) * mt); u.spd = Math.min(u.cruise, u.spd + TRAFFIC.HELI_ACCEL * dt); advance(u, dt);
+  }
   function civStep(u, dt) { // SCALED dt
+    if (u.kind === "heli") return heliStep(u, dt);
+    if (u.kind === "rig") return;
     if (u.wreck) return;
     if (u.sunk) { drift(u, dt); advance(u, dt); return; }
     let [tx, ty] = u.route[u.leg]; if (Math.hypot(tx - u.x, ty - u.y) < 0.8) [tx, ty] = u.route[u.leg ^= 1];
@@ -817,6 +843,7 @@
     { const idle = Object.keys(a.trk).some(k => k !== "_" && a.trk[k].idActive && a.trk[k].tracked), want = idle || (a.state === "id" && unkT().length > 0) || a.alert > 0 || cycle; if (c.dead) command(c, { type: "radar", on: want }, { contacts: [], missiles: [] }); else c.radar.on = want; } c.emitting = c.radar.on; // same SENSORS command as a player. about 20 s on in 60; exceptions: missile alert, and while identifying a tracked foe the radar stays ON until identified or the track is lost
     const D = f => Math.hypot(f.x - c.x, f.y - c.y); let d = P ? D(P) : Infinity;
     radarSweep(c, c.radar, foes, dt); // the shared radar driver (beam, rolls, quality, drops)
+    for (const f of foes) if (f.fly) { const r = rec(a, f); if (r.tracked && r.spd > CFG.AIR_KT) { r.known = "neutral"; r.idActive = false; } }
     if (P && a.tracks) { a.dist = D(P); a.brg = norm(Math.atan2(P.x - c.x, P.y - c.y) * 180 / Math.PI); }
     for (const k in a.trk) { if (k === "_") continue; const f = foes.find(u => String(keyOf(u)) === k), r = a.trk[k];
       if (!f || (!isShip(f) && f.sunk)) { if (k !== String(a.pid)) delete a.trk[k]; } else if (r.tracked && r.q < CFG.RADAR.Q_DROP) { r.tracked = false; r.q = 0; } }
@@ -941,9 +968,10 @@
     for (const k of Object.keys(T)) { const r = T[k], f = byKey[k]; if (k === "_" || !(r.seen || r.esm) || !f || (f.sunk && !isShip(f) && !r.seen)) continue;
       if (!(r.seen && marked(k, r))) { if (r.esm) tracks.push({ id: k, seen: false, esmNo: r.esmNo, tracked: false, q: 0, brg: 0, rng: 0, px: 0, py: 0, cls: "unk", identified: false, idActive: false, idProg: 0, idNote: "", esm: { brg: r1(r.esm.brg), t: r.esm.t }, sunk: false, lastHit: -1e9, hdg: null, emit: f.emit ? f.emit.name : null, idT: 0, esmA: null,
           esmF: frs.map(f => { const q = (f.ai ? f.ai.trk : f.trk || {})[k]; return q && q.esm ? { id: keyOf(f), brg: r1(q.esm.brg), t: r1(q.esm.t) } : null; }).filter(Boolean) }); continue; } // heard but not marked: a bearing only, no position
+      if (f.fly && (r.identified || r.spd > CFG.AIR_KT)) r.heli = true; // a radar track faster than any ship is flying
       const dx = r.px - v.x, dy = r.py - v.y; // from the last DETECTED position
       tracks.push({ id: k, spd: r.seen && r.spd !== undefined && !(r.mkT !== undefined && ((v.radar && v.radar.t) || 0) - r.mkT < CFG.RADAR.PERIOD) ? r1(r.spd) : null, seen: !!r.seen, esmNo: r.esmNo, tracked: r.tracked, q: r1(r.q), brg: r1(norm(Math.atan2(dx, dy) * 180 / Math.PI)), rng: r1(Math.hypot(dx, dy)), px: r1(r.px), py: r1(r.py), cls: r.cls, identified: r.identified, idActive: r.idActive, idProg: r1(r.idProg), idNote: r.idNote, esm: r.esm ? { brg: r1(r.esm.brg), t: r.esm.t } : null,
-        sunk: !!f.sunk, lastHit: r1(r.lastHit), hdg: r.identified ? r1(f.hdg || 0) : null, emit: f.emit ? f.emit.name : null, idT: r.seen ? r1(identTime(v, f)) : 0, esmA: FT && FT[k] && FT[k].esm ? { brg: r1(FT[k].esm.brg), t: r1(FT[k].esm.t) } : null,
+        sunk: !!f.sunk, heli: !!r.heli, lastHit: r1(r.lastHit), hdg: r.identified ? r1(f.hdg || 0) : null, emit: f.emit ? f.emit.name : null, idT: r.seen ? r1(identTime(v, f)) : 0, esmA: FT && FT[k] && FT[k].esm ? { brg: r1(FT[k].esm.brg), t: r1(FT[k].esm.t) } : null,
         esmF: frs.map(f => { const q = (f.ai ? f.ai.trk : f.trk || {})[k]; return q && q.esm ? { id: keyOf(f), brg: r1(q.esm.brg), t: r1(q.esm.t) } : null; }).filter(Boolean) }); } // hdg only once identified (the scope draws that line); esmA = the friend's bearing (white line)
     const now = (v.radar && v.radar.t) || 0;
     for (const g of v.ghosts || []) if (now - g.t < GHOST_T) { const on = !!(v.radar && v.radar.on) && !(v.dead && v.dead[1]); tracks.push({ id: g.id, seen: true, esmNo: 0, tracked: on, q: on ? 0.5 : 0, brg: r1(norm(Math.atan2(g.x - v.x, g.y - v.y) * 180 / Math.PI)), rng: r1(Math.hypot(g.x - v.x, g.y - v.y)), px: r1(g.x), py: r1(g.y), cls: g.cls || "unk", identified: false, idActive: g.idp !== undefined, idProg: r1(g.idp || 0), idNote: g.done ? "novessel" : "", spd: now - g.t0 >= CFG.RADAR.PERIOD ? 0 : null, esm: null, sunk: false, lastHit: on ? v.radar.t : -1e9, hdg: null, emit: null, idT: r1(ghostIdTime(v, g)), esmA: null, esmF: [] }); }

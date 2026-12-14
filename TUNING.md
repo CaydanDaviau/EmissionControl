@@ -148,5 +148,11 @@ Locks apply to the ship pickers (singleplayer and room); AI ships and room defau
 | `HALF` / `MIN_HALF` | 40 / 12 nm | half length of a lane |
 | `AREA` | 30 nm | lane centres around the battle area |
 | `RADAR` | 12 nm | navigation radar (ESM hears it at about 2x) |
+| `RIGS` / `HELIS` | 2 / 2 | oil rigs and work helicopters |
+| `HELI_KT` | 80-140 kt | helicopter cruise |
+| `HELI_EDGE` | 70 nm | how far out they fly |
+| `HOVER` | 60-180 sim s | hover over a rig |
+
+`CFG.AIR_KT` = 40: a track faster than this shows the helicopter symbol.
 
 Points: `PAY.civ` in `tech.js` = 25 lost per cargo ship sunk (from that match's earnings only). Stationary identify: `IDENTIFY.STILL` = 1.5.
