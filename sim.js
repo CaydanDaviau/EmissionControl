@@ -150,7 +150,7 @@
   const clearWay = (u, hdg) => { const r = hdg * Math.PI / 180; for (let d = 0.5; d <= 4; d += 0.5) if (onLand(u.x + Math.sin(r) * d, u.y + Math.cos(r) * d)) return false; return true; };
   const steerClear = (u, want) => { for (const o of [0, 30, -30, 60, -60, 90, -90, 130, -130, 180]) if (clearWay(u, want + o)) return norm(want + o); return want; }; // AI coast avoidance
   // ---- thermal (passive IR picture): anonymous heat blobs only, no identity. Sees past islands, emits nothing. i = brightness 0..1, s = size in nm, hd = long axis, k = 1 launch flash
-  // ship classes: radar = detection range (nm) at the reference RCS, md = guaranteed missile detection range (nm, works with radar off), pq = passive radar picture quality (below 0.6 it is drawn blocky), tq = thermal quality (range, sharpness). Older hulls are worse on all three.
+  // ship classes: radar = detection range (nm) at the reference RCS, md = guaranteed missile detection range (nm, radar must be on), pq = passive radar picture quality (below 0.6 it is drawn blocky), tq = thermal quality (range, sharpness). Older hulls are worse on all three.
   // per hull: radar nm, passive/thermal picture quality, kt = top speed, tubes = torpedo tubes, ld = default missiles [ssm, asm, sam, lrsam].
   // The sum of ld = the missiles the real ship carries (launcher cells and canisters; point-defense mounts not counted) = its missile slots.
   const SHIPS = { dd963: { nation: "US", radar: 55, md: 5, pq: 0.5, tq: 0.5, kt: 32.5, tubes: 6, ld: [8, 45, 24, 0],
@@ -185,7 +185,7 @@
   const thermK = u => 0.55 + 0.45 * classOf(u).tq, mslD = (u, m) => Math.hypot(m.x - u.x, m.y - u.y), eyes = u => !u.sunk && !(u.dead && u.dead[1]);
   const seesThermal = (u, m) => m.w !== "tor" && eyes(u) && mslD(u, m) <= (flashing(m) ? THERM.FLASH : THERM.MSL) * thermK(u) && !masked(u, m);
   const seesRadar = (u, m) => m.w !== "tor" && eyes(u) && !!(u.radar && u.radar.on) && mslD(u, m) <= DETECT[m.w] * classOf(u).radar / 70 && !masked(u, m);
-  const seesClose = (u, m) => m.w !== "tor" && eyes(u) && mslD(u, m) <= classOf(u).md && !masked(u, m); // guaranteed: the crew always catches a missile this close
+  const seesClose = (u, m) => m.w !== "tor" && eyes(u) && !!(u.radar && u.radar.on) && mslD(u, m) <= classOf(u).md && !masked(u, m); // guaranteed: the crew always catches a missile this close
   const seesMissile = (u, m) => mslD(u, m) <= DETECT.NEAR || seesClose(u, m) || seesRadar(u, m) || seesThermal(u, m);
   function heatView(units, missiles, v) {
     if (!v.land || v.dead[1]) return [];
