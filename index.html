@@ -807,14 +807,14 @@ function drawEsm(){
   const tags=[];
   for(const c of contacts){ const h=esmHist.get(c.id); if(!h||!h.length) continue; const col=TK(c).cls==="host"?"#ff4a4a":TK(c).cls==="ally"?"#3d8bff":"#ffc21a"; p.fillStyle=col;
     for(const q of h){ const age=esm.t-q.t; if(age>ESPAN) continue; p.globalAlpha=S.sel===c.id?1:1-0.6*Math.max(0,age)/ESPAN; const r=S.sel===c.id?3.5:2.5; p.fillRect(X(q.brg)-r,Y(age)-r,2*r,2*r); }
-    const q=h[h.length-1]; if(esm.t-q.t<=ESPAN) tags.push({x:X(q.brg),y:Y(esm.t-q.t),col,text:"E"+TK(c).esmNo+" "+(c.emit?c.emit.name:"")}); }
+    const q=h[h.length-1]; if(esm.t-q.t<=ESPAN) tags.push({x:X(q.brg),age:esm.t-q.t,n:TK(c).esmNo,col,text:"E"+TK(c).esmNo+" "+(c.emit?c.emit.name:"")}); }
   p.globalAlpha=1;
   if(rdGL){ rdGL.end(); g.drawImage(rdGL.cv,0,0,W,H); }
   g.font="11px monospace"; g.textBaseline="middle"; g.textAlign="center"; g.fillStyle="#fff";
   for(let b=0;b<360;b+=(W<330?90:30)) g.fillText(pad3(b),x0+b/360*(x1-x0),y0-18);
   g.textAlign="right"; g.fillStyle="#5fae7c"; for(let a=0;a<=ESPAN;a+=60) g.fillText(a?a/60+"m":"0",x0-4,Y(a));
-  tags.sort((a,b)=>a.y-b.y); const used=[];
-  for(const t of tags){ const w=g.measureText(t.text).width, left=t.x+8+w>W, x=left?t.x-8-w:t.x+8; let y=t.y+8; while(used.some(u=>Math.abs(u.y-y)<12&&x<u.x+u.w&&u.x<x+w)) y+=12; used.push({x,y,w}); g.textAlign="left"; g.fillStyle=t.col; g.fillText(t.text,x,y); }
+  tags.sort((a,b)=>a.n-b.n); // one fixed lane per emitter (by E number), so close labels never trade places
+  tags.forEach((t,i)=>{ const w=g.measureText(t.text).width, x=Math.min(t.x+8,W-w-2), y=Y(Math.max(t.age,Sim.CFG.ESM.HOLD))+8+i*13; g.textAlign="left"; g.fillStyle=t.col; g.fillText(t.text,x,y); }); // live: fixed height under the newest dots; lost: follows its trace down
   if(!tags.length||ship.esmOn===false){ g.textAlign="center"; g.fillStyle="#5fae7c"; g.fillText(ship.esmOn===false?"ESM OFF":"No emitters heard.",W/2,(y0+y1)/2); }
 }
 function scopeMarks(c,G,range,px,rot,at,ring,ink){
