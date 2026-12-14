@@ -26,7 +26,7 @@ function points(shots,h,fx,xk){ // h, fx, xk: window height in px, sprite scale,
   const smoke=[], fire=[], round=[], rnd=(a,b)=>{ const v=Math.sin(a*12.9898+b*78.233)*43758.5453; return v-Math.floor(v); };
   for(let i=shots.length-1;i>=0;i--){ const q=shots[i], fly=FLY[q.kind], big=q.kind==="ssm", B=big?1.7:1, step=STEP[q.kind], padN=big?12:0;
     if(q.age<fly){ const p=path(q,q.age), ahead=path(q,q.age+.05), fl=1+.25*Math.sin(q.age*47);
-      const ang=Math.atan2((ahead.x-p.x)*xk,p.f-ahead.f), len=(big?.38:.24)*p.k; // p = the tail: the flame and the smoke start there, the round reaches ahead of it
+      const ang=Math.atan2((ahead.x-p.x)*xk,p.f-ahead.f), len=(big?.28:.18)*p.k; // p = the tail: the flame and the smoke start there, the round reaches ahead of it
       round.push({x:p.x,f:p.f,size:len,a:1,ang});
       for(let j=big?6:2;j>=1;j--){ const b=path(q,Math.max(0,q.age-.035*j)), w=rnd(j,Math.floor(q.age*30))-.5; // flame tongue behind the round
         fire.push({x:b.x+w*.025*(big?1:0),f:b.f+.02*p.k*j*.6*fx,size:.14*p.k*fl*B*(1-.1*(j-1)),a:.85-.09*(j-1),c:0}); }
