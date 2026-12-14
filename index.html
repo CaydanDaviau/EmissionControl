@@ -155,7 +155,7 @@ body.hit #deadOv{display:flex}body.hit #app~#viewB{display:none}
   body #top,body #main{border:0}
   body #top{border-bottom:1px solid var(--line-dim)}
   body #keys{background:#000;border:0;border-top:1px solid var(--line-dim);border-radius:0;box-shadow:none;padding:8px}
-  body #keys button,body #keys button:active:not(:disabled),body #keys .act .hz button{background:#000;border:1px solid var(--line-dim);box-shadow:none;transform:none;text-shadow:none}
+  body #keys button,body #keys button:active:not(:disabled):not(.on),body #keys .act .hz button{background:#000;border:1px solid var(--line-dim);box-shadow:none;transform:none;text-shadow:none}
   body #keys button.on{background:var(--g);border-color:var(--g);color:#000}
   body #keys .act .hz button{background:#2a0806;border-color:#ff5a4c}
   body #thr,body #hdgWin{background:#000;border-color:var(--line-dim)}
@@ -1518,7 +1518,7 @@ $("deadMenu").onclick=()=>showMenu(true);
 function sound(){ const menu=!!document.querySelector(".ov.show:not(#endOv)"), game=!menu&&!spectating&&!document.body.classList.contains("pre");
   Sfx.update({menu,game,spd:ship.ordSpd,cruise:Sim.CFG.CRUISE,sunk:!!ship.sunk,nat:Tech.nationOf(ship.type||SPO.ship),ciws:!ship.sunk&&ship.def.ciwsOn!=null,foe:gFoe,
     shots:missiles.filter(m=>m.side==="own"&&(m.w==="ssm"||m.w==="asm")).map(m=>({uid:m.uid,w:m.w})).concat(ship.def.sams.map(q=>({uid:"s"+q.uid,w:"sam"})))}); }
-let last=performance.now(), lastView=0, lastDraw=0;
+let last=performance.now(), lastView=0;
 const specUnit=()=>WORLD.units.find(u=>u.ctl==="human"&&!u.sunk)||WORLD.units.find(u=>!u.sunk)||WORLD.units[0], specSel=new Map(); // spectators (view only) start on the first live human ship, then cycle through any ship
 const specPick=pid=>{ let u=specSel.get(pid); if(!WORLD.units.includes(u)) specSel.set(pid,u=specUnit()); return u; };
 function specStep(pid,d){ if(Sim.unitOf(WORLD,pid)) return; const U=WORLD.units, n=U.length, step=d<0?n-1:1; let i=U.indexOf(specPick(pid)); for(let k=0;k<n;k++){ i=(i+step)%n; if(!U[i].sunk) break; } specSel.set(pid,U[i]); }
@@ -1538,7 +1538,7 @@ function frame(t){
   if(ship.hitSeq!==seenHit){ seenHit=ship.hitSeq; $("banner").style.color="#ff4a4a"; $("banner").textContent=ship.hitMsg; bannerT=8; applyDmg(); }
   if((ship.strikeSeq||0)!==seenStrike){ seenStrike=ship.strikeSeq; $("banner").style.color="#3fbf8a"; $("banner").textContent=ship.strikeMsg; bannerT=8; } // our missile result on an enemy (green)
   if(bannerT>0) bannerT-=rdt; $("banner").style.display=bannerT>0?"block":"none";
-  hud(); ctlUi(); sound(); deadUi(); if(drag||t-lastDraw>=48){ lastDraw=t; draw(); } if(stIdx===1) identPanel(); if(stIdx===2) wpnPanel(); if(stIdx===3) defPanel(); requestAnimationFrame(frame);
+  hud(); ctlUi(); sound(); deadUi(); draw(); if(stIdx===1) identPanel(); if(stIdx===2) wpnPanel(); if(stIdx===3) defPanel(); requestAnimationFrame(frame);
 }
 setInterval(()=>{ for(const f of [fillTable,sensUi,wpnList,defList,applyDmg]) try{ f(); }catch(e){} },500); // one failing refresh must not stop the others
 pumpView(); resize(); ui(); sensUi(); identPanel(); wpnList(); wpnPanel(); defList(); defPanel(); requestAnimationFrame(frame);
