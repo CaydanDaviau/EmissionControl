@@ -5,6 +5,7 @@ const mk = (b, r, o) => Sim.newContact(1, b, r, o);
 const shoot = (c, ship, ms, al, cs) => { let m = Sim.aiFireStep(c, ship, ms, 0.1, al, cs); for (let i = 0; i < 80 && !m && c.fire; i++) m = Sim.aiFireStep(c, ship, ms, 0.1, al, cs); return m; };
 
 Sim.CFG.AI.JITTER = 0; // fixed radar cycle (on 20 of 60 s from t=0) so AI tests are repeatable
+Sim.CFG.IDENTIFY.STILL = 1; // identify times as for moving targets; the stationary factor has its own test
 
 test("ESM hears an emitter at 26 nm (no horizon cap); not one far beyond 2x its radar range", () => {
   const ship = Sim.newShip(), esm = Sim.newEsm(1);
@@ -932,7 +933,7 @@ test("passive radar echoes: anonymous, shadowed by islands (thermal is not)", ()
   const mk = (x, y) => { const s = Sim.newShip(); s.land = true; s.x = x; s.y = y; return s; }, near = (h, f) => h.some(q => Math.hypot(q.x - f.x, q.y - f.y) < 0.6);
   const l = Sim.LAND.find(k => k.name === "Naxos"), y = (l.box[1] + l.box[3]) / 2, me = mk(l.box[0] - 3, y), foe = mk(l.box[2] + 3, y), open = mk(l.box[0] + 1, y - 10);
   assert.ok(!near(Sim.echoView([me, foe], [], me), foe)); assert.ok(near(Sim.heatView([me, foe], [], me), foe)); assert.ok(near(Sim.echoView([me, open], [], me), open));
-  assert.deepEqual(Object.keys(Sim.echoView([me, open], [], me)[0]).sort(), ["i", "q", "s", "x", "y"]);
+  assert.deepEqual(Object.keys(Sim.echoView([me, open], [], me)[0]).sort(), ["i", "mv", "q", "s", "x", "y"]);
 });
 
 test("game speed: room setting, host only, 1/5/15/25", () => {
@@ -1035,7 +1036,7 @@ test("radar picture: a symbol only for what was tapped; a rock gives a still tra
   assert.equal(Sim.command(me, { type: "mark", x: 40, y: 40, tol: 0.3 }, ctx).msg, "No echo there.");
   assert.ok(Sim.command(me, { type: "mark", x: 0.2, y: 20, tol: 1 }, ctx).ok); assert.equal(view().tracks[0].id, "b1");
   const rock = Sim.CLUTTER.find(c => Math.hypot(c.x, c.y) < 40); assert.ok(Sim.command(me, { type: "mark", x: rock.x, y: rock.y, tol: 0.3 }, ctx).ok);
-  const g = view().tracks.find(t => t.id >= 9000); assert.ok(g && g.cls === "unk"); assert.ok(!Sim.command(me, { type: "identify", id: g.id }, ctx).ok);
+  const g = view().tracks.find(t => t.id >= 9000); assert.ok(g && g.cls === "unk"); assert.ok(Sim.command(me, { type: "identify", id: g.id }, ctx).ok, "a rock accepts identify like any stopped echo");
   me.radar.t += 61; assert.equal(view().tracks.length, 1, "rock track dropped");
   me.radar.on = false; assert.deepEqual(view().echo, []); assert.equal(Sim.command(me, { type: "mark", x: 0, y: 20, tol: 1 }, ctx).msg, "Radar is off.");
 });
@@ -1082,4 +1083,23 @@ test("AI radar lights up when an enemy missile is detected, outside its normal o
   const c = Sim.newContact(1, 0, 40); Sim.initEnemy(c, 1); c.ai = Sim.newAi(1, [[0, 40]]); c.ai.t = 30; const ship = Sim.newShip();
   Sim.aiStep(c, ship, 0.1, null, [], []); assert.equal(c.radar.on, false);
   Sim.aiStep(c, ship, 0.1, null, [], [{ uid: 1, side: "own", w: "asm", tid: 1, x: c.x, y: c.y - 2, hdg: 0, fuel: 50 }]); assert.equal(c.radar.on, true);
+});
+
+test("stationary echoes: flagged still, take 2.5x to identify; speed shows one sweep after marking; numbers follow marking order", () => {
+  Sim.CFG.IDENTIFY.STILL = 2.5;
+  const me = Sim.newShip(), foe = Sim.newShip(); me.radar = Sim.newRadar(1); foe.team = "red"; foe.id = 1; foe.y = 20; foe.spd = foe.ordSpd = 0;
+  const ctx = { contacts: [foe], missiles: [] }, view = () => Sim.viewFor([me, foe], [], me, null), W = Sim.newWorld({ units: [me, foe] }, []);
+  const echoOf = () => view().echo.find(q => Math.abs(q.x) < 0.3 && Math.abs(q.y - 20) < 0.5);
+  assert.equal(echoOf().mv, 0); foe.spd = 12; assert.equal(echoOf().mv, 1); foe.spd = 0;
+  const rock = Sim.CLUTTER.find(c => Math.hypot(c.x, c.y) < 40); Sim.command(me, { type: "mark", x: rock.x, y: rock.y, tol: 0.3 }, ctx);
+  assert.equal(view().tracks[0].no, 1, "the rock was marked first");
+  Object.assign(Sim.trkOf(me, foe), { seen: true, tracked: true, q: 1, px: 0, py: 20, spd: 0 });
+  Sim.command(me, { type: "mark", x: 0, y: 20, tol: 1 }, ctx);
+  const t = () => view().tracks.find(k => k.id === "1");
+  assert.equal(t().no, 2); assert.equal(t().spd, null, "speed not yet measured"); me.radar.t += 4.1; assert.equal(t().spd, 0);
+  const still = Sim.identifyTime(foe, me); foe.spd = 12; assert.ok(Math.abs(still - 2.5 * Sim.identifyTime(foe, me)) < 1e-9); foe.spd = 0;
+  const g = view().tracks.find(k => k.id >= 9000); assert.ok(Sim.command(me, { type: "identify", id: g.id }, ctx).ok);
+  run(dt => Sim.stepWorld(W, dt, 0), g.idT + 1);
+  assert.equal(view().tracks.find(k => k.id === g.id).idNote, "novessel");
+  Sim.CFG.IDENTIFY.STILL = 1;
 });

@@ -689,7 +689,7 @@ const ship=Sim.newShip(); ship.pq=1; ship.tq=1; // CLIENT side: shadow objects t
 const LAT0=Sim.MAP_ORIGIN.lat, LON0=Sim.MAP_ORIGIN.lon;
 const TK=c=>c.marker?c:Sim.trkOf(ship,c); // the player's track record for a contact (fix markers carry their own fields)
 const contacts=[], allies=[], gA=new Map(), drawAllies=()=>allies, all=()=>aim?contacts.concat(aim):contacts; let aim=null; // aim = the manual aim point (WEAPONS tab: tap the scope)
-const cid=v=>/^\d+$/.test(String(v))?+v:v, lbl=c=>c.marker?"AIM":/^\d+$/.test(String(c.id))?String(c.id).padStart(4,"0"):String(c.id).toUpperCase(); 
+const cid=v=>/^\d+$/.test(String(v))?+v:v, lbl=c=>c.marker?"AIM":c.no||/^\d+$/.test(String(c.id))?tn(c):String(c.id).toUpperCase(), tn=c=>String(c.no||c.id).padStart(4,"0"), spdTxt=c=>c.marker?"":"SPD "+(c.spd==null?"--":Math.round(c.spd))+" KT  "; 
 const radar=ship.radar, esm=ship.esmS;
 let sweepOn=true; try{ sweepOn=localStorage.getItem("emcon.sweep")!=="0"; }catch(e){}
 const S={paused:true,ri:4,rings:true,labels:true,grid:true,sel:null,hup:false,ws:null};
@@ -750,6 +750,7 @@ function landEcho(){ const reach=Math.min(ship.rr||70,Sim.CFG.RADAR.HORIZON), ke
   return landSeen; }
 // the radar's raw picture, drawn like a ship's radar: amber echoes on navy, fading behind the sweep, short trails behind what moves. Nothing is labelled: a symbol appears only where somebody taps
 let trail=[], trailT=0;
+const STILL="#8dff3a"; // stationary echoes; moving ones are amber-yellow
 // drawn on the GPU every frame (rdGL; the 2D canvas is the fallback: the painter only uses calls both have), so panning and the sweep stay smooth
 function seg(p,x1,y1,x2,y2,w){ const l=Math.hypot(x2-x1,y2-y1); if(!l) return; const nx=(y1-y2)/l*w/2, ny=(x2-x1)/l*w/2; p.beginPath(); p.lineTo(x1+nx,y1+ny); p.lineTo(x2+nx,y2+ny); p.lineTo(x2-nx,y2-ny); p.lineTo(x1-nx,y1-ny); p.closePath(); p.fill(); }
 function ringSeg(p,cx,cy,r,w,dash){ const n=Math.max(48,Math.min(360,Math.round(r*(dash?6.283/5:0.4)))); for(let i=0;i<n;i+=dash?2:1){ const a=i/n*6.283185, b=(i+1)/n*6.283185; seg(p,cx+Math.cos(a)*r,cy+Math.sin(a)*r,cx+Math.cos(b)*r,cy+Math.sin(b)*r,w); } }
@@ -778,9 +779,9 @@ function drawRadarRaw(G,range,px,rot){
         for(let t=4;t>=0;t--){ const a=c-len+len*t/2; p.lineTo(cx+Math.cos(a)*r0,cy+Math.sin(a)*r0); }
         p.closePath(); p.fill(); } };
     if(S2){ const reach=Math.min(ship.rr||70,Sim.CFG.RADAR.HORIZON); // coastal clutter, same patches as ships
-      for(const q of Sim.COAST){ const dx=q.x-ship.x, dy=q.y-ship.y, d=Math.hypot(dx,dy); if(d>reach||d*px>V+10) continue; const L=S2[((Math.round(Math.atan2(dx,dy)/step)%LRAYS)+LRAYS)%LRAYS]; if(L&&d>L[0]+2) continue; blob(q,q.i*fade(q.x,q.y),"#ffc21a"); } }
-    trail.forEach((list,i)=>{ for(const q of list) blob(q,0.05+0.04*i,"#c9771a"); });
-    for(const q of echo) blob(q,q.i*fade(q.x,q.y),"#ffc21a");
+      for(const q of Sim.COAST){ const dx=q.x-ship.x, dy=q.y-ship.y, d=Math.hypot(dx,dy); if(d>reach||d*px>V+10) continue; const L=S2[((Math.round(Math.atan2(dx,dy)/step)%LRAYS)+LRAYS)%LRAYS]; if(L&&d>L[0]+2) continue; blob(q,q.i*fade(q.x,q.y),STILL); } }
+    trail.forEach((list,i)=>{ for(const q of list) if(q.mv) blob(q,0.05+0.04*i,"#c9771a"); }); // only movers leave a trail
+    for(const q of echo) blob(q,q.i*fade(q.x,q.y),q.mv?"#ffc21a":STILL);
   }
   // chart lines: grid, rings, island outlines, max range and sweep
   p.globalAlpha=1; p.fillStyle="#14402a";
@@ -984,7 +985,7 @@ function draw(){
     if(TK(c).identified&&!c.sunk&&TK(c).cls!=="ally"){ const a=A(c.hdg); g.globalAlpha=al; g.strokeStyle=COL[TK(c).cls]; g.lineWidth=1.6; g.beginPath(); g.moveTo(0,0); g.lineTo(Math.cos(a)*24,Math.sin(a)*24); g.stroke(); g.globalAlpha=1; } // identified: heading line like ours
     if(c.sunk){ g.strokeStyle="#ff4a4a"; g.lineWidth=2; g.beginPath(); g.moveTo(-10,-10); g.lineTo(10,10); g.moveTo(10,-10); g.lineTo(-10,10); g.stroke(); g.lineWidth=1.6; } // destroyed enemy: red X
     if(S.sel===c.id){ g.strokeStyle="#fff"; g.lineWidth=1; g.strokeRect(-12,-12,24,24); g.lineWidth=1.6; }
-    if(S.labels&&!c.sunk){ g.globalAlpha=Math.max(al,0.3); g.fillStyle=COL[TK(c).cls]; g.textAlign="left"; g.textBaseline="middle"; g.fillText(String(c.id).padStart(4,"0"),14,0); }
+    if(S.labels&&!c.sunk){ g.globalAlpha=Math.max(al,0.3); g.fillStyle=COL[TK(c).cls]; g.textAlign="left"; g.textBaseline="middle"; g.fillText(tn(c),14,0); }
     g.restore();
   }
   for(const ally of drawAllies()){ const dx=ally.x-ship.x, dy=ally.y-ship.y, r=Math.hypot(dx,dy); if(r<=vis){ const b=Math.atan2(dx,dy)-rot*Math.PI/180, sx=cx+Math.sin(b)*r*px, sy=cy-Math.cos(b)*r*px; // allies A1..: blue circle
@@ -1053,7 +1054,7 @@ function sensUi(){
   identList();
   $("esmList").innerHTML=L.length?L.map(c=>{
     const near=TK(c).seen&&TK(c).tracked&&Math.abs(Sim.diff(brg(c),TK(c).esm.brg))<2*Sim.CFG.ESM.SIGMA;
-    return `<div class="esmr">E${TK(c).esmNo}  ${c.emit.name}  BRG ${pad3(TK(c).esm.brg)}\u00b1${Sim.CFG.ESM.SIGMA}${near?"  = TRK "+String(c.id).padStart(4,"0"):""}<div class="d">heard ${Math.round(esm.t-TK(c).esm.t)}s ago${(c.esmF||[]).map(q=>" \u00b7 "+String(q.id).toUpperCase()+" hears "+pad3(q.brg)).join("")}</div></div>`;
+    return `<div class="esmr">E${TK(c).esmNo}  ${c.emit.name}  BRG ${pad3(TK(c).esm.brg)}\u00b1${Sim.CFG.ESM.SIGMA}${near?"  = TRK "+tn(c):""}<div class="d">heard ${Math.round(esm.t-TK(c).esm.t)}s ago${(c.esmF||[]).map(q=>" \u00b7 "+String(q.id).toUpperCase()+" hears "+pad3(q.brg)).join("")}</div></div>`;
   }).join(""):'<div class="note">No emitters heard.</div>';
 }
 const hInbox=Sim.newInbox(); let hSeq=0;
@@ -1068,22 +1069,22 @@ const emcon=()=>!radar.on&&!ship.dead[1]; // radar silent by choice (a destroyed
 const IDN={unk:"NEUTRAL",ally:"ALLY",host:"HOSTILE"};
 let idHtml="";
 function identList(){
-  const L=contacts.filter(c=>TK(c).seen&&!c.sunk).sort((a,b)=>a.id-b.id);
-  const h=L.map(c=>{ const st=!TK(c).tracked?"LOST":TK(c).identified?"IDENTIFIED":TK(c).idActive?Math.round(100*TK(c).idProg)+"%":"";
-    return `<div class="idr ${TK(c).cls}${TK(c).tracked?"":" lost"}${S.sel===c.id?" sel":""}" data-id="${c.id}"><span>${String(c.id).padStart(4,"0")}</span><span>${TK(c).tracked?TAGN[TK(c).cls]:"--"}</span><span>${rng(c).toFixed(1)} NM</span><span class="s">${st}</span></div>`; }).join("")
+  const L=contacts.filter(c=>TK(c).seen&&!c.sunk).sort((a,b)=>(a.no||0)-(b.no||0));
+  const h=L.map(c=>{ const st=!TK(c).tracked?"LOST":TK(c).identified?"IDENTIFIED":TK(c).idNote==="novessel"?"NO VESSEL":TK(c).idActive?Math.round(100*TK(c).idProg)+"%":"";
+    return `<div class="idr ${TK(c).cls}${TK(c).tracked?"":" lost"}${S.sel===c.id?" sel":""}" data-id="${c.id}"><span>${tn(c)}</span><span>${TK(c).tracked?TAGN[TK(c).cls]:"--"}</span><span>${rng(c).toFixed(1)} NM</span><span class="s">${st}</span></div>`; }).join("")
     ||'<div class="note" style="padding:6px">No contacts yet.</div>';
   if(h!==idHtml){ idHtml=h; $("idList").innerHTML=h; }
 }
 function identPanel(){
   const c=contacts.find(k=>k.id===S.sel&&TK(k).seen&&!k.sunk), T=c?c.idT:0, b=$("idB");
-  $("idInfo").textContent=c?String(c.id).padStart(4,"0")+"  BRG "+pad3(brg(c))+"  RNG "+rng(c).toFixed(1)+"  "+(TK(c).tracked?"Q "+Math.round(TK(c).q*100)+"%":"LOST"):"No contact selected";
+  $("idInfo").textContent=c?tn(c)+"  BRG "+pad3(brg(c))+"  RNG "+rng(c).toFixed(1)+"  "+spdTxt(c)+(TK(c).tracked?"Q "+Math.round(TK(c).q*100)+"%":"LOST"):"No contact selected";
   b.textContent=!c?"IDENTIFY":TK(c).idActive?"CANCEL":TK(c).identified?"IDENTIFIED":"IDENTIFY";
   $("delB").disabled=!contacts.some(k=>k.id===S.sel&&TK(k).seen);
-  b.disabled=!c||(!TK(c).idActive&&(TK(c).identified||!TK(c).tracked||!radar.on)); b.classList.toggle("on",!!c&&TK(c).idActive);
+  b.disabled=!c||(!TK(c).idActive&&(TK(c).identified||TK(c).idNote==="novessel"||!TK(c).tracked||!radar.on)); b.classList.toggle("on",!!c&&TK(c).idActive);
   $("idBar").style.width=(c?(TK(c).identified?100:100*TK(c).idProg):0)+"%";
   $("idNote").textContent=!c?"":TK(c).identified?"Identified: "+IDN[TK(c).cls]:
     TK(c).idActive?"Identifying... "+Math.round(100*TK(c).idProg)+"% (~"+Math.ceil((1-TK(c).idProg)*T)+" s)":
-    TK(c).idNote==="still"?"Stationary return: cannot identify":TK(c).idNote==="lost"?"Interrupted: track lost":TK(c).idNote==="emcon"||!radar.on?"Radar silent (EMCON)":!TK(c).tracked?"Track lost":"~"+Math.round(T)+" s";
+    TK(c).idNote==="novessel"?"No vessel":TK(c).idNote==="lost"?"Interrupted: track lost":TK(c).idNote==="emcon"||!radar.on?"Radar silent (EMCON)":!TK(c).tracked?"Track lost":"~"+Math.round(T)+" s";
 }
 $("idList").addEventListener("pointerdown",e=>{ const r=e.target.closest(".idr"); if(!r) return;
   const id=+r.dataset.id; S.sel=S.sel===id?null:id; identList(); identPanel(); fillTable(); });
@@ -1092,21 +1093,21 @@ $("idB").onclick=()=>{ const c=contacts.find(k=>k.id===S.sel&&TK(k).seen&&!k.sun
   cmdr(TK(c).idActive?{type:"cancel_identify",id:c.id}:{type:"identify",id:c.id}); identPanel(); identList(); };
 const TAGN={unk:"UNK",ally:"ALLY",host:"HOST"};
 function fillTable(){
-  const range=RANGES[S.ri], list=contacts.filter(c=>TK(c).seen&&!c.sunk&&rng(c)<=range).sort((a,b)=>a.id-b.id);
+  const range=RANGES[S.ri], list=contacts.filter(c=>TK(c).seen&&!c.sunk&&rng(c)<=range).sort((a,b)=>(a.no||0)-(b.no||0));
   $("tcount").textContent=list.filter(c=>TK(c).tracked).length;
   selPanel();
   if(!$("tList").classList.contains("open")) return;
   const tb=$("tbody"); tb.innerHTML="";
   for(const c of list){
     const tr=document.createElement("tr"); tr.className=TK(c).cls+(TK(c).tracked?"":" lost")+(S.sel===c.id?" sel":"");
-    tr.innerHTML=`<td>${String(c.id).padStart(4,"0")}</td><td>${TK(c).tracked?TAGN[TK(c).cls]:"LOST"}</td><td>${pad3(brg(c))}</td><td>${rng(c).toFixed(1)}</td>`;
+    tr.innerHTML=`<td>${tn(c)}</td><td>${TK(c).tracked?TAGN[TK(c).cls]:"LOST"}</td><td>${pad3(brg(c))}</td><td>${rng(c).toFixed(1)}</td>`;
     tr.onclick=()=>{S.sel=S.sel===c.id?null:c.id; fillTable();};
     tb.appendChild(tr);
   }
 }
 function selPanel(){
   const c=contacts.find(k=>k.id===S.sel&&TK(k).seen&&!k.sunk);
-  $("selInfo").textContent=c?String(c.id).padStart(4,"0")+"  BRG "+pad3(brg(c))+"  RNG "+rng(c).toFixed(1)+"  "+(TK(c).tracked?"Q "+Math.round(TK(c).q*100)+"%":"LOST")+(TK(c).identified?"  ID":""):"No contact selected";
+  $("selInfo").textContent=c?tn(c)+"  BRG "+pad3(brg(c))+"  RNG "+rng(c).toFixed(1)+"  "+spdTxt(c)+(TK(c).tracked?"Q "+Math.round(TK(c).q*100)+"%":"LOST")+(TK(c).identified?"  ID":""):"No contact selected";
   document.querySelectorAll(".tags button").forEach(b=>{ b.disabled=!(c&&TK(c).tracked&&!TK(c).identified); b.classList.toggle("on",!!c&&TK(c).tracked&&TK(c).cls===b.dataset.t); });
 }
 document.querySelectorAll(".tags button").forEach(b=>b.onclick=()=>{
@@ -1117,14 +1118,14 @@ const wh={t:"",w:"",m:""};
 const mmss=sec=>Math.floor(sec/60)+":"+String(Math.floor(sec%60)).padStart(2,"0");
 function wpnList(){
   const slot=S.ws!=null?ship.loadout[S.ws]:null, WR=slot?Sim.CFG.WEAPONS[slot.w].range:0;
-  const L=all().filter(c=>TK(c).seen&&!c.sunk).sort((a,b)=>(a.marker?1:0)-(b.marker?1:0)||a.id-b.id);
+  const L=all().filter(c=>TK(c).seen&&!c.sunk).sort((a,b)=>(a.marker?1:0)-(b.marker?1:0)||(a.no||0)-(b.no||0));
   const t=L.map(c=>{ const out=slot&&TK(c).tracked&&rng(c)>WR;
     return `<div class="idr ${TK(c).cls}${TK(c).tracked?"":" lost"}${S.sel===c.id?" sel":""}" data-id="${c.id}"><span>${lbl(c)}</span><span>${c.marker?"MANUAL":TK(c).tracked?TAGN[TK(c).cls]:"--"}</span><span>${rng(c).toFixed(1)} NM</span><span class="s">${!TK(c).tracked?"LOST":out?"OUT OF RANGE":""}</span></div>`; }).join("")
     ||'<div class="note" style="padding:6px">No contacts.</div>';
   const w=ship.loadout.map((l,i)=>{ const d=Sim.CFG.WEAPONS[l.w];
     return `<div class="wr${S.ws===i?" sel":""}" data-i="${i}"><span>${Sim.classOf(ship)[l.w]||d.model}</span><span>${d.name}</span><span>${d.range} NM</span><span class="s am">${l.ammo}</span></div>`; }).join("");
   const m=missiles.filter(k=>k.side==="own").map(k=>{ const c=k.tid==="mk"?{px:k.tx,py:k.ty}:contacts.find(q=>q.id===k.tid); if(!c) return ""; const d=Math.hypot(TK(c).px-k.x,TK(c).py-k.y);
-    return `<div class="srow"><span class="n">M${k.n}</span><span>&rarr; ${k.tid==="mk"?"AIM":String(k.tid).padStart(4,"0")}</span><span class="s">${d.toFixed(1)} NM &middot; ETA ${mmss(d/k.spd*3600)}</span></div>`; }).join("")
+    return `<div class="srow"><span class="n">M${k.n}</span><span>&rarr; ${k.tid==="mk"?"AIM":tn(c)}</span><span class="s">${d.toFixed(1)} NM &middot; ETA ${mmss(d/k.spd*3600)}</span></div>`; }).join("")
     ||'<div class="note">None in flight.</div>';
   if(t!==wh.t){ wh.t=t; $("wtList").innerHTML=t; }
   if(w!==wh.w){ wh.w=w; $("wList").innerHTML=w; }
@@ -1132,7 +1133,7 @@ function wpnList(){
 }
 function wpnPanel(){
   const c=all().find(k=>k.id===S.sel&&TK(k).seen&&!k.sunk), f=ship.fire, b=$("fireB"), why=Sim.fireCheck(ship,S.ws,c);
-  $("wtInfo").textContent=c?lbl(c)+"  BRG "+pad3(brg(c))+"  RNG "+rng(c).toFixed(1)+"  "+(c.marker?"MANUAL":TK(c).tracked?"Q "+Math.round(TK(c).q*100)+"%":"LOST"):"No contact selected";
+  $("wtInfo").textContent=c?lbl(c)+"  BRG "+pad3(brg(c))+"  RNG "+rng(c).toFixed(1)+"  "+spdTxt(c)+(c.marker?"MANUAL":TK(c).tracked?"Q "+Math.round(TK(c).q*100)+"%":"LOST"):"No contact selected";
   b.textContent=f?"ABORT  "+Math.ceil(f.t):"FIRE"; b.classList.toggle("cd",!!f); b.disabled=!f&&!!why;
   $("fireNote").textContent=f||/^Select /.test(why)?"":why; // only real blockers, no how-to text
   $("fireMsg").textContent=f?"":ship.fireMsg;
@@ -1279,7 +1280,7 @@ function applyView(v){
   ship.def.sams=v.sams.filter(q=>q.own);  if(allies[0]) allies[0].def.sams=v.sams.filter(q=>q.mine&&!q.own); gFoeSams=v.sams.filter(q=>!q.mine);
   const seen=new Set(); // tracks -> the ship's track table (the UI reads it through TK); the contact objects are kept between views so their linked names stay valid
   for(const t of v.tracks){ const id=cid(t.id); seen.add(id); let c=gC.get(id); if(!c){ c={id}; gC.set(id,c); }
-    c.hdg=t.hdg||0; c.air=!!t.air; c.idT=t.idT; c.sunk=t.sunk; c.emit={name:t.emit||"?"}; c.esmF=t.esmF||[];
+    c.hdg=t.hdg||0; c.air=!!t.air; c.no=t.no; c.spd=t.spd; c.idT=t.idT; c.sunk=t.sunk; c.emit={name:t.emit||"?"}; c.esmF=t.esmF||[];
     Object.assign(Sim.trkOf(ship,c),{seen:t.seen,tracked:t.tracked,q:t.q,px:t.px,py:t.py,lastHit:t.lastHit,cls:t.cls,identified:t.identified,idActive:t.idActive,idProg:t.idProg,idNote:t.idNote,esm:t.esm,esmNo:t.esmNo}); }
   for(const id of [...gC.keys()]) if(!seen.has(id)){ gC.delete(id); delete ship.trk[id]; }
   contacts.length=0; for(const c of [...gC.values()].sort((a,b)=>String(a.id).localeCompare(String(b.id),undefined,{numeric:true}))) contacts.push(c);
