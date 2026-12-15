@@ -453,7 +453,7 @@
     const W = CFG.WEAPONS[w], L = slotOf(u, w); L.ammo--;
     const sinkP = w === "asm" ? classOf(u).asmSink : 0;
     const own = u === ship, red = !own && u.team !== ship.team, n = own ? ++ship.nMsl : red ? ++ship.nEnemy : ++ship.nAlly; // side is relative to the reference (local) ship: own / ally / enemy
-    const m = { uid: ++ship.uid, n, side: own ? "own" : red ? "enemy" : "ally", team: u.team, from: keyOf(u), w, tid: o.tid, x: u.x, y: u.y, hdg: o.hdg !== undefined ? o.hdg : u.hdg, spd: W.speed, fuel: W.range };
+    const m = { uid: ++ship.uid, n, side: own ? "own" : red ? "enemy" : "ally", team: u.team, from: keyOf(u), w, tid: o.tid, x: u.x, y: u.y, hdg: o.hdg !== undefined ? o.hdg : u.hdg, spd: W.speed, fuel: W.range, ox: u.x, oy: u.y };
     if (!own) m.lbl = (red ? "H" : "A") + n;
     if (o.tx !== undefined) { m.tx = o.tx; m.ty = o.ty; } // fixed aim point (FIX marker): flies there, its seeker looks for a ship
     if (sinkP) m.sinkP = sinkP; missiles.push(m); return m;
@@ -509,12 +509,15 @@
     const kill = (who, v, r) => { if (r && r.sunk && who && who.team !== v.team) bump(who, v.civ ? "civ" : "kills"); return r; }; // credit the shooter when its missile sinks a ship of the other team
     const res = r => !r || !r.hit ? " MISSED" : r.sunk ? (r.civ ? " HIT: NEUTRAL " + (r.rig ? "RIG" : "SHIP") + " DESTROYED" : " HIT: SHIP DESTROYED") : " HIT: " + r.lost.map(k => STN[k]).join(" + ") + " DESTROYED", pad = u => { const n = ship && ship.tnum && ship.tnum.map[String(u.id)]; return n ? String(n).padStart(4, "0") : /^\d+$/.test(String(u.id)) ? "----" : String(u.id); };
     for (let i = missiles.length - 1; i >= 0; i--) {
-      const m = missiles[i], W = CFG.WEAPONS[m.w], fixed = m.tid === "mk", T = fixed ? null : byK(m.tid);
+      const m = missiles[i], W = CFG.WEAPONS[m.w]; let fixed = m.tid === "mk", T = fixed ? null : byK(m.tid);
       const S = (m.from !== undefined ? byK(m.from) : null) || (m.side === "own" ? ship : m.side === "ally" ? ally : null), humanShot = isHum(S) || (!S && m.side === "own");
       if (m.state === "decoy" || m.state === "jam") {                                         // seduced: flies straight, no guidance, no hit
         const d = m.spd * dt / 3600, r = m.hdg * Math.PI / 180, ref = T || ship || m; m.x += Math.sin(r) * d; m.y += Math.cos(r) * d; m.fuel -= d;
         if (m.fuel <= 0 || Math.hypot(m.x - ref.x, m.y - ref.y) > CFG.DEFENSE.STRAY) missiles.splice(i, 1);
         continue; }
+      if (!fixed && !m.seek && T && humanShot && m.w !== "tor") { // radar guidance: shooter's radar off or SENSORS destroyed in flight = manual shot at the last tracked position, for good
+        const sh = S || ship;
+        if (sh && sh.radar && (!sh.radar.on || (sh.dead && sh.dead[1]))) { const q = peekTrk(sh, T) || T; m.tid = "mk"; m.tx = q.px; m.ty = q.py; m.ax = norm(Math.atan2(q.px - m.ox, q.py - m.oy) * 180 / Math.PI); m.lost = true; fixed = true; T = null; } }
       let tr = null;
       if (fixed) tr = { x: m.tx, y: m.ty };
       else if (m.seek) tr = T ? { x: T.x, y: T.y } : null; // found in the cone: homes on the real unit
@@ -1085,7 +1088,7 @@
     const ms = [];
     for (const m of missiles) { const atMe = m.tid === me, mine = m.team ? m.team === v.team : (m.side === "enemy") === (v.team === "red"); // m.team = the shooter's team (m.side stays relative to the local ship for the host UI)
       if (!(mine || (v.ai ? seesMissile(v, m) : playerSees(v, m) || mates.some(f => playerSees(f, m))))) continue; // own team's always; others only if this ship (or a LINK partner) detects them
-      ms.push({ uid: m.uid, n: m.n, lbl: m.lbl || null, side: m.from === undefined ? m.side : m.from === me ? "own" : mine ? "ally" : "enemy", w: m.w, x: r1(m.x), y: r1(m.y), hdg: r1(m.hdg), spd: m.spd, state: m.state || null, atMe, tid: mine ? m.tid : null, tx: mine && m.tx !== undefined ? r1(m.tx) : null, ty: mine && m.ty !== undefined ? r1(m.ty) : null }); }
+      ms.push({ uid: m.uid, n: m.n, lbl: m.lbl || null, side: m.from === undefined ? m.side : m.from === me ? "own" : mine ? "ally" : "enemy", w: m.w, x: r1(m.x), y: r1(m.y), hdg: r1(m.hdg), spd: m.spd, state: m.state || null, atMe, ax: mine && m.ax !== undefined ? r1(m.ax) : null, lost: mine && m.lost ? 1 : 0, tid: mine ? m.tid : null, tx: mine && m.tx !== undefined ? r1(m.tx) : null, ty: mine && m.ty !== undefined ? r1(m.ty) : null }); }
     const friends = [], sams = [];
     for (const u of units) { if (u === v) continue; const mine = u.team === v.team;
       if (mine) friends.push({ id: keyOf(u), x: r1(u.x), y: r1(u.y), hdg: r1(u.hdg), spd: r1(u.spd || 0), sunk: !!u.sunk, wreck: !!u.wreck, et: r1(u.esmS ? u.esmS.t : 0), sensDead: !!(u.dead && u.dead[1]) });

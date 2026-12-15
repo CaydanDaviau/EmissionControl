@@ -939,7 +939,11 @@ function scopeMarks(c,G,range,px,rot,at,ring,ink){
 }
 // WEAPONS tab: line from own ship to the target; a manual aim (or FIX) also shows the search cone of the chosen weapon
 function aimMark(c,G,px,rot){
-  if(stIdx!==2) return; const t=all().find(k=>k.id===S.sel&&TK(k).seen&&!k.sunk); if(!t) return;
+  if(stIdx!==2) return; const wm=S.wm!=null?missiles.find(k=>k.uid===S.wm&&!k.state):null;
+  if(wm){ const C=Sim.CFG.WEAPONS[wm.w].cone, fx=wm.tx!==undefined, ox=fx?wm.tx:wm.x, oy=fx?wm.ty:wm.y, ax=fx&&wm.ax!==undefined?wm.ax:wm.hdg, p=proj({px:ox,py:oy,id:"m"},G,px,rot), a=(ax-rot-90)*Math.PI/180, h=C.deg*Math.PI/360, q=proj({px:wm.x,py:wm.y,id:"m"},G,px,rot);
+    c.save(); c.strokeStyle=c.fillStyle=wm.lost?"#ffb02e":"#00e5ff"; c.lineWidth=1; c.beginPath(); c.moveTo(p.x,p.y); c.arc(p.x,p.y,C.nm*px,a-h,a+h); c.closePath(); c.globalAlpha=0.12; c.fill(); c.globalAlpha=1; c.stroke();
+    if(fx){ c.beginPath(); c.moveTo(q.x,q.y); c.lineTo(p.x,p.y); c.setLineDash([4,4]); c.stroke(); } c.restore(); }
+  const t=all().find(k=>k.id===S.sel&&TK(k).seen&&!k.sunk); if(!t) return;
   const p=proj(t,G,px,rot), slot=S.ws!=null?ship.loadout[S.ws]:null;
   c.save(); c.strokeStyle="#fff"; c.fillStyle="#fff"; c.lineWidth=1; c.beginPath(); c.moveTo(G.cx,G.cy); c.lineTo(p.x,p.y); c.stroke();
   if(t.marker){ c.beginPath(); c.arc(p.x,p.y,2.5,0,6.283); c.fill();
@@ -1259,6 +1263,9 @@ function wpnList(){
 }
 function wpnPanel(){
   const c=all().find(k=>k.id===S.sel&&TK(k).seen&&!k.sunk), f=ship.fire, b=$("fireB"), why=Sim.fireCheck(ship,S.ws,c);
+  const wm=S.wm!=null?missiles.find(k=>k.uid===S.wm&&!k.state):null; if(S.wm!=null&&!wm) S.wm=null;
+  if(wm){ const d=Sim.CFG.WEAPONS[wm.w], mode=wm.side==="enemy"?"HOSTILE":wm.lost?"RADAR LOST: MANUAL":wm.tx!==undefined?"AIM POINT":wm.tid&&wm.tid!=="mk"?"RADAR TRACK":"HOMING";
+    $("wtInfo").textContent=mlbl(wm)+"  "+d.name+"  SPD "+Math.round(wm.spd)+" KT  CONE "+d.cone.deg+"\u00b0/"+d.cone.nm+" NM  "+mode; } else
   $("wtInfo").textContent=c?lbl(c)+"  BRG "+pad3(brg(c))+"  RNG "+rng(c).toFixed(1)+"  "+spdTxt(c)+(c.marker?"MANUAL":TK(c).tracked?"Q "+Math.round(TK(c).q*100)+"%":"LOST"):"No contact selected";
   const sf=!!(f&&f.n), mx=Sim.salvoMax(ship,S.ws), n=Math.min(salN,mx), sb=$("salB"); // one launch order at a time: FIRE or SALVO
   b.textContent=f&&!sf?"ABORT  "+Math.ceil(f.t):"FIRE"; b.classList.toggle("cd",!!f&&!sf); b.disabled=f?sf:!!why;
@@ -1269,7 +1276,7 @@ function wpnPanel(){
 }
 function wpnRefresh(){ wpnList(); wpnPanel(); identList(); fillTable(); }
 $("wtList").addEventListener("pointerdown",e=>{ const r=e.target.closest(".idr"); if(!r) return;
-  const id=cid(r.dataset.id); S.sel=S.sel===id?null:id; wpnRefresh(); });
+  const id=cid(r.dataset.id); S.wm=null; S.sel=S.sel===id?null:id; wpnRefresh(); });
 $("wList").addEventListener("pointerdown",e=>{ const r=e.target.closest(".wr"); if(!r) return;
   const i=+r.dataset.i; S.ws=S.ws===i?null:i; wpnRefresh(); });
 const fire=n=>{ cmdr(ship.fire?{type:"cancel_fire"}:S.sel==="AIM"&&aim?{type:"fire",slot:S.ws,x:aim.px,y:aim.py,n}:{type:"fire",slot:S.ws,id:S.sel,n}); wpnPanel(); };
@@ -1355,7 +1362,9 @@ function tapScope(e){
   const sx=mx-G.cx, sy=G.cy-my;
   if(!best&&(stIdx===2||altView())&&Math.hypot(sx,sy)<=G.V){ const b=Math.atan2(sx,sy)+rot*Math.PI/180, d=Math.hypot(sx,sy)/px; aim={id:"AIM",marker:true,seen:true,tracked:true,identified:true,cls:"unk",q:1,t:99,px:ship.x+Math.sin(b)*d,py:ship.y+Math.cos(b)*d}; S.sel="AIM"; wpnRefresh(); return; }
   if(altView()) return;
-  S.sel=best?best.id:null;
+  if(stIdx===2){ let bm=null,md=bd; for(const m of missiles){ if(m.state||m.w==="tor"||m.side==="ally"||Math.hypot(m.x-ship.x,m.y-ship.y)>vis) continue; const p=proj({px:m.x,py:m.y,id:"m"},G,px,rot), d=Math.hypot(p.x-mx,p.y-my); if(d<md){ md=d; bm=m; } }
+    if(bm){ S.wm=bm.uid===S.wm?null:bm.uid; wpnRefresh(); return; } }
+  S.wm=null; S.sel=best?best.id:null;
   if(!best&&stIdx===1&&!ship.dead[1]){ // tap an echo: ask for a track there
     let q=null, qd=22; for(const e of ship.land?echo.concat(Sim.COAST):echo){ const p=proj({marker:true,px:e.x,py:e.y},G,px,rot), d=Math.hypot(p.x-mx,p.y-my); if(d<qd){ qd=d; q=e; } }
     if(q){ pend={x:q.x,y:q.y,until:performance.now()+6000}; cmdr({type:"mark",x:q.x,y:q.y,tol:0.6}); } }
@@ -1417,7 +1426,7 @@ function applyView(v){
     Object.assign(Sim.trkOf(ship,c),{seen:t.seen,tracked:t.tracked,q:t.q,px:t.px,py:t.py,lastHit:t.lastHit,cls:t.cls,identified:t.identified,idActive:t.idActive,idProg:t.idProg,idNote:t.idNote,esm:t.esm,esmNo:t.esmNo}); }
   for(const id of [...gC.keys()]) if(!seen.has(id)){ gC.delete(id); delete ship.trk[id]; }
   contacts.length=0; for(const c of [...gC.values()].sort((a,b)=>String(a.id).localeCompare(String(b.id),undefined,{numeric:true}))) contacts.push(c);
-  const ms=new Set(); missiles.length=0; for(const m of v.missiles){ ms.add(m.uid); let g=gM.get(m.uid); if(!g){ g={uid:m.uid}; gM.set(m.uid,g); } gSet(g,m.x,m.y,m.hdg,m.state==='dead'?0:m.spd); Object.assign(g,{n:m.n,lbl:m.lbl,side:m.side,w:m.w,state:m.state||undefined,tid:m.atMe?"own":m.tid,tx:m.tx===null?undefined:m.tx,ty:m.ty===null?undefined:m.ty}); missiles.push(g); } for(const u of [...gM.keys()]) if(!ms.has(u)) gM.delete(u);
+  const ms=new Set(); missiles.length=0; for(const m of v.missiles){ ms.add(m.uid); let g=gM.get(m.uid); if(!g){ g={uid:m.uid}; gM.set(m.uid,g); } gSet(g,m.x,m.y,m.hdg,m.state==='dead'?0:m.spd); Object.assign(g,{n:m.n,lbl:m.lbl,side:m.side,w:m.w,state:m.state||undefined,ax:m.ax===null?undefined:m.ax,lost:m.lost,tid:m.atMe?"own":m.tid,tx:m.tx===null?undefined:m.tx,ty:m.ty===null?undefined:m.ty}); missiles.push(g); } for(const u of [...gM.keys()]) if(!ms.has(u)) gM.delete(u);
   if(pend){ const c=contacts.find(k=>{ const t=TK(k); return t.seen&&!k.sunk&&Math.hypot(t.px-pend.x,t.py-pend.y)<1; }); if(c){ S.sel=c.id; pend=null; fillTable(); } else if(performance.now()>pend.until) pend=null; }
   if(document.activeElement!==$("hdgIn")) $("hdgIn").value=pad3(ship.ordHdg);
   if(switched){ seenHit=ship.hitSeq; seenStrike=ship.strikeSeq||0; applyDmg(); sensUi(); }
