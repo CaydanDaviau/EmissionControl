@@ -166,3 +166,14 @@ Points: `PAY.civ` in `tech.js` = 25 lost per cargo ship sunk (from that match's 
 | `HEARD` | 2 | ping heard at this x its range |
 | `SELF_KT` / `SELF_MIN` | 8 kt / 0.3 | own noise: hearing drops above `SELF_KT`, to `SELF_MIN` at flank |
 | `HULL` | per hull | n = noise, p = passive, a = active |
+
+AI sonar and hiding: `CFG.AISONAR` (real s unless noted).
+| Key | Value | Meaning |
+|---|---|---|
+| `LISTEN_LEN` / `LISTEN_EVERY` | 40 / 150 | patrol: slows to 8 kt to listen |
+| `INV_LEN` / `INV_EVERY` | 20 / 60 | same while investigating |
+| `INV_LV` / `LOUD` | 0.4 / 0.6 | contact strength to go and look / to ping |
+| `PING_ON` / `PING_OFF` | 30 / 60 | active sonar burst, then rest |
+| `HIDE_GAP` / `HIDE_LEN` | 240 / 150 | a hiding trick every 1-2 x GAP, lasting LEN (radar off) |
+| `ROCK_NM` / `ROCK_AT` | 12 / 0.4 nm | rock search range / stops this close |
+| `CARGO_KT` | 11 to 17 | speed while posing as cargo |

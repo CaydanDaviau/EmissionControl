@@ -34,6 +34,8 @@
      // LINK emits (enemy ESM hears it); FIX = marker where two ESM bearing lines cross: lives LIFE s, bearings count as fresh for FRESH s, lines must cross at > MIN_SIN and < MAXR nm; ALLY = formation slot nm abeam (starboard)
     WEAPON: { COUNTDOWN: 5, ARRIVE: 0.5, SEEKER: 5 }, // SEEKER = nm: a missile reaching the last known position hits only if the target is truly within this; // launch countdown (s, real time); arrive radius (nm)
     AI: { DUTY_PERIOD: 60, DUTY_ON: 20, ALERT: 30, QUIET: 1.7, JITTER: 1, SWEEP: 4, SHIP_RCS: 10000, SHIP_H: 60, H_ANT: 100, COAST: 0.02, TURN: 3, WP_NM: 1, FIRE_Q: 0.5, FIRE_CD: 30, FIX_CD: 180, HOLD: 0.8, BAND: 4, GIVE_UP: 180, REACT_MIN: 2, REACT_MAX: 5, INV_HOLD: 60 }, // HOLD = fraction of its radar range it tries to keep us at (detection edge), BAND = +- nm around that, GIVE_UP = real s without a track before it goes back to patrol; // enemy radar on 20 s of every 60 s; FIRE_Q = min track quality to fire, FIRE_CD = seconds between launches
+    // AI sonar (real s): LISTEN = slow down LEN of every EVERY; ping while something seems close (LOUD = contact strength), PING_ON s at most, then PING_OFF; HIDE = a trick every GAP (+ up to the same again), lasting LEN
+    AISONAR: { LISTEN_EVERY: 150, LISTEN_LEN: 40, INV_EVERY: 60, INV_LEN: 20, LOUD: 0.6, INV_LV: 0.4, PING_ON: 30, PING_OFF: 60, HIDE_GAP: 240, HIDE_LEN: 150, ROCK_NM: 12, ROCK_AT: 0.4, CARGO_KT: [11, 17] },
     IDENTIFY: { MSL: 5, STILL: 1.5, TIME: 20, D_REF: 10, MIN: 5, MAX: 90 } // TIME = seconds at D_REF nm for a normal (RCS_REF) contact
   };
   const STN = ["BRIDGE", "SENSORS", "WEAPONS", "DEFENSE"];
@@ -334,16 +336,20 @@
   function drift(u, dt) { u.spd = Math.max(0, u.spd - CFG.DAMAGE.DRIFT_DECEL * dt); if (!u.spd) u.wreck = true; } // destroyed: decelerates, no steering, then a wreck
   function aiOrders(u, ship) { // the AI "controller": returns {want (heading), spd, snap?} or null (hold course/speed). Same for enemies and the ally; u.escort = holds a formation slot beside the player ship while not hunting
     const a = u.ai, st = a && a.state;
-    if (st === "inv" && !u.escort) return { want: a.hb, spd: vmax(u) }; // investigating: flank along the ESM bearing (no range known)
+    const listen = a && a.listen, H = a && a.hide;
+    if (st === "inv" && !u.escort) return { want: a.hb, spd: listen ? SONAR.SELF_KT : vmax(u) }; // investigating: flank along the ESM bearing (no range known)
     if (st === "id" || st === "engage") return huntMove(u, a); // hunting: escort units leave the slot, back in it when they give up (patrol)
     if (u.escort && ship) { // formation slot CFG.ALLY.OFFSET nm abeam (starboard) of the player ship
       const r = (ship.hdg + 90) * Math.PI / 180, dx = ship.x + Math.sin(r) * CFG.ALLY.OFFSET - u.x, dy = ship.y + Math.cos(r) * CFG.ALLY.OFFSET - u.y, d = Math.hypot(dx, dy);
       if (d < 0.2) return { want: ship.hdg, spd: ship.spd };
       return { want: norm(Math.atan2(dx, dy) * 180 / Math.PI), spd: Math.min(vmax(u), Math.max(0, ship.spd) + 20 * d) }; }
+    if (H && H.kind === "cargo") return { want: H.hdg, spd: H.spd }; // passing as merchant traffic: steady course and cruise, radar silent
+    if (H && H.kind === "rock") { const dx = H.x - u.x, dy = H.y - u.y, d = Math.hypot(dx, dy), stop = d < CFG.AISONAR.ROCK_AT; // lie stopped beside a rock
+      return { want: stop ? u.hdg : norm(Math.atan2(dx, dy) * 180 / Math.PI), spd: stop ? 0 : Math.min(CFG.CRUISE, 4 + 10 * d) }; }
     if (a && a.wp) { // patrol: steer to the next waypoint (loop)
       const w = a.wp[a.i], dx = w[0] - u.x, dy = w[1] - u.y;
       if (Math.hypot(dx, dy) < CFG.AI.WP_NM) a.i = (a.i + 1) % a.wp.length;
-      return { want: norm(Math.atan2(dx, dy) * 180 / Math.PI), spd: CFG.CRUISE }; }
+      return { want: norm(Math.atan2(dx, dy) * 180 / Math.PI), spd: listen ? SONAR.SELF_KT : CFG.CRUISE }; }
     return null; }
   function stepUnit(u, dt, ship, turnDt) { // SCALED dt: one movement step for any unit. Everyone moves with the same physics (`step`: ordered course/speed, accel, speed-dependent turn); an AI controller
     // only issues orders, through the same set_course / set_speed commands a player uses (refused when NAVIGATION is destroyed: the unit then holds its last orders).
@@ -838,7 +844,7 @@
     for (const k in PRIM) Object.defineProperty(a, k, { get() { return prRec(a)[PRIM[k]]; }, set(v) { prRec(a)[PRIM[k]] = v; }, enumerable: false });
     return a; } // state: patrol | inv (investigating an ESM bearing hb; il = real s since last heard) | id | engage; known: null | "host" | "neutral" (its identification of us); idp: identify progress 0..1; lx/ly: last detected position of us
   function aiIdTime(d) { const I = CFG.IDENTIFY; return Math.max(I.MIN, Math.min(I.MAX, I.TIME * (0.6 + 0.4 * d / I.D_REF) * Math.pow(CFG.RADAR.RCS_REF / CFG.AI.SHIP_RCS, 0.25))); } // same formula as ours
-  function resetAi(a) { a.state = "patrol"; a.known = null; a.idp = 0; a.lost = 0; a.hb = 0; a.il = 0; a.hears = null; a.fix = null; a.pid = null; a.trk = {}; a.cd = 0; a.fixCd = 0; }
+  function resetAi(a) { a.state = "patrol"; a.known = null; a.idp = 0; a.lost = 0; a.hb = 0; a.il = 0; a.hears = null; a.fix = null; a.pid = null; a.trk = {}; a.cd = 0; a.fixCd = 0; a.hide = null; a.listen = false; a.snr = null; }
   // ---- team-agnostic AI: any unit with `ai` senses and fires at every unit of the other team (`team`) ----
   const hostileTo = (u, m) => m.team ? m.team !== u.team : (u.team === "red" ? m.side !== "enemy" : m.side === "enemy"); // missile of the other team (old test missiles without a team: side is relative to the blue player ship)
   const keyOf = u => u.id === undefined ? "own" : u.id; // the player ship has no id
@@ -869,17 +875,45 @@
     }
     for (const c of contacts) { if (c.sunk || c.marker) continue; const r = al.ai.trk[c.id]; if (!r || !r.tracked || r.lk || r.q <= CFG.RADAR.Q_DROP) continue; // ally -> us: its tracks appear in our picture (same record, shown like a radar track)
       const t = trkOf(ship, c), better = r.q > (t.tracked ? t.q : 0); t.seen = true; t.tracked = true; t.lk = true; if (better) { t.q = r.q; t.px = r.px; t.py = r.py; t.spd = r.spd; } t.lastHit = ship.radar ? ship.radar.t : t.lastHit; } }
+  // AI use of sonar and hiding. It only reads its own sonar contacts and track table; keys not among its foes (friends) are ignored.
+  function aiSonar(c, a, foes, dt) {
+    const S = CFG.AISONAR, so = c.sonar, con = (so && so.con) || {};
+    if (!a.snr) { const r = { seed: (a.seed ^ 0x1b87) | 0 }; for (let i = 0; i < 4; i++) rand(r); a.snr = { r, ph: rand(r) * S.LISTEN_EVERY, wait: S.HIDE_GAP * (0.5 + rand(r)), on: 0, off: 0 }; }
+    const q = a.snr; let best = null, close = false;
+    for (const f of foes) { const k = String(keyOf(f)), x = con[k], r = a.trk[k];
+      if (!x || (r && r.known === "neutral")) continue;
+      if (x.lv >= S.LOUD || x.rng !== undefined) close = true; // loud, or an echo from our own ping
+      if (!(r && r.tracked) && x.lv >= S.INV_LV && (!best || x.lv > best.lv)) best = x; }
+    if (Object.keys(con).some(k => k[0] === "m")) close = true; // torpedo in the water
+    if (a.state === "engage" && !a.tracks && Math.hypot(a.lx - c.x, a.ly - c.y) < 1.5 * SONAR.ACTIVE) close = true; // lost it nearby
+    if (best && (a.state === "patrol" || a.state === "inv") && !a.hears) { a.state = "inv"; a.hb = best.brg; a.il = 0; } // heard something radar does not hold: go and look
+    // tricks: only while nothing is going on
+    if (a.state !== "patrol" || c.escort || a.alert > 0) a.hide = null;
+    else if (a.hide) { if ((a.hide.t -= dt) <= 0) a.hide = null; }
+    else if ((q.wait -= dt) <= 0) { q.wait = S.HIDE_GAP * (1 + rand(q.r));
+      const rocks = (c.land ? CLUTTER.concat(COAST) : CLUTTER).filter(p => Math.hypot(p.x - c.x, p.y - c.y) < S.ROCK_NM);
+      if (rocks.length && rand(q.r) < 0.5) { const p = rocks[Math.floor(rand(q.r) * rocks.length)]; a.hide = { kind: "rock", x: p.x, y: p.y, t: S.HIDE_LEN }; }
+      else a.hide = { kind: "cargo", hdg: c.hdg, spd: S.CARGO_KT[0] + rand(q.r) * (S.CARGO_KT[1] - S.CARGO_KT[0]), t: S.HIDE_LEN }; }
+    const inv = a.state === "inv", every = inv ? S.INV_EVERY : S.LISTEN_EVERY;
+    a.listen = (a.state === "patrol" || inv) && (a.t + q.ph) % every < (inv ? S.INV_LEN : S.LISTEN_LEN);
+    // active sonar: short bursts while something seems close; never while hiding
+    q.off = Math.max(0, q.off - dt);
+    let on = close && !a.hide && q.off <= 0;
+    if (on && (q.on += dt) >= S.PING_ON) { on = false; q.off = S.PING_OFF; }
+    if (!on) q.on = 0;
+    if (so && so.active !== on) command(c, { type: "sonar", on }, { contacts: [], missiles: [] });
+  }
   function aiStep(c, ship, dt, ally, contacts, missiles) {
     const a = c.ai, A = CFG.AI; if (!a) return;
     a.t += dt;
     const foes = foesOf(c, ship, ally, contacts); let P = bindPrimary(a, foes);
-    if (c.sunk || (c.dead && c.dead[1])) { c.emitting = false; if (c.radar) c.radar.on = false; for (const k in a.trk) { if (k === String(a.pid)) { a.trk[k].tracked = false; a.trk[k].q = 0; } else delete a.trk[k]; } a.hears = null; if (a.state !== "patrol") { a.lost += dt; if (a.lost > A.GIVE_UP) { a.state = "patrol"; a.idp = 0; } } return; } // sensors destroyed: no radar, no ESM
+    if (c.sunk || (c.dead && c.dead[1])) { c.emitting = false; if (c.radar) c.radar.on = false; for (const k in a.trk) { if (k === String(a.pid)) { a.trk[k].tracked = false; a.trk[k].q = 0; } else delete a.trk[k]; } a.hears = null; a.hide = null; a.listen = false; if (a.state !== "patrol") { a.lost += dt; if (a.lost > A.GIVE_UP) { a.state = "patrol"; a.idp = 0; } } return; } // sensors destroyed: no radar, no ESM
     const unkT = () => Object.keys(a.trk).filter(k => k !== "_" && a.trk[k].tracked && a.trk[k].known === null); // tracked foes not yet identified
     // radar timing: every ship has its own cycle (on time, period, start point); any detected enemy missile lights it up for ALERT s; hunting on a fresh ESM bearing it stays quiet longer
     if (!a.duty) { const r = { seed: (a.seed ^ 0x3c6e) | 0 }, J = A.JITTER, on = A.DUTY_ON + (rand(r) - 0.5) * 10 * J, per = A.DUTY_PERIOD + (rand(r) - 0.5) * 20 * J; a.duty = { on, per, ph: rand(r) * per * J }; a.alert = 0; }
     a.alert = Math.max(0, a.alert - dt);
     if ((missiles || []).some(m => !m.state && hostileTo(c, m) && seesMissile(c, m))) a.alert = A.ALERT;
-    const quiet = a.hears && (a.state === "patrol" || a.state === "inv") ? A.QUIET : 1, cycle = (a.t + a.duty.ph) % (a.duty.per * quiet) < a.duty.on;
+    const quiet = a.hears && (a.state === "patrol" || a.state === "inv") ? A.QUIET : 1, cycle = !a.hide && (a.t + a.duty.ph) % (a.duty.per * quiet) < a.duty.on;
     if (!c.radar || c.radar.ang === undefined) c.radar = Object.assign(newRadar(a.seed ^ 0x2545), { on: c.radar ? c.radar.on : true }); // bare test contacts get a beam lazily
     if (!c.esmS) c.esmS = newEsm(a.seed ^ 0x5bd1);
     { const idle = Object.keys(a.trk).some(k => k !== "_" && a.trk[k].idActive && a.trk[k].tracked), want = idle || (a.state === "id" && unkT().length > 0) || a.alert > 0 || cycle; if (c.dead) command(c, { type: "radar", on: want }, { contacts: [], missiles: [] }); else c.radar.on = want; } c.emitting = c.radar.on; // same SENSORS command as a player. about 20 s on in 60; exceptions: missile alert, and while identifying a tracked foe the radar stays ON until identified or the track is lost
@@ -914,6 +948,7 @@
     esmSweep(c, c.esmS, foes, dt); // the shared ESM driver; `hears` = the freshest bearing among its foes (what the FSM and the fix code read)
     { let best = null; for (const k in a.trk) { const e = !foes.some(f => f.civ && String(keyOf(f)) === k) && a.trk[k].esm; if (e && (!best || e.t > best.t)) best = e; }
       if (best) { const t = a.t - (c.esmS.t - best.t); if (!a.hears) a.nHear++; if (!a.hears || a.hears.t !== t) a.hb = best.brg; a.hears = { brg: best.brg, t }; } else a.hears = null; }
+    aiSonar(c, a, foes, dt);
   }
   // Launch rule (real dt): while engaging, one launch per FIRE_CD seconds at a foe it holds a solid track on (q > FIRE_Q), random pick among solid foes,
   // or at a FIX it knows is hostile. Weapon = random pick among those that reach (ASM only beyond SSM range). The missile goes through the same stepMissiles code as any other.

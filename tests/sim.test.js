@@ -134,6 +134,7 @@ test("enemy AI: patrol radar is duty-cycled (1/3 on) with no contact; it detects
   const far = S.newContact(1, 0, 400, { side: "enemy", speed: 15, emit: { name: "T", range: 35 } });
   far.ai = S.newAi(7, [[10, 23], [10, 35], [-10, 35], [-10, 23]]); far.hdg = 90;
   let on = 0, tot = 0;
+  S.aiStep(far, ship, 0); far.ai.snr.wait = 1e9; // no hiding tricks: they silence the radar
   for (let i = 0; i < 600; i++) { S.aiStep(far, ship, 1); S.stepContact(far, 1); tot++; if (far.emitting) on++; }
   assert.ok(Math.abs(on / tot - 1 / 3) < 0.02); assert.equal(far.ai.state, "patrol"); assert.equal(far.ai.tracks, false);
   const c = S.newContact(1, 0, 21, { side: "enemy", speed: 15, emit: { name: "T", range: 35 } }); c.ai = S.newAi(7, null);
@@ -916,7 +917,7 @@ test("Aegean islands: block radar line of sight, stop ships, spawns in water; AI
   const r = L.newRoom({ name: "x", mode: "solo", max: 10 }, "host", "H"); L.move(r, "host", "A"); r.land = true; const m = Sim.buildMatch(r, 3), W = Sim.newWorld(m, [], m.units[0]);
   assert.ok(m.units.every(u => !Sim.onLand(u.x, u.y)));
   const ai = m.units.filter(u => u.ai), p0 = ai.map(u => [u.x, u.y]); run(dt => Sim.stepWorld(W, 0.5, 10), 100, 0.5);
-  ai.forEach((u, i) => { assert.ok(!Sim.onLand(u.x, u.y)); assert.ok(u.sunk || Math.hypot(u.x - p0[i][0], u.y - p0[i][1]) > 1, "not stuck"); });
+  ai.forEach((u, i) => { assert.ok(!Sim.onLand(u.x, u.y)); assert.ok(u.sunk || Math.hypot(u.x - p0[i][0], u.y - p0[i][1]) > 0.5, "not stuck"); });
 });
 
 test("thermal: anonymous blobs through islands, none for open sea or dead sensors, launch flash; AI notices heat", () => {
@@ -1183,4 +1184,18 @@ test("sonar: active echoes give position, speed after two pings, and a track num
   for (let i = 0; i < 6; i++) Sim.sonarStep(me, all, [], 1);
   assert.ok(Math.abs(c().spd - 15) < 6);
   assert.ok(Sim.command(me, { type: "sonar_track", id: "2" }, ctx).ok); assert.equal(me.sonar.trk["2"], true);
+});
+
+test("AI sonar: investigates what it hears, pings in bursts when close, hides by a rock or as cargo", () => {
+  const S = Sim.CFG.AISONAR, ctx = { contacts: [], missiles: [] };
+  const mk = () => { const W = Sim.newWorld(Sim.buildMatch({ mode: "solo", land: false, max: 2, players: [], counts: { A: 1, B: 1 } }, 7)); return W.units.filter(u => u.ai); };
+  const [c, f] = mk(); f.x = c.x; f.y = c.y + 200; f.radar && (f.radar.on = false);
+  const run = () => Sim.aiStep(c, f, 1, null, [], []);
+  c.sonar = Sim.newSonar(1); run(); c.radar.on = false; c.ai.trk = {}; c.ai.state = "patrol";
+  c.sonar.con[String(f.id)] = { brg: 90, lv: 0.9, t: 0 }; run();
+  assert.equal(c.ai.state, "inv"); assert.equal(c.ai.hb, 90); assert.equal(c.sonar.active, true);
+  for (let i = 0; i < S.PING_ON; i++) run(); assert.equal(c.sonar.active, false, "burst ends");
+  c.sonar.con = {}; c.ai.state = "patrol"; c.x = 0; c.y = 0; const kinds = new Set();
+  for (let i = 0; i < 6000; i++) { c.ai.state = "patrol"; run(); if (c.ai.hide) { kinds.add(c.ai.hide.kind); assert.equal(c.sonar.active, false); } }
+  assert.ok(kinds.has("cargo") && kinds.has("rock"), [...kinds].join());
 });
