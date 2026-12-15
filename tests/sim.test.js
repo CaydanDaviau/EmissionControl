@@ -1,4 +1,5 @@
 const test = require("node:test"), assert = require("node:assert/strict"), Sim = require("../sim.js");
+Sim.CFG.AI.SALVO_P = 0; // existing AI tests expect single shots; the salvo test switches it on and restores it
 const run = (fn, secs, dt = 0.1) => { for (let i = 0; i < secs / dt; i++) fn(dt); };
 const mk = (b, r, o) => Sim.newContact(1, b, r, o);
 // AI fire now goes through the fire command + countdown: start it, then run the countdown until the missile leaves
@@ -1239,4 +1240,25 @@ test("rocket torpedo (rt): fitted hulls, per-hull range, splashes short of the a
   for (let i = 0; i < 200 && m.w === "rt" && ms.length; i++) Sim.stepMissiles(ms, [], 1, s);
   assert.equal(m.w, "tor"); assert.ok(Math.abs(m.y - 7) < 0.3, "splash about 3 nm short: " + m.y); assert.equal(m.spd, Sim.CFG.WEAPONS.tor.speed); assert.ok(Math.abs(m.fuel - Sim.CFG.WEAPONS.tor.range) < 0.1, "fresh torpedo fuel");
   s.def.sam = 5; assert.match(Sim.launchSam(s, ms, 1, () => true), /cannot engage a torpedo/, "in the water: no defense can take it");
+});
+
+test("stage 6 AI: salvo on a solid track, rocket torpedo use, radar rule", () => {
+  const P = Sim.CFG.AI.SALVO_P; Sim.CFG.AI.SALVO_P = 1;
+  try {
+    const ship = Sim.newShip(), ms = [], c = mk(0, 8, { side: "enemy" }); c.ai = Sim.newAi(1, null); Sim.initEnemy(c, 5);
+    c.ai.state = "engage"; c.ai.known = "host"; c.ai.tracks = true; c.ai.q = 0.8; c.ai.lx = 0; c.ai.ly = 0;
+    c.loadout.find(l => l.w === "ssm").ammo = 0; c.loadout.find(l => l.w === "asm").ammo = 0; c.loadout.push({ w: "rt", ammo: 8 });
+    c.radar = { on: false }; assert.equal(Sim.aiFireStep(c, ship, ms, 1), null); assert.ok(!c.fire, "radar off: no track shot");
+    c.radar.on = true; Sim.aiFireStep(c, ship, ms, 0.1);
+    assert.ok(c.fire && c.fire.n >= Sim.CFG.AI.SALVO_MIN && c.fire.n <= Sim.CFG.AI.SALVO_MAX && c.fire.slot === c.loadout.findIndex(l => l.w === "rt"), "salvo of rocket torpedoes");
+    assert.ok(c.fire.t <= Sim.CFG.AI.SALVO_T, "short AI countdown");
+    const n = c.fire.n; for (let i = 0; i < 1200 && ms.length < n; i++) { c.ai.q = 0.8; Sim.aiFireStep(c, ship, ms, 0.1); }
+    assert.equal(ms.length, n); assert.ok(ms.every(m => m.w === "rt" && m.side === "enemy")); assert.equal(c.loadout.find(l => l.w === "rt").ammo, 8 - n);
+  } finally { Sim.CFG.AI.SALVO_P = P; }
+});
+
+test("stage 6 AI: a shot that reaches its last known position searches the cone ahead", () => {
+  const found = dy => { const s = Sim.newShip(), k = mkEn(30); s.team = "red"; k.team = "blue"; k.x = 0; k.y = 20 + dy;
+    const m = { uid: 1, n: 1, side: "enemy", team: "red", w: "tor", tid: k.id, tx: 0, ty: 20, ox: 0, oy: 0, x: 0, y: 20, hdg: 0, spd: 55, fuel: 10 }, ms = [m]; Sim.stepMissiles(ms, [k], 0.01, s); return ms.length === 1 && m.seek === true; };
+  assert.ok(found(2.5), "inside the cone, beyond the seeker radius"); assert.ok(!found(-2.5), "behind the point: miss"); assert.ok(!found(4), "too far");
 });

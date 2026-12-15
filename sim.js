@@ -35,7 +35,7 @@
     LINK: { EMIT: 25 }, FIX: { LIFE: 5, FRESH: 2.5, MIN_SIN: 0.05, MAXR: 120 }, ALLY: { OFFSET: 15 }, MAP: { SEP_MIN: 60, SEP_MAX: 80, WANDER: 20, SLOTS: 5 }, // MAP = Open sea: distance between the teams (nm) and spawn slots per side
      // LINK emits (enemy ESM hears it); FIX = marker where two ESM bearing lines cross: lives LIFE s, bearings count as fresh for FRESH s, lines must cross at > MIN_SIN and < MAXR nm; ALLY = formation slot nm abeam (starboard)
     WEAPON: { RT: { AMMO: 8, SHORT: 3 }, COUNTDOWN: 5, ARRIVE: 0.5, SEEKER: 5, SALVO: { DELAY: 60, DELAY_FAST: 30, FAST_X: 15, GAP: 1, FAN: 12, FAN_MAX: 45, FAN_NM: 6 } }, // SALVO: delay s (FAST at game speed >= FAST_X), s between launches, heading fan deg per missile for the first FAN_NM nm; SEEKER = nm: a missile reaching the last known position hits only if the target is truly within this; // launch countdown (s, real time); arrive radius (nm)
-    AI: { DUTY_PERIOD: 60, DUTY_ON: 20, ALERT: 30, QUIET: 1.7, JITTER: 1, SWEEP: 4, SHIP_RCS: 10000, SHIP_H: 60, H_ANT: 100, COAST: 0.02, TURN: 3, WP_NM: 1, FIRE_Q: 0.5, FIRE_CD: 30, FIX_CD: 180, HOLD: 0.8, BAND: 4, GIVE_UP: 180, REACT_MIN: 2, REACT_MAX: 5, INV_HOLD: 60 }, // HOLD = fraction of its radar range it tries to keep us at (detection edge), BAND = +- nm around that, GIVE_UP = real s without a track before it goes back to patrol; // enemy radar on 20 s of every 60 s; FIRE_Q = min track quality to fire, FIRE_CD = seconds between launches
+    AI: { SALVO_P: 0.35, SALVO_MIN: 2, SALVO_MAX: 4, SALVO_T: 20, DUTY_PERIOD: 60, DUTY_ON: 20, ALERT: 30, QUIET: 1.7, JITTER: 1, SWEEP: 4, SHIP_RCS: 10000, SHIP_H: 60, H_ANT: 100, COAST: 0.02, TURN: 3, WP_NM: 1, FIRE_Q: 0.5, FIRE_CD: 30, FIX_CD: 180, HOLD: 0.8, BAND: 4, GIVE_UP: 180, REACT_MIN: 2, REACT_MAX: 5, INV_HOLD: 60 }, // HOLD = fraction of its radar range it tries to keep us at (detection edge), BAND = +- nm around that, GIVE_UP = real s without a track before it goes back to patrol; // enemy radar on 20 s of every 60 s; FIRE_Q = min track quality to fire, FIRE_CD = seconds between launches
     // AI sonar (real s): LISTEN = slow down LEN of every EVERY; ping while something seems close (LOUD = contact strength), PING_ON s at most, then PING_OFF; HIDE = a trick every GAP (+ up to the same again), lasting LEN
     AISONAR: { LISTEN_EVERY: 150, LISTEN_LEN: 40, INV_EVERY: 60, INV_LEN: 20, LOUD: 0.6, INV_LV: 0.4, PING_ON: 30, PING_OFF: 60, HIDE_GAP: 240, HIDE_LEN: 150, ROCK_NM: 12, ROCK_AT: 0.4, CARGO_KT: [11, 17] },
     IDENTIFY: { MSL: 5, STILL: 1.5, TIME: 20, D_REF: 10, MIN: 5, MAX: 90 } // TIME = seconds at D_REF nm for a normal (RCS_REF) contact
@@ -552,6 +552,10 @@
           const r = v ? kill(shooter, v, hitShip(v, W.dmg, m.sinkP)) : null; shooter.strikeSeq = (shooter.strikeSeq || 0) + 1;
           shooter.strikeMsg = lbl + " > TRK " + pad(T) + res(r); }
         else if (!humanShot && T && T.dead) { // AI shot reaches its target (a miss if the seeker never found it)
+          if (m.tx !== undefined) { // last known position reached and the seeker found nothing: search the cone ahead (axis = launch point to that position), same rule as an aim-point shot
+            if (m.ax === undefined) m.ax = norm(Math.atan2(m.tx - m.ox, m.ty - m.oy) * 180 / Math.PI);
+            const v = coneTarget(m, S || ship, units);
+            if (v) { m.tid = keyOf(v); m.seek = true; delete m.tx; delete m.ty; m.fuel = Math.max(m.fuel, W.cone.nm + 1); continue; } }
           const r = m.tx !== undefined ? { hit: false } : kill(S, T, hitShip(T, W.dmg, m.sinkP));
           if (T.civ) {} else if (isHum(T)) { T.hitSeq = (T.hitSeq || 0) + 1; T.hitMsg = lbl + res(r); }
           else if (T.team === ship.team) { ship.hitSeq++; ship.hitMsg = lbl + " > " + keyOf(T) + res(r); }
@@ -999,15 +1003,18 @@
     const ctx = { radar: AI_RADAR, contacts: view, missiles };
     if (c.fire) return fireStep(c, view, missiles, dt, ship); // countdown running (aborts itself if the track is lost, out of range, weapons destroyed...)
     if (c.dead && c.dead[2]) return null; // weapons destroyed
-    const T = a.state !== "engage" ? [] : view.filter(v => !v.marker && !v.sunk && (r => r.tracked && r.q > A.FIRE_Q && r.known === "host")(a.trk[v.id])).sort((x, y) => (x.id === a.pid) - (y.id === a.pid)); // primary last
+    const radarOk = (!c.radar || !!c.radar.on) && !(c.dead && c.dead[1]); // radar rule, same as the player's: a track shot needs the shooter's radar on and SENSORS alive; without it only an aim-point shot at a FIX
+    const T = a.state !== "engage" || !radarOk ? [] : view.filter(v => !v.marker && !v.sunk && (r => r.tracked && r.q > A.FIRE_Q && r.known === "host")(a.trk[v.id])).sort((x, y) => (x.id === a.pid) - (y.id === a.pid)); // primary last
     if (a.cd > 0 || (!T.length && (!fx || ship.sunk || a.fixCd > 0))) return null; // blind shots at an ESM fix: one probing shot per FIX_CD
     const tgt = T.length ? (T.length === 1 ? T[0] : T[Math.floor(rand(a) * T.length)]) : view[view.length - 1]; // no solid track = fire at the hostile FIX
     const d = Math.hypot(tgt.px - c.x, tgt.py - c.y);
-    const opts = ["ssm", "asm"].filter(k => slotOf(c, k).ammo > 0 && d <= CFG.WEAPONS[k].range); // weapons that can reach the known position
+    const opts = ["ssm", "asm", "rt"].filter(k => { const l = slotOf(c, k); return l && l.ammo > 0 && d <= rangeOf(c, k); }); // weapons that can reach the known position (rt only on fitted hulls)
     if (!opts.length) return null;
     const w = opts[Math.floor(rand(a) * opts.length)]; // random mix
-    if (!command(c, { type: "fire", slot: c.loadout.indexOf(slotOf(c, w)), id: tgt.id }, ctx).ok) return null;
-    a.cd = A.FIRE_CD; if (tgt.marker) a.fixCd = A.FIX_CD; return null; // the missile leaves when the countdown ends (fireStep above)
+    const sm = tgt.marker ? 0 : salvoMax(c, c.loadout.indexOf(slotOf(c, w))), n = sm >= A.SALVO_MIN && rand(a) < A.SALVO_P ? Math.min(sm, A.SALVO_MIN + Math.floor(rand(a) * (A.SALVO_MAX - A.SALVO_MIN + 1))) : 1; // a salvo on a solid track only
+    if (!command(c, { type: "fire", slot: c.loadout.indexOf(slotOf(c, w)), id: tgt.id, n }, ctx).ok) return null;
+    if (c.fire && c.fire.n) c.fire.t = A.SALVO_T; // the AI's countdown is shorter than the player's
+    a.cd = A.FIRE_CD + (n - 1) * CFG.WEAPON.SALVO.GAP; if (tgt.marker) a.fixCd = A.FIX_CD; return null; // the missile leaves when the countdown ends (fireStep above)
   }
   // ---- command layer: every action a controller (the human UI now; a network client or the AI later) takes on a unit goes through command(unit, cmd, ctx) -> {ok, msg}.
   // cmd = {type, ...args}. ctx = {radar, contacts (incl. FIX markers), missiles}. The same validator for everyone: the owning station must be alive and, if the unit has `holds` (crew), held by the issuer.
