@@ -19,9 +19,9 @@
     ESM: { H_ANT: 100, RANGE_FACTOR: 2, DUCT: 1.3, INTERVAL: 2, SIGMA: 10, HOLD: 15 },
     // Identify: needs a continuous radar track (real time, like all sensors). Takes longer at long range and for low-RCS (stealthy) contacts. Track lost = reset to 0.
     // Weapons (game data; per-ship loadouts later). range nm, speed kt, turn deg/s
-    WEAPONS: { ssm: { name: "SSM", model: "RGM-84", range: 70, speed: 408, turn: 10, dmg: "SSM", seeker: 5 },
-      asm: { name: "ASM", model: "LRASM", range: 150, speed: 602, turn: 8, dmg: "ASM", seeker: 10 },
-      tor: { name: "TORP", model: "Mk 48", range: 10, speed: 55, turn: 6, dmg: "ASM", seeker: 2 } }, // short-range, slow; behaviour vs defenses still to come
+    WEAPONS: { ssm: { name: "SSM", model: "RGM-84", range: 70, speed: 408, turn: 10, dmg: "SSM", seeker: 5, cone: { deg: 90, nm: 5 } },
+      asm: { name: "ASM", model: "LRASM", range: 150, speed: 602, turn: 8, dmg: "ASM", seeker: 10, cone: { deg: 45, nm: 10 } },
+      tor: { name: "TORP", model: "Mk 48", range: 10, speed: 55, turn: 6, dmg: "ASM", seeker: 2, cone: { deg: 150, nm: 3 } } }, // short-range, slow; behaviour vs defenses still to come
     // Damage is per station (index 0..3 = NAVIGATION, SENSORS, WEAPONS, DEFENSE). second = chance a hit destroys a 2nd station; nav = can hit NAVIGATION.
     // Ship is destroyed when 1 or fewer stations are left. Destroyed ship decelerates by DRIFT_DECEL (kt/s), then stays as a wreck.
     DAMAGE: { P_HIT: 0.9, DRIFT_DECEL: 1, DEBUG_DIST: 20, SSM: { second: 0.15, nav: false }, ASM: { second: 0.55, nav: true } },
@@ -466,15 +466,21 @@
     const L = ship.loadout[f.slot], human = ship.ctl === "human";
     const V = CFG.WEAPON.SALVO, i = f.i; if (f.n && ++f.i < f.n) f.t += V.GAP; else ship.fire = null; // a salvo stays on until its last missile has left
     ship.fireMsg = "";
-    // human at a contact: guided to the live track. FIX marker: a fixed point. AI units always fly to the last known position (tx/ty); the seeker finds the real ship only within its radius
+    // human at a contact: guided to the live track. Manual aim / FIX marker: a fixed point. AI units always fly to the last known position (tx/ty); the seeker finds the real ship only within its radius
     const o = c.marker ? (human ? { tid: "mk", tx: c.px, ty: c.py } : { tid: "mk", tx: c.px, ty: c.py }) : human ? { tid: c.id } : { tid: c.id, tx: c.px, ty: c.py };
     if (!human) o.hdg = norm(Math.atan2(c.px - ship.x, c.py - ship.y) * 180 / Math.PI);
     const m = launchMissile(ship, L.w, o, missiles, pship || ship);
+    if (c.marker) m.ax = norm(Math.atan2(c.px - ship.x, c.py - ship.y) * 180 / Math.PI); // search cone axis: away from the launch point
     if (f.n) { m.off = Math.max(-V.FAN_MAX, Math.min(V.FAN_MAX, (i - (f.n - 1) / 2) * V.FAN)); m.hdg = norm(Math.atan2(c.px - ship.x, c.py - ship.y) * 180 / Math.PI + m.off); } // fanned out, so radar shows separate blips
     if (c.ai && !c.sunk) aiProvoke(c, pship || ship);
     return m;
   }
   function aiProvoke(c, ship) { const a = c.ai; a.known = "host"; a.state = "engage"; a.idp = 0; a.lost = 0; a.lx = ship.x; a.ly = ship.y; } // fired at: tagged hostile at once, it hunts us and fires back (needs its normal track to launch)
+  function coneTarget(m, S, units) { // nearest ship/rig inside the missile's search cone (apex = where it is now). Own team excluded; a neutral is spared only if the shooter has identified it
+    const C = CFG.WEAPONS[m.w].cone, ax = m.ax !== undefined ? m.ax : m.hdg, team = (S || {}).team, dd = k => Math.hypot(k.x - m.x, k.y - m.y);
+    const spared = k => { if (!k.civ || !S) return false; const r = S.ai ? (S.ai.trk || {})[keyOf(k)] : peekTrk(S, k); return !!r && (!!r.identified || r.known === "neutral"); };
+    return units.filter(k => k.dead && !k.sunk && !k.fly && k !== S && k.team !== team && dd(k) <= C.nm && Math.abs(diff(norm(Math.atan2(k.x - m.x, k.y - m.y) * 180 / Math.PI), ax)) <= C.deg / 2 && !spared(k)).sort((a, b) => dd(a) - dd(b))[0] || null;
+  }
   // ---- damage ----
   function sink(ship) { ship.sunk = true; ship.dead = [true, true, true, true]; ship.ordSpd = 0; ship.ordHdg = ship.hdg; ship.fire = null; }
   function hitShip(ship, prof, sinkP) { // sinkP = chance that this hit sinks the whole ship (heavy anti-ship round)
@@ -511,6 +517,7 @@
         continue; }
       let tr = null;
       if (fixed) tr = { x: m.tx, y: m.ty };
+      else if (m.seek) tr = T ? { x: T.x, y: T.y } : null; // found in the cone: homes on the real unit
       else if (T && humanShot) { const sh = S || ship, q = (sh && peekTrk(sh, T)) || T; tr = { x: q.px, y: q.py }; }
       else if (T) { if (m.tx !== undefined && Math.hypot(T.x - m.x, T.y - m.y) <= W.seeker) m.tx = undefined; tr = m.tx !== undefined ? { x: m.tx, y: m.ty } : { x: T.x, y: T.y }; }
       if (!tr) { missiles.splice(i, 1); continue; }
@@ -518,14 +525,20 @@
       const dx = tr.x - m.x, dy = tr.y - m.y;
       if (Math.hypot(dx, dy) < CFG.WEAPON.ARRIVE) {
         const lbl = m.lbl || (humanShot ? "M" : m.side === "enemy" ? "H" : "A") + m.n, shooter = isHum(S) ? S : ship;
-        if ((fixed && humanShot) || (humanShot && T && T.dead)) { // human shot reaches its aim point (last known position / FIX): hits only a ship really within the seeker radius
-          const dd = k => Math.hypot(k.x - m.x, k.y - m.y), team = (S || ship || {}).team;
-          const v = fixed ? units.filter(k => k.dead && !k.sunk && !k.fly && k.team !== team && dd(k) <= W.seeker).sort((a, b) => dd(a) - dd(b))[0] : (!T.fly && dd(T) <= W.seeker ? T : null);
+        if (fixed) { // aim point reached: search the cone, home on the nearest ship or rig in it
+          const v = coneTarget(m, S || ship, units);
+          if (v) { m.tid = keyOf(v); m.seek = true; delete m.tx; delete m.ty; m.fuel = Math.max(m.fuel, W.cone.nm + 1); continue; }
+          if (humanShot) { shooter.strikeSeq = (shooter.strikeSeq || 0) + 1; shooter.strikeMsg = lbl + " > AIM MISSED"; } }
+        else if (m.seek && T && T.dead) { // cone shot hits what it found
+          const r = kill(S || shooter, T, hitShip(T, W.dmg, m.sinkP)), by = isHum(S) ? S : null;
+          if (by) { by.strikeSeq = (by.strikeSeq || 0) + 1; by.strikeMsg = lbl + " > AIM" + res(r); }
+          if (T.civ) {} else if (isHum(T)) { T.hitSeq = (T.hitSeq || 0) + 1; T.hitMsg = lbl + res(r); }
+          else if (!by && T.team === ship.team) { ship.hitSeq++; ship.hitMsg = lbl + " > " + keyOf(T) + res(r); }
+          else if (!by) { ship.strikeSeq = (ship.strikeSeq || 0) + 1; ship.strikeMsg = lbl + " > TRK " + pad(T) + res(r); } }
+        else if (humanShot && T && T.dead) { // human shot reaches its last known position: hits only a ship really within the seeker radius
+          const v = !T.fly && Math.hypot(T.x - m.x, T.y - m.y) <= W.seeker ? T : null;
           const r = v ? kill(shooter, v, hitShip(v, W.dmg, m.sinkP)) : null; shooter.strikeSeq = (shooter.strikeSeq || 0) + 1;
-          shooter.strikeMsg = lbl + " > " + (fixed ? "AIM" : "TRK " + pad(T)) + res(r); }
-        else if (!humanShot && fixed) { // AI shot at a FIX point: hits the nearest foe ship within the seeker, if any (nothing otherwise)
-          const dd = k => Math.hypot(k.x - m.x, k.y - m.y), team = (S || {}).team, v = units.filter(k => k.dead && !k.sunk && !k.fly && k.team !== team && dd(k) <= W.seeker).sort((a, b) => dd(a) - dd(b))[0];
-          if (v) { const r = kill(S, v, hitShip(v, W.dmg, m.sinkP)); if (v.civ) {} else if (isHum(v)) { v.hitSeq = (v.hitSeq || 0) + 1; v.hitMsg = lbl + res(r); } else if (v.team === ship.team) { ship.hitSeq++; ship.hitMsg = lbl + " > " + keyOf(v) + res(r); } else { ship.strikeSeq = (ship.strikeSeq || 0) + 1; ship.strikeMsg = lbl + " > TRK " + pad(v) + res(r); } } }
+          shooter.strikeMsg = lbl + " > TRK " + pad(T) + res(r); }
         else if (!humanShot && T && T.dead) { // AI shot reaches its target (a miss if the seeker never found it)
           const r = m.tx !== undefined ? { hit: false } : kill(S, T, hitShip(T, W.dmg, m.sinkP));
           if (T.civ) {} else if (isHum(T)) { T.hitSeq = (T.hitSeq || 0) + 1; T.hitMsg = lbl + res(r); }

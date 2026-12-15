@@ -323,10 +323,10 @@ test("fix marker: both ESM lines fresh and crossing -> marker for 5 s, then gone
   esm.t = 20; esmA.t = 20; run(dt => Sim.fixStep(fixes, ship, al, [c], esm, esmA, dt), 4); assert.equal(fixes.length, 1, "still alive after 4 s");
   run(dt => Sim.fixStep(fixes, ship, al, [c], esm, esmA, dt), 2); assert.equal(fixes.length, 0, "gone after 5 s without fresh lines");
 });
-test("firing at a fix: missile flies to the fixed point and hits only a ship within the seeker radius", () => {
+test("firing at a fix: missile flies to the fixed point and hits only a ship within the search cone", () => {
   const s = Sim.newShip(), c = mkEn(30); Sim.CFG.DAMAGE.P_HIT = 1; const fx = { id: "F1", marker: true, tracked: true, seen: true, px: c.x, py: c.y, x: c.x, y: c.y };
   s.fire = { slot: 0, tid: "F1", t: 0.05 }; const ms = []; Sim.fireStep(s, [fx], ms, 0.1); assert.equal(ms.length, 1); assert.equal(ms[0].tid, "mk"); assert.equal(ms[0].tx, c.x);
-  ms[0].x = c.x; ms[0].y = c.y - 0.2; Sim.stepMissiles(ms, [c], 0.1, s); assert.ok(/AIM HIT/.test(s.strikeMsg), s.strikeMsg); assert.ok(c.dead.some(Boolean));
+  ms[0].x = c.x; ms[0].y = c.y - 0.2; Sim.stepMissiles(ms, [c], 0.1, s); Sim.stepMissiles(ms, [c], 1, s); assert.ok(/AIM HIT/.test(s.strikeMsg), s.strikeMsg); assert.ok(c.dead.some(Boolean));
   const c2 = mkEn(30), m2 = [own(c2, "ssm", c2.x + 12, c2.y, { tid: "mk", tx: c2.x + 12, ty: c2.y })]; Sim.stepMissiles(m2, [c2], 0.1, s); assert.ok(/AIM MISSED/.test(s.strikeMsg)); Sim.CFG.DAMAGE.P_HIT = 0.9;
 });
 test("AI: linked enemies cross ESM bearings on us -> shared fix; fires at it when hostile known; missile acquires us only near the fix", () => {
@@ -855,7 +855,7 @@ test("two human ships (host a1 vs guest b1): per-unit commands, viewer-relative 
   // AI shot at a FIX point: lands on the nearest foe within the seeker and gives that human the banner
   W.missiles.length = 0; const ai = W.units.find(u => u.ctl === "ai" && u.team === b1.team); a1.dead = [false, false, false, false]; Sim.CFG.DAMAGE.P_HIT = 1;
   W.missiles.push({ uid: 99, n: 1, lbl: "H1", side: "enemy", team: b1.team, from: ai.id, w: "ssm", tid: "mk", tx: a1.x, ty: a1.y, x: a1.x, y: a1.y + 0.1, hdg: 180, spd: 480, fuel: 99 });
-  Sim.stepMissiles(W.missiles, W.units.filter(u => u !== a1), 1, a1, null, []); Sim.CFG.DAMAGE.P_HIT = 0.9;
+  for (let i = 0; i < 3; i++) Sim.stepMissiles(W.missiles, W.units.filter(u => u !== a1), 1, a1, null, []); Sim.CFG.DAMAGE.P_HIT = 0.9;
   assert.ok(a1.hitSeq >= 1 && /^H1/.test(a1.hitMsg), a1.hitMsg); assert.equal(W.missiles.length, 0);
 });
 test("viewFor: friends carry ESM clock/sensor state; tracks carry every linked friend's bearing (esmF)", () => {
@@ -1134,7 +1134,8 @@ test("neutral traffic: cargo ships sail clear water, identify as neutral, never 
   Sim.identifyStep([c], 1, true, foe); assert.equal(a.known, "neutral");
   const P = Sim.CFG.DAMAGE.P_HIT; Sim.CFG.DAMAGE.P_HIT = 1;
   const m = { uid: 1, n: 1, side: "own", team: me.team, w: "ssm", tid: "mk", tx: c.x, ty: c.y, x: c.x, y: c.y, hdg: 0, spd: 400, fuel: 10 };
-  Sim.stepMissiles([m], W.units.filter(u => u !== me), 0.01, me); Sim.CFG.DAMAGE.P_HIT = P;
+  Sim.stepMissiles([m], W.units.filter(u => u !== me), 0.01, me); assert.ok(!c.sunk, "identified neutral is spared"); assert.match(me.strikeMsg, /MISSED/);
+  t.identified = false; t.known = null; const ms = [Object.assign(m, { tid: "mk", tx: c.x, ty: c.y })]; for (let i = 0; i < 2; i++) Sim.stepMissiles(ms, W.units.filter(u => u !== me), 0.01, me); Sim.CFG.DAMAGE.P_HIT = P;
   assert.ok(c.sunk); assert.equal(me.st.civ, 1); assert.equal(me.st.kills, 0); assert.match(me.strikeMsg, /NEUTRAL/);
   assert.equal(Tech.payout({ kills: 1, civ: 1 }, true).total, 40); assert.equal(Tech.payout({ civ: 3 }, false).total, 0);
 });
@@ -1208,4 +1209,11 @@ test("AI sonar: investigates what it hears, pings in bursts when close, hides by
   c.sonar.con = {}; c.ai.state = "patrol"; c.x = 0; c.y = 0; const kinds = new Set();
   for (let i = 0; i < 6000; i++) { c.ai.state = "patrol"; run(); if (c.ai.hide) { kinds.add(c.ai.hide.kind); assert.equal(c.sonar.active, false); } }
   assert.ok(kinds.has("cargo") && kinds.has("rock"), [...kinds].join());
+});
+
+test("manual aim cone: per-weapon angle and length, own team excluded, nearest wins", () => {
+  const found = (w, dx, dy, mate) => { const s = Sim.newShip(), k = mkEn(30); s.team = "blue"; k.team = mate ? "blue" : "red"; k.x = dx; k.y = 20 + dy;
+    const m = { uid: 1, n: 1, side: "own", team: "blue", w, tid: "mk", ax: 0, tx: 0, ty: 20, x: 0, y: 20, hdg: 0, spd: 400, fuel: 20 }, ms = [m]; Sim.stepMissiles(ms, [k], 0.01, s); return ms.length === 1 && m.tid === k.id; };
+  assert.ok(found("ssm", 0, 4)); assert.ok(!found("ssm", 0, 6), "too long"); assert.ok(!found("ssm", 0, -1), "behind the point"); assert.ok(found("ssm", 2.5, 3)); assert.ok(!found("asm", 2.5, 3), "ASM cone is narrower");
+  assert.ok(found("asm", 0, 9)); assert.ok(found("tor", 2.5, 1)); assert.ok(!found("tor", 0, 4)); assert.ok(!found("ssm", 0, 3, true), "own team");
 });

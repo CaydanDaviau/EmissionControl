@@ -750,7 +750,7 @@ let whiteHot=false; // Gen 3 thermal: white phosphor
 const green=(i,al)=>whiteHot?"rgba("+Math.round(25+225*i)+","+Math.round(27+228*i)+","+Math.round(30+225*i)+","+al.toFixed(2)+")":"rgba("+Math.round(30+150*i*i)+","+Math.round(100+150*i)+","+Math.round(40+130*i*i)+","+al.toFixed(2)+")";
 // the picture is expensive, so it is drawn off screen and copied to the scope only when it changes (a few times a second)
 function drawThermal(G,range,px,rot){
-  const now=performance.now(), f=Math.floor(now/400), key=[altView(),f,W,H,range,Math.round(rot),Math.round(ship.hdg),G.full,Math.round(G.cx),Math.round(G.cy),aim?aim.px+","+aim.py:"",ship.dead[1]].join("|");
+  const now=performance.now(), f=Math.floor(now/400), key=[altView(),f,W,H,range,Math.round(rot),Math.round(ship.hdg),G.full,Math.round(G.cx),Math.round(G.cy),aim?aim.px+","+aim.py:"",ship.dead[1],stIdx,S.sel,S.ws].join("|");
   fxSet(G,altView());
   if(key!==thKey){ thKey=key; const k=Math.min(dpr,altView()===1?2:1.5); if(thC.width!==Math.round(W*k)||thC.height!==Math.round(H*k)){ thC.width=Math.round(W*k); thC.height=Math.round(H*k); } thG.setTransform(k,0,0,k,0,0); thG.clearRect(0,0,W,H); (altView()===1?paintPassive:paintThermal)(thG,G,range,px,rot,f); }
   else return;
@@ -932,9 +932,19 @@ function scopeMarks(c,G,range,px,rot,at,ring,ink){
   const cx=G.cx, cy=G.cy, R=G.R, A=b=>(b-rot-90)*Math.PI/180, st=niceStep(range);
   c.strokeStyle=ring; c.lineWidth=1; c.fillStyle=ink; c.font="11px monospace"; c.textAlign="left"; c.textBaseline="middle";
   for(let r=st;r<G.V/px-st*0.05;r+=st){ c.beginPath(); c.arc(cx,cy,r*px,0,6.283); c.stroke(); c.fillText(r%1?r.toFixed(1):r,cx+4,cy-r*px-6); }
-  if(aim){ const [x,y]=at(aim.px,aim.py); c.strokeStyle="#fff"; c.beginPath(); c.moveTo(x-8,y); c.lineTo(x+8,y); c.moveTo(x,y-8); c.lineTo(x,y+8); c.stroke();
-    c.fillStyle="#fff"; c.fillText("BRG "+pad3(Sim.norm(Math.atan2(aim.px-ship.x,aim.py-ship.y)*180/Math.PI))+"  RNG "+Math.hypot(aim.px-ship.x,aim.py-ship.y).toFixed(1),6,12); }
+  aimMark(c,G,px,rot);
+  if(aim&&S.sel==="AIM"){ c.fillStyle="#fff"; c.fillText("BRG "+pad3(Sim.norm(Math.atan2(aim.px-ship.x,aim.py-ship.y)*180/Math.PI))+"  RNG "+Math.hypot(aim.px-ship.x,aim.py-ship.y).toFixed(1),6,12); }
   const a=A(ship.hdg); c.strokeStyle="#fff"; c.beginPath(); c.moveTo(cx,cy); c.lineTo(cx+Math.cos(a)*18,cy+Math.sin(a)*18); c.stroke(); c.strokeRect(cx-3,cy-3,6,6);
+}
+// WEAPONS tab: line from own ship to the target; a manual aim (or FIX) also shows the search cone of the chosen weapon
+function aimMark(c,G,px,rot){
+  if(stIdx!==2) return; const t=all().find(k=>k.id===S.sel&&TK(k).seen&&!k.sunk); if(!t) return;
+  const p=proj(t,G,px,rot), slot=S.ws!=null?ship.loadout[S.ws]:null;
+  c.save(); c.strokeStyle="#fff"; c.fillStyle="#fff"; c.lineWidth=1; c.beginPath(); c.moveTo(G.cx,G.cy); c.lineTo(p.x,p.y); c.stroke();
+  if(t.marker){ c.beginPath(); c.arc(p.x,p.y,2.5,0,6.283); c.fill();
+    if(slot){ const C=Sim.CFG.WEAPONS[slot.w].cone, a=Math.atan2(p.y-G.cy,p.x-G.cx), h=C.deg*Math.PI/360;
+      c.beginPath(); c.moveTo(p.x,p.y); c.arc(p.x,p.y,C.nm*px,a-h,a+h); c.closePath(); c.globalAlpha=0.12; c.fill(); c.globalAlpha=1; c.stroke(); } }
+  c.restore();
 }
 function scopeRim(c,G,rot){ if(G.full) return; c.strokeStyle="#fff"; c.fillStyle="#fff"; c.textAlign="center"; c.textBaseline="middle"; c.font="11px monospace";
   c.beginPath(); c.arc(G.cx,G.cy,G.R,0,6.283); c.stroke();
@@ -1083,6 +1093,7 @@ function draw(){
   for(const c of all()){
     if(!TK(c).seen||rng(c)>vis) continue;
     const p=proj(c,G,px,rot); g.save(); g.translate(p.x,p.y);
+    if(c===aim){ g.restore(); continue; } // manual aim: drawn by aimMark
     if(c.marker){ g.globalAlpha=Math.min(1,c.t/1.5); g.strokeStyle="#b388ff"; g.lineWidth=1.6; g.beginPath(); g.moveTo(0,-7); g.lineTo(7,0); g.lineTo(0,7); g.lineTo(-7,0); g.closePath(); g.stroke();
       if(S.sel===c.id){ g.strokeStyle="#fff"; g.lineWidth=1; g.strokeRect(-10,-10,20,20); }
       if(S.labels){ g.fillStyle="#b388ff"; g.textAlign="left"; g.textBaseline="middle"; g.fillText(lbl(c),11,0); }
@@ -1102,6 +1113,7 @@ function draw(){
     g.save(); const dd=ally.sunk; g.strokeStyle=dd?"#ff4a4a":COL.ally; g.fillStyle=g.strokeStyle; g.lineWidth=1.6; g.beginPath();
     if(ally.wreck){ g.moveTo(sx-7,sy-7); g.lineTo(sx+7,sy+7); g.moveTo(sx+7,sy-7); g.lineTo(sx-7,sy+7); g.stroke(); } else allyMark(sx,sy,ally.sunk?null:A(ally.hdg)); // destroyed: red circle while drifting, red X as a wreck
     if(S.labels){ g.textAlign="left"; g.textBaseline="middle"; g.fillText(ally.wreck?String(ally.id).toUpperCase()+" WRECK":String(ally.id||"A1").toUpperCase()+(goalKey===ally.id?" \u2605":""),sx+14,sy); } g.restore(); } }
+  aimMark(g,G,px,rot);
   // missiles and interceptors: upright chevron, a line from its centre gives the direction, number in the middle
   const air=(o,col,label,size)=>{ const dx=o.x-ship.x, dy=o.y-ship.y, r=Math.hypot(dx,dy); if(r>vis) return;
     const b=Math.atan2(dx,dy)-rot*Math.PI/180, a=A(o.hdg||0), from=label?7:0; g.save(); g.translate(cx+Math.sin(b)*r*px,cy-Math.cos(b)*r*px);
