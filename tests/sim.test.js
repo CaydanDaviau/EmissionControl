@@ -1174,3 +1174,13 @@ test("sonar: passive contacts reach the view as bearings, and can be identified 
   Sim.command(me, { type: "sonar_identify", id: "3" }, ctx); for (let i = 0; i < 120 && me.sonar.id; i++) Sim.sonarStep(me, all, [], 1); assert.equal(me.trk["3"].cls, "ally");
   assert.equal(Sim.command(me, { type: "sonar_identify", id: "2" }, ctx).ok, false);
 });
+
+test("sonar: active echoes give position, speed after two pings, and a track number on request", () => {
+  const unit = (id, y, team) => ({ id, x: 0, y, spd: 15, hdg: 0, dead: [false, false, false, false], rng: { seed: id }, team, ctl: "human", sonarSpec: { n: 1, p: 1, a: 1 }, trk: {} });
+  const me = unit(1, 0, "blue"), foe = unit(2, 3, "red"), all = [me, foe], ctx = { contacts: [foe], missiles: [] };
+  Sim.command(me, { type: "sonar", on: true }, ctx); Sim.sonarStep(me, all, [], 1);
+  const c = () => me.sonar.con["2"]; assert.ok(Math.abs(c().rng - 3) < 0.5); assert.equal(c().spd, undefined);
+  for (let i = 0; i < 6; i++) Sim.sonarStep(me, all, [], 1);
+  assert.ok(Math.abs(c().spd - 15) < 6);
+  assert.ok(Sim.command(me, { type: "sonar_track", id: "2" }, ctx).ok); assert.equal(me.sonar.trk["2"], true);
+});

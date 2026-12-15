@@ -517,6 +517,7 @@ body.sway #sea{animation:roll 9s ease-in-out infinite}
           <div class="sec">
             <h5>VIEW</h5>
             <div class="row"><button id="v0" class="on" style="flex:1">RADAR</button><button id="v2" style="flex:1">THERMAL</button><button id="v3" style="flex:1">ESM</button><button id="v4" style="flex:1">SONAR</button></div>
+            <div id="sonRow" style="display:none"><div class="row"><button id="sm0" class="on" style="flex:1">PASSIVE</button><button id="sm1" style="flex:1">ACTIVE</button></div><div class="row"><button id="pingB" style="flex:1"></button></div></div>
             <div class="row"><span style="flex:1">Range</span><button id="srm">-</button><span id="srv" style="min-width:64px;text-align:center"></span><button id="srp">+</button></div>
             <div class="row"><button id="radB" style="flex:1"></button></div>
                         <div class="row"><button id="linkB" style="flex:1"></button></div>
@@ -729,7 +730,10 @@ function proj(c,G,px,rot){ // contact -> screen
 
 let pend=null; // where the last echo was tapped: its track gets selected when it shows up
 let heat=[], echo=[], view=0; const altView=()=>stIdx===1?view:0; // 0 radar, 2 thermal, 3 ESM traces, 4 passive sonar: SENSORS page only, only this player's screen
-[0,2,3,4].forEach(n=>$("v"+n).onclick=()=>{ view=n; [0,2,3,4].forEach(k=>$("v"+k).classList.toggle("on",k===n)); identList(); identPanel(); });
+[0,2,3,4].forEach(n=>$("v"+n).onclick=()=>{ view=n; [0,2,3,4].forEach(k=>$("v"+k).classList.toggle("on",k===n)); identList(); identPanel(); $("sonRow").style.display=n===4?"":"none"; $("srm").parentNode.style.display=n===4?"none":""; // sonar has its own fixed scale
+  });
+let sonMode=0; [0,1].forEach(n=>$("sm"+n).onclick=()=>{ sonMode=n; [0,1].forEach(k=>$("sm"+k).classList.toggle("on",k===n)); });
+$("pingB").onclick=()=>{ cmdr({type:"sonar",on:!son.on}); identPanel(); };
 const noise=(a,b)=>{ const v=Math.sin(a*12.9898+b*78.233)*43758.5453; return v-Math.floor(v); };
 const thC=document.createElement("canvas"), thG=thC.getContext("2d"); let thKey="";
 // one ragged fragment: an uneven polygon
@@ -827,8 +831,11 @@ function drawEsm(){
   if(!tags.length){ g.textAlign="center"; g.fillStyle="#5fae7c"; g.fillText("No emitters heard.",W/2,(y0+y1)/2); }
 }
 // ---- passive sonar: bearing (across) against time (down, newest on top), as noise. A louder contact leaves a brighter, wider streak. Bearing only
-const SSPAN=120, sonHist=new Map(); let son={t:0,con:[]}, sonSel=null; // history is kept here, on the player's device
+const SSPAN=120, sonHist=new Map(); let son={t:0,con:[]}, sonSel=null, pingAt=0; const actHist=new Map(); // actHist = past active fixes, for the trails // history is kept here, on the player's device
 function sonRecord(v){ son=v||{t:0,con:[]}; for(const e of son.con){ let h=sonHist.get(e.id); if(!h) sonHist.set(e.id,h=[]); const last=h[h.length-1]; if(last&&e.t<last.t-1) h.length=0; if(!h.length||e.t>h[h.length-1].t+0.5) h.push({t:e.t,brg:e.brg,lv:e.lv,ping:e.ping}); }
+  for(const e of son.con){ if(e.at===undefined) continue; let h=actHist.get(e.id); if(!h) actHist.set(e.id,h=[]); const last=h[h.length-1]; if(last&&e.at<last.at-1) h.length=0; if(!h.length||e.at>h[h.length-1].at+0.5) h.push({at:e.at,x:e.x,y:e.y}); }
+  for(const [k,h] of actHist){ while(h.length&&(son.t-h[0].at>60||h.length>10)) h.shift(); if(!h.length) actHist.delete(k); }
+  pingAt=performance.now();
   for(const [k,h] of sonHist){ while(h.length&&son.t-h[0].t>SSPAN) h.shift(); if(!h.length) sonHist.delete(k); } }
 const sonCol=e=>e.tor||e.cls==="host"?"#ff4a4a":e.cls==="ally"?"#3d8bff":"#ffc21a";
 const sonGeom=()=>({x0:34,x1:W-14,y0:40,y1:H-14});
@@ -857,12 +864,59 @@ function drawSonar(){
     g.textAlign="left"; g.fillStyle=sonCol(e); g.fillText(text,x,y); if(sonSel===e.id){ g.strokeStyle="#fff"; g.lineWidth=1; g.strokeRect(x-3,y-7,w+6,14); } });
   if(!sonHist.size){ g.textAlign="center"; g.fillStyle="#5fae7c"; g.fillText("Nothing heard.",W/2,(y0+y1)/2); }
 }
+// ---- active sonar: a fan ahead (heading up), echoes by bearing and range. Own ship at the point of the fan
+const ARANGE=10, AHALF=60;
+function fanGeom(){ const R=Math.max(40,Math.min(H-52,(W-52)/2/Math.sin(AHALF*Math.PI/180))); return {cx:W/2,cy:Math.min(H-20,(H+R)/2+8),R}; }
+function fanAt(G,brg,d){ const a=Sim.diff(brg,ship.hdg), r=d/ARANGE*G.R, q=a*Math.PI/180; return {a,x:G.cx+Math.sin(q)*r,y:G.cy-Math.cos(q)*r}; } // a = bearing off the bow
+const fanPt=(G,x,y)=>fanAt(G,Math.atan2(x-ship.x,y-ship.y)*180/Math.PI,Math.hypot(x-ship.x,y-ship.y));
+const echoes=()=>son.con.filter(e=>e.at!==undefined);
+const lvCol=v=>v>0.75?"#ffe14a":v>0.5?"#9dff7a":v>0.3?"#3dffd0":"#2fd0ff";
+function drawActive(){
+  const G=fanGeom(), {cx,cy,R}=G, p=rdGL||g, P=(a,r)=>[cx+Math.sin(a*Math.PI/180)*r,cy-Math.cos(a*Math.PI/180)*r];
+  g.fillStyle="#000"; g.fillRect(0,0,W,H);
+  if(ship.dead[1]){ g.fillStyle="#ff4a4a"; g.font="12px monospace"; g.textAlign="center"; g.fillText("SENSORS DESTROYED",W/2,H/2); return; }
+  if(rdGL) rdGL.begin(W,H,Math.min(dpr,2));
+  const cell=(a0,a1,r0,r1)=>{ p.beginPath(); p.lineTo(...P(a0,r0)); p.lineTo(...P(a0,r1)); p.lineTo(...P(a1,r1)); p.lineTo(...P(a1,r0)); p.fill(); };
+  const line=(a,r,b,s,w)=>{ const [x0,y0]=P(a,r), [x1,y1]=P(b,s); seg(p,x0,y0,x1,y1,w); };
+  p.globalAlpha=1; p.fillStyle="#061a9c"; for(let a=-AHALF;a<AHALF;a+=5) cell(a,a+5,R*0.07,R);
+  if(son.on){ const step=Math.floor(son.t/2); // water clutter: streaks along the arcs, stronger near the ship, reshuffled every couple of seconds
+    for(let i=0;i<420;i++){ const f=Math.pow(noise(i,1),1.3), r=R*(0.09+0.88*f), a=-AHALF+noise(i,2)*(2*AHALF-8), w=2+6*noise(i,3), k=noise(i,step%97+4);
+      p.fillStyle=k>0.8?"#1f8cff":"#0e4be0"; p.globalAlpha=(0.2+0.5*k)*(1-0.5*f); cell(a,a+w,r,r+R*(0.012+0.025*noise(i,5))); }
+    const wave=Math.min(1,Math.max(0,(Sim.SONAR.PING-son.next+(performance.now()-pingAt)/1000)/1.5)); // the outgoing ping
+    if(wave<1){ p.fillStyle="#9fd8ff"; p.globalAlpha=0.35*(1-wave); for(let a=-AHALF;a<AHALF;a+=5) cell(a,a+5,R*wave,R*wave+5); } }
+  p.fillStyle="#9fb8ff"; p.globalAlpha=0.7;
+  for(let d=2;d<=ARANGE;d+=2) for(let a=-AHALF;a<AHALF;a+=4) line(a,d/ARANGE*R,a+4,d/ARANGE*R,1.2);
+  line(-AHALF,0,-AHALF,R,1.2); line(AHALF,0,AHALF,R,1.2); p.fillStyle="#fff"; p.globalAlpha=0.9; line(0,0,0,R,1.5);
+  for(const [id,h] of actHist){ // trail behind movers
+    const e=son.con.find(c=>c.id===id); if(!e||!(e.spd>1)) continue;
+    const Q=h.map(q=>fanPt(G,q.x,q.y)).filter(q=>Math.abs(q.a)<=AHALF+2);
+    p.globalAlpha=0.9; p.fillStyle="#e02aa8"; for(let i=1;i<Q.length;i++) seg(p,Q[i-1].x,Q[i-1].y,Q[i].x,Q[i].y,1.5);
+    p.fillStyle="#ffe14a"; for(const q of Q.slice(0,-1)) p.fillRect(q.x-1.5,q.y-1.5,3,3); }
+  for(const e of echoes()){ const q=fanPt(G,e.x,e.y); if(Math.abs(q.a)>AHALF+2) continue;
+    const age=son.t-e.at, fade=1-0.6*Math.min(1,age/Sim.SONAR.HOLD), seed=Math.round(e.at*10), sz=4+7*e.lv;
+    for(let i=0;i<22;i++){ const a=noise(seed,i)*6.283, r=noise(i,seed+2), core=r<0.45; p.fillStyle=core?lvCol(e.lv):"#2fd0ff"; p.globalAlpha=fade*(core?0.95:0.55);
+      p.fillRect(q.x+Math.cos(a)*r*sz*1.3-2,q.y+Math.sin(a)*r*sz*0.8-2,4,3.5); } }
+  p.globalAlpha=1; p.fillStyle="#fff"; p.beginPath(); p.lineTo(cx,cy-9); p.lineTo(cx+4,cy-2); p.lineTo(cx+4,cy+9); p.lineTo(cx-4,cy+9); p.lineTo(cx-4,cy-2); p.fill(); // own ship
+  if(rdGL){ rdGL.end(); g.drawImage(rdGL.cv,0,0,W,H); }
+  g.font="11px monospace"; g.textBaseline="middle"; g.fillStyle="#ffe14a";
+  for(let d=2;d<=ARANGE;d+=2){ const r=d/ARANGE*R; g.textAlign="right"; g.fillText(d,P(-AHALF,r)[0]-5,P(-AHALF,r)[1]); g.textAlign="left"; g.fillText(d,P(AHALF,r)[0]+5,P(AHALF,r)[1]); }
+  g.textAlign="center"; g.fillText(pad3(ship.hdg)+"\u00b0",cx,cy-R-10);
+  for(const e of echoes()){ const q=fanPt(G,e.x,e.y); if(Math.abs(q.a)>AHALF+2) continue; const x=q.x+11, y=q.y-9;
+    if(e.trk){ g.textAlign="left"; g.fillStyle=e.tor||e.identified?sonCol(e):"#fff"; g.fillText(String(e.trk).padStart(4,"0"),x,y); }
+    if(sonSel===e.id){ g.strokeStyle="#fff"; g.lineWidth=1; g.strokeRect(q.x-12,q.y-12,24,24); } }
+  if(!son.on){ g.textAlign="center"; g.fillStyle="#fff"; g.fillText("Active sonar is off.",cx,cy-R/2); }
+}
+function fanTap(mx,my){ const G=fanGeom(); let best=null, bd=26;
+  for(const e of echoes()){ const q=fanPt(G,e.x,e.y), d=Math.hypot(q.x-mx,q.y-my); if(Math.abs(q.a)<=AHALF+2&&d<bd){ bd=d; best=e.id; } }
+  sonSel=best; if(best!==null) cmdr({type:"sonar_track",id:best}); identList(); identPanel(); }
 function sonTap(mx,my){ const {x0,x1,y0,y1}=sonGeom(); let best=null, bd=24;
   for(const e of son.con) for(const q of sonHist.get(e.id)||[]){ const age=son.t-q.t, x=x0+Sim.norm(q.brg)/360*(x1-x0), y=y0+Math.max(0,age)/SSPAN*(y1-y0), d=Math.hypot(x-mx,y-my); if(d<bd){ bd=d; best=e.id; } }
   sonSel=best; identList(); identPanel(); }
 function sonRows(){ return [...son.con].sort((a,b)=>a.n-b.n).map(e=>`<div class="idr ${e.cls}${sonSel===e.id?" sel":""}" data-son="${e.id}"><span>S${e.n}</span><span>${e.tor?"TORP":e.identified?TAGN[e.cls]:"UNK"}</span><span>${pad3(e.brg)}\u00b0</span><span>${e.trk?"TRK "+String(e.trk).padStart(4,"0"):""}</span><span class="s">${e.identified?"IDENTIFIED":e.idp!==null?Math.round(100*e.idp)+"%":""}</span></div>`).join("")||'<div class="note" style="padding:6px">Nothing heard.</div>'; }
-function sonPanel(){ const e=son.con.find(c=>c.id===sonSel), b=$("idB");
-  $("idInfo").textContent=e?"S"+e.n+"  BRG "+pad3(e.brg)+(e.trk?"  = TRK "+String(e.trk).padStart(4,"0"):""):"No contact selected";
+function sonPanel(){ const e=son.con.find(c=>c.id===sonSel), b=$("idB"), pb=$("pingB"), label="Active sonar  "+(son.on?"ON":"OFF");
+  if(pb.__l!==label){ pb.__l=label; pb.textContent=label; } pb.disabled=!!ship.dead[1]; pb.classList.toggle("on",!!son.on);
+  const [wb,wr,wv,wk,wt]=I18n.lang==="pt"?["MARC","DIST","VEL","NÓS","CTT"]:["BRG","RNG","SPD","KT","TRK"]; // composed here: the line has too many optional parts for the text rules
+  $("idInfo").textContent=e?"S"+e.n+"  "+wb+" "+pad3(e.brg)+(e.at!==undefined?"  "+wr+" "+Math.hypot(e.x-ship.x,e.y-ship.y).toFixed(1)+(e.spd===null?"":"  "+wv+" "+Math.round(e.spd)+" "+wk):"")+(e.trk?"  = "+wt+" "+String(e.trk).padStart(4,"0"):""):"No contact selected";
   b.textContent=!e?"IDENTIFY":e.idp!==null?"CANCEL":e.identified?"IDENTIFIED":"IDENTIFY"; b.disabled=!e||e.tor||(e.idp===null&&e.identified); b.classList.toggle("on",!!e&&e.idp!==null); $("delB").disabled=true;
   $("idBar").style.width=(e?(e.identified?100:100*(e.idp||0)):0)+"%";
   $("idNote").textContent=!e?"":e.tor?"Torpedo":e.identified?"Identified: "+IDN[e.cls]:e.idp!==null?"Identifying... "+Math.round(100*e.idp)+"%":e.note==="lost"?"Interrupted: contact lost":""; }
@@ -984,7 +1038,7 @@ function draw(){
   const range=RANGES[S.ri], px=R/range, vis=V/px, rot=S.hup?ship.hdg:0;
   const A=b=>(b-rot-90)*Math.PI/180; // true bearing -> canvas angle
   if(altView()===3){ fxSet(null,0); thKey=""; drawEsm(); return; }
-  if(altView()===4){ fxSet(null,0); thKey=""; drawSonar(); return; }
+  if(altView()===4){ fxSet(null,0); thKey=""; if(sonMode) drawActive(); else drawSonar(); return; }
   if(altView()){ drawThermal(G,range,px,rot); return; }
   drawRadarRaw(G,range,px,rot);
 
@@ -1270,7 +1324,7 @@ function tapScope(e){
   const G=scopeGeom(), range=RANGES[S.ri], px=G.R/range, vis=G.V/px, rot=S.hup?ship.hdg:0;
   let best=null,bd=22;
   if(altView()===3) return; // ESM screen: nothing to aim at
-  if(altView()===4){ sonTap(mx,my); return; }
+  if(altView()===4){ if(sonMode) fanTap(mx,my); else sonTap(mx,my); return; }
   for(const c of altView()?[]:all()){ if(!TK(c).seen||c.sunk||rng(c)>vis) continue; const p=proj(c,G,px,rot), d=Math.hypot(p.x-mx,p.y-my); if(d<bd){bd=d;best=c;} }
   const sx=mx-G.cx, sy=G.cy-my;
   if(!best&&(stIdx===2||altView())&&Math.hypot(sx,sy)<=G.V){ const b=Math.atan2(sx,sy)+rot*Math.PI/180, d=Math.hypot(sx,sy)/px; aim={id:"AIM",marker:true,seen:true,tracked:true,identified:true,cls:"unk",q:1,t:99,px:ship.x+Math.sin(b)*d,py:ship.y+Math.cos(b)*d}; S.sel="AIM"; wpnRefresh(); return; }
@@ -1317,7 +1371,7 @@ function specCheck(v){ $("specBar").style.display=v.spec?"flex":"none"; const w=
   const id=v.spec?v.id:null, changed=id!==specId&&specId!==null&&id!==null; specId=id; return changed; }
 function applyView(v){
   if(remote&&typeof v.day==="number") hostDay=v.day; // everyone in a room sees the host's time of day
-  const switched=specCheck(v); if(switched){ ship.trk={}; gC.clear(); esmHist.clear(); sonHist.clear(); gA.clear(); gM.clear(); S.sel=null; aim=null; msel=null; bannerT=0; defMsg=""; ship.linkMsg=""; }
+  const switched=specCheck(v); if(switched){ ship.trk={}; gC.clear(); esmHist.clear(); sonHist.clear(); actHist.clear(); gA.clear(); gM.clear(); S.sel=null; aim=null; msel=null; bannerT=0; defMsg=""; ship.linkMsg=""; }
   const o=v.own, oh=ship.ordHdg, os=ship.ordSpd, now=performance.now();
   spectating=!!v.spec; gFoe=!!v.foe; if(v.hull) ship.type=v.hull; gSet(ship,o.x,o.y,o.hdg,o.spd); ship.pq=o.pq; ship.tq=o.tq; ship.rr=o.rr; ship.vmax=o.vmax; Object.assign(ship,{ordHdg:o.ordHdg,ordSpd:o.ordSpd,dead:o.dead,sunk:!!o.sunk,wreck:!!o.wreck,holds:o.holds,link:o.link,loadout:o.loadout,fire:o.fire,fireMsg:o.fireMsg,hitMsg:o.hitMsg,hitSeq:o.hitSeq,strikeMsg:o.strikeMsg,strikeSeq:o.strikeSeq});
   if(now<gHold.hdg) ship.ordHdg=oh; if(now<gHold.spd) ship.ordSpd=os; // an order just sent stays shown until the host's view catches up
@@ -1370,7 +1424,7 @@ function nextRound(){ // host: back to the room with everyone (mid-match joiners
   $("endOv").classList.remove("show"); roomSend(); roomRender(Lobby.view(mpRoom,"host")); }
 let gFresh=false;
 function guestView(v,ts){ gTs=ts===undefined?1:ts;
-  const first=!remote, fresh=first||gFresh; gFresh=false; remote=true; if(first) $("room").classList.remove("show"); if(fresh){ dayRun=0; ship.trk={}; aim=null; gC.clear(); esmHist.clear(); sonHist.clear(); gA.clear(); gM.clear(); Sfx.newMatch(); wMissiles.length=0; S.sel=null; msel=null; bannerT=0; defMsg=""; ship.linkMsg=""; } // drop the track records of the local game: the shadow contacts get their own
+  const first=!remote, fresh=first||gFresh; gFresh=false; remote=true; if(first) $("room").classList.remove("show"); if(fresh){ dayRun=0; ship.trk={}; aim=null; gC.clear(); esmHist.clear(); sonHist.clear(); actHist.clear(); gA.clear(); gM.clear(); Sfx.newMatch(); wMissiles.length=0; S.sel=null; msel=null; bannerT=0; defMsg=""; ship.linkMsg=""; } // drop the track records of the local game: the shadow contacts get their own
   applyView(v);
   if(fresh&&!first){ seenHit=ship.hitSeq; seenStrike=ship.strikeSeq||0; applyDmg(); sensUi(); }
   if(first){ document.body.classList.add("guest"); $("mp").classList.remove("show"); showMenu(false); document.body.classList.remove("pre"); $("startB").style.display=""; seenHit=ship.hitSeq; seenStrike=ship.strikeSeq||0; ui(); sensUi(); applyDmg(); }
@@ -1497,7 +1551,7 @@ function startMatch(){ // the host's server builds the match from the room; ever
   if(mpRoom.mode==="crew") Lobby.autoRoles(mpRoom,Math.random);
   speed=Lobby.speedOf(mpRoom.speed); mpRoom.land=true; const match=Sim.buildMatch(mpRoom,Date.now()%1e9), hu=Sim.unitOf({units:match.units},"host"), hum=match.units.filter(u=>u.ctl==="human");
   specSel.clear(); wMissiles.length=0; WORLD=Sim.newWorld(match,wMissiles,hu||hum[0]); wShip=WORLD.ref; wContacts=WORLD.units.filter(u=>u.team!==wShip.team); wAllies=WORLD.units.filter(u=>u!==wShip&&u.team===wShip.team); localPid="host";
-  dayRun=0; ship.trk={}; aim=null; ship.fixes.length=0; ship.linkMsg=""; gC.clear(); esmHist.clear(); sonHist.clear(); gA.clear(); gM.clear(); Sfx.newMatch(); contacts.length=0; allies.length=0; missiles.length=0; S.sel=null; msel=null; bannerT=0; defMsg=""; remote=false;
+  dayRun=0; ship.trk={}; aim=null; ship.fixes.length=0; ship.linkMsg=""; gC.clear(); esmHist.clear(); sonHist.clear(); actHist.clear(); gA.clear(); gM.clear(); Sfx.newMatch(); contacts.length=0; allies.length=0; missiles.length=0; S.sel=null; msel=null; bannerT=0; defMsg=""; remote=false;
   pumpView(); seenHit=ship.hitSeq||0; seenStrike=ship.strikeSeq||0; applyDmg(); sensUi();
   mpRun=true; mpS.meta(true); for(const id of mpOpen) mpS.send(id,{t:"start"}); $("room").classList.remove("show"); $("startB").click(); }
 let cdT=null; const roomPush=()=>{ roomSend(); roomRender(Lobby.view(mpRoom,"host")); };
