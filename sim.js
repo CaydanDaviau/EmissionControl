@@ -515,7 +515,7 @@
         const d = m.spd * dt / 3600, r = m.hdg * Math.PI / 180, ref = T || ship || m; m.x += Math.sin(r) * d; m.y += Math.cos(r) * d; m.fuel -= d;
         if (m.fuel <= 0 || Math.hypot(m.x - ref.x, m.y - ref.y) > CFG.DEFENSE.STRAY) missiles.splice(i, 1);
         continue; }
-      if (!fixed && !m.seek && T && humanShot && m.w !== "tor") { // radar guidance: shooter's radar off or SENSORS destroyed in flight = manual shot at the last tracked position, for good
+      if (!fixed && !m.seek && T && humanShot && m.w !== "tor") { // sensor link: if the shooter's radar is off or SENSORS is out, the shot switches to AIM POINT mode and stays there
         const sh = S || ship;
         if (sh && sh.radar && (!sh.radar.on || (sh.dead && sh.dead[1]))) { const q = peekTrk(sh, T) || T; m.tid = "mk"; m.tx = q.px; m.ty = q.py; m.ax = norm(Math.atan2(q.px - m.ox, q.py - m.oy) * 180 / Math.PI); m.lost = true; fixed = true; T = null; } }
       let tr = null;

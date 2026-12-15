@@ -1218,7 +1218,7 @@ test("manual aim cone: per-weapon angle and length, own team excluded, nearest w
   assert.ok(found("asm", 0, 9)); assert.ok(found("tor", 2.5, 1)); assert.ok(!found("tor", 0, 4)); assert.ok(!found("ssm", 0, 3, true), "own team");
 });
 
-test("stage 4: a missile aimed at a track needs the shooter's radar; radar off in flight = manual shot at the last tracked position, for good", () => {
+test("stage 4: a track shot needs the sensor link; link lost = AIM POINT mode, and it stays there", () => {
   const s = Sim.newShip(), c = mkEn(30); s.radar.on = true;
   const m = [own(c, "ssm", 0, 5, { tid: c.id })]; m[0].ox = 0; m[0].oy = 0; m[0].hdg = 0;
   Sim.stepMissiles(m, [c], 0.1, s); assert.equal(m[0].tid, c.id, "radar on: still guided"); assert.ok(!m[0].lost);
