@@ -611,6 +611,7 @@ body.sway #sea{animation:roll 9s ease-in-out infinite}
 <div class="ov" id="tech" style="justify-content:flex-start;overflow:auto;padding:18px 0;gap:10px"><h1>TECH TREE</h1><div id="techPts"></div><div id="techBody"><div id="techTabs"></div><div id="techTree"></div></div><button id="techBack">BACK</button></div>
 <div class="ov" id="shipInfo"><div id="siCard"><div id="siShip"></div><div id="siName"></div><div id="siYear"></div><div id="siText"></div><div id="siStats"></div><div id="siBtns"><button id="siUnlock"></button><button id="siClose">CLOSE</button></div></div></div>
 <script src="i18n.js"></script>
+<script src="shipnames.js"></script>
 <script src="sim.js"></script>
 <script src="net.js"></script>
 <script src="lobby.js"></script>
@@ -1303,7 +1304,7 @@ function defPanel(){
   const rows=[[false,Sim.classOf(ship).sam,D.SAM.RANGE,df.sam,df.samCd]].concat(hasLr?[[true,Sim.classOf(ship).lrsam||"LR SAM",D.LRSAM.RANGE,df.lrsam,df.lrCd]]:[])
     .map(([lr,n,r,ammo,cd])=>`<div class="wr${samLr===lr?" sel":""}" data-lr="${lr?1:0}"><span>${n}</span><span>${r} NM</span><span class="s">${cd>0?Math.ceil(cd)+" s":""}</span><span class="am">${ammo}</span></div>`).join("");
   if(rows!==samRows) $("samList").innerHTML=samRows=rows; // only on change, so a tap is not lost to a redraw
-  $("samB").textContent="LAUNCH "+(Sim.classOf(ship)[samLr?"lrsam":"sam"]||"SAM").replace(/^RIM-\d+ /,"").split(/ (?=Shtil|Kinzhal|Osa|Fort)/)[0]; // short name: the button is small
+  $("samB").textContent="LAUNCH "+(Sim.classOf(ship)[samLr?"lrsamS":"samS"]||"SAM"); // short name: the button is small
   $("samB").disabled=dead||!live||(samLr?df.lrsam:df.sam)<=0||m.w==="tor"; $("samNote").textContent=df.sams.length?df.sams.length+" in flight":""; 
   const cm=df.ciws!=null?missiles.find(k=>k.uid===df.ciws):null;
   $("ciwsNote").textContent=(cm?"MANUAL "+mlbl(cm):"AUTO")+" · "+(df.ciwsOn!=null?"ENGAGING "+mlbl(missiles.find(k=>k.uid===df.ciwsOn)||{n:"?"}):"idle");

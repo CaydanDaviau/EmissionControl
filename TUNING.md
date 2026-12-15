@@ -47,14 +47,15 @@ Values you can change by hand. Everything in `sim.js` lives in the `CFG` object 
 | `WEAPON.COUNTDOWN` | 5 s | launch countdown (real s) |
 | `WEAPON.ARRIVE` | 0.5 nm | arrival radius |
 | `WEAPON.SEEKER` | 5 nm | unused (per-weapon `seeker` replaced it) |
-| `WEAPONS.ssm` | range 70, speed 480, turn 10, seeker 5 | SSM (RGM-84) |
-| `WEAPONS.asm` | range 150, speed 500, turn 8, seeker 10 | ASM (LRASM) |
+| `WEAPONS.ssm` | range 70, speed 408, turn 10, seeker 5 | SSM |
+| `WEAPONS.asm` | range 150, speed 602, turn 8, seeker 10 | ASM |
 | `DAMAGE.P_HIT` | 0.9 | hit chance on arrival |
 | `DAMAGE.SSM.second` | 0.15 | chance to destroy a 2nd station (never NAV) |
 | `DAMAGE.ASM.second` | 0.55 | chance of a 2nd station (NAV allowed) |
 | `DAMAGE.DEBUG_DIST` | 20 nm | debug missile start distance |
 
 ## Ships (`sim.js`, `SHIPS`)
+Display names (radar, jammer, weapons, defense) live in `shipnames.js` and are merged into `SHIPS` at load.
 `kt` = top speed, `tubes` = torpedo tubes, `ld` = default missiles. The sum of `ld` is the hull's missile slots (missiles only, one slot each; `asmCost` hulls pay more). Torpedoes (one per tube) and decoys (`DECOY.AMMO`) are fixed and take no slots.
 
 | Hull | kt | SSM | ASM | SAM | LR SAM | total |
@@ -116,7 +117,7 @@ Rules (not numbers): decoy, ECM and CIWS act on SSMs only; SAMs go at ASMs first
 |---|---|---|
 | `const EDGE` | 40 nm | enemy 1 spawn distance (due north) |
 | `contacts = [mkEnemy(...)]` | enemy 2 at 070 deg, 38 nm | spawns; `mkEnemy(id, brg, R, aiSeed, seed)` |
-| `mkEnemy` | `emit {Type 346B, range 70}`, speed 15 | enemy radar name/range, start speed |
+| `mkEnemy` | `emit {name, range 70}`, speed 15 | enemy radar name/range, start speed |
 | `mkEnemy` waypoints | +-10 east, +2..+14 north of spawn | patrol box |
 | `Sim.newAlly(15,0)` and reset | 15, 0 | ally start position (two places, incl. debug reset) |
 | `const RANGES` | 5,10,20,40,70,100,150,200,300 | scope range steps |
@@ -179,4 +180,4 @@ AI sonar and hiding: `CFG.AISONAR` (real s unless noted).
 | `CARGO_KT` | 11 to 17 | speed while posing as cargo |
 
 ## Salvo (CFG.WEAPON.SALVO)
-Delay 60 s (30 s at game speed 15x+), 1 s between launches, P-1000 max 8 per salvo, fan 12° per missile (max 45°) for the first 6 nm.
+Delay 60 s (30 s at game speed 15x+), 1 s between launches, hulls with `salvoCap` (pr1164: 8) max per salvo, fan 12° per missile (max 45°) for the first 6 nm.

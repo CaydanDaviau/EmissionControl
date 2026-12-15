@@ -1,6 +1,7 @@
 "use strict";
 // Sim core (pure: no DOM, no Date, no Math.random). Used by the UI now; later by Worker/server.
 (function (root) {
+  const NAMES = typeof module !== "undefined" && module.exports ? require("./shipnames.js") : (root.ShipNames || {});
   const CFG = { AIR_KT: 40, STILL_KT: 1, // below this speed an echo counts as stationary
    
     FLANK: 30,     // kt, Arleigh Burke top speed (tunable)
@@ -19,9 +20,9 @@
     ESM: { H_ANT: 100, RANGE_FACTOR: 2, DUCT: 1.3, INTERVAL: 2, SIGMA: 10, HOLD: 15 },
     // Identify: needs a continuous radar track (real time, like all sensors). Takes longer at long range and for low-RCS (stealthy) contacts. Track lost = reset to 0.
     // Weapons (game data; per-ship loadouts later). range nm, speed kt, turn deg/s
-    WEAPONS: { ssm: { name: "SSM", model: "RGM-84", range: 70, speed: 408, turn: 10, dmg: "SSM", seeker: 5, cone: { deg: 90, nm: 5 } },
-      asm: { name: "ASM", model: "LRASM", range: 150, speed: 602, turn: 8, dmg: "ASM", seeker: 10, cone: { deg: 45, nm: 10 } },
-      tor: { name: "TORP", model: "Mk 48", range: 10, speed: 55, turn: 6, dmg: "ASM", seeker: 2, cone: { deg: 150, nm: 3 } } }, // short-range, slow; behaviour vs defenses still to come
+    WEAPONS: { ssm: { name: "SSM", model: "SSM-1", range: 70, speed: 408, turn: 10, dmg: "SSM", seeker: 5, cone: { deg: 90, nm: 5 } },
+      asm: { name: "ASM", model: "ASM-1", range: 150, speed: 602, turn: 8, dmg: "ASM", seeker: 10, cone: { deg: 45, nm: 10 } },
+      tor: { name: "TORP", model: "TORP-1", range: 10, speed: 55, turn: 6, dmg: "ASM", seeker: 2, cone: { deg: 150, nm: 3 } } }, // short-range, slow; behaviour vs defenses still to come
     // Damage is per station (index 0..3 = NAVIGATION, SENSORS, WEAPONS, DEFENSE). second = chance a hit destroys a 2nd station; nav = can hit NAVIGATION.
     // Ship is destroyed when 1 or fewer stations are left. Destroyed ship decelerates by DRIFT_DECEL (kt/s), then stays as a wreck.
     DAMAGE: { P_HIT: 0.9, DRIFT_DECEL: 1, DEBUG_DIST: 20, SSM: { second: 0.15, nav: false }, ASM: { second: 0.55, nav: true } },
@@ -32,7 +33,7 @@
     
     LINK: { EMIT: 25 }, FIX: { LIFE: 5, FRESH: 2.5, MIN_SIN: 0.05, MAXR: 120 }, ALLY: { OFFSET: 15 }, MAP: { SEP_MIN: 60, SEP_MAX: 80, WANDER: 20, SLOTS: 5 }, // MAP = Open sea: distance between the teams (nm) and spawn slots per side
      // LINK emits (enemy ESM hears it); FIX = marker where two ESM bearing lines cross: lives LIFE s, bearings count as fresh for FRESH s, lines must cross at > MIN_SIN and < MAXR nm; ALLY = formation slot nm abeam (starboard)
-    WEAPON: { COUNTDOWN: 5, ARRIVE: 0.5, SEEKER: 5, SALVO: { DELAY: 60, DELAY_FAST: 30, FAST_X: 15, GAP: 1, P1000: 8, FAN: 12, FAN_MAX: 45, FAN_NM: 6 } }, // SALVO: delay s (FAST at game speed >= FAST_X), s between launches, heading fan deg per missile for the first FAN_NM nm; SEEKER = nm: a missile reaching the last known position hits only if the target is truly within this; // launch countdown (s, real time); arrive radius (nm)
+    WEAPON: { COUNTDOWN: 5, ARRIVE: 0.5, SEEKER: 5, SALVO: { DELAY: 60, DELAY_FAST: 30, FAST_X: 15, GAP: 1, FAN: 12, FAN_MAX: 45, FAN_NM: 6 } }, // SALVO: delay s (FAST at game speed >= FAST_X), s between launches, heading fan deg per missile for the first FAN_NM nm; SEEKER = nm: a missile reaching the last known position hits only if the target is truly within this; // launch countdown (s, real time); arrive radius (nm)
     AI: { DUTY_PERIOD: 60, DUTY_ON: 20, ALERT: 30, QUIET: 1.7, JITTER: 1, SWEEP: 4, SHIP_RCS: 10000, SHIP_H: 60, H_ANT: 100, COAST: 0.02, TURN: 3, WP_NM: 1, FIRE_Q: 0.5, FIRE_CD: 30, FIX_CD: 180, HOLD: 0.8, BAND: 4, GIVE_UP: 180, REACT_MIN: 2, REACT_MAX: 5, INV_HOLD: 60 }, // HOLD = fraction of its radar range it tries to keep us at (detection edge), BAND = +- nm around that, GIVE_UP = real s without a track before it goes back to patrol; // enemy radar on 20 s of every 60 s; FIRE_Q = min track quality to fire, FIRE_CD = seconds between launches
     // AI sonar (real s): LISTEN = slow down LEN of every EVERY; ping while something seems close (LOUD = contact strength), PING_ON s at most, then PING_OFF; HIDE = a trick every GAP (+ up to the same again), lasting LEN
     AISONAR: { LISTEN_EVERY: 150, LISTEN_LEN: 40, INV_EVERY: 60, INV_LEN: 20, LOUD: 0.6, INV_LV: 0.4, PING_ON: 30, PING_OFF: 60, HIDE_GAP: 240, HIDE_LEN: 150, ROCK_NM: 12, ROCK_AT: 0.4, CARGO_KT: [11, 17] },
@@ -157,23 +158,24 @@
   // per hull: radar nm, passive/thermal picture quality, kt = top speed, tubes = torpedo tubes, ld = default missiles [ssm, asm, sam, lrsam].
   // The sum of ld = the missiles the real ship carries (launcher cells and canisters; point-defense mounts not counted) = its missile slots.
   const SHIPS = { dd963: { nation: "US", radar: 55, md: 5, pq: 0.5, tq: 0.5, kt: 32.5, tubes: 6, ld: [8, 45, 24, 0],
-      rcs: 14000, rad: "AN/SPS-40", ecm: "AN/SLQ-32", ssm: "RGM-84", asm: "BGM-109 TASM", tor: "Mk 46", sam: "RIM-7 Sea Sparrow" },
+      rcs: 14000, },
     ddg51: { nation: "US", radar: 70, md: 8, pq: 0.75, tq: 0.5, kt: 31, tubes: 6, ld: [8, 16, 58, 16],
-      rcs: 8000, rad: "AN/SPY-1D", ecm: "AN/SLQ-32", ssm: "RGM-84", asm: "LRASM", tor: "Mk 54", sam: "RIM-162 ESSM", lrsam: "RIM-174 SM-6" },
+      rcs: 8000, },
     cg47: { nation: "US", radar: 80, md: 10, pq: 1, tq: 0.75, kt: 32.5, tubes: 6, ld: [8, 26, 72, 24],
-      rcs: 14000, rad: "AN/SPY-1A", ecm: "AN/SLQ-32", ssm: "RGM-84", asm: "LRASM", tor: "Mk 54", sam: "RIM-66 SM-2", lrsam: "RIM-174 SM-6" },
+      rcs: 14000, },
     pr956: { nation: "RU", radar: 50, md: 4, pq: 0.4, tq: 0.4, kt: 32.7, tubes: 4, ld: [8, 0, 48, 0],
-      rcs: 15000, rad: "MR-710", ecm: "MP-407", ssm: "P-270", asm: "P-270", tor: "SET-65", sam: "9M317 Shtil" },
+      rcs: 15000, },
     pr11551: { nation: "RU", radar: 60, md: 6, pq: 0.7, tq: 0.65, kt: 29, tubes: 8, ld: [8, 0, 64, 0],
-      rcs: 13000, rad: "MR-760", ecm: "MP-407", ssm: "P-270", asm: "P-270", tor: "SET-65", sam: "9M330 Kinzhal" },
+      rcs: 13000, },
     pr1164: { nation: "RU", radar: 70, md: 7, pq: 0.8, tq: 0.75, kt: 32, tubes: 10, ld: [0, 16, 40, 64],
-      rcs: 20000, rad: "MR-800", ecm: "MR-404", ssm: "P-1000", asm: "P-1000", tor: "SET-65", sam: "4K33 Osa-M", lrsam: "S-300F Fort", samReload: 7, lrReload: 14, asmSink: 0.75, asmCost: 4, def: { asm: 8, sam: 24, lrsam: 64 } },
+      rcs: 20000, samReload: 7, lrReload: 14, asmSink: 0.75, asmCost: 4, salvoCap: 8, def: { asm: 8, sam: 24, lrsam: 64 } },
     t052c: { nation: "CN", radar: 60, md: 6, pq: 0.7, tq: 0.65, kt: 29, tubes: 6, ld: [0, 8, 0, 48],
-      rcs: 10000, rad: "Type 346", ecm: "NRJ-6A", ssm: "YJ-62", asm: "YJ-62", tor: "Yu-7", sam: "HQ-10", lrsam: "HHQ-9" },
+      rcs: 10000, },
     t052d: { nation: "CN", radar: 70, md: 8, pq: 0.9, tq: 0.85, kt: 30, tubes: 6, ld: [0, 16, 16, 32],
-      rcs: 8000, rad: "Type 346A", ecm: "NRJ-6A", ssm: "YJ-18", asm: "YJ-18", tor: "Yu-7", sam: "HQ-10", lrsam: "HHQ-9" },
+      rcs: 8000, },
     t055: { nation: "CN", radar: 80, md: 10, pq: 1, tq: 1, kt: 30, tubes: 6, ld: [0, 24, 24, 64],
-      rcs: 7000, rad: "Type 346B", ecm: "NRJ-6A", ssm: "YJ-18", asm: "YJ-21", tor: "Yu-7", sam: "HQ-10", lrsam: "HHQ-9B" } };
+      rcs: 7000, } };
+  for (const k in SHIPS) Object.assign(SHIPS[k], NAMES[k] || {}); // display names live in shipnames.js
   const classOf = u => SHIPS[u && u.type] || SHIPS.ddg51;
   const vmax = u => (SHIPS[u && u.type] || {}).kt || CFG.FLANK;
   const defaultLoad = type => { const h = SHIPS[type] || SHIPS.ddg51, [ssm, asm, sam, lrsam] = h.ld; // slots hold missiles only; torpedoes (one per tube) and decoys are fixed
@@ -438,7 +440,7 @@
   }
   function salvoMax(ship, slot) { // most missiles one salvo from this slot may hold (0 = no salvo from it)
     const L = slot == null ? null : ship.loadout[slot]; if (!L || L.w === "tor") return 0;
-    return Math.min(L.ammo, /^P-1000/.test(classOf(ship)[L.w] || "") ? CFG.WEAPON.SALVO.P1000 : Infinity);
+    return Math.min(L.ammo, classOf(ship).salvoCap || Infinity);
   }
   function startFire(ship, slot, c, n) { // n >= 2 = salvo
     if (ship.fire || fireCheck(ship, slot, c)) return false;

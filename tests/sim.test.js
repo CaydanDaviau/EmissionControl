@@ -423,9 +423,9 @@ test("ally AI switches to the enemy it actually tracks (primary foe out of reach
 
 test("player SAM reload: second launch refused for 20 s", () => {
   const ship = Sim.newShip(), ms = [{ uid: 1, n: 1, side: "enemy", w: "ssm", tid: "own", x: 0, y: 10, hdg: 180, spd: 480, fuel: 100 }, { uid: 2, n: 2, side: "enemy", w: "ssm", tid: "own", x: 0, y: 12, hdg: 180, spd: 480, fuel: 100 }];
-  assert.equal(Sim.launchSam(ship, ms, 1), "RIM-162 ESSM launched.");
+  assert.equal(Sim.launchSam(ship, ms, 1), Sim.classOf(ship).sam + " launched.");
   assert.match(Sim.launchSam(ship, ms, 2), /reloading/);
-  Sim.ciwsStep(ship, [], 20); assert.equal(Sim.launchSam(ship, ms, 2), "RIM-162 ESSM launched.");
+  Sim.ciwsStep(ship, [], 20); assert.equal(Sim.launchSam(ship, ms, 2), Sim.classOf(ship).sam + " launched.");
 });
 
 test("stepUnit: one movement entry point for human ship, ally and enemy", () => {
@@ -874,7 +874,7 @@ test("spectator view: no station held, even on an AI unit", () => {
 test("SAM default target rule is team-based (red ship vs missile whose side is host-relative)", () => {
   const red = Sim.newShip(); red.team = "red";
   const m = { uid: 7, n: 1, side: "own", team: "blue", from: "a1", w: "ssm", tid: "b1", x: 0, y: 10, hdg: 180, spd: 480, fuel: 100 };
-  assert.equal(Sim.launchSam(red, [m], 7), "RIM-162 ESSM launched.");
+  assert.equal(Sim.launchSam(red, [m], 7), Sim.classOf(red).sam + " launched.");
   const blue = Sim.newShip(); blue.team = "blue";
   assert.match(Sim.launchSam(blue, [Object.assign({}, m, { uid: 8 })], 8), /Select a live/, "own-team missile is not a valid SAM target");
 });
@@ -983,8 +983,8 @@ test("loadout: budget, host/captain rules, applied to the unit (counts, torpedo 
 test("long-range SAM: 30% alone, own reload, own ammo; torpedoes: no SAM/CIWS/ECM, decoy halved", () => {
   const D = Sim.CFG.DEFENSE, s = Sim.newShip(); s.def.lrsam = 2; const mkm = (w, uid) => ({ uid, n: uid, w, side: "enemy", team: "red", tid: "own", x: 0, y: 20, hdg: 180, spd: 400, fuel: 50 });
   const m = mkm("asm", 1), t = mkm("tor", 2), ms = [m, t];
-  assert.equal(Sim.launchSam(s, ms, 1, null, true), "RIM-174 SM-6 launched."); assert.equal(s.def.lrsam, 1); assert.equal(s.def.lrCd, D.LRSAM.RELOAD); assert.ok(s.def.sams[0].lr);
-  assert.equal(Sim.launchSam(s, ms, 1, null, false), "RIM-162 ESSM launched.", "normal SAM has its own reload"); assert.ok(/reloading/.test(Sim.launchSam(s, ms, 1, null, true)));
+  assert.equal(Sim.launchSam(s, ms, 1, null, true), Sim.classOf(s).lrsam + " launched."); assert.equal(s.def.lrsam, 1); assert.equal(s.def.lrCd, D.LRSAM.RELOAD); assert.ok(s.def.sams[0].lr);
+  assert.equal(Sim.launchSam(s, ms, 1, null, false), Sim.classOf(s).sam + " launched.", "normal SAM has its own reload"); assert.ok(/reloading/.test(Sim.launchSam(s, ms, 1, null, true)));
   assert.ok(/torpedo/.test(Sim.launchSam(s, ms, 2, null, false)));
   t.x = 0; t.y = 0.5; s.def.ecm = true; run(dt => { Sim.ciwsStep(s, ms, dt); Sim.ecmStep(s, ms, dt); }, 60, 0.5); assert.ok(!t.state, "CIWS and ECM ignore torpedoes");
   let hits = 0; const P = D.LRSAM.P; for (let i = 0; i < 400; i++) { const sh = Sim.newShip(); sh.rng = { seed: i + 1 }; sh.def.lrsam = 1; const mm = mkm("asm", 1); mm.y = 1; Sim.launchSam(sh, [mm], 1, null, true); run(dt => Sim.stepDefense(sh, [mm], dt), 5, 0.5); if (mm.state === "dead") hits++; }
