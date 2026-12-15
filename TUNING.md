@@ -56,7 +56,7 @@ Values you can change by hand. Everything in `sim.js` lives in the `CFG` object 
 
 ## Ships (`sim.js`, `SHIPS`)
 Display names (radar, jammer, weapons, defense) live in `shipnames.js` and are merged into `SHIPS` at load.
-`kt` = top speed, `tubes` = torpedo tubes, `ld` = default missiles. The sum of `ld` is the hull's missile slots (missiles only, one slot each; `asmCost` hulls pay more). Torpedoes (one per tube) and decoys (`DECOY.AMMO`) are fixed and take no slots. Rocket torpedoes (`rt`, generic display names RT-A / RT-B / RT-C in `sim.js`, replaced by the real names in `shipnames.js`) are fixed too: `WEAPON.RT.AMMO` (8) on hulls that have an `rt` field; `rtRange` overrides the weapon range per hull (`pr11551`: 27 nm, default 12). `WEAPON.RT.SHORT` (3 nm) = how far short of the aim point or track the carrier splashes; from there it is a normal `tor`.
+`kt` = top speed, `tubes` = torpedo tubes, `ld` = default missiles. The sum of `ld` is the hull's missile slots (missiles only, one slot each; `asmCost` hulls pay more). Torpedoes (one per tube), chaff (`CHAFF.AMMO`) and noisemakers (`NOISE.AMMO`) are fixed and take no slots. Rocket torpedoes (`rt`, generic display names RT-A / RT-B / RT-C in `sim.js`, replaced by the real names in `shipnames.js`) are fixed too: `WEAPON.RT.AMMO` (8) on hulls that have an `rt` field; `rtRange` overrides the weapon range per hull (`pr11551`: 27 nm, default 12). `WEAPON.RT.SHORT` (3 nm) = how far short of the aim point or track the carrier splashes; from there it is a normal `tor`.
 
 | Hull | kt | SSM | ASM | SAM | LR SAM | total |
 |---|---|---|---|---|---|---|
@@ -73,10 +73,14 @@ Display names (radar, jammer, weapons, defense) live in `shipnames.js` and are m
 ## Defense (`sim.js`, `CFG.DEFENSE`, same numbers for player, enemy and ally)
 | Key | Value | Meaning |
 |---|---|---|
-| `DECOY.P` | 0.2 | seduce chance per missile per deploy |
-| `DECOY.AMMO` | 20 | decoys |
-| `DECOY.CD` | 1 s | reload |
-| `DECOY.RANGE` | 4 nm | only missiles this close can be seduced |
+| `CHAFF.P` | 0.8 | chance per missile per use (rolled once) |
+| `CHAFF.AMMO` | 20 | chaff |
+| `CHAFF.CD` / `CHAFF.CD_FAST` | 120 s / 30 s | reload; the short one when game speed is at least `WEAPON.SALVO.FAST_X` (picked on use) |
+| `CHAFF.RANGE` | 4 nm | only missiles this close are affected |
+| `NOISE.P` | 0.8 | chance per torpedo per use (rolled once) |
+| `NOISE.AMMO` | 10 | noisemakers |
+| `NOISE.CD` / `NOISE.CD_FAST` | 300 s / 120 s | reload, same rule as chaff; own timer |
+| `NOISE.RANGE` | 2 nm | only torpedoes this close are affected |
 | `CIWS.RANGE` | 1 nm | engagement range |
 | `CIWS.P` | 0.1 per real s | kill chance (one target at a time) |
 | `SAM.RANGE` | 25 nm | launch range |
@@ -88,9 +92,9 @@ Display names (radar, jammer, weapons, defense) live in `shipnames.js` and are m
 | `ECM.P` | 0.06 per real s | jam chance per missile |
 | `ECM.EMIT` | 40 nm | enemy ESM hears our ECM at this emitter range |
 | `X_TIME` | 10 s | how long a destroyed missile's X stays |
-| `STRAY` | 60 nm | decoyed/jammed missile removed beyond this |
+| `STRAY` | 60 nm | diverted or jammed missile removed beyond this |
 
-Rules (not numbers): decoy, ECM and CIWS act on SSMs only; SAMs go at ASMs first, then SSMs.
+Rules (not numbers): chaff acts on missiles only and noisemakers on torpedoes only (the other kind gives "Invalid target" and nothing is used); a diverted torpedo flies straight until its fuel is out; ECM and CIWS act on SSMs only; SAMs go at ASMs first, then SSMs.
 
 ## Enemy and ally AI (`sim.js`, `CFG.AI`)
 | Key | Value | Meaning |
@@ -133,7 +137,7 @@ AI radar rule: a track shot needs the AI's radar on (it is duty-cycled) and SENS
 Seeds (`aiSeed`, `seed`, `newEsm(20261113)`) are in the same `mkEnemy`/`contacts` lines: change them to get different dice.
 
 ## Points and tech tree (`tech.js`)
-Points are saved per nation on the device (`localStorage` key `emcon.tech`) and paid on the end screen to the nation of the hull played. Stats are counted in `sim.js` (`bump`): ships sunk by your missiles, hostiles you identified, missiles defeated by SAM / CIWS / decoy / ECM.
+Points are saved per nation on the device (`localStorage` key `emcon.tech`) and paid on the end screen to the nation of the hull played. Stats are counted in `sim.js` (`bump`): ships sunk by your missiles, hostiles you identified, missiles defeated by SAM / CIWS / chaff / ECM.
 | Key | Value | Meaning |
 |---|---|---|
 | `PAY.kill` | 25 | per enemy ship sunk by your missile |

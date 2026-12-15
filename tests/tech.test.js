@@ -35,13 +35,13 @@ test("save/load round trip; damaged or tampered saves are cleaned", () => {
   assert.equal(Tech.save({ setItem() { throw new Error("full"); } }, s), false);
 });
 
-test("slots = the hull's missile count; torpedoes and decoys are fixed outside them", () => {
+test("slots = the hull's missile count; torpedoes, chaff and noisemakers are fixed outside them", () => {
   const Sim = require("../sim.js"), total = { dd963: 77, ddg51: 98, cg47: 130, pr956: 56, pr11551: 72, pr1164: 120, t052c: 56, t052d: 64, t055: 112 };
   for (const [type, n] of Object.entries(total)) { assert.equal(Lobby.budgetOf(type), n, type); assert.equal(Lobby.loadCost(Lobby.loadOf({ type }), type), n, type + " default fills it"); }
   const r = Lobby.newRoom({ name: "x", mode: "solo", max: 4 }, "host", "H"), act = m => Lobby.act(r, "host", m);
   act({ a: "ptype", id: "host", type: "pr956" });
   assert.equal(act({ a: "load", id: "host", item: "ssm", n: 9 }).ok, false, "over budget");
   assert.equal(act({ a: "load", id: "host", item: "sam", n: 30 }).ok, true); assert.equal(act({ a: "load", id: "host", item: "ssm", n: 16 }).ok, true);
-  assert.equal(act({ a: "load", id: "host", item: "tor", n: 1 }).ok, false, "torpedoes are not a slot item"); assert.equal(Lobby.loadOf(r.players[0]).tor, 4, "one per tube"); assert.equal(Lobby.loadOf(r.players[0]).decoy, 20);
+  assert.equal(act({ a: "load", id: "host", item: "tor", n: 1 }).ok, false, "torpedoes are not a slot item"); assert.equal(Lobby.loadOf(r.players[0]).tor, 4, "one per tube"); assert.equal(Lobby.loadOf(r.players[0]).chaff, 20); assert.equal(Lobby.loadOf(r.players[0]).noise, 10);
   act({ a: "ptype", id: "host", type: "t055" }); assert.equal(Lobby.loadOf(r.players[0]).sam, 24, "new hull, its own default loadout");
 });

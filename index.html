@@ -560,7 +560,7 @@ body.sway #sea{animation:roll 9s ease-in-out infinite}
           <div class="sec"><h5>SAM</h5><div id="samList" class="lst"></div><div class="hz"><button id="samB">LAUNCH SAM</button></div><div class="note" id="samNote"></div></div>
           <div class="sec"><h5>CIWS</h5><div class="note" id="ciwsNote" style="margin:0 0 6px"></div><div class="row"><button id="ciwsB" style="flex:1">TARGET SELECTED</button><button id="ciwsA" style="flex:1">AUTO</button></div></div>
           <div class="sec"><h5>ECM</h5><div class="row"><button id="ecmB" style="flex:1">ECM</button></div><div class="note" id="ecmNote"></div></div>
-          <div class="sec"><h5>DECOYS</h5><div class="row"><button id="decB" style="flex:1">DEPLOY DECOY</button></div><div class="note" id="decNote"></div><div class="note" id="defMsg" style="color:#ffd83a"></div></div>
+          <div class="sec"><h5>CHAFF / NOISEMAKERS</h5><div class="row"><button id="chaffB" style="flex:1">DEPLOY CHAFF</button><button id="noiseB" style="flex:1">DEPLOY NOISEMAKER</button></div><div class="note" id="chaffNote"></div><div class="note" id="noiseNote"></div><div class="note" id="defMsg" style="color:#ffd83a"></div></div>
         </div>
       </div>
     </div>
@@ -649,7 +649,7 @@ $("ctrB").onclick=()=>{ const p=pans[stIdx]; if(p) p.x=p.y=0; };
 // combat controls are physical keys outside the screen: moved there once, ids and handlers unchanged
 { const put=(k,ids)=>ids.forEach(id=>{ const el=$(id), row=el.parentNode; $("act"+k).appendChild(el); if(!row.children.length) row.remove(); });
   put(0,["sRev","sStop","sCru","sFlk"]); $("act0").insertAdjacentHTML("beforeend",'<div id="thr"><div class="slot"></div><div id="thrH"></div></div><div id="hdgW"><div id="hdgWin">000</div><div id="knob"><i></i></div><small>HDG</small></div>'); put(1,["radB","linkB","idB","delB"]);
-  $("act2").appendChild($("fireB").parentNode); $("act3").appendChild($("samB").parentNode); put(3,["ciwsB","ciwsA","ecmB","decB"]); }
+  $("act2").appendChild($("fireB").parentNode); $("act3").appendChild($("samB").parentNode); put(3,["ciwsB","ciwsA","ecmB","chaffB","noiseB"]); }
 // throttle lever (top = flank) and heading knob; both drive the same commands as before
 const THR=[["sFlk","FLANK"],["sCru","CRUISE"],["sStop","STOP"],["sRev","REV"]], thrY=i=>14+i*24;
 let thrDrag=null, knobDrag=null;
@@ -1131,7 +1131,7 @@ function draw(){
   for(const m of missiles){ const dx=m.x-ship.x, dy=m.y-ship.y, r=Math.hypot(dx,dy); if(r>vis) continue;
     const b=Math.atan2(dx,dy)-rot*Math.PI/180, sx=cx+Math.sin(b)*r*px, sy=cy-Math.cos(b)*r*px;
     if(m.state==="dead"){ g.save(); g.translate(sx,sy); g.strokeStyle="#fff"; g.lineWidth=1.5; g.beginPath(); g.moveTo(-4,-4); g.lineTo(4,4); g.moveTo(4,-4); g.lineTo(-4,4); g.stroke(); g.restore(); continue; } // destroyed: small white X
-    const mc=m.state?"#777":m.side==="enemy"?(m.tid==="own"?"#ff3b3b":"#ff9a2e"):m.side==="ally"?"#3d8bff":"#00e5ff"; // enemy red (orange if aimed at an ally), decoyed grey, ally blue, own cyan
+    const mc=m.state?"#777":m.side==="enemy"?(m.tid==="own"?"#ff3b3b":"#ff9a2e"):m.side==="ally"?"#3d8bff":"#00e5ff"; // enemy red (orange if aimed at an ally), diverted grey, ally blue, own cyan
     if(m.uid===msel){ g.strokeStyle="#fff"; g.lineWidth=1; g.strokeRect(sx-12,sy-12,24,24); }
     air(m,mc,S.labels?m.lbl||"M"+m.n:"",10); }
   // interceptors (SAM): same symbol, smaller, no number: own cyan, enemy red, ally blue
@@ -1284,14 +1284,14 @@ const fire=n=>{ cmdr(ship.fire?{type:"cancel_fire"}:S.sel==="AIM"&&aim?{type:"fi
 let salN=4; const salStep=d=>{ salN=Math.max(2,Math.min(Sim.salvoMax(ship,S.ws),Math.min(salN,Sim.salvoMax(ship,S.ws))+d)); wpnPanel(); };
 $("fireB").onclick=()=>fire(1); $("salB").onclick=()=>fire(salN); $("salDec").onclick=()=>salStep(-1); $("salInc").onclick=()=>salStep(1);
 
-// ---- defense (DEFENSE tab): incoming list, SAM, CIWS target, decoys ----
+// ---- defense (DEFENSE tab): incoming list, SAM, CIWS target, chaff, noisemakers ----
 const dh={m:""};
 const mlbl=m=>m.lbl||"M"+m.n;
 function defList(){
   const L=missiles.filter(m=>m.side==="enemy"), df=ship.def;
   if(msel!=null&&!L.some(m=>m.uid===msel)) msel=null;
   const t=L.map(m=>{ const d=Math.hypot(m.x-ship.x,m.y-ship.y), cls=m.state==="dead"?"dx":m.state?"gry":m.tid==="own"?"inc":"ally2";
-    const st=m.state==="dead"?"X DESTROYED":m.state==="decoy"?"DECOYED":m.state==="jam"?"JAMMED":df.ciwsOn===m.uid?"CIWS":df.ciws===m.uid?"CIWS SET":ship.def.sams.some(q=>q.uid===m.uid)?Sim.classOf(ship)[ship.def.sams.find(q=>q.uid===m.uid).lr?"lrsam":"sam"]:"";
+    const st=m.state==="dead"?"X DESTROYED":m.state==="chaff"||m.state==="noise"?"DIVERTED":m.state==="jam"?"JAMMED":df.ciwsOn===m.uid?"CIWS":df.ciws===m.uid?"CIWS SET":ship.def.sams.some(q=>q.uid===m.uid)?Sim.classOf(ship)[ship.def.sams.find(q=>q.uid===m.uid).lr?"lrsam":"sam"]:"";
     return `<div class="idr ${cls}${msel===m.uid?" sel":""}" data-u="${m.uid}"><span>${mlbl(m)}</span><span>${m.tid==="own"?"YOU":"ALLY"}</span><span>${d.toFixed(1)} NM</span><span class="s">${st}</span></div>`; }).join("")
     ||'<div class="note" style="padding:6px">No incoming missiles.</div>';
   if(t!==dh.m){ dh.m=t; $("dmList").innerHTML=t; }
@@ -1310,8 +1310,9 @@ function defPanel(){
   $("ciwsNote").textContent=(cm?"MANUAL "+mlbl(cm):"AUTO")+" · "+(df.ciwsOn!=null?"ENGAGING "+mlbl(missiles.find(k=>k.uid===df.ciwsOn)||{n:"?"}):"idle");
   $("ciwsB").disabled=dead||!live; $("ciwsA").disabled=dead||df.ciws==null; $("ciwsA").classList.toggle("on",df.ciws==null);
   $("ecmB").disabled=dead; $("ecmB").classList.toggle("on",df.ecm); $("ecmB").textContent=Sim.classOf(ship).ecm+(df.ecm?"  ON":"  OFF"); $("ecmNote").textContent=dead?"":df.ecm?"JAMMING ON":radar.on?"JAMMING OFF":"JAMMING OFF (EMCON)"; $("ecmNote").style.color=df.ecm?"#ffd83a":"";
-  $("decB").disabled=dead||df.decoy<=0||df.cd>0; $("decB").textContent=df.cd>0?"RELOADING "+Math.ceil(df.cd):"DEPLOY DECOY";
-  $("decNote").textContent="Decoys "+df.decoy+" \u00b7 range "+D.DECOY.RANGE+" NM"; $("defMsg").textContent=defMsg;
+  $("chaffB").disabled=dead||df.chaff<=0||df.chaffCd>0; $("chaffB").textContent=df.chaffCd>0?"RELOADING "+Math.ceil(df.chaffCd):"DEPLOY CHAFF";
+  $("noiseB").disabled=dead||df.noise<=0||df.noiseCd>0; $("noiseB").textContent=df.noiseCd>0?"RELOADING "+Math.ceil(df.noiseCd):"DEPLOY NOISEMAKER";
+  $("chaffNote").textContent="Chaff "+df.chaff+" \u00b7 missiles \u00b7 range "+D.CHAFF.RANGE+" NM"; $("noiseNote").textContent="Noisemakers "+df.noise+" \u00b7 torpedoes \u00b7 range "+D.NOISE.RANGE+" NM"; $("defMsg").textContent=defMsg;
 }
 $("dmList").addEventListener("pointerdown",e=>{ const r=e.target.closest(".idr"); if(!r) return; const u=+r.dataset.u; msel=msel===u?null:u; defList(); defPanel(); });
 $("samList").onclick=e=>{ const r=e.target.closest("[data-lr]"); if(r){ samLr=r.dataset.lr==="1"; defPanel(); } };
@@ -1319,7 +1320,8 @@ $("samB").onclick=()=>{ cmdr({type:"launch_sam",uid:msel,lr:samLr}); defMsg=""; 
 $("ciwsB").onclick=()=>{ cmdr({type:"ciws",uid:msel}); defList(); defPanel(); };
 $("ciwsA").onclick=()=>{ cmdr({type:"ciws",uid:null}); defList(); defPanel(); };
 $("ecmB").onclick=()=>{ cmdr({type:"ecm"}); defPanel(); };
-$("decB").onclick=()=>{ defMsg=cmdr({type:"deploy_decoy"}).msg; defList(); defPanel(); };
+$("chaffB").onclick=()=>{ defMsg=cmdr({type:"deploy_chaff"}).msg; defList(); defPanel(); };
+$("noiseB").onclick=()=>{ defMsg=cmdr({type:"deploy_noise"}).msg; defList(); defPanel(); };
 
 // ---- controls ----
 $("tHead").onclick=()=>{ $("tList").classList.toggle("open"); fillTable(); };
@@ -1412,7 +1414,7 @@ function applyView(v){
   const o=v.own, oh=ship.ordHdg, os=ship.ordSpd, now=performance.now();
   spectating=!!v.spec; gFoe=!!v.foe; if(v.hull) ship.type=v.hull; gSet(ship,o.x,o.y,o.hdg,o.spd); ship.pq=o.pq; ship.tq=o.tq; ship.rr=o.rr; ship.vmax=o.vmax; Object.assign(ship,{ordHdg:o.ordHdg,ordSpd:o.ordSpd,dead:o.dead,sunk:!!o.sunk,wreck:!!o.wreck,holds:o.holds,link:o.link,loadout:o.loadout,fire:o.fire,fireMsg:o.fireMsg,hitMsg:o.hitMsg,hitSeq:o.hitSeq,strikeMsg:o.strikeMsg,strikeSeq:o.strikeSeq});
   if(now<gHold.hdg) ship.ordHdg=oh; if(now<gHold.spd) ship.ordSpd=os; // an order just sent stays shown until the host's view catches up
-  Object.assign(ship.def,{decoy:o.def.decoy,sam:o.def.sam,lrsam:o.def.lrsam,lrCd:o.def.lrCd,cd:o.def.cd,samCd:o.def.samCd,ciws:o.def.ciws,ciwsOn:o.def.ciwsOn,ecm:o.ecm});
+  Object.assign(ship.def,{chaff:o.def.chaff,noise:o.def.noise,sam:o.def.sam,lrsam:o.def.lrsam,lrCd:o.def.lrCd,chaffCd:o.def.chaffCd,noiseCd:o.def.noiseCd,samCd:o.def.samCd,ciws:o.def.ciws,ciwsOn:o.def.ciwsOn,ecm:o.ecm});
   sonRecord(v.sonar); radar.on=o.radarOn; ship.land=v.land; heat=v.heat||[]; echo=v.echo||[]; // clocks: blend toward the host's value instead of snapping (the local clock drifts a little between views, a snap made the sweep jump back and forth)
   const e=((o.radar.ang-radar.ang+540)%360)-180; radar.ang=Math.abs(e)>60?o.radar.ang:Sim.norm(radar.ang+e*0.3);
   const bl=(a,b)=>Math.abs(b-a)>2?b:a+(b-a)*0.3; radar.t=bl(radar.t,o.radar.t); esm.t=bl(esm.t,o.esmT);
@@ -1469,7 +1471,7 @@ function guestView(v,ts){ gTs=ts===undefined?1:ts;
 function guestCmd(o){ const a=Object.assign({},o), now=performance.now(); delete a.type;
   if(o.type==="set_course"&&isFinite(+o.hdg)){ ship.ordHdg=Sim.norm(+o.hdg); gHold.hdg=now+1200; } else if(o.type==="set_speed"&&isFinite(+o.kt)){ ship.ordSpd=+o.kt; gHold.spd=now+1200; }
   mpCmd(o.type,a); gPend[mpSeq]=o.type; return {ok:true,msg:""}; }
-function guestAck(m){ const t=gPend[m.seq]; delete gPend[m.seq]; if(!m.msg) return; if(t==="link") ship.linkMsg=m.msg; else if(t==="deploy_decoy") defMsg=m.msg; } // the host's reply text goes to the panel that sent the command
+function guestAck(m){ const t=gPend[m.seq]; delete gPend[m.seq]; if(!m.msg) return; if(t==="link") ship.linkMsg=m.msg; else if(t==="deploy_chaff"||t==="deploy_noise") defMsg=m.msg; } // the host's reply text goes to the panel that sent the command
 function guestErr(msg,seq){ guestAck({seq,msg}); $("banner").style.color="#ffd83a"; $("banner").textContent=msg; bannerT=4; } // the host refused a command (e.g. "You do not hold BRIDGE.")
 
 const mpCmd=(type,args)=>{ if(mpS&&mpS.role==="guest") mpS.send("host",{t:"cmd",seq:++mpSeq,type,args}); };
@@ -1542,7 +1544,7 @@ function loadDraw(){ const lo=lsCur.lo, bud=Lobby.budgetOf(lsCur.type), el=$("ls
     for(const d of [-5,-1,0,1,5]){ if(!d){ r.appendChild(count); continue; } const b=document.createElement("button"); b.className="sps"; b.style.cssText="width:34px;min-width:0;padding-left:0;padding-right:0;font-size:11px;opacity:.65;letter-spacing:0"; b.textContent=(d>0?"+":"")+d;
       b.onclick=()=>{ const room=Math.floor((bud-Lobby.loadCost(lo,lsCur.type))/Lobby.costOf(it,lsCur.type)), n=Math.max(0,Math.min(max,lo[it.id]+Math.min(d,room))); if(n===lo[it.id]) return; lo[it.id]=n; lsSend(it.id,n); loadDraw(); }; r.appendChild(b); }
     el.appendChild(r); }
-  const H=Sim.SHIPS[lsCur.type]||{}, fx=Sim.defaultLoad(lsCur.type); // fixed stores (no slots, not editable): torpedoes per tube, rocket torpedoes, decoys
+  const H=Sim.SHIPS[lsCur.type]||{}, fx=Sim.defaultLoad(lsCur.type); // fixed stores (no slots, not editable): torpedoes per tube, rocket torpedoes (chaff and noisemakers get their rows in stage D2)
   for(const [k,label] of [["tor","Torpedoes"],["rt","Rocket torpedoes"]]){ if(!fx[k]) continue; const r=document.createElement("div"); r.style.cssText="display:flex;align-items:center;justify-content:space-between;gap:4px;font-size:13px;color:#888"; r.innerHTML="<span style='flex:1'>"+(H[k]||label)+"</span><b class='lsn'>"+fx[k]+"</b>"; el.appendChild(r); } }
 function lsSend(item,n){ lsCur.send(lsCur.mk({item,n})); }
 $("lsBack").onclick=()=>$("loadSel").classList.remove("show");

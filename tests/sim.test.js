@@ -254,15 +254,15 @@ test("launching at an unknown enemy makes it hostile and engage", () => {
   Sim.startFire(s, 0, c); run(dt => Sim.fireStep(s, [c], [], dt), 6);
   assert.equal(c.ai.known, "host"); assert.equal(c.ai.state, "engage");
 });
-test("enemy defenses: SAM at ASM after the reaction delay; decoy/ECM/CIWS only on SSM; ASM ignores soft-kill", () => {
+test("enemy defenses: SAM at ASM after the reaction delay; chaff/ECM/CIWS only on SSM; ASM ignores soft-kill", () => {
   const c = mkEn(0), cfg = Sim.CFG;
   const asm = own(c, "asm", 0, 10, { uid: 1 }), ms = [asm]; run(dt => Sim.aiDefStep(c, ms, dt), 1); assert.equal(c.def.sam, 16, "still reacting");
-  run(dt => Sim.aiDefStep(c, ms, dt), 6); assert.equal(c.def.sam, 15); assert.equal(c.def.sams.length, 1); assert.equal(c.def.decoy, 20, "no decoy vs ASM");
+  run(dt => Sim.aiDefStep(c, ms, dt), 6); assert.equal(c.def.sam, 15); assert.equal(c.def.sams.length, 1); assert.equal(c.def.chaff, 20, "no chaff vs ASM");
   const c2 = mkEn(0), ssm = own(c2, "ssm", 0, 3.5, { uid: 2 }), m2 = [ssm];
-  run(dt => Sim.aiDefStep(c2, m2, dt), 7); assert.equal(c2.def.sam, 15, "SSM also gets a SAM"); assert.equal(c2.def.decoy < 20, true, "decoy deployed vs SSM inside 4 nm"); assert.equal(c2.ecm, true);
-  const c5 = mkEn(0), s5 = own(c5, "ssm", 0, 8, { uid: 5, aiT: 0 }); c5.def.sam = 0; run(dt => Sim.aiDefStep(c5, [s5], dt), 2); assert.equal(c5.def.decoy, 20, "no decoy beyond 4 nm");
-  const c3 = mkEn(0), a3 = own(c3, "asm", 0, 0.5, { uid: 3, aiT: 0 }); c3.def.sam = 0; run(dt => Sim.aiDefStep(c3, [a3], dt), 200); assert.ok(!a3.state, "ASM: no decoy/ECM/CIWS effect");
-  const c4 = mkEn(0), s4 = own(c4, "ssm", 0, 0.5, { uid: 4, aiT: 0 }); c4.def.sam = 0; c4.def.decoy = 0; Sim.CFG.DEFENSE.CIWS.P = Sim.CFG.DEFENSE.ECM.P = 1; run(dt => Sim.aiDefStep(c4, [s4], dt), 200); Sim.CFG.DEFENSE.CIWS.P = 0.04; Sim.CFG.DEFENSE.ECM.P = 0.04; assert.ok(s4.state, "SSM at 0.5 nm: CIWS/ECM get it (forced to 100% here)");
+  const cp0 = cfg.DEFENSE.CHAFF.P; cfg.DEFENSE.CHAFF.P = 0; run(dt => Sim.aiDefStep(c2, m2, dt), 7); cfg.DEFENSE.CHAFF.P = cp0; assert.equal(c2.def.sam, 15, "SSM also gets a SAM"); assert.equal(c2.def.chaff < 20, true, "chaff deployed vs SSM inside 4 nm"); assert.equal(c2.ecm, true);
+  const c5 = mkEn(0), s5 = own(c5, "ssm", 0, 8, { uid: 5, aiT: 0 }); c5.def.sam = 0; run(dt => Sim.aiDefStep(c5, [s5], dt), 2); assert.equal(c5.def.chaff, 20, "no chaff beyond 4 nm");
+  const c3 = mkEn(0), a3 = own(c3, "asm", 0, 0.5, { uid: 3, aiT: 0 }); c3.def.sam = 0; run(dt => Sim.aiDefStep(c3, [a3], dt), 200); assert.ok(!a3.state, "ASM: no chaff/ECM/CIWS effect");
+  const c4 = mkEn(0), s4 = own(c4, "ssm", 0, 0.5, { uid: 4, aiT: 0 }); c4.def.sam = 0; c4.def.chaff = 0; Sim.CFG.DEFENSE.CIWS.P = Sim.CFG.DEFENSE.ECM.P = 1; run(dt => Sim.aiDefStep(c4, [s4], dt), 200); Sim.CFG.DEFENSE.CIWS.P = 0.04; Sim.CFG.DEFENSE.ECM.P = 0.04; assert.ok(s4.state, "SSM at 0.5 nm: CIWS/ECM get it (forced to 100% here)");
   // SAM flight resolves the kill
   Sim.CFG.DEFENSE.SAM.P = 1; run(dt => Sim.aiSamMove(c, ms, dt), 30); assert.equal(asm.state, "dead"); Sim.CFG.DEFENSE.SAM.P = 0.35;
 });
@@ -275,12 +275,13 @@ test("horizon cap: radar and ESM detect nothing beyond it (radar 32 nm, ESM x1.3
   c.y = H - 5; c.ai.t = 0; run(dt => Sim.aiStep(c, ship, dt), 12); assert.ok(c.ai.tracks);
 });
 
-test("decoys only seduce missiles within 4 nm (player)", () => {
-  const s = Sim.newShip(), D = Sim.CFG.DEFENSE.DECOY; D.P = 1;
+test("chaff only affects missiles within 4 nm (player)", () => {
+  const s = Sim.newShip(), D = Sim.CFG.DEFENSE.CHAFF; D.P = 1;
   const far = { uid: 1, side: "enemy", w: "ssm", tid: "own", x: 0, y: 10, hdg: 180, spd: 480, fuel: 99 }, near = { uid: 2, side: "enemy", w: "ssm", tid: "own", x: 0, y: 3, hdg: 180, spd: 480, fuel: 99 };
-  Sim.deployDecoy(s, [far]); assert.ok(!far.state, "10 nm: not seduced"); s.def.cd = 0; assert.ok(/no missile within 4/.test(Sim.deployDecoy(s, [far])));
-  s.def.cd = 0; Sim.deployDecoy(s, [far, near]); assert.equal(near.state, "decoy"); assert.ok(!far.state); D.P = 0.06;
+  Sim.deployChaff(s, [far]); assert.ok(!far.state, "10 nm: not affected"); s.def.chaffCd = 0; assert.ok(/no missile within 4/.test(Sim.deployChaff(s, [far])));
+  s.def.chaffCd = 0; Sim.deployChaff(s, [far, near]); assert.equal(near.state, "chaff"); assert.ok(!far.state); D.P = 0.8;
 });
+
 test("AI ESM investigation: hears us without a track -> heads along the bearing; radar track -> identify; EMCON -> gives up after INV_HOLD", () => {
   const ship = Sim.newShip(), A = Sim.CFG.AI; ship.y = Sim.CFG.RADAR.HORIZON + 8; // we are due north just beyond the radar cap (ESM still hears), our radar on (heard), enemy radar cannot see that far (cap 32)
   const c = mkAi(0, 70); c.hdg = 90; c.ai.wp = null;
@@ -373,14 +374,14 @@ test("enemy tracks the ally with its radar and fires at it when engaged; not at 
 });
 
 // ---- ally defends itself ----
-test("ally SAMs an ASM aimed at it, decoys an SSM only inside range; destroyed DEFENSE disables it", () => {
+test("ally SAMs an ASM aimed at it, uses chaff on an SSM only inside range; destroyed DEFENSE disables it", () => {
   const S = Sim.CFG.DEFENSE, P = S.SAM.P; S.SAM.P = 1;
   const al = Sim.newAlly(0, 0), s = Sim.newShip();
   const ms = [{ uid: 1, n: 1, side: "enemy", w: "asm", tid: "A1", x: 0, y: 20, hdg: 180, spd: 500, fuel: 100 }];
   run(dt => { Sim.allyDefStep(al, ms, dt); Sim.allySamMove(al, ms, dt); }, 60, 0.1);
   S.SAM.P = P; assert.equal(al.def.sam, S.SAM.AMMO - 1, "one SAM used"); assert.equal(ms[0].state, "dead");
   const al2 = Sim.newAlly(0, 0), m2 = [{ uid: 2, n: 2, side: "enemy", w: "ssm", tid: "A1", x: 0, y: 3, hdg: 180, spd: 480, fuel: 100 }];
-  Sim.allyDefStep(al2, m2, 0.1); assert.equal(al2.def.decoy, S.DECOY.AMMO, "no decoy beyond 4 nm");
+  Sim.allyDefStep(al2, m2, 0.1); assert.equal(al2.def.chaff, S.CHAFF.AMMO, "no chaff beyond 4 nm");
   const al3 = Sim.newAlly(0, 0); al3.dead[3] = true; const m3 = [{ uid: 3, n: 3, side: "enemy", w: "asm", tid: "A1", x: 0, y: 20, hdg: 180, spd: 500, fuel: 100 }];
   run(dt => Sim.allyDefStep(al3, m3, dt), 10, 0.1); assert.equal(al3.def.sam, S.SAM.AMMO, "dead DEFENSE: no SAM");
 });
@@ -487,7 +488,7 @@ test("command layer: identify, tag, fire, defense commands reach the same sim co
   assert.match(cmd({ type: "fire", slot: null, id: 7 }).msg, /Select a weapon/);
   assert.equal(cmd({ type: "fire", slot: 0, id: 7 }).ok, true); assert.ok(ship.fire); assert.equal(cmd({ type: "cancel_fire" }).ok, true); assert.equal(ship.fire, null);
   assert.equal(cmd({ type: "launch_sam", uid: 99 }).ok, false); assert.equal(cmd({ type: "ciws", uid: 5 }).ok, true); assert.equal(ship.def.ciws, 5);
-  assert.equal(cmd({ type: "deploy_decoy" }).ok, true, "decoy deployed even with nothing near"); assert.equal(ship.def.decoy, Sim.CFG.DEFENSE.DECOY.AMMO - 1);
+  assert.equal(cmd({ type: "deploy_chaff" }).ok, true, "chaff deployed even with nothing near"); assert.equal(ship.def.chaff, Sim.CFG.DEFENSE.CHAFF.AMMO - 1);
   ship.dead[2] = true; assert.match(cmd({ type: "fire", slot: 0, id: 7 }).msg, /WEAPONS destroyed/);
 });
 
@@ -497,10 +498,10 @@ test("AI defense goes through command(): a unit that does not hold DEFENSE canno
   assert.ok(go(null) < full, "normal AI launches at an incoming ASM"); assert.equal(go([true, true, true, false]), full, "validator refuses without the station");
 });
 
-test("AI decoy and ECM use the shared primitives: SSM within range is seduced or jammed, ECM flag follows", () => {
+test("AI chaff and ECM use the shared primitives: SSM within range is diverted or jammed, ECM flag follows", () => {
   const c = mkEn(20), ms = [own(c, "ssm", c.x, c.y - 3, { hdg: 0, w: "ssm", spd: 0 })];
-  const D = Sim.CFG.DEFENSE, p0 = [D.DECOY.P, D.ECM.P]; D.DECOY.P = D.ECM.P = 1; run(dt => Sim.aiDefStep(c, ms, dt), 30, 0.5); [D.DECOY.P, D.ECM.P] = p0;
-  assert.ok(ms[0].state, "decoyed, jammed or shot down"); assert.ok(c.def.decoy < Sim.CFG.DEFENSE.DECOY.AMMO || c.def.ecm || ms[0].state === "dead");
+  const D = Sim.CFG.DEFENSE, p0 = [D.CHAFF.P, D.ECM.P]; D.CHAFF.P = D.ECM.P = 1; run(dt => Sim.aiDefStep(c, ms, dt), 30, 0.5); [D.CHAFF.P, D.ECM.P] = p0;
+  assert.ok(ms[0].state, "diverted, jammed or out of play"); assert.ok(c.def.chaff < Sim.CFG.DEFENSE.CHAFF.AMMO || c.def.ecm || ms[0].state === "dead");
   c.def.ecm = true; Sim.aiDefStep(c, [], 0.5); assert.equal(c.def.ecm, false, "ECM goes off when nothing is in range");
 });
 
@@ -970,18 +971,18 @@ test("key target: attackers win by sinking it, defenders by time or wiping them 
   W = mk(); W.units.filter(u => u.team === "red" && !u.isKey).forEach(u => { u.sunk = true; }); assert.equal(Sim.matchStatus(W), null);
 });
 
-test("loadout: budget, host/captain rules, applied to the unit (counts, torpedo slot, SAM/decoy stores)", () => {
+test("loadout: budget, host/captain rules, applied to the unit (counts, torpedo slot, SAM, chaff and noisemaker stores)", () => {
   const L = require("../lobby.js"), r = L.newRoom({ name: "x", mode: "solo", max: 4 }, "host", "H"); L.add(r, "g1", "G"); L.move(r, "host", "A"); L.move(r, "g1", "B");
   assert.equal(L.loadCost(L.loadOf(r.players[0])), 98); // default hull (Burke) carries 98
   assert.equal(L.act(r, "g1", { a: "load", id: "host", item: "ssm", n: 1 }).ok, false, "not your ship");
   assert.equal(L.act(r, "g1", { a: "load", id: "g1", item: "asm", n: 17 }).ok, false, "over budget");
   for (const [item, n] of [["ssm", 4], ["asm", 4], ["lrsam", 2]]) assert.ok(L.act(r, "g1", { a: "load", id: "g1", item, n }).ok, item);
   const W = Sim.newWorld(Sim.buildMatch(r, 3), []), u = W.units.find(x => x.pids.includes("g1")), a = W.units.find(x => x.pids.includes("host"));
-  assert.deepEqual(u.loadout.map(l => [l.w, l.ammo]), [["ssm", 4], ["asm", 4], ["tor", 6], ["rt", 8]]); assert.equal(u.def.lrsam, 2); assert.equal(u.def.sam, 58); assert.equal(u.def.decoy, 20); assert.equal(a.loadout.length, 4);
+  assert.deepEqual(u.loadout.map(l => [l.w, l.ammo]), [["ssm", 4], ["asm", 4], ["tor", 6], ["rt", 8]]); assert.equal(u.def.lrsam, 2); assert.equal(u.def.sam, 58); assert.equal(u.def.chaff, 20); assert.equal(u.def.noise, 10); assert.equal(a.loadout.length, 4);
   u.loadout[0].ammo = 0; Sim.resetShip(u); assert.equal(u.loadout[0].ammo, 4, "reset keeps the pick");
 });
 
-test("long-range SAM: 30% alone, own reload, own ammo; torpedoes: no SAM/CIWS/ECM, decoy halved", () => {
+test("long-range SAM: 30% alone, own reload, own ammo; torpedoes: no SAM/CIWS/ECM", () => {
   const D = Sim.CFG.DEFENSE, s = Sim.newShip(); s.def.lrsam = 2; const mkm = (w, uid) => ({ uid, n: uid, w, side: "enemy", team: "red", tid: "own", x: 0, y: 20, hdg: 180, spd: 400, fuel: 50 });
   const m = mkm("asm", 1), t = mkm("tor", 2), ms = [m, t];
   assert.equal(Sim.launchSam(s, ms, 1, null, true), Sim.classOf(s).lrsam + " launched."); assert.equal(s.def.lrsam, 1); assert.equal(s.def.lrCd, D.LRSAM.RELOAD); assert.ok(s.def.sams[0].lr);
@@ -1001,17 +1002,17 @@ test("ship classes: nine hulls, older = shorter radar, smaller thermal range, bl
   const far = Object.assign({}, f, { y: 22 }); assert.ok(Sim.heatView([old, far], [], old).length < Sim.heatView([mod, far], [], mod).length, "and shorter thermal range");
 });
 
-test("match stats for points: a sinking hit credits the shooter once; SAM, CIWS and decoy credit the defender; a hostile ID counts once, ally/neutral never", () => {
+test("match stats for points: a sinking hit credits the shooter once; SAM, CIWS and chaff credit the defender; a hostile ID counts once, ally/neutral never", () => {
   const D = Sim.CFG.DAMAGE, s = Sim.newShip(), c = mkEn(30); D.P_HIT = 1; c.px = c.x; c.py = c.y; c.dead = [true, true, false, true]; // one station left: the next hit sinks it
   assert.notEqual(s.team, c.team); assert.equal(s.st, undefined, "no stats until something happens");
   const ms = [own(c, "asm", c.x, c.y - 0.2)]; Sim.stepMissiles(ms, [c], 0.1, s); assert.ok(c.sunk && s.st.kills === 1, "sunk: one kill");
   Sim.stepMissiles([own(c, "ssm", c.x, c.y - 0.2)], [c], 0.1, s); assert.equal(s.st.kills, 1, "a wreck is not sunk twice"); D.P_HIT = 0.9;
   const X = Sim.CFG.DEFENSE, d = Sim.newShip(), mkm = (uid, y) => ({ uid, n: uid, w: "ssm", side: "enemy", team: "red", tid: "own", x: 0, y, hdg: 180, spd: 400, fuel: 50 });
-  const sp = X.SAM.P, dp = X.DECOY.P, cp = X.CIWS.P; X.SAM.P = X.DECOY.P = X.CIWS.P = 1;
+  const sp = X.SAM.P, dp = X.CHAFF.P, cp = X.CIWS.P; X.SAM.P = X.CHAFF.P = X.CIWS.P = 1;
   const m1 = mkm(1, 3); Sim.launchSam(d, [m1], 1); run(dt => Sim.stepDefense(d, [m1], dt), 5, 0.5); assert.equal(m1.state, "dead"); assert.equal(d.st.icpt, 1, "SAM kill");
-  const m2 = mkm(2, 2); Sim.deployDecoy(d, [m2]); assert.equal(m2.state, "decoy"); assert.equal(d.st.icpt, 2, "decoy");
+  const m2 = mkm(2, 2); Sim.deployChaff(d, [m2]); assert.equal(m2.state, "chaff"); assert.equal(d.st.icpt, 2, "chaff");
   const m3 = mkm(3, 0.5); Sim.ciwsStep(d, [m3], 0.1); assert.equal(m3.state, "dead"); assert.equal(d.st.icpt, 3, "CIWS"); Sim.ciwsStep(d, [m3], 0.1); assert.equal(d.st.icpt, 3, "a dead missile is not counted again");
-  X.SAM.P = sp; X.DECOY.P = dp; X.CIWS.P = cp;
+  X.SAM.P = sp; X.CHAFF.P = dp; X.CIWS.P = cp;
   const radar = Sim.newRadar(5), h = mk(0, 8, { side: "enemy" }), n = mk(0, 8), a = Object.assign(mk(90, 8, { side: "ally" }), { id: 2 }); n.id = 3; const ship = Sim.newShip();
   run(dt => Sim.radarStep(radar, ship, [h, n, a], dt), 60); for (const x of [h, n, a]) Sim.startIdentify(x);
   run(dt => { Sim.radarStep(radar, ship, [h, n, a], dt); Sim.identifyStep([h, n, a], dt, radar.on, ship); }, 40);
@@ -1261,4 +1262,42 @@ test("stage 6 AI: a shot that reaches its last known position searches the cone 
   const found = dy => { const s = Sim.newShip(), k = mkEn(30); s.team = "red"; k.team = "blue"; k.x = 0; k.y = 20 + dy;
     const m = { uid: 1, n: 1, side: "enemy", team: "red", w: "tor", tid: k.id, tx: 0, ty: 20, ox: 0, oy: 0, x: 0, y: 20, hdg: 0, spd: 55, fuel: 10 }, ms = [m]; Sim.stepMissiles(ms, [k], 0.01, s); return ms.length === 1 && m.seek === true; };
   assert.ok(found(2.5), "inside the cone, beyond the seeker radius"); assert.ok(!found(-2.5), "behind the point: miss"); assert.ok(!found(4), "too far");
+});
+
+test("chaff and noisemaker: own kind only, reload picked on use (15x shortens it), second press shows the timer", () => {
+  const C = Sim.CFG.DEFENSE.CHAFF, N = Sim.CFG.DEFENSE.NOISE, mkm = (uid, w, y) => ({ uid, n: uid, w, side: "enemy", team: "red", tid: "own", x: 0, y, hdg: 180, spd: 400, fuel: 50 });
+  assert.equal(C.CD, 120); assert.equal(C.CD_FAST, 30); assert.equal(N.CD, 300); assert.equal(N.CD_FAST, 120); assert.equal(C.P, 0.8); assert.equal(N.P, 0.8);
+  const s = Sim.newShip(), m = mkm(1, "ssm", 3), t = mkm(2, "tor", 1), ms = [m, t];
+  C.P = N.P = 1; const R0 = Sim.CFG.WEAPON.SALVO.FAST_X;
+  assert.match(Sim.deployChaff(s, ms), /^Chaff deployed: 1 missile\(s\) diverted/); assert.equal(m.state, "chaff"); assert.ok(!t.state, "chaff leaves the torpedo alone"); assert.equal(s.def.chaffCd, 120); assert.equal(s.def.chaff, C.AMMO - 1);
+  assert.equal(Sim.deployChaff(s, ms), "Chaff reloading: 120 s."); assert.equal(s.def.chaff, C.AMMO - 1, "nothing used while reloading");
+  assert.match(Sim.deployNoise(s, ms), /^Noisemaker deployed: 1 torpedo\(s\) diverted/); assert.equal(t.state, "noise"); assert.equal(s.def.noiseCd, 300, "own timer"); assert.equal(s.def.noise, N.AMMO - 1);
+  Sim.ciwsStep(s, [], 100); assert.equal(s.def.chaffCd, 20); assert.equal(s.def.noiseCd, 200, "timers run on real dt"); Sim.ciwsStep(s, [], 20); assert.equal(Sim.deployChaff(s, []), "Chaff deployed: no missile within 4 NM.");
+  const f = Sim.newShip(); f.warp = R0; Sim.deployChaff(f, []); Sim.deployNoise(f, []); assert.equal(f.def.chaffCd, 30); assert.equal(f.def.noiseCd, 120);
+  const g = Sim.newShip(); g.warp = R0 - 5; Sim.deployChaff(g, []); assert.equal(g.def.chaffCd, 120, "below 15x: the long timer");
+  C.P = 0.8; N.P = 0.8;
+});
+
+test("chaff on a torpedo or a noisemaker on a missile: Invalid target, nothing used; out of range and a dead station", () => {
+  const C = Sim.CFG.DEFENSE.CHAFF, N = Sim.CFG.DEFENSE.NOISE, mkm = (uid, w, y) => ({ uid, n: uid, w, side: "enemy", team: "red", tid: "own", x: 0, y, hdg: 180, spd: 400, fuel: 50 });
+  C.P = N.P = 1; const s = Sim.newShip(), t = mkm(1, "tor", 1), m = mkm(2, "ssm", 1);
+  assert.equal(Sim.deployChaff(s, [t]), "Invalid target"); assert.equal(s.def.chaff, C.AMMO); assert.equal(s.def.chaffCd, 0); assert.ok(!t.state);
+  assert.equal(Sim.deployNoise(s, [m]), "Invalid target"); assert.equal(s.def.noise, N.AMMO); assert.equal(s.def.noiseCd, 0); assert.ok(!m.state);
+  const far = mkm(3, "tor", 5); assert.match(Sim.deployNoise(s, [far]), /no torpedo within 2 NM/); assert.ok(!far.state, "beyond the noisemaker range"); s.def.noiseCd = 0;
+  const near = mkm(4, "tor", 3); Sim.deployNoise(s, [near]); assert.ok(!near.state, "3 nm is outside the 2 nm noisemaker range");
+  const d = Sim.newShip(); d.dead[3] = true; assert.equal(Sim.deployChaff(d, [m]), "Defense station destroyed."); assert.equal(Sim.deployNoise(d, [t]), "Defense station destroyed.");
+  const cmd = o => Sim.command(s, o, { radar: Sim.newRadar(5), contacts: [], missiles: [mkm(5, "ssm", 1)] }); s.def.chaffCd = 0;
+  assert.equal(cmd({ type: "deploy_noise" }).ok, false, "Invalid target is a refusal"); assert.equal(cmd({ type: "deploy_chaff" }).ok, true); assert.equal(cmd({ type: "deploy_chaff" }).ok, false, "reloading");
+  C.P = N.P = 0.8;
+});
+
+test("a diverted torpedo flies straight on and is removed when its fuel runs out", () => {
+  const s = Sim.newShip(), t = { uid: 1, n: 1, w: "tor", side: "enemy", team: "red", tid: "own", x: 0, y: 1, hdg: 180, spd: 40, fuel: 0.05, state: "noise" }, ms = [t];
+  Sim.stepMissiles(ms, [], 1, s); assert.equal(ms.length, 1); assert.equal(t.hdg, 180, "keeps its heading"); assert.ok(t.y < 1);
+  run(dt => Sim.stepMissiles(ms, [], dt, s), 20, 1); assert.equal(ms.length, 0, "removed after it runs out");
+});
+
+test("AI uses chaff once per reload, not every second", () => {
+  const C = Sim.CFG.DEFENSE.CHAFF, c = mkEn(0), ssm = own(c, "ssm", 0, 3, { uid: 5, aiT: 0, spd: 0 }); C.P = 0; c.def.sam = 0;
+  run(dt => Sim.aiDefStep(c, [ssm], dt), 30, 0.5); assert.equal(c.def.chaff, C.AMMO - 1, "one use in 30 s"); assert.ok(c.def.chaffCd > 0); C.P = 0.8;
 });
