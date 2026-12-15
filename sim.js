@@ -429,7 +429,7 @@
     if (!c.tracked) return "Target not tracked.";
     if (c.sunk) return "Target destroyed.";
     if (c.air) return "Unidentified: identify it first.";
-    if (c.heli || (c.fly && (peekTrk(ship, c) || {}).heli)) return "Air target: anti-ship missiles cannot engage it.";
+    if (c.heli || (c.fly && (peekTrk(ship, c) || {}).heli)) return "Invalid target";
     const L = ship.loadout[slot], W = CFG.WEAPONS[L.w];
     if (L.ammo <= 0) return "No ammo.";
     const d = Math.hypot(c.px - ship.x, c.py - ship.y);
