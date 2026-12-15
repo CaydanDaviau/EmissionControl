@@ -56,7 +56,7 @@ Values you can change by hand. Everything in `sim.js` lives in the `CFG` object 
 
 ## Ships (`sim.js`, `SHIPS`)
 Display names (radar, jammer, weapons, defense) live in `shipnames.js` and are merged into `SHIPS` at load.
-`kt` = top speed, `tubes` = torpedo tubes, `ld` = default missiles. The sum of `ld` is the hull's missile slots (missiles only, one slot each; `asmCost` hulls pay more). Torpedoes (one per tube) and decoys (`DECOY.AMMO`) are fixed and take no slots.
+`kt` = top speed, `tubes` = torpedo tubes, `ld` = default missiles. The sum of `ld` is the hull's missile slots (missiles only, one slot each; `asmCost` hulls pay more). Torpedoes (one per tube) and decoys (`DECOY.AMMO`) are fixed and take no slots. Rocket torpedoes (`rt`, display names RT-A / RT-B / RT-C by nation) are fixed too: `WEAPON.RT.AMMO` (8) on hulls that have an `rt` field; `rtRange` overrides the weapon range per hull (`pr11551`: 27 nm, default 12). `WEAPON.RT.SHORT` (3 nm) = how far short of the aim point or track the carrier splashes; from there it is a normal `tor`.
 
 | Hull | kt | SSM | ASM | SAM | LR SAM | total |
 |---|---|---|---|---|---|---|

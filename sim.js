@@ -22,7 +22,8 @@
     // Weapons (game data; per-ship loadouts later). range nm, speed kt, turn deg/s
     WEAPONS: { ssm: { name: "SSM", model: "SSM-1", range: 70, speed: 408, turn: 10, dmg: "SSM", seeker: 5, cone: { deg: 90, nm: 5 } },
       asm: { name: "ASM", model: "ASM-1", range: 150, speed: 602, turn: 8, dmg: "ASM", seeker: 10, cone: { deg: 45, nm: 10 } },
-      tor: { name: "TORP", model: "TORP-1", range: 10, speed: 55, turn: 6, dmg: "ASM", seeker: 2, cone: { deg: 150, nm: 3 } } }, // short-range, slow; behaviour vs defenses still to come
+      tor: { name: "TORP", model: "TORP-1", range: 10, speed: 55, turn: 6, dmg: "ASM", seeker: 2, cone: { deg: 150, nm: 3 } }, // short-range, slow; behaviour vs defenses still to come
+      rt: { name: "RT", model: "RT-1", range: 12, speed: 600, turn: 8, dmg: "ASM", seeker: 2, cone: { deg: 150, nm: 3 } } }, // rocket torpedo: fast carrier phase in the air (radar contact, can be intercepted), then splashes short of the aim point and becomes a normal torpedo
     // Damage is per station (index 0..3 = NAVIGATION, SENSORS, WEAPONS, DEFENSE). second = chance a hit destroys a 2nd station; nav = can hit NAVIGATION.
     // Ship is destroyed when 1 or fewer stations are left. Destroyed ship decelerates by DRIFT_DECEL (kt/s), then stays as a wreck.
     DAMAGE: { P_HIT: 0.9, DRIFT_DECEL: 1, DEBUG_DIST: 20, SSM: { second: 0.15, nav: false }, ASM: { second: 0.55, nav: true } },
@@ -33,7 +34,7 @@
     
     LINK: { EMIT: 25 }, FIX: { LIFE: 5, FRESH: 2.5, MIN_SIN: 0.05, MAXR: 120 }, ALLY: { OFFSET: 15 }, MAP: { SEP_MIN: 60, SEP_MAX: 80, WANDER: 20, SLOTS: 5 }, // MAP = Open sea: distance between the teams (nm) and spawn slots per side
      // LINK emits (enemy ESM hears it); FIX = marker where two ESM bearing lines cross: lives LIFE s, bearings count as fresh for FRESH s, lines must cross at > MIN_SIN and < MAXR nm; ALLY = formation slot nm abeam (starboard)
-    WEAPON: { COUNTDOWN: 5, ARRIVE: 0.5, SEEKER: 5, SALVO: { DELAY: 60, DELAY_FAST: 30, FAST_X: 15, GAP: 1, FAN: 12, FAN_MAX: 45, FAN_NM: 6 } }, // SALVO: delay s (FAST at game speed >= FAST_X), s between launches, heading fan deg per missile for the first FAN_NM nm; SEEKER = nm: a missile reaching the last known position hits only if the target is truly within this; // launch countdown (s, real time); arrive radius (nm)
+    WEAPON: { RT: { AMMO: 8, SHORT: 3 }, COUNTDOWN: 5, ARRIVE: 0.5, SEEKER: 5, SALVO: { DELAY: 60, DELAY_FAST: 30, FAST_X: 15, GAP: 1, FAN: 12, FAN_MAX: 45, FAN_NM: 6 } }, // SALVO: delay s (FAST at game speed >= FAST_X), s between launches, heading fan deg per missile for the first FAN_NM nm; SEEKER = nm: a missile reaching the last known position hits only if the target is truly within this; // launch countdown (s, real time); arrive radius (nm)
     AI: { DUTY_PERIOD: 60, DUTY_ON: 20, ALERT: 30, QUIET: 1.7, JITTER: 1, SWEEP: 4, SHIP_RCS: 10000, SHIP_H: 60, H_ANT: 100, COAST: 0.02, TURN: 3, WP_NM: 1, FIRE_Q: 0.5, FIRE_CD: 30, FIX_CD: 180, HOLD: 0.8, BAND: 4, GIVE_UP: 180, REACT_MIN: 2, REACT_MAX: 5, INV_HOLD: 60 }, // HOLD = fraction of its radar range it tries to keep us at (detection edge), BAND = +- nm around that, GIVE_UP = real s without a track before it goes back to patrol; // enemy radar on 20 s of every 60 s; FIRE_Q = min track quality to fire, FIRE_CD = seconds between launches
     // AI sonar (real s): LISTEN = slow down LEN of every EVERY; ping while something seems close (LOUD = contact strength), PING_ON s at most, then PING_OFF; HIDE = a trick every GAP (+ up to the same again), lasting LEN
     AISONAR: { LISTEN_EVERY: 150, LISTEN_LEN: 40, INV_EVERY: 60, INV_LEN: 20, LOUD: 0.6, INV_LV: 0.4, PING_ON: 30, PING_OFF: 60, HIDE_GAP: 240, HIDE_LEN: 150, ROCK_NM: 12, ROCK_AT: 0.4, CARGO_KT: [11, 17] },
@@ -44,8 +45,8 @@
   const diff = (to, from) => { const d = norm(to - from); return d > 180 ? d - 360 : d; };
 
   function newDef(lo) { lo = lo || {}; return { decoy: lo.decoy != null ? lo.decoy : CFG.DEFENSE.DECOY.AMMO, sam: lo.sam != null ? lo.sam : CFG.DEFENSE.SAM.AMMO, lrsam: lo.lrsam || 0, cd: 0, samCd: 0, lrCd: 0, ciws: null, ciwsOn: null, ecm: false, sams: [] }; } // defense state shared by every unit; ciws = manual target uid (null = auto), ciwsOn = uid engaged now; sams = pending intercepts
-  const newLoadout = lo => { lo = lo || {}; const L = [{ w: "ssm", ammo: lo.ssm != null ? lo.ssm : 8 }, { w: "asm", ammo: lo.asm != null ? lo.asm : 4 }]; if (lo.tor > 0) L.push({ w: "tor", ammo: lo.tor }); return L; }; // lo = the picked loadout (counts per item); ssm/asm slots always exist (the AI reads them)
-  const applyLoad = (u, lo) => { if (!lo && SHIPS[u.type]) lo = defaultLoad(u.type); if (lo && SHIPS[u.type]) lo = Object.assign({}, lo, { tor: SHIPS[u.type].tubes, decoy: CFG.DEFENSE.DECOY.AMMO }); u.lo = lo || null; u.loadout = newLoadout(lo); u.def = newDef(lo); }; // missiles per weapon id; every unit carries one
+  const newLoadout = lo => { lo = lo || {}; const L = [{ w: "ssm", ammo: lo.ssm != null ? lo.ssm : 8 }, { w: "asm", ammo: lo.asm != null ? lo.asm : 4 }]; if (lo.tor > 0) L.push({ w: "tor", ammo: lo.tor }); if (lo.rt > 0) L.push({ w: "rt", ammo: lo.rt }); return L; }; // lo = the picked loadout (counts per item); ssm/asm slots always exist (the AI reads them)
+  const applyLoad = (u, lo) => { if (!lo && SHIPS[u.type]) lo = defaultLoad(u.type); if (lo && SHIPS[u.type]) lo = Object.assign({}, lo, { tor: SHIPS[u.type].tubes, rt: SHIPS[u.type].rt ? CFG.WEAPON.RT.AMMO : 0, decoy: CFG.DEFENSE.DECOY.AMMO }); u.lo = lo || null; u.loadout = newLoadout(lo); u.def = newDef(lo); }; // missiles per weapon id; every unit carries one
   const slotOf = (u, w) => u.loadout.find(l => l.w === w);
   function initUnit(u, team, ctl, seed) { u.loadout = newLoadout(); u.team = team; u.ctl = ctl; u.rng = { seed: seed | 0 }; u.dead = [false, false, false, false]; u.sunk = false; u.wreck = false; u.ecm = false; u.fire = null; u.fireMsg = ""; u.def = newDef(); u.radar = ctl === "human" ? (u.radar || newRadar(seed)) : newRadar(seed ^ 0x2545); u.esmS = newEsm(seed ^ 0x5bd1); if (u.ordSpd === undefined) { u.ordSpd = u.spd || 0; u.ordHdg = u.hdg || 0; } return u; } // ctl = "human" | "ai": who issues this unit's commands
   function newShip() { return initUnit({ fixes: [], linkMsg: "", rel: "host", x: 0, y: 0, hdg: 0, spd: 0, ordHdg: 0, ordSpd: 0,
@@ -157,36 +158,38 @@
   // ship classes: radar = detection range (nm) at the reference RCS, md = guaranteed missile detection range (nm, radar must be on), pq = passive radar picture quality (below 0.6 it is drawn blocky), tq = thermal quality (range, sharpness). Older hulls are worse on all three.
   // per hull: radar nm, passive/thermal picture quality, kt = top speed, tubes = torpedo tubes, ld = default missiles [ssm, asm, sam, lrsam].
   // The sum of ld = the missiles the real ship carries (launcher cells and canisters; point-defense mounts not counted) = its missile slots.
-  const SHIPS = { dd963: { nation: "US", radar: 55, md: 5, pq: 0.5, tq: 0.5, kt: 32.5, tubes: 6, ld: [8, 45, 24, 0],
+  const SHIPS = { dd963: { nation: "US", radar: 55, md: 5, pq: 0.5, tq: 0.5, kt: 32.5, tubes: 6, rt: "RT-A", ld: [8, 45, 24, 0],
       rcs: 14000, },
-    ddg51: { nation: "US", radar: 70, md: 8, pq: 0.75, tq: 0.5, kt: 31, tubes: 6, ld: [8, 16, 58, 16],
+    ddg51: { nation: "US", radar: 70, md: 8, pq: 0.75, tq: 0.5, kt: 31, tubes: 6, rt: "RT-A", ld: [8, 16, 58, 16],
       rcs: 8000, },
-    cg47: { nation: "US", radar: 80, md: 10, pq: 1, tq: 0.75, kt: 32.5, tubes: 6, ld: [8, 26, 72, 24],
+    cg47: { nation: "US", radar: 80, md: 10, pq: 1, tq: 0.75, kt: 32.5, tubes: 6, rt: "RT-A", ld: [8, 26, 72, 24],
       rcs: 14000, },
     pr956: { nation: "RU", radar: 50, md: 4, pq: 0.4, tq: 0.4, kt: 32.7, tubes: 4, ld: [8, 0, 48, 0],
       rcs: 15000, },
-    pr11551: { nation: "RU", radar: 60, md: 6, pq: 0.7, tq: 0.65, kt: 29, tubes: 8, ld: [8, 0, 64, 0],
+    pr11551: { nation: "RU", radar: 60, md: 6, pq: 0.7, tq: 0.65, kt: 29, tubes: 8, rt: "RT-B", rtRange: 27, ld: [8, 0, 64, 0],
       rcs: 13000, },
     pr1164: { nation: "RU", radar: 70, md: 7, pq: 0.8, tq: 0.75, kt: 32, tubes: 10, ld: [0, 16, 40, 64],
       rcs: 20000, samReload: 7, lrReload: 14, asmSink: 0.75, asmCost: 4, salvoCap: 8, def: { asm: 8, sam: 24, lrsam: 64 } },
     t052c: { nation: "CN", radar: 60, md: 6, pq: 0.7, tq: 0.65, kt: 29, tubes: 6, ld: [0, 8, 0, 48],
       rcs: 10000, },
-    t052d: { nation: "CN", radar: 70, md: 8, pq: 0.9, tq: 0.85, kt: 30, tubes: 6, ld: [0, 16, 16, 32],
+    t052d: { nation: "CN", radar: 70, md: 8, pq: 0.9, tq: 0.85, kt: 30, tubes: 6, rt: "RT-C", ld: [0, 16, 16, 32],
       rcs: 8000, },
-    t055: { nation: "CN", radar: 80, md: 10, pq: 1, tq: 1, kt: 30, tubes: 6, ld: [0, 24, 24, 64],
+    t055: { nation: "CN", radar: 80, md: 10, pq: 1, tq: 1, kt: 30, tubes: 6, rt: "RT-C", ld: [0, 24, 24, 64],
       rcs: 7000, } };
   for (const k in SHIPS) Object.assign(SHIPS[k], NAMES[k] || {}); // display names live in shipnames.js
   const classOf = u => SHIPS[u && u.type] || SHIPS.ddg51;
   const vmax = u => (SHIPS[u && u.type] || {}).kt || CFG.FLANK;
   const defaultLoad = type => { const h = SHIPS[type] || SHIPS.ddg51, [ssm, asm, sam, lrsam] = h.ld; // slots hold missiles only; torpedoes (one per tube) and decoys are fixed
-    return Object.assign({ ssm, asm, sam, lrsam, tor: h.tubes, decoy: CFG.DEFENSE.DECOY.AMMO }, h.def); }; // h.def = hand-set where a missile takes more than 1 slot
+    return Object.assign({ ssm, asm, sam, lrsam, tor: h.tubes, rt: h.rt ? CFG.WEAPON.RT.AMMO : 0, decoy: CFG.DEFENSE.DECOY.AMMO }, h.def); }; // h.def = hand-set where a missile takes more than 1 slot
   const THERM = { RANGE: 24, MSL: 16, FLASH: 30, FLASH_NM: 1.5, JIT: 0.012 }; // ranges are horizon-limited (earth curvature): hulls, missile exhaust, launch flash (seen higher, so farther)
   const hash = (a, b) => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v); };
   const CLUTTER = (() => { const out = []; for (let n = 1; out.length < 40; n++) { const x = (hash(n, 1) - 0.5) * 110, y = (hash(n, 2) - 0.5) * 100; if (!onLand(x, y)) out.push({ x, y, i: 0.35 + 0.55 * hash(n, 3), s: 0.6 + 1.1 * hash(n, 4), hd: hash(n, 7) * 360 }); } return out; })(); // warm / reflective rocks and shoals (they never move)
   const shipHeat = f => f.sunk ? (f.wreck ? 0.3 : 0.9) : Math.min(1, 0.4 + 0.5 * Math.abs(f.spd || 0) / 30 + (f.dead && f.dead.some(Boolean) ? 0.2 : 0)); // faster or burning = hotter
-  const flashing = m => !m.state && CFG.WEAPONS[m.w] && CFG.WEAPONS[m.w].range - m.fuel < THERM.FLASH_NM;
+  const rangeOf = (u, w) => (w === "rt" && SHIPS[u && u.type] && SHIPS[u.type].rtRange) || CFG.WEAPONS[w].range; // a hull may carry a longer-range version of a weapon
+  const flown = m => (m.f0 != null ? m.f0 : CFG.WEAPONS[m.w].range) - m.fuel; // nm flown so far (rt: fuel starts at the hull's range)
+  const flashing = m => !m.state && CFG.WEAPONS[m.w] && flown(m) < THERM.FLASH_NM;
   // ---- missile detection: nobody sees a missile until a sensor does. Radar (only while on) is cut off by the radar horizon: sea skimmers (SSM) late, high flyers (ASM) earlier. Thermal is passive. NEAR = lookouts / torpedo wake
-  const DETECT = { ssm: 18, asm: 35, NEAR: 3 };
+  const DETECT = { ssm: 18, asm: 35, rt: 35, NEAR: 3 }; // rt in the air is a high flyer; once it splashes it is a torpedo (sonar only)
   const thermK = u => 0.55 + 0.45 * classOf(u).tq, mslD = (u, m) => Math.hypot(m.x - u.x, m.y - u.y), eyes = u => !u.sunk && !(u.dead && u.dead[1]);
   const seesThermal = (u, m) => m.w !== "tor" && eyes(u) && mslD(u, m) <= (flashing(m) ? THERM.FLASH : THERM.MSL) * thermK(u) && !masked(u, m);
   const seesRadar = (u, m) => m.w !== "tor" && eyes(u) && !!(u.radar && u.radar.on) && mslD(u, m) <= DETECT[m.w] * classOf(u).radar / 70 && !masked(u, m);
@@ -435,7 +438,8 @@
     const L = ship.loadout[slot], W = CFG.WEAPONS[L.w];
     if (L.ammo <= 0) return "No ammo.";
     const d = Math.hypot(c.px - ship.x, c.py - ship.y);
-    if (d > W.range) return "Out of range: " + d.toFixed(1) + " / " + W.range + " NM.";
+    const R = rangeOf(ship, L.w);
+    if (d > R) return "Out of range: " + d.toFixed(1) + " / " + R + " NM.";
     return "";
   }
   function salvoMax(ship, slot) { // most missiles one salvo from this slot may hold (0 = no salvo from it)
@@ -455,7 +459,8 @@
     const W = CFG.WEAPONS[w], L = slotOf(u, w); L.ammo--;
     const sinkP = w === "asm" ? classOf(u).asmSink : 0;
     const own = u === ship, red = !own && u.team !== ship.team, n = own ? ++ship.nMsl : red ? ++ship.nEnemy : ++ship.nAlly; // side is relative to the reference (local) ship: own / ally / enemy
-    const m = { uid: ++ship.uid, n, side: own ? "own" : red ? "enemy" : "ally", team: u.team, from: keyOf(u), w, tid: o.tid, x: u.x, y: u.y, hdg: o.hdg !== undefined ? o.hdg : u.hdg, spd: W.speed, fuel: W.range, ox: u.x, oy: u.y };
+    const m = { uid: ++ship.uid, n, side: own ? "own" : red ? "enemy" : "ally", team: u.team, from: keyOf(u), w, tid: o.tid, x: u.x, y: u.y, hdg: o.hdg !== undefined ? o.hdg : u.hdg, spd: W.speed, fuel: rangeOf(u, w), ox: u.x, oy: u.y };
+    if (w === "rt") m.f0 = m.fuel;
     if (!own) m.lbl = (red ? "H" : "A") + n;
     if (o.tx !== undefined) { m.tx = o.tx; m.ty = o.ty; } // fixed aim point (FIX marker): flies there, its seeker looks for a ship
     if (sinkP) m.sinkP = sinkP; missiles.push(m); return m;
@@ -511,7 +516,7 @@
     const kill = (who, v, r) => { if (r && r.sunk && who && who.team !== v.team) bump(who, v.civ ? "civ" : "kills"); return r; }; // credit the shooter when its missile sinks a ship of the other team
     const res = r => !r || !r.hit ? " MISSED" : r.sunk ? (r.civ ? " HIT: NEUTRAL " + (r.rig ? "RIG" : "SHIP") + " DESTROYED" : " HIT: SHIP DESTROYED") : " HIT: " + r.lost.map(k => STN[k]).join(" + ") + " DESTROYED", pad = u => { const n = ship && ship.tnum && ship.tnum.map[String(u.id)]; return n ? String(n).padStart(4, "0") : /^\d+$/.test(String(u.id)) ? "----" : String(u.id); };
     for (let i = missiles.length - 1; i >= 0; i--) {
-      const m = missiles[i], W = CFG.WEAPONS[m.w]; let fixed = m.tid === "mk", T = fixed ? null : byK(m.tid);
+      const m = missiles[i]; let W = CFG.WEAPONS[m.w], fixed = m.tid === "mk", T = fixed ? null : byK(m.tid);
       const S = (m.from !== undefined ? byK(m.from) : null) || (m.side === "own" ? ship : m.side === "ally" ? ally : null), humanShot = isHum(S) || (!S && m.side === "own");
       if (m.state === "decoy" || m.state === "jam") {                                         // seduced: flies straight, no guidance, no hit
         const d = m.spd * dt / 3600, r = m.hdg * Math.PI / 180, ref = T || ship || m; m.x += Math.sin(r) * d; m.y += Math.cos(r) * d; m.fuel -= d;
@@ -527,6 +532,8 @@
       else if (T) { if (m.tx !== undefined && Math.hypot(T.x - m.x, T.y - m.y) <= W.seeker) m.tx = undefined; tr = m.tx !== undefined ? { x: m.tx, y: m.ty } : { x: T.x, y: T.y }; }
       if (!tr) { missiles.splice(i, 1); continue; }
       if (T && T.sunk && !isHum(T) && (m.team && ship ? m.team === ship.team : m.side !== "enemy")) { missiles.splice(i, 1); continue; } // target already destroyed (our team's missiles; hostile ones keep flying to the wreck)
+      if (m.w === "rt" && Math.hypot(tr.x - m.x, tr.y - m.y) <= CFG.WEAPON.RT.SHORT) { // splashdown short of the aim point or track: from here on it is a normal torpedo (water, sonar only)
+        m.w = "tor"; W = CFG.WEAPONS.tor; m.spd = W.speed; m.fuel = W.range; m.off = 0; delete m.f0; }
       const dx = tr.x - m.x, dy = tr.y - m.y;
       if (Math.hypot(dx, dy) < CFG.WEAPON.ARRIVE) {
         const lbl = m.lbl || (humanShot ? "M" : m.side === "enemy" ? "H" : "A") + m.n, shooter = isHum(S) ? S : ship;
@@ -551,7 +558,7 @@
           else { ship.strikeSeq = (ship.strikeSeq || 0) + 1; ship.strikeMsg = lbl + " > TRK " + pad(T) + res(r); } }
         missiles.splice(i, 1); continue;
       }
-      const fan = m.off && W.range - m.fuel < CFG.WEAPON.SALVO.FAN_NM && Math.hypot(dx, dy) > CFG.WEAPON.SALVO.FAN_NM ? m.off : 0, want = norm(Math.atan2(dx, dy) * 180 / Math.PI + fan), dh = diff(want, m.hdg), mt = W.turn * dt;
+      const fan = m.off && flown(m) < CFG.WEAPON.SALVO.FAN_NM && Math.hypot(dx, dy) > CFG.WEAPON.SALVO.FAN_NM ? m.off : 0, want = norm(Math.atan2(dx, dy) * 180 / Math.PI + fan), dh = diff(want, m.hdg), mt = W.turn * dt;
       m.hdg = norm(Math.abs(dh) <= mt ? want : m.hdg + Math.sign(dh) * mt); // turn-rate limited, so it curves on the scope
       const d = m.spd * dt / 3600, r = m.hdg * Math.PI / 180;
       m.x += Math.sin(r) * d; m.y += Math.cos(r) * d; m.fuel -= d;
@@ -1124,6 +1131,6 @@
     return out;
   }
   const unitOf = (W, pid) => W.units.find(u => u.pids && u.pids.includes(pid)) || null; // the unit a connected player crews (null = spectator / unknown)
-  const api = { salvoMax, SONAR, newSonar, sonarStep, sonarSpec, passiveRange, activeRange, TRAFFIC, SHIPS, vmax, defaultLoad, classOf, applyLoad, newLoadout, ECHO, echoView, THERM, heatView, aiThermal, markAt, seesMissile, DETECT, CLUTTER, COAST, nearCoast, LAND, MAP_ORIGIN, onLand, masked, matchStatus, goalView, teamLinkStep, newWorld, stepWorld, buildMatch, offlineScenario, newInbox, enqueue, drain, unitOf, dropPlayer, seatsOf, viewFor, linkShare, command, trkOf, reloadStep, newTrk, toggleLink, newAlly, resetAlly, allyStep, stepUnit, launchMissile, rays, fixStep, aiFixStep, initEnemy, resetEnemy, aiDefStep, aiSamMove, allyDefStep, allySamMove, resetAi, aiIdTime, aiFireStep, newAi, aiStep, ciwsStep, ecmStep, toggleEcm, deployDecoy, launchSam, setCiws, stepDefense, reap, defCheck, CFG, norm, diff, newShip, step, newRadar, newContact, pDetect, radarStep, setTag, stepContact, newEsm, pEsm, esmStep, startIdentify, cancelIdentify, identifyStep, identifyTime, fireCheck, startFire, cancelFire, fireStep, stepMissiles, hitShip, debugMissile, resetShip, STN };
+  const api = { salvoMax, rangeOf, SONAR, newSonar, sonarStep, sonarSpec, passiveRange, activeRange, TRAFFIC, SHIPS, vmax, defaultLoad, classOf, applyLoad, newLoadout, ECHO, echoView, THERM, heatView, aiThermal, markAt, seesMissile, DETECT, CLUTTER, COAST, nearCoast, LAND, MAP_ORIGIN, onLand, masked, matchStatus, goalView, teamLinkStep, newWorld, stepWorld, buildMatch, offlineScenario, newInbox, enqueue, drain, unitOf, dropPlayer, seatsOf, viewFor, linkShare, command, trkOf, reloadStep, newTrk, toggleLink, newAlly, resetAlly, allyStep, stepUnit, launchMissile, rays, fixStep, aiFixStep, initEnemy, resetEnemy, aiDefStep, aiSamMove, allyDefStep, allySamMove, resetAi, aiIdTime, aiFireStep, newAi, aiStep, ciwsStep, ecmStep, toggleEcm, deployDecoy, launchSam, setCiws, stepDefense, reap, defCheck, CFG, norm, diff, newShip, step, newRadar, newContact, pDetect, radarStep, setTag, stepContact, newEsm, pEsm, esmStep, startIdentify, cancelIdentify, identifyStep, identifyTime, fireCheck, startFire, cancelFire, fireStep, stepMissiles, hitShip, debugMissile, resetShip, STN };
   if (typeof module !== "undefined" && module.exports) module.exports = api; else root.Sim = api;
 })(typeof self !== "undefined" ? self : this);

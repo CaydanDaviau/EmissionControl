@@ -976,7 +976,7 @@ test("loadout: budget, host/captain rules, applied to the unit (counts, torpedo 
   assert.equal(L.act(r, "g1", { a: "load", id: "g1", item: "asm", n: 17 }).ok, false, "over budget");
   for (const [item, n] of [["ssm", 4], ["asm", 4], ["lrsam", 2]]) assert.ok(L.act(r, "g1", { a: "load", id: "g1", item, n }).ok, item);
   const W = Sim.newWorld(Sim.buildMatch(r, 3), []), u = W.units.find(x => x.pids.includes("g1")), a = W.units.find(x => x.pids.includes("host"));
-  assert.deepEqual(u.loadout.map(l => [l.w, l.ammo]), [["ssm", 4], ["asm", 4], ["tor", 6]]); assert.equal(u.def.lrsam, 2); assert.equal(u.def.sam, 58); assert.equal(u.def.decoy, 20); assert.equal(a.loadout.length, 3);
+  assert.deepEqual(u.loadout.map(l => [l.w, l.ammo]), [["ssm", 4], ["asm", 4], ["tor", 6], ["rt", 8]]); assert.equal(u.def.lrsam, 2); assert.equal(u.def.sam, 58); assert.equal(u.def.decoy, 20); assert.equal(a.loadout.length, 4);
   u.loadout[0].ammo = 0; Sim.resetShip(u); assert.equal(u.loadout[0].ammo, 4, "reset keeps the pick");
 });
 
@@ -1226,4 +1226,17 @@ test("stage 4: a track shot needs the sensor link; link lost = AIM POINT mode, a
   assert.equal(m[0].tid, "mk"); assert.ok(m[0].lost); assert.ok(m[0].tx !== undefined && m[0].ax !== undefined);
   s.radar.on = true; c.x += 20; Sim.stepMissiles(m, [c], 0.1, s); assert.equal(m[0].tid, "mk", "stays manual after radar returns");
   const s2 = Sim.newShip(), c2 = mkEn(30), m2 = [own(c2, "ssm", 0, 5, { tid: c2.id })]; s2.dead[1] = true; Sim.stepMissiles(m2, [c2], 0.1, s2); assert.ok(m2[0].lost, "SENSORS destroyed counts as radar off");
+});
+
+test("rocket torpedo (rt): fitted hulls, per-hull range, splashes short of the aim point, then a normal torpedo", () => {
+  for (const id of ["ddg51", "cg47", "dd963", "pr11551", "t052d", "t055"]) assert.equal(Sim.defaultLoad(id).rt, 8, id);
+  for (const id of ["pr956", "pr1164", "t052c"]) assert.equal(Sim.defaultLoad(id).rt, 0, id + " keeps tube torpedoes only");
+  assert.equal(Sim.rangeOf({ type: "ddg51" }, "rt"), 12); assert.equal(Sim.rangeOf({ type: "pr11551" }, "rt"), 27); assert.equal(Sim.rangeOf({ type: "pr11551" }, "tor"), 10);
+  assert.deepEqual([Sim.SHIPS.ddg51.rt, Sim.SHIPS.pr11551.rt, Sim.SHIPS.t055.rt], ["RT-A", "RT-B", "RT-C"]);
+  const s = Sim.newShip(); s.team = "blue";
+  const m = { uid: 1, n: 1, side: "own", team: "blue", w: "rt", tid: "mk", tx: 0, ty: 10, x: 0, y: 0, hdg: 0, spd: 600, fuel: 12, f0: 12 }, ms = [m];
+  Sim.stepMissiles(ms, [], 1, s); assert.equal(m.w, "rt", "still in the air"); assert.ok(m.y > 0);
+  for (let i = 0; i < 200 && m.w === "rt" && ms.length; i++) Sim.stepMissiles(ms, [], 1, s);
+  assert.equal(m.w, "tor"); assert.ok(Math.abs(m.y - 7) < 0.3, "splash about 3 nm short: " + m.y); assert.equal(m.spd, Sim.CFG.WEAPONS.tor.speed); assert.ok(Math.abs(m.fuel - Sim.CFG.WEAPONS.tor.range) < 0.1, "fresh torpedo fuel");
+  s.def.sam = 5; assert.match(Sim.launchSam(s, ms, 1, () => true), /cannot engage a torpedo/, "in the water: no defense can take it");
 });

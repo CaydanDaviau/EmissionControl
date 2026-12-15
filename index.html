@@ -1248,13 +1248,13 @@ document.querySelectorAll(".tags button").forEach(b=>b.onclick=()=>{
 const wh={t:"",w:"",m:""};
 const mmss=sec=>Math.floor(sec/60)+":"+String(Math.floor(sec%60)).padStart(2,"0");
 function wpnList(){
-  const slot=S.ws!=null?ship.loadout[S.ws]:null, WR=slot?Sim.CFG.WEAPONS[slot.w].range:0;
+  const slot=S.ws!=null?ship.loadout[S.ws]:null, WR=slot?Sim.rangeOf(ship,slot.w):0;
   const L=all().filter(c=>TK(c).seen&&!c.sunk).sort((a,b)=>(a.marker?1:0)-(b.marker?1:0)||(a.no||0)-(b.no||0));
   const t=L.map(c=>{ const out=slot&&TK(c).tracked&&rng(c)>WR;
     return `<div class="idr ${TK(c).cls}${TK(c).tracked?"":" lost"}${S.sel===c.id?" sel":""}" data-id="${c.id}"><span>${lbl(c)}</span><span>${c.marker?"MANUAL":TK(c).tracked?TAGN[TK(c).cls]:"--"}</span><span>${rng(c).toFixed(1)} NM</span><span class="s">${!TK(c).tracked?"LOST":out?"OUT OF RANGE":""}</span></div>`; }).join("")
     ||'<div class="note" style="padding:6px">No contacts.</div>';
   const w=ship.loadout.map((l,i)=>{ const d=Sim.CFG.WEAPONS[l.w];
-    return `<div class="wr${S.ws===i?" sel":""}" data-i="${i}"><span>${Sim.classOf(ship)[l.w]||d.model}</span><span>${d.name}</span><span>${d.range} NM</span><span class="s am">${l.ammo}</span></div>`; }).join("");
+    return `<div class="wr${S.ws===i?" sel":""}" data-i="${i}"><span>${Sim.classOf(ship)[l.w]||d.model}</span><span>${d.name}</span><span>${Sim.rangeOf(ship,l.w)} NM</span><span class="s am">${l.ammo}</span></div>`; }).join("");
   const m=missiles.filter(k=>k.side==="own").map(k=>{ const c=k.tid==="mk"?{px:k.tx,py:k.ty}:contacts.find(q=>q.id===k.tid); if(!c) return ""; const d=Math.hypot(TK(c).px-k.x,TK(c).py-k.y);
     return `<div class="srow"><span class="n">M${k.n}</span><span>&rarr; ${k.tid==="mk"?"AIM":tn(c)}</span><span class="s">${d.toFixed(1)} NM &middot; ETA ${mmss(d/k.spd*3600)}</span></div>`; }).join("")
     ||'<div class="note">None in flight.</div>';
