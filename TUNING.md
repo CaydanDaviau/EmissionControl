@@ -106,7 +106,6 @@ Rules (not numbers): decoy, ECM and CIWS act on SSMs only; SAMs go at ASMs first
 | `FIRE_CD` | 30 s | seconds between launches |
 | `SALVO_P` | 0.35 | chance a shot at a solid track is a salvo (never at a FIX); the weapon mix also includes `rt` on fitted hulls |
 | `SALVO_MIN` / `SALVO_MAX` | 2 / 4 | salvo size range (capped by loaded ammo and `salvoCap`) |
-| `SALVO_T` | 20 s | AI salvo countdown (the player's is `WEAPON.SALVO.DELAY`); the cooldown grows by `SALVO.GAP` per extra missile |
 
 AI radar rule: a track shot needs the AI's radar on (it is duty-cycled) and SENSORS alive; otherwise only aim-point shots at a FIX. A shot that reaches its last known position without finding the ship searches the weapon's cone ahead (same as aim-point shots).
 | `FIX_CD` | 180 s | one probing shot at an ESM fix per this time |

@@ -1251,7 +1251,7 @@ test("stage 6 AI: salvo on a solid track, rocket torpedo use, radar rule", () =>
     c.radar = { on: false }; assert.equal(Sim.aiFireStep(c, ship, ms, 1), null); assert.ok(!c.fire, "radar off: no track shot");
     c.radar.on = true; Sim.aiFireStep(c, ship, ms, 0.1);
     assert.ok(c.fire && c.fire.n >= Sim.CFG.AI.SALVO_MIN && c.fire.n <= Sim.CFG.AI.SALVO_MAX && c.fire.slot === c.loadout.findIndex(l => l.w === "rt"), "salvo of rocket torpedoes");
-    assert.ok(c.fire.t <= Sim.CFG.AI.SALVO_T, "short AI countdown");
+    assert.equal(c.fire.t, Sim.CFG.WEAPON.SALVO.DELAY, "same countdown as a player's salvo");
     const n = c.fire.n; for (let i = 0; i < 1200 && ms.length < n; i++) { c.ai.q = 0.8; Sim.aiFireStep(c, ship, ms, 0.1); }
     assert.equal(ms.length, n); assert.ok(ms.every(m => m.w === "rt" && m.side === "enemy")); assert.equal(c.loadout.find(l => l.w === "rt").ammo, 8 - n);
   } finally { Sim.CFG.AI.SALVO_P = P; }
