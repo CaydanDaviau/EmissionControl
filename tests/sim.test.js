@@ -1161,3 +1161,14 @@ test("sonar: islands block sound", () => {
   const L = Sim.LAND[0].box, y = (L[1] + L[3]) / 2, a = { id: 1, x: L[0] - 1, y, spd: 0, hdg: 0, land: true }, b = { id: 2, x: L[2] + 1, y, spd: 30, hdg: 0 };
   assert.ok(Sim.masked(a, b)); for (let i = 0; i < 20; i++) Sim.sonarStep(a, [a, b], [], 1); assert.deepEqual(a.sonar.con, {});
 });
+
+test("sonar: passive contacts reach the view as bearings, and can be identified by sound", () => {
+  const unit = (id, y, team) => ({ id, x: 0, y, spd: 15, hdg: 0, dead: [false, false, false, false], rng: { seed: id }, team, ctl: "human", side: team === "blue" ? "ally" : "enemy", sonarSpec: { n: 1, p: 1, a: 1 }, trk: {} });
+  const me = unit(1, 0, "blue"), foe = unit(2, 3, "red"), all = [me, foe], ctx = { contacts: [foe], missiles: [] };
+  for (let i = 0; i < 6; i++) Sim.sonarStep(me, all, [], 1);
+  assert.ok(me.sonar.con["2"].lv > 0.5, "close and loud"); assert.equal(me.sonar.num["2"], 1);
+  assert.ok(Sim.command(me, { type: "sonar_identify", id: "2" }, ctx).ok);
+  for (let i = 0; i < 120 && me.sonar.id; i++) Sim.sonarStep(me, all, [], 1);
+  assert.equal(me.trk["2"].identified, true); assert.equal(me.trk["2"].cls, "host");
+  assert.equal(Sim.command(me, { type: "sonar_identify", id: "2" }, ctx).ok, false);
+});
