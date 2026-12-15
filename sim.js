@@ -32,7 +32,7 @@
     
     LINK: { EMIT: 25 }, FIX: { LIFE: 5, FRESH: 2.5, MIN_SIN: 0.05, MAXR: 120 }, ALLY: { OFFSET: 15 }, MAP: { SEP_MIN: 60, SEP_MAX: 80, WANDER: 20, SLOTS: 5 }, // MAP = Open sea: distance between the teams (nm) and spawn slots per side
      // LINK emits (enemy ESM hears it); FIX = marker where two ESM bearing lines cross: lives LIFE s, bearings count as fresh for FRESH s, lines must cross at > MIN_SIN and < MAXR nm; ALLY = formation slot nm abeam (starboard)
-    WEAPON: { COUNTDOWN: 5, ARRIVE: 0.5, SEEKER: 5 }, // SEEKER = nm: a missile reaching the last known position hits only if the target is truly within this; // launch countdown (s, real time); arrive radius (nm)
+    WEAPON: { COUNTDOWN: 5, ARRIVE: 0.5, SEEKER: 5, SALVO: { DELAY: 60, DELAY_FAST: 30, FAST_X: 15, GAP: 1, P1000: 8, FAN: 12, FAN_MAX: 45, FAN_NM: 6 } }, // SALVO: delay s (FAST at game speed >= FAST_X), s between launches, heading fan deg per missile for the first FAN_NM nm; SEEKER = nm: a missile reaching the last known position hits only if the target is truly within this; // launch countdown (s, real time); arrive radius (nm)
     AI: { DUTY_PERIOD: 60, DUTY_ON: 20, ALERT: 30, QUIET: 1.7, JITTER: 1, SWEEP: 4, SHIP_RCS: 10000, SHIP_H: 60, H_ANT: 100, COAST: 0.02, TURN: 3, WP_NM: 1, FIRE_Q: 0.5, FIRE_CD: 30, FIX_CD: 180, HOLD: 0.8, BAND: 4, GIVE_UP: 180, REACT_MIN: 2, REACT_MAX: 5, INV_HOLD: 60 }, // HOLD = fraction of its radar range it tries to keep us at (detection edge), BAND = +- nm around that, GIVE_UP = real s without a track before it goes back to patrol; // enemy radar on 20 s of every 60 s; FIRE_Q = min track quality to fire, FIRE_CD = seconds between launches
     // AI sonar (real s): LISTEN = slow down LEN of every EVERY; ping while something seems close (LOUD = contact strength), PING_ON s at most, then PING_OFF; HIDE = a trick every GAP (+ up to the same again), lasting LEN
     AISONAR: { LISTEN_EVERY: 150, LISTEN_LEN: 40, INV_EVERY: 60, INV_LEN: 20, LOUD: 0.6, INV_LV: 0.4, PING_ON: 30, PING_OFF: 60, HIDE_GAP: 240, HIDE_LEN: 150, ROCK_NM: 12, ROCK_AT: 0.4, CARGO_KT: [11, 17] },
@@ -436,10 +436,17 @@
     if (d > W.range) return "Out of range: " + d.toFixed(1) + " / " + W.range + " NM.";
     return "";
   }
-  function startFire(ship, slot, c) {
+  function salvoMax(ship, slot) { // most missiles one salvo from this slot may hold (0 = no salvo from it)
+    const L = slot == null ? null : ship.loadout[slot]; if (!L || L.w === "tor") return 0;
+    return Math.min(L.ammo, /^P-1000/.test(classOf(ship)[L.w] || "") ? CFG.WEAPON.SALVO.P1000 : Infinity);
+  }
+  function startFire(ship, slot, c, n) { // n >= 2 = salvo
     if (ship.fire || fireCheck(ship, slot, c)) return false;
     // mk: a FIX marker expires in 5 s, so keep its point for the countdown
-    ship.fire = { slot, tid: c.id, t: CFG.WEAPON.COUNTDOWN, mk: c.marker ? { id: c.id, marker: true, tracked: true, seen: true, px: c.px, py: c.py } : null }; ship.fireMsg = ""; return true;
+    ship.fire = { slot, tid: c.id, t: CFG.WEAPON.COUNTDOWN, mk: c.marker ? { id: c.id, marker: true, tracked: true, seen: true, px: c.px, py: c.py } : null }; ship.fireMsg = "";
+    const V = CFG.WEAPON.SALVO, k = Math.min(Math.floor(+n) || 1, salvoMax(ship, slot));
+    if (k >= 2) Object.assign(ship.fire, { t: (ship.warp || 1) >= V.FAST_X - 0.5 ? V.DELAY_FAST : V.DELAY, n: k, i: 0 });
+    return true;
   }
   function cancelFire(ship) { if (ship.fire) { ship.fire = null; ship.fireMsg = "Launch aborted."; } }
   function launchMissile(u, w, o, missiles, ship) { // the one place a missile entity is made, for the human ship and AI units alike. o = {tid, hdg?, tx?, ty?}; counters live on the player ship
@@ -457,11 +464,13 @@
     if (why) { ship.fire = null; ship.fireMsg = "Launch aborted: " + why; return null; } // track lost, out of range...
     f.t -= dt; if (f.t > 0) return null;
     const L = ship.loadout[f.slot], human = ship.ctl === "human";
-    ship.fire = null; ship.fireMsg = "";
+    const V = CFG.WEAPON.SALVO, i = f.i; if (f.n && ++f.i < f.n) f.t += V.GAP; else ship.fire = null; // a salvo stays on until its last missile has left
+    ship.fireMsg = "";
     // human at a contact: guided to the live track. FIX marker: a fixed point. AI units always fly to the last known position (tx/ty); the seeker finds the real ship only within its radius
     const o = c.marker ? (human ? { tid: "mk", tx: c.px, ty: c.py } : { tid: "mk", tx: c.px, ty: c.py }) : human ? { tid: c.id } : { tid: c.id, tx: c.px, ty: c.py };
     if (!human) o.hdg = norm(Math.atan2(c.px - ship.x, c.py - ship.y) * 180 / Math.PI);
     const m = launchMissile(ship, L.w, o, missiles, pship || ship);
+    if (f.n) { m.off = Math.max(-V.FAN_MAX, Math.min(V.FAN_MAX, (i - (f.n - 1) / 2) * V.FAN)); m.hdg = norm(Math.atan2(c.px - ship.x, c.py - ship.y) * 180 / Math.PI + m.off); } // fanned out, so radar shows separate blips
     if (c.ai && !c.sunk) aiProvoke(c, pship || ship);
     return m;
   }
@@ -524,7 +533,7 @@
           else { ship.strikeSeq = (ship.strikeSeq || 0) + 1; ship.strikeMsg = lbl + " > TRK " + pad(T) + res(r); } }
         missiles.splice(i, 1); continue;
       }
-      const want = norm(Math.atan2(dx, dy) * 180 / Math.PI), dh = diff(want, m.hdg), mt = W.turn * dt;
+      const fan = m.off && W.range - m.fuel < CFG.WEAPON.SALVO.FAN_NM && Math.hypot(dx, dy) > CFG.WEAPON.SALVO.FAN_NM ? m.off : 0, want = norm(Math.atan2(dx, dy) * 180 / Math.PI + fan), dh = diff(want, m.hdg), mt = W.turn * dt;
       m.hdg = norm(Math.abs(dh) <= mt ? want : m.hdg + Math.sign(dh) * mt); // turn-rate limited, so it curves on the scope
       const d = m.spd * dt / 3600, r = m.hdg * Math.PI / 180;
       m.x += Math.sin(r) * d; m.y += Math.cos(r) * d; m.fuel -= d;
@@ -826,6 +835,7 @@
     if (W.over) return; // match finished: the world is frozen (the host starts a new one)
     const U = W.units, M = W.missiles, ref = W.ref, rest = U.filter(u => u !== ref), foesOfU = u => U.filter(f => f !== u && f.team !== u.team);
     const warp = rdt > 0 ? sdt / rdt : 1, mf = Math.min(1, CFG.MSL_WARP / warp), tf = Math.min(1, CFG.TURN_WARP / warp); // missiles and turning are capped below the game speed
+    for (const u of U) u.warp = warp; // the salvo delay depends on the game speed
     while (sdt > 0) { const h = Math.min(0.5, sdt); for (const u of U) if (u.civ) civStep(u, h); else stepUnit(u, h, ref, h * tf); stepMissiles(M, rest, h * mf, ref, null, []); for (const u of U) if (u.def) stepDefense(u, M, h * mf); sdt -= h; }
     for (const u of U) if (!u.civ) sonarStep(u, U, M, rdt);
     for (const u of U) { if (u.civ) continue; if (u.ai) { aiStep(u, ref, rdt, null, rest, M); aiFireStep(u, ref, M, rdt, null, rest); aiDefStep(u, M, rdt); continue; }
@@ -1013,7 +1023,7 @@
         const c = byId(ctx.contacts, cmd.id); if (!c || !c.seen) return R(false, "Select a contact."); return R(startIdent(trkOf(u, c))); }
       case "cancel_identify": { const gh = ghostOf(u, cmd.id); if (gh) { delete gh.idp; return R(true); } const c = byId(ctx.contacts, cmd.id); if (!c) return R(false); cancelIdentify(trkOf(u, c)); return R(true); }
       case "tag": { const gh = ghostOf(u, cmd.id); if (gh) { gh.cls = cmd.cls; return R(true); } const c = byId(ctx.contacts, cmd.id); return R(!!c && setTag(c.marker ? c : trkOf(u, c), cmd.cls)); }
-      case "fire": { const aim = cmd.x !== undefined; if (aim && !(isFinite(cmd.x) && isFinite(cmd.y))) return R(false, "Bad aim point."); const c = aim ? { id: "AIM", marker: true, seen: true, tracked: true, px: +cmd.x, py: +cmd.y } : ghostOf(u, cmd.id) ? { id: "AIM", marker: true, seen: true, tracked: true, px: ghostOf(u, cmd.id).x, py: ghostOf(u, cmd.id).y } : ctx.contacts.find(k => k.id === cmd.id && k.seen && !k.sunk), why = fireCheck(u, cmd.slot, c); if (why) return R(false, why); return R(startFire(u, cmd.slot, c)); }
+      case "fire": { const aim = cmd.x !== undefined; if (aim && !(isFinite(cmd.x) && isFinite(cmd.y))) return R(false, "Bad aim point."); const c = aim ? { id: "AIM", marker: true, seen: true, tracked: true, px: +cmd.x, py: +cmd.y } : ghostOf(u, cmd.id) ? { id: "AIM", marker: true, seen: true, tracked: true, px: ghostOf(u, cmd.id).x, py: ghostOf(u, cmd.id).y } : ctx.contacts.find(k => k.id === cmd.id && k.seen && !k.sunk), why = fireCheck(u, cmd.slot, c); if (why) return R(false, why); return R(startFire(u, cmd.slot, c, cmd.n)); }
       case "cancel_fire": cancelFire(u); return R(true);
       case "sonar": (u.sonar || (u.sonar = newSonar(((u.rng && u.rng.seed) || 0) ^ 0x50a2))).active = !!cmd.on; return R(true); // active sonar on/off
       case "sonar_identify": { const s = u.sonar, k = String(cmd.id); if (!s || !s.con[k] || k[0] === "m" || (u.trk && u.trk[k] && u.trk[k].identified)) return R(false, "Select a contact."); s.trk[k] = true; if (s.id && s.id.k === k) return R(true); s.id = { k, p: 0 }; s.note = null; return R(true); } // m... = torpedo, known by its sound
@@ -1074,7 +1084,7 @@
         ...(c.at === undefined ? {} : { at: r1(c.at), x: r1(c.x), y: r1(c.y), spd: c.spd === undefined ? null : r1(c.spd) }) }; }) : [] };
     const foe = ms.some(m => m.side === "enemy") || tracks.some(t => t.seen && !t.sunk && t.cls === "host"); // general quarters: a hostile on this screen, or a detected incoming missile
     return { sonar, foe, heat: heatView(units, missiles, v), echo: echoView(units, missiles, v), id: me, team: v.team, land: !!v.land, spec: !!spec, hull: v.type || null, st: { civ: (v.st && v.st.civ) || 0, kills: v.st ? v.st.kills : 0, ids: v.st ? v.st.ids : 0, icpt: v.st ? v.st.icpt : 0 }, friends, sams, own: { pq: classOf(v).pq, tq: classOf(v).tq, rr: classOf(v).radar, vmax: vmax(v), x: r1(v.x), y: r1(v.y), hdg: r1(v.hdg), spd: r1(v.spd), ordHdg: r1(v.ordHdg || 0), ordSpd: v.ordSpd || 0, dead: v.dead.slice(), sunk: v.sunk, wreck: v.wreck, holds: spec ? [false, false, false, false] : pid != null ? seatsOf(v, pid) : (v.holds ? v.holds.slice() : [true, true, true, true]), radarOn: !!(v.radar && v.radar.on), ecm: !!v.def.ecm, link: !!v.link,
-      loadout: v.loadout.map(l => ({ w: l.w, ammo: l.ammo })), def: { decoy: v.def.decoy, sam: v.def.sam, lrsam: v.def.lrsam || 0, lrCd: r1(v.def.lrCd || 0), cd: r1(v.def.cd), samCd: r1(v.def.samCd), ciws: v.def.ciws, ciwsOn: v.def.ciwsOn }, fire: v.fire ? { slot: v.fire.slot, tid: v.fire.tid, t: r1(v.fire.t) } : null, fireMsg: v.fireMsg || "", hitMsg: v.hitMsg || "", hitSeq: v.hitSeq || 0, strikeMsg: v.strikeMsg || "", strikeSeq: v.strikeSeq || 0,
+      loadout: v.loadout.map(l => ({ w: l.w, ammo: l.ammo })), def: { decoy: v.def.decoy, sam: v.def.sam, lrsam: v.def.lrsam || 0, lrCd: r1(v.def.lrCd || 0), cd: r1(v.def.cd), samCd: r1(v.def.samCd), ciws: v.def.ciws, ciwsOn: v.def.ciwsOn }, fire: v.fire ? { slot: v.fire.slot, tid: v.fire.tid, t: r1(v.fire.t), n: v.fire.n || 0, i: v.fire.i || 0 } : null, fireMsg: v.fireMsg || "", hitMsg: v.hitMsg || "", hitSeq: v.hitSeq || 0, strikeMsg: v.strikeMsg || "", strikeSeq: v.strikeSeq || 0,
       radar: { ang: r1((v.radar && v.radar.ang) || 0), t: r1((v.radar && v.radar.t) || 0) }, esmT: r1(v.esmS ? v.esmS.t : 0), allyEsmT: fr ? r1(fr.esmS.t) : 0 },
       tracks, missiles: ms };
   }
@@ -1096,6 +1106,6 @@
     return out;
   }
   const unitOf = (W, pid) => W.units.find(u => u.pids && u.pids.includes(pid)) || null; // the unit a connected player crews (null = spectator / unknown)
-  const api = { SONAR, newSonar, sonarStep, sonarSpec, passiveRange, activeRange, TRAFFIC, SHIPS, vmax, defaultLoad, classOf, applyLoad, newLoadout, ECHO, echoView, THERM, heatView, aiThermal, markAt, seesMissile, DETECT, CLUTTER, COAST, nearCoast, LAND, MAP_ORIGIN, onLand, masked, matchStatus, goalView, teamLinkStep, newWorld, stepWorld, buildMatch, offlineScenario, newInbox, enqueue, drain, unitOf, dropPlayer, seatsOf, viewFor, linkShare, command, trkOf, reloadStep, newTrk, toggleLink, newAlly, resetAlly, allyStep, stepUnit, launchMissile, rays, fixStep, aiFixStep, initEnemy, resetEnemy, aiDefStep, aiSamMove, allyDefStep, allySamMove, resetAi, aiIdTime, aiFireStep, newAi, aiStep, ciwsStep, ecmStep, toggleEcm, deployDecoy, launchSam, setCiws, stepDefense, reap, defCheck, CFG, norm, diff, newShip, step, newRadar, newContact, pDetect, radarStep, setTag, stepContact, newEsm, pEsm, esmStep, startIdentify, cancelIdentify, identifyStep, identifyTime, fireCheck, startFire, cancelFire, fireStep, stepMissiles, hitShip, debugMissile, resetShip, STN };
+  const api = { salvoMax, SONAR, newSonar, sonarStep, sonarSpec, passiveRange, activeRange, TRAFFIC, SHIPS, vmax, defaultLoad, classOf, applyLoad, newLoadout, ECHO, echoView, THERM, heatView, aiThermal, markAt, seesMissile, DETECT, CLUTTER, COAST, nearCoast, LAND, MAP_ORIGIN, onLand, masked, matchStatus, goalView, teamLinkStep, newWorld, stepWorld, buildMatch, offlineScenario, newInbox, enqueue, drain, unitOf, dropPlayer, seatsOf, viewFor, linkShare, command, trkOf, reloadStep, newTrk, toggleLink, newAlly, resetAlly, allyStep, stepUnit, launchMissile, rays, fixStep, aiFixStep, initEnemy, resetEnemy, aiDefStep, aiSamMove, allyDefStep, allySamMove, resetAi, aiIdTime, aiFireStep, newAi, aiStep, ciwsStep, ecmStep, toggleEcm, deployDecoy, launchSam, setCiws, stepDefense, reap, defCheck, CFG, norm, diff, newShip, step, newRadar, newContact, pDetect, radarStep, setTag, stepContact, newEsm, pEsm, esmStep, startIdentify, cancelIdentify, identifyStep, identifyTime, fireCheck, startFire, cancelFire, fireStep, stepMissiles, hitShip, debugMissile, resetShip, STN };
   if (typeof module !== "undefined" && module.exports) module.exports = api; else root.Sim = api;
 })(typeof self !== "undefined" ? self : this);

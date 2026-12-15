@@ -177,3 +177,6 @@ AI sonar and hiding: `CFG.AISONAR` (real s unless noted).
 | `HIDE_GAP` / `HIDE_LEN` | 240 / 150 | a hiding trick every 1-2 x GAP, lasting LEN (radar off) |
 | `ROCK_NM` / `ROCK_AT` | 12 / 0.4 nm | rock search range / stops this close |
 | `CARGO_KT` | 11 to 17 | speed while posing as cargo |
+
+## Salvo (CFG.WEAPON.SALVO)
+Delay 60 s (30 s at game speed 15x+), 1 s between launches, P-1000 max 8 per salvo, fan 12° per missile (max 45°) for the first 6 nm.

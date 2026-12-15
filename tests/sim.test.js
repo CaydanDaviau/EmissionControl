@@ -87,6 +87,16 @@ test("fire: 5 s countdown, then launch uses one ammo and spawns a missile", () =
   run(dt => Sim.fireStep(s, [c], ms, dt), 4); assert.equal(ms.length, 0); assert.equal(s.loadout[0].ammo, 8);
   run(dt => Sim.fireStep(s, [c], ms, dt), 1.5); assert.equal(ms.length, 1); assert.equal(s.loadout[0].ammo, 7); assert.equal(s.fire, null);
 });
+test("salvo: delay by game speed, 1 s apart, fanned headings, cap, ammo per launch, cancel", () => {
+  const s = Sim.newShip(), c = { id: 1, tracked: true, seen: true, px: 0, py: 40 }, ms = [];
+  Sim.startFire(s, 0, c, 3); assert.equal(s.fire.t, 60); Sim.cancelFire(s); s.warp = 15; Sim.startFire(s, 0, c, 3); assert.equal(s.fire.t, 30);
+  run(dt => Sim.fireStep(s, [c], ms, dt), 29); assert.equal(ms.length, 0);
+  run(dt => Sim.fireStep(s, [c], ms, dt), 1.5); assert.equal(ms.length, 1); assert.equal(s.loadout[0].ammo, 7); assert.ok(s.fire);
+  run(dt => Sim.fireStep(s, [c], ms, dt), 2); assert.equal(ms.length, 3); assert.equal(s.fire, null);
+  assert.equal(new Set(ms.map(m => m.hdg)).size, 3);
+  Sim.startFire(s, 0, c, 99); assert.equal(s.fire.n, 5); run(dt => Sim.fireStep(s, [c], ms, dt), 30.5); s.dead[2] = true; run(dt => Sim.fireStep(s, [c], ms, dt), 5); assert.equal(ms.length, 4); assert.equal(s.loadout[0].ammo, 4);
+  const k = Sim.newShip(); k.type = "pr1164"; k.loadout[0].ammo = 16; assert.equal(Sim.salvoMax(k, 0), 8);
+});
 test("fire: aborts on lost track, out of range, manual cancel; blocked with no ammo", () => {
   let { s, c } = tracked(0, 10), ms = [];
   Sim.startFire(s, 0, c); c.tracked = false; Sim.fireStep(s, [c], ms, 0.1);

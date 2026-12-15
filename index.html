@@ -197,6 +197,9 @@ body:has(:is(#shipSel,#loadSel,#shipInfo,#mapSel).show) .ov:not(#shipSel,#loadSe
 #room .rsec h3{border:1px solid var(--line-dim);border-radius:12px;padding:4px 10px}
 #room .shp{border-radius:8px}
 #lsList>div{background:#07100b;border:1px solid var(--line-dim);border-radius:8px;padding:4px 8px}
+#salRow{display:flex;gap:4px;min-width:0}
+#keys .act .hz #salRow button{font-size:13px;padding-left:2px;padding-right:2px;flex:none;width:34px;min-width:0}
+#keys .act .hz #salRow #salB{flex:1;width:auto}
 #wpnPage .sec:has(#fireNote:empty):has(#fireMsg:empty):not(:has(button)){display:none}
 #lsList .lsn{flex:none;width:46px;margin:0 3px;text-align:center;font:bold 22px/32px monospace;color:#000;background:#ffd83a;border-radius:6px}
 #endOv{background:rgba(2,8,4,.8)!important}
@@ -543,7 +546,7 @@ body.sway #sea{animation:roll 9s ease-in-out infinite}
           <div class="sec"><h5>TARGET</h5><div id="wtList" class="lst"></div><div id="wtInfo" class="note" style="margin:0">No contact selected</div></div>
           <div class="sec"><h5>WEAPON</h5><div id="wList" class="lst"></div></div>
           <div class="sec">
-            <div class="hz"><button id="fireB">FIRE</button></div>
+            <div class="hz"><button id="fireB">FIRE</button><div id="salRow"><button id="salDec" aria-label="Fewer">-</button><button id="salB">SALVO 4</button><button id="salInc" aria-label="More">+</button></div></div>
             <div class="note" id="fireNote"></div><div class="note" id="fireMsg" style="color:#ffd83a"></div>
           </div>
           <div class="sec"><h5>IN FLIGHT</h5><div id="mList"></div></div>
@@ -1244,7 +1247,10 @@ function wpnList(){
 function wpnPanel(){
   const c=all().find(k=>k.id===S.sel&&TK(k).seen&&!k.sunk), f=ship.fire, b=$("fireB"), why=Sim.fireCheck(ship,S.ws,c);
   $("wtInfo").textContent=c?lbl(c)+"  BRG "+pad3(brg(c))+"  RNG "+rng(c).toFixed(1)+"  "+spdTxt(c)+(c.marker?"MANUAL":TK(c).tracked?"Q "+Math.round(TK(c).q*100)+"%":"LOST"):"No contact selected";
-  b.textContent=f?"ABORT  "+Math.ceil(f.t):"FIRE"; b.classList.toggle("cd",!!f); b.disabled=!f&&!!why;
+  const sf=!!(f&&f.n), mx=Sim.salvoMax(ship,S.ws), n=Math.min(salN,mx), sb=$("salB"); // one launch order at a time: FIRE or SALVO
+  b.textContent=f&&!sf?"ABORT  "+Math.ceil(f.t):"FIRE"; b.classList.toggle("cd",!!f&&!sf); b.disabled=f?sf:!!why;
+  sb.textContent=sf?"ABORT  "+(f.i?f.i+"/"+f.n:Math.ceil(f.t)):"SALVO "+(mx<2?salN:n); sb.classList.toggle("cd",sf); sb.disabled=f?!sf:!!why||mx<2;
+  $("salDec").disabled=!!f||mx<3||n<=2; $("salInc").disabled=!!f||mx<3||n>=mx;
   $("fireNote").textContent=f||/^Select /.test(why)?"":why; // only real blockers, no how-to text
   $("fireMsg").textContent=f?"":ship.fireMsg;
 }
@@ -1253,8 +1259,9 @@ $("wtList").addEventListener("pointerdown",e=>{ const r=e.target.closest(".idr")
   const id=cid(r.dataset.id); S.sel=S.sel===id?null:id; wpnRefresh(); });
 $("wList").addEventListener("pointerdown",e=>{ const r=e.target.closest(".wr"); if(!r) return;
   const i=+r.dataset.i; S.ws=S.ws===i?null:i; wpnRefresh(); });
-$("fireB").onclick=()=>{ const c=all().find(k=>k.id===S.sel&&TK(k).seen&&!k.sunk);
-  cmdr(ship.fire?{type:"cancel_fire"}:S.sel==="AIM"&&aim?{type:"fire",slot:S.ws,x:aim.px,y:aim.py}:{type:"fire",slot:S.ws,id:S.sel}); wpnPanel(); };
+const fire=n=>{ cmdr(ship.fire?{type:"cancel_fire"}:S.sel==="AIM"&&aim?{type:"fire",slot:S.ws,x:aim.px,y:aim.py,n}:{type:"fire",slot:S.ws,id:S.sel,n}); wpnPanel(); };
+let salN=4; const salStep=d=>{ salN=Math.max(2,Math.min(Sim.salvoMax(ship,S.ws),Math.min(salN,Sim.salvoMax(ship,S.ws))+d)); wpnPanel(); };
+$("fireB").onclick=()=>fire(1); $("salB").onclick=()=>fire(salN); $("salDec").onclick=()=>salStep(-1); $("salInc").onclick=()=>salStep(1);
 
 // ---- defense (DEFENSE tab): incoming list, SAM, CIWS target, decoys ----
 const dh={m:""};
