@@ -252,15 +252,18 @@ body:has(:is(#shipSel,#loadSel,#shipInfo,#mapSel).show) .ov:not(#shipSel,#loadSe
 /* full screen scope (bridge, sensors) */
 #fullB{position:absolute;right:6px;bottom:6px;z-index:13;width:32px;min-width:0;height:32px;padding:7px;background:#000c;border-radius:4px;display:none}
 #fullB svg{display:block;width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:1.8}
-#pg0 #fullB,#pg1 #fullB{display:block}
+#pg0 #fullB,#pg1 #fullB,#pg2 #fullB{display:block}
+#ctrB{position:absolute;right:44px;bottom:6px;z-index:13;width:32px;min-width:0;height:32px;padding:7px;background:#000c;border-radius:4px;display:none}
+#ctrB svg{display:block;width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:1.6}
+#wpnPage #cv,body.full #sensPage #cv{touch-action:none}
 #fullR{display:none;position:absolute;left:6px;bottom:6px;z-index:13;align-items:center;gap:8px;font-size:12px;text-shadow:0 0 4px #000}
 #fullR button{width:40px;height:36px;padding:0;font-size:20px;background:#000c;border-radius:4px}
-body.full #pg0 #fullR,body.full #pg1 #fullR{display:flex}
+body.full #pg0 #fullR,body.full #pg1 #fullR,body.full #pg2 #fullR{display:flex}
 body.full #side{display:none}
 body.full #navPage #scopeWrap{flex:1;height:auto;min-height:0}
-body.full #sensPage{display:flex;flex-direction:column;max-width:none;overflow:hidden}
-body.full #sensPage>.sec{display:none}
-body.full #sensPage #scopeWrap{flex:1;height:auto;min-height:0;position:relative;align-self:stretch}
+body.full #sensPage,body.full #wpnPage{display:flex;flex-direction:column;max-width:none;overflow:hidden}
+body.full #sensPage>.sec,body.full #wpnPage>.sec{display:none}
+body.full #sensPage #scopeWrap,body.full #wpnPage #scopeWrap{flex:1;height:auto;min-height:0;position:relative;align-self:stretch}
 #acts{flex:1;min-width:0}
 .act{display:none;gap:8px;height:100%}.act.active{display:grid}
 .act.nothold::before,.act.navnot::before{display:none}
@@ -461,7 +464,7 @@ body.sway #sea{animation:roll 9s ease-in-out infinite}
     <div id="pages">
       <div class="page active" id="pg0">
         <div id="navPage" style="display:flex;flex:1;min-width:0;min-height:0">
-          <div id="scopeWrap"><canvas id="cv"></canvas><div id="banner"></div><div id="goalBar"></div><div id="specBar"><button id="specPrev">&#9664;</button><span id="specT"></span><button id="specNext">&#9654;</button></div><button id="fullB" aria-label="Full screen scope"><svg viewBox="0 0 16 16"><path d="M1 6V1h5M10 1h5v5M15 10v5h-5M6 15H1v-5"/></svg></button><div id="fullR"><button id="frm">-</button><span id="frv"></span><button id="frp">+</button></div></div>
+          <div id="scopeWrap"><canvas id="cv"></canvas><div id="banner"></div><div id="goalBar"></div><div id="specBar"><button id="specPrev">&#9664;</button><span id="specT"></span><button id="specNext">&#9654;</button></div><button id="fullB" aria-label="Full screen scope"><svg viewBox="0 0 16 16"><path d="M1 6V1h5M10 1h5v5M15 10v5h-5M6 15H1v-5"/></svg></button><button id="ctrB" aria-label="Re-centre scope"><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="4"/><path d="M8 0v4M8 12v4M0 8h4M12 8h4"/></svg></button><div id="fullR"><button id="frm">-</button><span id="frv"></span><button id="frp">+</button></div></div>
           <div id="side">
             <div class="stRow"><button class="stb" data-d="-1">&lsaquo;</button><button id="tHead">TRACKS: <span id="tcount">0</span> ▾</button><button class="stb" data-d="1">&rsaquo;</button></div>
             <div id="tList"><table>
@@ -634,9 +637,10 @@ function placeScope(){ // one scope: sensors and weapons borrow it
 }
 const viewUi=()=>{ const v=document.body.classList.contains("view"); $("viewB").classList.toggle("on",v); $("viewB").setAttribute("aria-label",v?"Back to the console":"Look out of the windows"); };
 $("viewB").onclick=()=>{ document.body.classList.toggle("view"); viewUi(); resize(); }; viewUi();
-const pan={x:0,y:0}; let drag=null; // expanded SENSORS scope: the picture can be dragged; pan is kept in units of R, so it holds through range changes
-const canPan=()=>stIdx===1&&document.body.classList.contains("full");
-$("fullB").onclick=()=>{ document.body.classList.toggle("full"); pan.x=pan.y=0; resize(); };
+const pans=[null,{x:0,y:0},{x:0,y:0}]; let drag=null; // WEAPONS scope and expanded SENSORS scope can be dragged; pan is kept in units of R, so it holds through range changes
+const canPan=()=>stIdx===2||(stIdx===1&&document.body.classList.contains("full"));
+$("fullB").onclick=()=>{ document.body.classList.toggle("full"); pans[1].x=pans[1].y=0; resize(); };
+$("ctrB").onclick=()=>{ const p=pans[stIdx]; if(p) p.x=p.y=0; };
 // combat controls are physical keys outside the screen: moved there once, ids and handlers unchanged
 { const put=(k,ids)=>ids.forEach(id=>{ const el=$(id), row=el.parentNode; $("act"+k).appendChild(el); if(!row.children.length) row.remove(); });
   put(0,["sRev","sStop","sCru","sFlk"]); $("act0").insertAdjacentHTML("beforeend",'<div id="thr"><div class="slot"></div><div id="thrH"></div></div><div id="hdgW"><div id="hdgWin">000</div><div id="knob"><i></i></div><small>HDG</small></div>'); put(1,["radB","linkB","idB","delB"]);
@@ -720,8 +724,9 @@ function niceStep(range){ const t=range/4, p=Math.pow(10,Math.floor(Math.log10(t
   return (m<1.5?1:m<3.5?2:m<7.5?5:10)*p; }
 const rng=c=>Math.hypot(TK(c).px-ship.x,TK(c).py-ship.y);
 const brg=c=>Sim.norm(Math.atan2(TK(c).px-ship.x,TK(c).py-ship.y)*180/Math.PI);
-function scopeGeom(){ const full=document.body.classList.contains("full")&&stIdx<2, R=Math.min(W,H)/2-(full?10:26); // full screen: no circle, the picture reaches the corners
-  const p=canPan()&&R>0, ox=p?Math.max(-W,Math.min(W,pan.x*R)):0, oy=p?Math.max(-H,Math.min(H,pan.y*R)):0; // the ship can go at most one screen off centre
+function scopeGeom(){ const full=stIdx===2||(document.body.classList.contains("full")&&stIdx<2), // WEAPONS is always a rectangle
+     R=Math.min(W,H)/2-(full?10:26); // full screen: no circle, the picture reaches the corners
+  const p=canPan()&&R>0, pan=pans[stIdx], ox=p?Math.max(-W,Math.min(W,pan.x*R)):0, oy=p?Math.max(-H,Math.min(H,pan.y*R)):0; // the ship can go at most one screen off centre
   return {cx:W/2+ox,cy:H/2+oy,R,full,V:full?Math.hypot(W/2+Math.abs(ox),H/2+Math.abs(oy))+4:R}; } // R = px of the picked range, V = how far out things are drawn
 function proj(c,G,px,rot){ // contact -> screen
   const dx=TK(c).px-ship.x, dy=TK(c).py-ship.y, r=Math.hypot(dx,dy), b=Math.atan2(dx,dy)-rot*Math.PI/180;
@@ -1032,6 +1037,7 @@ function allyMark(x,y,a){ g.beginPath(); if(a===null) g.arc(x,y,8,0,Math.PI*2); 
   g.fillStyle=g.strokeStyle; g.beginPath(); g.arc(x,y,2,0,Math.PI*2); g.fill();
   if(a!==null){ g.beginPath(); g.moveTo(x,y); g.lineTo(x+Math.cos(a)*22,y+Math.sin(a)*22); g.stroke(); } }
 function draw(){
+  { const p=canPan()&&pans[stIdx]; $("ctrB").style.display=p&&(p.x||p.y)?"block":"none"; }
   if(!altView()){ thKey=""; fxSet(null,0); }
   g.setTransform(dpr,0,0,dpr,0,0); if(!altView()) g.clearRect(0,0,W,H);
   const G=scopeGeom(), cx=G.cx, cy=G.cy, R=G.R, V=G.V; if(R<40) return;
@@ -1337,10 +1343,11 @@ function tapScope(e){
 }
 cv.addEventListener("pointerdown",e=>{
   if(!canPan()){ tapScope(e); return; } // elsewhere a touch selects at once
+  if(drag){ drag.moved=true; return; } // a second finger is never a tap
   cv.setPointerCapture(e.pointerId); const G=scopeGeom(); drag={id:e.pointerId,x:e.clientX,y:e.clientY,ox:G.cx-W/2,oy:G.cy-H/2,R:G.R,k:cv.getBoundingClientRect().width/W||1,moved:false};
 });
 cv.addEventListener("pointermove",e=>{ if(!drag||e.pointerId!==drag.id) return; const dx=e.clientX-drag.x, dy=e.clientY-drag.y;
-  if(!drag.moved&&Math.hypot(dx,dy)<8) return; drag.moved=true; pan.x=(drag.ox+dx/drag.k)/drag.R; pan.y=(drag.oy+dy/drag.k)/drag.R; });
+  if(!drag.moved&&Math.hypot(dx,dy)<8) return; drag.moved=true; const pan=pans[stIdx]; if(!pan) return; pan.x=(drag.ox+dx/drag.k)/drag.R; pan.y=(drag.oy+dy/drag.k)/drag.R; });
 cv.addEventListener("pointerup",e=>{ if(!drag||e.pointerId!==drag.id) return; if(!drag.moved) tapScope(e); drag=null; });
 cv.addEventListener("pointercancel",()=>{ drag=null; });
 
