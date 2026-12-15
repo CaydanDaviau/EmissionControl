@@ -724,7 +724,7 @@
     if (s.id) { const k = s.id.k, f = units.find(x => String(keyOf(x)) === k); // identify by sound: no radar needed, bearing only
       if (!s.con[k] || !f) { s.note = { k, why: "lost" }; s.id = null; return; }
       s.id.p += dt / (identTime(u, f) * SONAR.ID_SLOW);
-      if (s.id.p >= 1) { const t = trkOf(u, f), tr = truthOf(u, f), first = !t.identified; s.id = null; t.identified = true; t.idActive = false; t.idProg = 0; t.idNote = ""; if (first && tr === "host") bump(u, "ids"); t.known = tr === "host" ? "host" : tr === "ally" ? "ally" : "neutral"; t.cls = tr; } }
+      if (s.id.p >= 1) { const t = trkOf(u, f), tr = f.civ ? "unk" : f.team === u.team ? "ally" : "host", first = !t.identified; s.id = null; t.identified = true; t.idActive = false; t.idProg = 0; t.idNote = ""; if (first && tr === "host") bump(u, "ids"); t.known = tr === "host" ? "host" : tr === "ally" ? "ally" : "neutral"; t.cls = tr; } }
   }
   function buildMatch(room, seed) {
     const g = room.goal, out = [], TEAM = { A: "blue", B: "red" }, GAP = 8, SLOTS = CFG.MAP.SLOTS, ORDER = [2, 1, 3, 0, 4];

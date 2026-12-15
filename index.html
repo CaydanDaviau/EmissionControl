@@ -860,9 +860,9 @@ function drawSonar(){
 function sonTap(mx,my){ const {x0,x1,y0,y1}=sonGeom(); let best=null, bd=24;
   for(const e of son.con) for(const q of sonHist.get(e.id)||[]){ const age=son.t-q.t, x=x0+Sim.norm(q.brg)/360*(x1-x0), y=y0+Math.max(0,age)/SSPAN*(y1-y0), d=Math.hypot(x-mx,y-my); if(d<bd){ bd=d; best=e.id; } }
   sonSel=best; identList(); identPanel(); }
-function sonRows(){ return [...son.con].sort((a,b)=>a.n-b.n).map(e=>`<div class="idr ${e.cls}${sonSel===e.id?" sel":""}" data-son="${e.id}"><span>S${e.n}</span><span>${e.tor?"TORP":e.identified?TAGN[e.cls]:"UNK"}</span><span>${pad3(e.brg)}</span><span class="s">${e.identified?"IDENTIFIED":e.idp!==null?Math.round(100*e.idp)+"%":""}</span></div>`).join("")||'<div class="note" style="padding:6px">Nothing heard.</div>'; }
+function sonRows(){ return [...son.con].sort((a,b)=>a.n-b.n).map(e=>`<div class="idr ${e.cls}${sonSel===e.id?" sel":""}" data-son="${e.id}"><span>S${e.n}</span><span>${e.tor?"TORP":e.identified?TAGN[e.cls]:"UNK"}</span><span>${pad3(e.brg)}\u00b0</span><span>${e.trk?"TRK "+String(e.trk).padStart(4,"0"):""}</span><span class="s">${e.identified?"IDENTIFIED":e.idp!==null?Math.round(100*e.idp)+"%":""}</span></div>`).join("")||'<div class="note" style="padding:6px">Nothing heard.</div>'; }
 function sonPanel(){ const e=son.con.find(c=>c.id===sonSel), b=$("idB");
-  $("idInfo").textContent=e?"S"+e.n+"  BRG "+pad3(e.brg)+(e.trk?"  = TRK "+e.trk:""):"No contact selected";
+  $("idInfo").textContent=e?"S"+e.n+"  BRG "+pad3(e.brg)+(e.trk?"  = TRK "+String(e.trk).padStart(4,"0"):""):"No contact selected";
   b.textContent=!e?"IDENTIFY":e.idp!==null?"CANCEL":e.identified?"IDENTIFIED":"IDENTIFY"; b.disabled=!e||e.tor||(e.idp===null&&e.identified); b.classList.toggle("on",!!e&&e.idp!==null); $("delB").disabled=true;
   $("idBar").style.width=(e?(e.identified?100:100*(e.idp||0)):0)+"%";
   $("idNote").textContent=!e?"":e.tor?"Torpedo":e.identified?"Identified: "+IDN[e.cls]:e.idp!==null?"Identifying... "+Math.round(100*e.idp)+"%":e.note==="lost"?"Interrupted: contact lost":""; }

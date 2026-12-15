@@ -43,6 +43,8 @@ const PT={
 "Very large destroyer, often rated a cruiser, with an integrated mast and 112 launch cells.":"Contratorpedeiro muito grande, muitas vezes classificado como cruzador, com mastro integrado e 112 células de lançamento."};
 // text with changing parts; captured pieces are translated again
 const RULES=[
+[/^TRK (\d+)$/,n=>"CTT "+n],
+[/^S(\d+)  BRG (\d+)(  = TRK (\d+))?$/,(n,b,x,k)=>"S"+n+"  MARC "+b+(k?"  = CTT "+k:"")],
 [/^(FLANK|CRUISE) (\d+)$/,(a,n)=>(a==="FLANK"?"MÁXIMA ":"1/2  ")+n],
 [/^(LINK)  (ON|OFF)$/,(a,b)=>t(a)+"  "+t(b)],
 [/^(.+)  (ON|OFF)$/,(a,b)=>t(a)+"  "+(b==="ON"?"ATIVO":"INATIVO")], // radar and ECM

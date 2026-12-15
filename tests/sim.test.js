@@ -1170,5 +1170,7 @@ test("sonar: passive contacts reach the view as bearings, and can be identified 
   assert.ok(Sim.command(me, { type: "sonar_identify", id: "2" }, ctx).ok);
   for (let i = 0; i < 120 && me.sonar.id; i++) Sim.sonarStep(me, all, [], 1);
   assert.equal(me.trk["2"].identified, true); assert.equal(me.trk["2"].cls, "host");
+  const mate = Object.assign(unit(3, 2, "blue"), { side: "enemy" }); all.push(mate); for (let i = 0; i < 6; i++) Sim.sonarStep(me, all, [], 1); // AI units of my own team carry side "enemy"
+  Sim.command(me, { type: "sonar_identify", id: "3" }, ctx); for (let i = 0; i < 120 && me.sonar.id; i++) Sim.sonarStep(me, all, [], 1); assert.equal(me.trk["3"].cls, "ally");
   assert.equal(Sim.command(me, { type: "sonar_identify", id: "2" }, ctx).ok, false);
 });
