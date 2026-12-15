@@ -66,7 +66,7 @@ test("identify needs a track; identified tag survives track loss; neutral and al
   run(dt => Sim.radarStep(radar, ship, [n, a], dt), 60);
   Sim.startIdentify(n); Sim.startIdentify(a);
   run(dt => { Sim.radarStep(radar, ship, [n, a], dt); Sim.identifyStep([n, a], dt, radar.on, ship); }, 25);
-  assert.ok(n.identified && n.cls === "unk" && a.identified && a.cls === "ally");
+  assert.ok(n.identified && n.cls === "neutral" && a.identified && a.cls === "ally");
   radar.on = false; run(dt => Sim.radarStep(radar, ship, [n, a], dt), 90);
   assert.ok(!a.tracked && a.identified && a.cls === "ally", "ID persists when lost");
   assert.equal(Sim.startIdentify(a), false, "already identified");
@@ -1129,13 +1129,13 @@ test("neutral traffic: cargo ships sail clear water, identify as neutral, never 
   }
   const W = Sim.newWorld(Sim.offlineScenario(Sim.buildMatch(room, 3)), []), me = W.ref, c = W.units.find(u => u.civ), foe = W.units.find(u => u.team === "red");
   const t = Sim.trkOf(me, c); Object.assign(t, { seen: true, tracked: true, q: 1, px: c.x, py: c.y, idActive: true, idProg: 0.999 });
-  Sim.identifyStep([c], 1, true, me); assert.equal(t.cls, "unk"); assert.equal(t.known, "neutral"); assert.equal((me.st || {}).ids || 0, 0);
+  Sim.identifyStep([c], 1, true, me); assert.equal(t.cls, "neutral"); assert.equal(t.known, "neutral"); assert.equal((me.st || {}).ids || 0, 0);
   const a = foe.ai.trk[c.id] = Sim.newTrk(); Object.assign(a, { tracked: true, q: 1, idActive: true, idProg: 0.999, px: c.x, py: c.y });
   Sim.identifyStep([c], 1, true, foe); assert.equal(a.known, "neutral");
   const P = Sim.CFG.DAMAGE.P_HIT; Sim.CFG.DAMAGE.P_HIT = 1;
   const m = { uid: 1, n: 1, side: "own", team: me.team, w: "ssm", tid: "mk", tx: c.x, ty: c.y, x: c.x, y: c.y, hdg: 0, spd: 400, fuel: 10 };
   Sim.stepMissiles([m], W.units.filter(u => u !== me), 0.01, me); assert.ok(!c.sunk, "identified neutral is spared"); assert.match(me.strikeMsg, /MISSED/);
-  t.identified = false; t.known = null; const ms = [Object.assign(m, { tid: "mk", tx: c.x, ty: c.y })]; for (let i = 0; i < 2; i++) Sim.stepMissiles(ms, W.units.filter(u => u !== me), 0.01, me); Sim.CFG.DAMAGE.P_HIT = P;
+  t.identified = false; t.known = null; t.cls = "neutral"; Sim.stepMissiles([Object.assign(m, { tid: "mk", tx: c.x, ty: c.y })], W.units.filter(u => u !== me), 0.01, me); assert.ok(!c.sunk, "tagged neutral is spared"); t.cls = "unk"; const ms = [Object.assign(m, { tid: "mk", tx: c.x, ty: c.y })]; for (let i = 0; i < 2; i++) Sim.stepMissiles(ms, W.units.filter(u => u !== me), 0.01, me); Sim.CFG.DAMAGE.P_HIT = P;
   assert.ok(c.sunk); assert.equal(me.st.civ, 1); assert.equal(me.st.kills, 0); assert.match(me.strikeMsg, /NEUTRAL/);
   assert.equal(Tech.payout({ kills: 1, civ: 1 }, true).total, 40); assert.equal(Tech.payout({ civ: 3 }, false).total, 0);
 });

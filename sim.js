@@ -404,7 +404,7 @@
   }
   function identifyTime(c, ship) { return identTime(ship, c); }
   function cancelIdentify(c) { c.idActive = false; c.idProg = 0; c.idNote = ""; }
-  const truthOf = (u, f) => u.ctl === "human" ? (f.side === "ally" ? "ally" : f.side === "enemy" ? "host" : "unk") : relOf(f); // what identification reveals to this unit
+  const truthOf = (u, f) => u.ctl === "human" ? (f.side === "ally" ? "ally" : f.side === "enemy" ? "host" : "neutral") : relOf(f); // what identification reveals to this unit
   function identifySweep(u, foes, dt, radarOn) { // REAL dt. Radar silent (EMCON) interrupts at once; track lost interrupts and resets progress
     if (radarOn === undefined) radarOn = u.radar ? u.radar.on : true;
     for (const c of foes) {
@@ -476,9 +476,9 @@
     return m;
   }
   function aiProvoke(c, ship) { const a = c.ai; a.known = "host"; a.state = "engage"; a.idp = 0; a.lost = 0; a.lx = ship.x; a.ly = ship.y; } // fired at: tagged hostile at once, it hunts us and fires back (needs its normal track to launch)
-  function coneTarget(m, S, units) { // nearest ship/rig inside the missile's search cone (apex = where it is now). Own team excluded; a neutral is spared only if the shooter has identified it
+  function coneTarget(m, S, units) { // nearest ship/rig inside the missile's search cone (apex = where it is now). Own team excluded; a neutral is spared only if the shooter has identified or tagged it
     const C = CFG.WEAPONS[m.w].cone, ax = m.ax !== undefined ? m.ax : m.hdg, team = (S || {}).team, dd = k => Math.hypot(k.x - m.x, k.y - m.y);
-    const spared = k => { if (!k.civ || !S) return false; const r = S.ai ? (S.ai.trk || {})[keyOf(k)] : peekTrk(S, k); return !!r && (!!r.identified || r.known === "neutral"); };
+    const spared = k => { if (!k.civ || !S) return false; const r = S.ai ? (S.ai.trk || {})[keyOf(k)] : peekTrk(S, k); return !!r && (r.cls === "neutral" || r.known === "neutral"); };
     return units.filter(k => k.dead && !k.sunk && !k.fly && k !== S && k.team !== team && dd(k) <= C.nm && Math.abs(diff(norm(Math.atan2(k.x - m.x, k.y - m.y) * 180 / Math.PI), ax)) <= C.deg / 2 && !spared(k)).sort((a, b) => dd(a) - dd(b))[0] || null;
   }
   // ---- damage ----
@@ -753,7 +753,7 @@
     if (s.id) { const k = s.id.k, f = units.find(x => String(keyOf(x)) === k); // identify by sound: no radar needed, bearing only
       if (!s.con[k] || !f) { s.note = { k, why: "lost" }; s.id = null; return; }
       s.id.p += dt / (identTime(u, f) * SONAR.ID_SLOW);
-      if (s.id.p >= 1) { const t = trkOf(u, f), tr = f.civ ? "unk" : f.team === u.team ? "ally" : "host", first = !t.identified; s.id = null; t.identified = true; t.idActive = false; t.idProg = 0; t.idNote = ""; if (first && tr === "host") bump(u, "ids"); t.known = tr === "host" ? "host" : tr === "ally" ? "ally" : "neutral"; t.cls = tr; } }
+      if (s.id.p >= 1) { const t = trkOf(u, f), tr = f.civ ? "neutral" : f.team === u.team ? "ally" : "host", first = !t.identified; s.id = null; t.identified = true; t.idActive = false; t.idProg = 0; t.idNote = ""; if (first && tr === "host") bump(u, "ids"); t.known = tr === "host" ? "host" : tr === "ally" ? "ally" : "neutral"; t.cls = tr; } }
   }
   function buildMatch(room, seed) {
     const g = room.goal, out = [], TEAM = { A: "blue", B: "red" }, GAP = 8, SLOTS = CFG.MAP.SLOTS, ORDER = [2, 1, 3, 0, 4];
@@ -872,7 +872,7 @@
   const hostileTo = (u, m) => m.team ? m.team !== u.team : (u.team === "red" ? m.side !== "enemy" : m.side === "enemy"); // missile of the other team (old test missiles without a team: side is relative to the blue player ship)
   const keyOf = u => u.id === undefined ? "own" : u.id; // the player ship has no id
   const isShip = u => u.ctl === "human"; // the player ship = the unit under human control
-  const relOf = u => u.civ ? "unk" : isShip(u) ? u.rel : "host"; // how identification resolves: the player ship carries its own `rel`, every AI/contact unit counts as hostile
+  const relOf = u => u.civ ? "neutral" : isShip(u) ? u.rel : "host"; // how identification resolves: the player ship carries its own `rel`, every AI/contact unit counts as hostile
   const foesOf = (c, ship, ally, contacts) => [ship, ally].concat(contacts || []).filter(u => u && u !== c && u.team !== c.team); // player ship first
   function bindPrimary(a, foes) { // every foe has a record in a.trk[id]; the primary foe's record is also reachable through the legacy names a.tracks, a.q, a.known, a.idp, a.lx, a.ly
     const live = f => isShip(f) || !f.sunk;
