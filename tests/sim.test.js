@@ -1301,3 +1301,16 @@ test("AI uses chaff once per reload, not every second", () => {
   const C = Sim.CFG.DEFENSE.CHAFF, c = mkEn(0), ssm = own(c, "ssm", 0, 3, { uid: 5, aiT: 0, spd: 0 }); C.P = 0; c.def.sam = 0;
   run(dt => Sim.aiDefStep(c, [ssm], dt), 30, 0.5); assert.equal(c.def.chaff, C.AMMO - 1, "one use in 30 s"); assert.ok(c.def.chaffCd > 0); C.P = 0.8;
 });
+
+test("decoy slots: one pool of 30 for chaff and noisemakers, apart from missile slots; picks reach the unit", () => {
+  const L = require("../lobby.js"), r = L.newRoom({ name: "x", mode: "solo", max: 4 }, "host", "H"); L.add(r, "g1", "G"); L.move(r, "host", "A"); L.move(r, "g1", "B");
+  assert.equal(Sim.CFG.DEFENSE.DECOY_SLOTS, 30); assert.equal(L.decoyUsed(L.loadOf(r.players[1])), 30, "default split 20 + 10");
+  assert.equal(L.act(r, "g1", { a: "load", id: "g1", item: "chaff", n: 25 }).ok, false, "25 + 10 is over the pool"); assert.equal(L.loadOf(r.players[1]).chaff, 20, "refused: unchanged");
+  assert.ok(L.act(r, "g1", { a: "load", id: "g1", item: "noise", n: 4 }).ok); assert.ok(L.act(r, "g1", { a: "load", id: "g1", item: "chaff", n: 26 }).ok); assert.equal(L.decoyUsed(L.loadOf(r.players[1])), 30);
+  assert.equal(L.act(r, "g1", { a: "load", id: "g1", item: "noise", n: 5 }).ok, false); assert.equal(L.act(r, "host", { a: "load", id: "g1", item: "chaff", n: 0 }).ok, true, "host may set any ship");
+  assert.equal(L.loadCost(L.loadOf(r.players[1])), 98, "decoys take no missile slots"); assert.equal(L.act(r, "g1", { a: "load", id: "host", item: "chaff", n: 1 }).ok, false, "not your ship");
+  const W = Sim.newWorld(Sim.buildMatch(r, 3), []), u = W.units.find(x => x.pids.includes("g1")), a = W.units.find(x => x.pids.includes("host"));
+  assert.equal(u.def.chaff, 0); assert.equal(u.def.noise, 4); assert.equal(a.def.chaff, 20); assert.equal(a.def.noise, 10);
+  Sim.resetShip(u); assert.equal(u.def.noise, 4, "reset keeps the pick");
+  const x = { type: "ddg51" }; Sim.applyLoad(x, { chaff: 29, noise: 9 }); assert.deepEqual([x.def.chaff, x.def.noise], [20, 10], "over-full pick falls back to the default");
+});

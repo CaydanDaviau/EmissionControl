@@ -56,7 +56,7 @@ Values you can change by hand. Everything in `sim.js` lives in the `CFG` object 
 
 ## Ships (`sim.js`, `SHIPS`)
 Display names (radar, jammer, weapons, defense) live in `shipnames.js` and are merged into `SHIPS` at load.
-`kt` = top speed, `tubes` = torpedo tubes, `ld` = default missiles. The sum of `ld` is the hull's missile slots (missiles only, one slot each; `asmCost` hulls pay more). Torpedoes (one per tube), chaff (`CHAFF.AMMO`) and noisemakers (`NOISE.AMMO`) are fixed and take no slots. Rocket torpedoes (`rt`, generic display names RT-A / RT-B / RT-C in `sim.js`, replaced by the real names in `shipnames.js`) are fixed too: `WEAPON.RT.AMMO` (8) on hulls that have an `rt` field; `rtRange` overrides the weapon range per hull (`pr11551`: 27 nm, default 12). `WEAPON.RT.SHORT` (3 nm) = how far short of the aim point or track the carrier splashes; from there it is a normal `tor`.
+`kt` = top speed, `tubes` = torpedo tubes, `ld` = default missiles. The sum of `ld` is the hull's missile slots (missiles only, one slot each; `asmCost` hulls pay more). Torpedoes (one per tube), are fixed and take no slots; chaff and noisemakers come from their own pool (`DECOY_SLOTS`). Rocket torpedoes (`rt`, generic display names RT-A / RT-B / RT-C in `sim.js`, replaced by the real names in `shipnames.js`) are fixed too: `WEAPON.RT.AMMO` (8) on hulls that have an `rt` field; `rtRange` overrides the weapon range per hull (`pr11551`: 27 nm, default 12). `WEAPON.RT.SHORT` (3 nm) = how far short of the aim point or track the carrier splashes; from there it is a normal `tor`.
 
 | Hull | kt | SSM | ASM | SAM | LR SAM | total |
 |---|---|---|---|---|---|---|
@@ -73,12 +73,13 @@ Display names (radar, jammer, weapons, defense) live in `shipnames.js` and are m
 ## Defense (`sim.js`, `CFG.DEFENSE`, same numbers for player, enemy and ally)
 | Key | Value | Meaning |
 |---|---|---|
+| `DECOY_SLOTS` | 30 | one pool for chaff + noisemakers, apart from the missile slots; picked on the loadout page |
 | `CHAFF.P` | 0.8 | chance per missile per use (rolled once) |
-| `CHAFF.AMMO` | 20 | chaff |
+| `CHAFF.AMMO` | 20 | default chaff pick |
 | `CHAFF.CD` / `CHAFF.CD_FAST` | 120 s / 30 s | reload; the short one when game speed is at least `WEAPON.SALVO.FAST_X` (picked on use) |
 | `CHAFF.RANGE` | 4 nm | only missiles this close are affected |
 | `NOISE.P` | 0.8 | chance per torpedo per use (rolled once) |
-| `NOISE.AMMO` | 10 | noisemakers |
+| `NOISE.AMMO` | 10 | default noisemaker pick |
 | `NOISE.CD` / `NOISE.CD_FAST` | 300 s / 120 s | reload, same rule as chaff; own timer |
 | `NOISE.RANGE` | 2 nm | only torpedoes this close are affected |
 | `CIWS.RANGE` | 1 nm | engagement range |
