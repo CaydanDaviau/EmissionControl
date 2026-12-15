@@ -1152,7 +1152,7 @@ test("rigs stay put, helicopters shuttle and hover, show as air once fast, and a
   const t = Sim.trkOf(me, h); Object.assign(t, { seen: true, tracked: true, q: 1, mk: true, px: me.x, py: me.y + 10, spd: 0 });
   const view = () => Sim.viewFor(W.units, [], me, null).tracks.find(k => k.id === String(h.id));
   assert.equal(view().heli, false, "hovering and unidentified: looks like anything else"); t.spd = 120; assert.equal(view().heli, true); t.spd = 0; assert.equal(view().heli, true);
-  assert.equal(Sim.fireCheck(me, 0, { tracked: true, heli: true, px: me.x, py: me.y + 10 }), "Air target: anti-ship missiles cannot engage it.");
+  assert.equal(Sim.fireCheck(me, 0, { tracked: true, heli: true, px: me.x, py: me.y + 10 }), "Invalid target");
 });
 
 test("sonar: ranges follow speed and hull; active is a sector with range; pings are heard farther; land, damage and aircraft", () => {
