@@ -476,7 +476,7 @@
     return m;
   }
   function aiProvoke(c, ship) { const a = c.ai; a.known = "host"; a.state = "engage"; a.idp = 0; a.lost = 0; a.lx = ship.x; a.ly = ship.y; } // fired at: tagged hostile at once, it hunts us and fires back (needs its normal track to launch)
-  function coneTarget(m, S, units) { // nearest ship/rig inside the missile's search cone (apex = where it is now). Own team excluded; a neutral is spared only if the shooter has identified or tagged it
+  function coneTarget(m, S, units) { // nearest enemy ship inside the missile's search cone (apex = where it is now). Own team excluded;
     const C = CFG.WEAPONS[m.w].cone, ax = m.ax !== undefined ? m.ax : m.hdg, team = (S || {}).team, dd = k => Math.hypot(k.x - m.x, k.y - m.y);
     const spared = k => { if (!k.civ || !S) return false; const r = S.ai ? (S.ai.trk || {})[keyOf(k)] : peekTrk(S, k); return !!r && (r.cls === "neutral" || r.known === "neutral"); };
     return units.filter(k => k.dead && !k.sunk && !k.fly && k !== S && k.team !== team && dd(k) <= C.nm && Math.abs(diff(norm(Math.atan2(k.x - m.x, k.y - m.y) * 180 / Math.PI), ax)) <= C.deg / 2 && !spared(k)).sort((a, b) => dd(a) - dd(b))[0] || null;
