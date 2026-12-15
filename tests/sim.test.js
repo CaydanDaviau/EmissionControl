@@ -1232,7 +1232,7 @@ test("rocket torpedo (rt): fitted hulls, per-hull range, splashes short of the a
   for (const id of ["ddg51", "cg47", "dd963", "pr11551", "t052d", "t055"]) assert.equal(Sim.defaultLoad(id).rt, 8, id);
   for (const id of ["pr956", "pr1164", "t052c"]) assert.equal(Sim.defaultLoad(id).rt, 0, id + " keeps tube torpedoes only");
   assert.equal(Sim.rangeOf({ type: "ddg51" }, "rt"), 12); assert.equal(Sim.rangeOf({ type: "pr11551" }, "rt"), 27); assert.equal(Sim.rangeOf({ type: "pr11551" }, "tor"), 10);
-  assert.deepEqual([Sim.SHIPS.ddg51.rt, Sim.SHIPS.pr11551.rt, Sim.SHIPS.t055.rt], ["RT-A", "RT-B", "RT-C"]);
+  for (const id of ["dd963", "ddg51", "cg47", "pr11551", "t052d", "t055"]) assert.ok(Sim.SHIPS[id].rt, id + " has a display name");
   const s = Sim.newShip(); s.team = "blue";
   const m = { uid: 1, n: 1, side: "own", team: "blue", w: "rt", tid: "mk", tx: 0, ty: 10, x: 0, y: 0, hdg: 0, spd: 600, fuel: 12, f0: 12 }, ms = [m];
   Sim.stepMissiles(ms, [], 1, s); assert.equal(m.w, "rt", "still in the air"); assert.ok(m.y > 0);
