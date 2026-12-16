@@ -150,7 +150,7 @@ tr.sel{background:#2a2f33}
 @media (prefers-reduced-motion:reduce){#deadOv svg,#deadOv b,#deadOv span{animation:none}}
 #deadOv b,#deadOv span{position:relative;font-size:clamp(22px,7vmin,40px)}
 #deadMenu{position:absolute;left:calc(env(safe-area-inset-left) + 8px);top:calc(env(safe-area-inset-top) + 8px);width:44px;min-width:0;height:36px;padding:0;background:#000;color:#e3f3ea;border:1px solid #ffffff66;border-radius:5px}
-body.hit #deadOv{display:flex}body.hit #app~#viewB{display:none}
+body.hit #deadOv{display:flex}
 /* flat display in both orientations: no windows, monitor frame, console metal, raised keys or ship motion. Keep last so it wins */
 body #app,body #app.win{margin:0;height:100%;gap:0;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);animation:none}
 body #mon{border:0;padding:0;background:#000;box-shadow:none}
@@ -166,9 +166,8 @@ body #thr .slot{box-shadow:none;background:var(--line-dim);width:2px}
 body #thrH{background:var(--g);border:0;box-shadow:none;height:10px;margin-top:-5px}
 body #knob{background:none;border:2px solid var(--line-dim);box-shadow:none}
 body #knob:after{display:none}
-#viewB{position:fixed;left:50%;margin-left:-38px;bottom:calc(env(safe-area-inset-bottom) + 8px);z-index:15;width:76px;min-width:0;height:44px;padding:0;font-size:24px;line-height:44px;color:#e3f3ea;background:#000c;border:1px solid #ffffff66;border-radius:5px;display:none}
-#app.win~#viewB{display:block}
-body.full #viewB,body.pre #viewB,body.hit #app~#viewB{display:none}
+#viewB{position:fixed;left:50%;margin-left:-38px;bottom:calc(env(safe-area-inset-bottom) + 8px);z-index:15;width:76px;min-width:0;height:44px;padding:0;font-size:24px;line-height:44px;color:#e3f3ea;background:#000c;border:1px solid #ffffff66;border-radius:5px}
+body.full #viewB,body.pre #viewB{display:none}
 @media (orientation:landscape){
   body #keys{border-top:0;border-left:1px solid var(--line-dim)}
   body #app.win #keys{padding-top:46px}
@@ -1634,7 +1633,10 @@ $("dayIn").onchange=()=>{ const h=parseTime($("dayIn").value); if(h!==null){ con
 dayUi();
 // ---- external 3D view (view3d.js), opened with ^ ----
 View3d.init(()=>({type:ship.type||SPO.ship,name:shipName(ship.type||SPO.ship),x:ship.x,y:ship.y,hdg:ship.hdg,spd:ship.sunk?0:ship.spd||0,rate:remote?gTs:S.paused?0:speed,radar:radar.on&&!ship.dead[1],sway:swayOn,
-  close:document.body.classList.contains("pre")||document.body.classList.contains("hit")||!!document.querySelector(".ov.show")}));
+  close:document.body.classList.contains("pre")||!!document.querySelector(".ov.show"),
+  // events drawn in the view (only what this player's screen already receives)
+  missiles,sams:ship.def.sams.concat(allies.flatMap(a=>a.def.sams),gFoeSams),allies,hitSeq:ship.hitSeq||0,hitMsg:ship.hitMsg||"",strikeSeq:ship.strikeSeq||0,strikeMsg:ship.strikeMsg||"",
+  damage:ship.dead.filter(Boolean).length,sunk:!!ship.sunk,chaff:ship.def.chaff,noise:ship.def.noise,ciws:ship.def.ciwsOn}));
 // ---- damage: destroyed stations show DESTROYED; ----
 const STN_SHORT=["BRG","SENS","WPN","DEF"];
 function applyDmg(){ const hd=i=>!ship.holds||ship.holds[i]; // stations you do not hold: view only

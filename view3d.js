@@ -1,5 +1,5 @@
-// External 3D view, opened with ^ on the Bridge. Pixel render at 1:1 scale: 1 unit = 1 m, water is y=0, world +x = east, +z = south, ship models have the bow at +x.
-// View3d.init(getState): getState() -> {type, name, x, y (nm), hdg (deg), spd (kn), rate (game speed, 0 = paused), radar, sway, close}
+// External 3D view, opened with ^ on any station (also a destroyed one). Pixel render at 1:1 scale: 1 unit = 1 m, water is y=0, world +x = east, +z = south, ship models have the bow at +x.
+// View3d.init(getState): getState() -> {type, name, x, y (nm), hdg (deg), spd (kn), rate (game speed, 0 = paused), radar, sway, close, plus the event fields read by stepFx}
 // three.js is loaded on first use; nothing is rendered while the view is closed.
 (function(){
 "use strict";
@@ -215,6 +215,73 @@ function stepSpray(gdt,kn,bow){
     const z=q.s*(1+q.a); sM.makeRotationY(yaw).scale(sV.set(z*q.l,z*.5,z*.85)).setPosition(q.x-px,q.y,q.z-pz); sprayO.setMatrixAt(k,sM); sprayO.setColorAt(k++,q.t); }
   sprayO.count=k; sprayO.instanceMatrix.needsUpdate=sprayO.instanceColor.needsUpdate=true;
 }
+// ---- events: launches, smoke, splashes, hits, damage. Read from the state each frame; effects live in world metres ----
+const FN=2200, parts=[], fxM=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1,0),new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.8,blending:THREE.NoBlending}),FN);
+const col=h=>new THREE.Color(h), SMOKE=[col(0xd9dde0),col(0xb4babf),col(0x8d949a)], BLACK=[col(0x2b2f33),col(0x44494e),col(0x5c6167)], FIRE=[col(0xfff2b0),col(0xffa51f),col(0xe2531c)], FOAM=[col(0xf0f6f8),col(0xd7e7ee),col(0xb3cfdd)];
+fxM.frustumCulled=false; fxM.count=0; fxM.setColorAt(0,FOAM[0]); scene.add(fxM);
+const rnd=(a,b)=>a+Math.random()*(b-a);
+// n particles around (x,y,z): pal = colours, r = size, spread = start scatter, side/up = speeds, life in s, g = gravity (negative rises), grow per s
+function puff(x,y,z,n,pal,r,o){ for(let i=0;i<n;i++){ if(parts.length>=FN) parts.shift(); const a=rnd(0,6.283), h=rnd(0,o.side||0), k=o.spread||0;
+  parts.push({x:x+rnd(-k,k),y:y+rnd(-k,k)*.4,z:z+rnd(-k,k),vx:Math.cos(a)*h+(o.vx||0),vy:rnd(.4,1)*(o.up||0),vz:Math.sin(a)*h+(o.vz||0),s:r*rnd(.6,1.3),g:o.g||0,grow:o.grow||0,a:0,life:o.life*rnd(.7,1.2),c:pal[(Math.random()*pal.length)|0]}); } }
+const explode=(x,y,z)=>{ puff(x,y,z,45,FIRE,3.5,{side:22,up:20,life:1.1,grow:.8}); puff(x,y,z,35,BLACK,4,{side:9,up:11,life:7,grow:.35,spread:6}); puff(x,y,z,18,SMOKE,.8,{side:35,up:30,g:9.8,life:3}); };
+const splash=(x,z)=>{ puff(x,0,z,60,FOAM,2.2,{side:5,up:38,g:14,life:4,spread:3}); puff(x,.3,z,30,FOAM,2.5,{side:12,life:4,grow:.4}); };
+function missileMesh(){ const g=new THREE.Group(), b=(l,h,w,m,x)=>{ const o=new THREE.Mesh(new THREE.BoxGeometry(l,h,w),m); o.position.x=x; g.add(o); };
+  const body=new THREE.MeshLambertMaterial({color:0xe4e8ea}), dark=new THREE.MeshLambertMaterial({color:0x4a5157});
+  b(5,.6,.6,body,0); b(.8,.45,.45,dark,2.9); b(1,.08,2.4,dark,-1.9); b(1,2.4,.08,dark,-1.9); scene.add(g); return g; }
+const flying=new Map(); let sams=[], gone=[], seen=null, chaffT=0;
+const HGT={ssm:18,asm:30,rt:180}, wx=o=>o.x*1852, wz=o=>-o.y*1852, hv=h=>{ const r=(h||0)*Math.PI/180; return [Math.sin(r),-Math.cos(r)]; };
+function trail(f,x,y,z,pal,r,life){ const d=Math.hypot(x-f.x,y-f.y,z-f.z); if(d<6) return; const n=d>800?0:Math.min(40,Math.ceil(d/9));
+  for(let i=0;i<n;i++){ const k=i/n; puff(f.x+(x-f.x)*k,f.y+(y-f.y)*k,f.z+(z-f.z)*k,1,pal,r,{life,grow:.35,spread:1,side:.6,up:.8}); }
+  f.x=x; f.y=y; f.z=z; }
+function reset(){ for(const f of flying.values()) if(f.mesh) scene.remove(f.mesh); for(const q of sams) scene.remove(q.mesh); flying.clear(); sams=[]; gone=[]; parts.length=0; seen=null; }
+function stepFx(gdt,dt,s){
+  const ships=[s,...(s.allies||[])], nearShip=o=>ships.some(u=>Math.hypot(o.x-u.x,o.y-u.y)<.5), first=!seen;
+  const launch=(x,z)=>{ puff(x,9,z,30,SMOKE,3,{side:9,up:7,life:5,grow:.5,spread:4}); puff(x,10,z,12,FIRE,2,{side:5,up:12,life:.6}); };
+  // missiles and torpedoes
+  const live=new Set();
+  for(const m of s.missiles||[]){ live.add(m.uid); let f=flying.get(m.uid);
+    if(!f){ const born=!first&&nearShip(m); f={age:born?0:9,dead:m.state==="dead",x:wx(m),y:0,z:wz(m)}; f.y=m.w==="tor"?.3:born?9:HGT[m.w]||20; flying.set(m.uid,f); if(born){ if(m.w==="tor") splash(f.x,f.z); else launch(f.x,f.z); } }
+    f.m=m; f.age+=gdt;
+    if(m.state==="dead"){ if(!f.dead){ f.dead=true; explode(f.x,f.y,f.z); } if(f.mesh){ scene.remove(f.mesh); f.mesh=null; } continue; }
+    const tor=m.w==="tor", x=wx(m), z=wz(m), y=tor?.3:9+((HGT[m.w]||20)-9)*Math.min(1,f.age/3);
+    if(tor) trail(f,x,y,z,FOAM,1.1,14);
+    else{ if(!f.mesh) f.mesh=missileMesh(); const h=hv(m.hdg); f.mesh.position.set(x-px,y,z-pz); f.mesh.rotation.y=Math.atan2(-h[1],h[0]);
+      if(gdt){ puff(x-h[0]*4,y,z-h[1]*4,2,FIRE,.9,{life:.12,spread:.4}); trail(f,x,y,z,SMOKE,1.4,5); } } }
+  for(const [id,f] of flying) if(!live.has(id)){ if(!f.dead) gone.push({f,t:0}); if(f.mesh) scene.remove(f.mesh); flying.delete(id); }
+  gone=gone.filter(g=>(g.t+=dt)<1.5);
+  // interceptors (no stable id between updates: matched by position)
+  const old=sams; sams=[];
+  for(const q of s.sams||[]){ let i=old.findIndex(o=>Math.hypot(o.sx-q.x,o.sy-q.y)<.3), f;
+    if(i>=0) f=old.splice(i,1)[0];
+    else{ const born=!first&&nearShip(q); f={x:wx(q),y:born?10:120,z:wz(q),h:born?10:120,mesh:missileMesh()}; if(born) launch(f.x,f.z); }
+    f.sx=q.x; f.sy=q.y; f.h=Math.min(150,f.h+gdt*70); const h=hv(q.hdg), x=wx(q), z=wz(q);
+    f.mesh.position.set(x-px,f.h,z-pz); f.mesh.rotation.y=Math.atan2(-h[1],h[0]); trail(f,x,f.h,z,SMOKE,1,4); sams.push(f); }
+  for(const o of old) scene.remove(o.mesh);
+  // hit and miss results arrive as messages
+  const onShip=u=>{ const h=hv(u.hdg), k=rnd(-50,50); return [wx(u)+h[0]*k,wz(u)+h[1]*k]; };
+  if(seen){
+    if(s.hitSeq!==seen.hit){ const a=/> (\S+)/.exec(s.hitMsg), u=a?(s.allies||[]).find(v=>String(v.id)===a[1]):s;
+      if(u){ const [x,z]=onShip(u); if(/HIT/.test(s.hitMsg)) explode(x,9,z); else splash(x+rnd(30,70),z+rnd(30,70)); } }
+    if(s.strikeSeq!==seen.strike){ const g=gone.pop(); if(g){ if(/HIT/.test(s.strikeMsg)) explode(g.f.x,9,g.f.z); else splash(g.f.x,g.f.z); } }
+    if(s.chaff<seen.chaff){ chaffT=2; }
+    if(s.noise<seen.noise){ const h=hv(s.hdg); puff(wx(s)-h[0]*120,0,wz(s)-h[1]*120,70,FOAM,1.8,{side:7,up:5,g:3,life:9,spread:8}); }
+  }
+  seen={hit:s.hitSeq,strike:s.strikeSeq,chaff:s.chaff,noise:s.noise};
+  const h=hv(s.hdg);
+  if(chaffT>0&&gdt){ chaffT-=gdt; for(const k of [-1,1]) puff(wx(s)-h[1]*90*k,35,wz(s)+h[0]*90*k,3,SMOKE,2.2,{side:7,up:3,g:.6,life:9,spread:14}); }
+  // close-in gun: tracers toward the engaged missile
+  const tg=s.ciws!=null&&flying.get(s.ciws);
+  if(tg&&!tg.dead&&gdt){ const x=wx(s)+h[0]*30, z=wz(s)+h[1]*30, dx=tg.x-x, dy=tg.y-18, dz=tg.z-z, d=Math.hypot(dx,dy,dz)||1, v=900;
+    for(let i=0;i<3;i++){ const k=rnd(0,40); puff(x+dx/d*k,18+dy/d*k,z+dz/d*k,1,FIRE,.6,{vx:dx/d*v+rnd(-8,8),vz:dz/d*v+rnd(-8,8),life:Math.min(1.6,d/v)}); const q=parts[parts.length-1]; q.vy=dy/d*v+rnd(-8,8); } }
+  // damage on own ship: a fire per lost station, heavy smoke when sinking
+  const spots=s.sunk?[30,5,-20,-55]:[20,-28,45,-60].slice(0,s.damage||0);
+  for(const k of spots) if(gdt){ const x=wx(s)+h[0]*k, z=wz(s)+h[1]*k; if(Math.random()<gdt*14) puff(x,13,z,1,BLACK,3,{up:6,side:1.5,vx:3,life:9,grow:.45}); if(Math.random()<gdt*18) puff(x,11,z,1,FIRE,1.6,{up:5,side:1,life:.5,spread:2}); }
+  // move and draw
+  let n=0;
+  for(let i=0;i<parts.length;i++){ const q=parts[i]; q.a+=gdt; if(q.a>q.life||q.y<-1) continue; q.vy-=q.g*gdt; q.x+=q.vx*gdt; q.y+=q.vy*gdt; q.z+=q.vz*gdt; parts[n]=q;
+    const r=q.s*(1+q.a*q.grow)*Math.min(1,(q.life-q.a)/(q.life*.3)); sM.makeScale(r,r,r).setPosition(q.x-px,q.y,q.z-pz); fxM.setMatrixAt(n,sM); fxM.setColorAt(n++,q.c); }
+  parts.length=n; fxM.count=n; fxM.instanceMatrix.needsUpdate=fxM.instanceColor.needsUpdate=true;
+}
 const full=new THREE.PlaneGeometry(2,2), flat=new THREE.OrthographicCamera(-1,1,1,-1,0,1);
 const bg=new THREE.Scene(); bg.add(new THREE.Mesh(full,back));
 const rt=new THREE.WebGLRenderTarget(4,4,{minFilter:THREE.NearestFilter,magFilter:THREE.NearestFilter});
@@ -233,12 +300,12 @@ function tag(e,line,pt,dx,dy,on){ e.hidden=!on; line.style.display=on?"":"none";
   const w=e.offsetWidth, h=e.offsetHeight, lx=Math.max(8,Math.min(W-w-64,x+dx-w)), ly=Math.max(8,Math.min(H-h-60,y+dy));
   e.style.left=lx+"px"; e.style.top=ly+"px"; const left=x<lx+w/2, ex=left?lx:lx+w; line.setAttribute("points",ex+","+(ly+h/2)+" "+(ex+(left?-12:12))+","+(ly+h/2)+" "+x+","+y); }
 const still=matchMedia("(prefers-reduced-motion: reduce)").matches;
-let T=0, px=null, pz=0, hd=0, sp0=0, heel=0;
+let sunkT=0, T=0, px=null, pz=0, hd=0, sp0=0, heel=0;
 function draw(dt,s){
   const kind=use(s.type); if(!still) T+=dt;
   // position and heading run on locally between sim updates and ease toward the sim's values
   const tx=s.x*1852, tz=-s.y*1852;
-  if(px===null||Math.hypot(tx-px,tz-pz)>600){ wake.length=spray.length=0; px=tx; pz=tz; hd=s.hdg; sp0=s.spd; heel=0; }
+  if(px===null||Math.hypot(tx-px,tz-pz)>600){ wake.length=spray.length=0; reset(); sunkT=s.sunk?30:0; px=tx; pz=tz; hd=s.hdg; sp0=s.spd; heel=0; }
   const dh=(((s.hdg-hd)%360+540)%360-180)*Math.min(1,dt*4); hd+=dh; sp0+=(s.spd-sp0)*Math.min(1,dt*3);
   const v=sp0*.514444*s.rate*dt, r0=hd*Math.PI/180;
   px+=Math.sin(r0)*v; pz-=Math.cos(r0)*v; const e=Math.min(1,dt*.5); px+=(tx-px)*e; pz+=(tz-pz)*e;
@@ -250,6 +317,8 @@ function draw(dt,s){
   if(spin&&s.radar) spin.rotation.y+=dt*1.6;
   const gdt=dt*Math.min(s.rate,4);
   stepWake(dt*s.rate,Math.min(1,Math.max(0,sp0)/30)); stepSpray(gdt,sp0,kind==="dd963"?77:73);
+  stepFx(gdt,dt,s);
+  sunkT=s.sunk?Math.min(30,sunkT+gdt):0; ship.position.y=-sunkT*.2; ship.rotation.z-=sunkT*.004;
   place(); ship.updateMatrixWorld();
   const U=back.uniforms, wrap=x=>((x%20000)+20000)%20000;
   U.t.value=T%3600; U.off.value.set(wrap(px),wrap(pz)); U.rot.value.set(Math.cos(yaw),Math.sin(yaw));
