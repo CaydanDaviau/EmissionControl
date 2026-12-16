@@ -519,6 +519,7 @@
     for (let i = missiles.length - 1; i >= 0; i--) {
       const m = missiles[i]; let W = CFG.WEAPONS[m.w], fixed = m.tid === "mk", T = fixed ? null : byK(m.tid);
       const S = (m.from !== undefined ? byK(m.from) : null) || (m.side === "own" ? ship : m.side === "ally" ? ally : null), humanShot = isHum(S) || (!S && m.side === "own");
+      if (m.state === "dead") continue; // destroyed: stays put as the white X (no guidance, no hit) until reap removes it
       if (m.state === "chaff" || m.state === "noise" || m.state === "jam") {                   // diverted: flies straight on, no guidance, no hit; removed when its fuel runs out
         const d = m.spd * dt / 3600, r = m.hdg * Math.PI / 180, ref = T || ship || m; m.x += Math.sin(r) * d; m.y += Math.cos(r) * d; m.fuel -= d;
         if (m.fuel <= 0 || Math.hypot(m.x - ref.x, m.y - ref.y) > CFG.DEFENSE.STRAY) missiles.splice(i, 1);

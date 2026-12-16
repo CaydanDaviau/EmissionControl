@@ -1328,3 +1328,9 @@ test("failed SAM round flies straight for 10 s, then is removed", () => {
   const y = q.y; m.x += 5; Sim.stepDefense(s, [], 1); assert.ok(q.y > y && q.hdg === 0, "keeps its heading");
   Sim.ciwsStep(s, [], 9.5); assert.equal(s.def.sams.length, 1); Sim.ciwsStep(s, [], 1); assert.equal(s.def.sams.length, 0);
 });
+
+test("a destroyed missile stops where it is and never hits", () => {
+  const s = Sim.newShip(), m = { uid: 1, n: 1, side: "enemy", w: "ssm", tid: "own", x: s.x, y: s.y + 1, hdg: 180, spd: 480, fuel: 100, state: "dead", dieT: 10 }, ms = [m], y = m.y;
+  run(dt => Sim.stepMissiles(ms, [], dt, s), 20, 0.5);
+  assert.equal(m.y, y, "does not move"); assert.equal(s.hitSeq || 0, 0, "no hit"); assert.deepEqual(s.dead, [false, false, false, false]);
+});
