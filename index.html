@@ -105,7 +105,7 @@ tr.sel{background:#2a2f33}
 #room .rsec{border:1px solid var(--dim);padding:8px}#room .rsec h3{margin:0 0 6px;font-size:12px;letter-spacing:2px;font-weight:normal;color:#aaa;display:flex;justify-content:space-between}#room .rp{display:flex;justify-content:space-between;align-items:center;padding:4px 0;font-size:14px;color:#ddd}#room .rp button{width:auto;padding:5px 14px;margin-left:6px;font-size:13px}#room .rp .me{color:#3fbf8a}#room .shp{border:1px solid #2a2d30;margin-top:6px;padding:6px;background:#0c0d0e}#room .shp .sh{display:flex;justify-content:space-between;gap:8px;font-size:12px;color:#ccc;margin-bottom:4px}#room .slot{display:flex;justify-content:space-between;align-items:center;padding:4px 6px;font-size:13px;color:#ddd;border:1px solid transparent}#room .slot.free{color:#666}#room .slot.tap{border:1px dashed #3fbf8a;color:#3fbf8a;cursor:pointer}#room .slot.sel{background:var(--act);border-color:#3fbf8a}#room .roles{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}#room .roles button,#room .ctl button{width:auto;padding:5px 8px;font-size:11px}#room .ctl{display:flex;gap:4px;margin-top:6px;flex-wrap:wrap}#room .ready{color:#3fbf8a}#room .none{font-size:12px;color:#666}
 #room .ropts{display:flex;flex-direction:column;gap:8px}
 @media (orientation:landscape){#room #rmBody{width:min(96%,960px)!important;flex-direction:row!important;align-items:flex-start}#room .rsec{flex:1;min-width:0}#room .rp{flex-wrap:wrap;gap:4px}#room #rmBody{flex-wrap:wrap;align-content:flex-start}#room .ropts{flex:0 0 100%;flex-direction:row}#room .ropts>*{flex:1;min-width:0}#room .ropts button{width:auto;padding:8px 4px;font-size:11px}}
-#sensPage #scopeWrap,#wpnPage #scopeWrap{flex:none;height:min(100vw,305px,70vh)}
+#sensPage #scopeWrap,#wpnPage #scopeWrap,#defPage #scopeWrap{flex:none;height:min(100vw,305px,70vh)}
 #room>*{flex:none}#room #rmBody{flex:1 1 0;min-height:0;overflow-y:auto}#rmBtns{display:flex;gap:8px;width:300px}#room #rmBtns button{flex:1;width:auto;padding:10px}
 @media (orientation:landscape){#rmBtns{width:min(96%,600px)!important}}
 #room .shp .sh.fold{cursor:pointer;padding:6px 0;margin:0}
@@ -256,18 +256,18 @@ body:has(:is(#shipSel,#loadSel,#shipInfo,#mapSel).show) .ov:not(#shipSel,#loadSe
 /* full screen scope (bridge, sensors) */
 #fullB{position:absolute;right:6px;bottom:6px;z-index:13;width:32px;min-width:0;height:32px;padding:7px;background:#000c;border-radius:4px;display:none}
 #fullB svg{display:block;width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:1.8}
-#pg0 #fullB,#pg1 #fullB,#pg2 #fullB{display:block}
+#pg0 #fullB,#pg1 #fullB,#pg2 #fullB,#pg3 #fullB{display:block}
 #ctrB{position:absolute;right:44px;bottom:6px;z-index:13;width:32px;min-width:0;height:32px;padding:7px;background:#000c;border-radius:4px;display:none}
 #ctrB svg{display:block;width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:1.6}
-#wpnPage #cv,body.full #sensPage #cv{touch-action:none}
+#wpnPage #cv,#defPage #cv,body.full #sensPage #cv{touch-action:none}
 #fullR{display:none;position:absolute;left:6px;bottom:6px;z-index:13;align-items:center;gap:8px;font-size:12px;text-shadow:0 0 4px #000}
 #fullR button{width:40px;height:36px;padding:0;font-size:20px;background:#000c;border-radius:4px}
-body.full #pg0 #fullR,body.full #pg1 #fullR,body.full #pg2 #fullR{display:flex}
+body.full #pg0 #fullR,body.full #pg1 #fullR,body.full #pg2 #fullR,body.full #pg3 #fullR{display:flex}
 body.full #side{display:none}
 body.full #navPage #scopeWrap{flex:1;height:auto;min-height:0}
-body.full #sensPage,body.full #wpnPage{display:flex;flex-direction:column;max-width:none;overflow:hidden}
-body.full #sensPage>.sec,body.full #wpnPage>.sec{display:none}
-body.full #sensPage #scopeWrap,body.full #wpnPage #scopeWrap{flex:1;height:auto;min-height:0;position:relative;align-self:stretch}
+body.full #sensPage,body.full #wpnPage,body.full #defPage{display:flex;flex-direction:column;max-width:none;overflow:hidden}
+body.full #sensPage>.sec,body.full #wpnPage>.sec,body.full #defPage>.sec{display:none}
+body.full #sensPage #scopeWrap,body.full #wpnPage #scopeWrap,body.full #defPage #scopeWrap{flex:1;height:auto;min-height:0;position:relative;align-self:stretch}
 #acts{flex:1;min-width:0}
 .act{display:none;gap:8px;height:100%}.act.active{display:grid}
 .act.nothold::before,.act.navnot::before{display:none}
@@ -320,10 +320,9 @@ body.full #sensPage #scopeWrap,body.full #wpnPage #scopeWrap{flex:1;height:auto;
   #act3{grid-template-columns:1fr 1fr;grid-auto-rows:minmax(44px,54px)}#act3 .hz{display:contents}
   #side{width:min(300px,45%)}
   #sensPage,#wpnPage,#defPage{max-width:none;container-type:size}
-  #sensPage,#wpnPage{display:grid;grid-template-columns:minmax(0,1fr) min(340px,48%);align-content:start}
-  #sensPage>.sec,#wpnPage>.sec{grid-column:2}
-  #sensPage #scopeWrap,#wpnPage #scopeWrap{grid-column:1;grid-row:1/span 20;position:sticky;top:0;align-self:start;height:100cqh;min-height:0}
-  #defPage{display:grid;grid-template-columns:1fr 1fr;align-content:start}
+  #sensPage,#wpnPage,#defPage{display:grid;grid-template-columns:minmax(0,1fr) min(340px,48%);align-content:start}
+  #sensPage>.sec,#wpnPage>.sec,#defPage>.sec{grid-column:2}
+  #sensPage #scopeWrap,#wpnPage #scopeWrap,#defPage #scopeWrap{grid-column:1;grid-row:1/span 20;position:sticky;top:0;align-self:start;height:100cqh;min-height:0}
   .page.pl.nothold::before,.page.pl.dead::after{grid-column:1/-1}
 }
 /* Bridge station: two views, switched by the ^ button. Default = the monitor takes the screen, with a low strip of windows on top; body.view = look out of the windows.
@@ -636,14 +635,14 @@ function showStation(i){
   $("stName").textContent=STATIONS[stIdx]; $("scene").dataset.s=stIdx; $("app").classList.toggle("win",stIdx===0);
   placeScope();
 }
-function placeScope(){ // one scope: sensors and weapons borrow it
-  const sw=$("scopeWrap"); if(stIdx===1||stIdx===2){ const pg=$(stIdx===1?"sensPage":"wpnPage"); pg.insertBefore(sw,pg.children[1]); } else if(sw.parentNode!==$("navPage")) $("navPage").prepend(sw);
+function placeScope(){ // one scope: sensors, weapons and defense borrow it
+  const sw=$("scopeWrap"); if(stIdx>=1&&stIdx<=3){ const pg=$(["sensPage","wpnPage","defPage"][stIdx-1]); pg.insertBefore(sw,pg.children[1]); } else if(sw.parentNode!==$("navPage")) $("navPage").prepend(sw);
   resize();
 }
 const viewUi=()=>{ const v=document.body.classList.contains("view"); $("viewB").classList.toggle("on",v); $("viewB").setAttribute("aria-label",v?"Back to the console":"Look out of the windows"); };
 $("viewB").onclick=()=>{ document.body.classList.toggle("view"); viewUi(); resize(); }; viewUi();
-const pans=[null,{x:0,y:0},{x:0,y:0}]; let drag=null; // WEAPONS scope and expanded SENSORS scope can be dragged; pan is kept in units of R, so it holds through range changes
-const canPan=()=>stIdx===2||(stIdx===1&&document.body.classList.contains("full"));
+const pans=[null,{x:0,y:0},{x:0,y:0},{x:0,y:0}]; let drag=null; // WEAPONS and DEFENSE scopes and expanded SENSORS scope can be dragged; pan is kept in units of R, so it holds through range changes
+const canPan=()=>stIdx===2||stIdx===3||(stIdx===1&&document.body.classList.contains("full"));
 $("fullB").onclick=()=>{ document.body.classList.toggle("full"); pans[1].x=pans[1].y=0; resize(); };
 $("ctrB").onclick=()=>{ const p=pans[stIdx]; if(p) p.x=p.y=0; };
 // combat controls are physical keys outside the screen: moved there once, ids and handlers unchanged
@@ -729,7 +728,7 @@ function niceStep(range){ const t=range/4, p=Math.pow(10,Math.floor(Math.log10(t
   return (m<1.5?1:m<3.5?2:m<7.5?5:10)*p; }
 const rng=c=>Math.hypot(TK(c).px-ship.x,TK(c).py-ship.y);
 const brg=c=>Sim.norm(Math.atan2(TK(c).px-ship.x,TK(c).py-ship.y)*180/Math.PI);
-function scopeGeom(){ const full=stIdx===2||(document.body.classList.contains("full")&&stIdx<2), // WEAPONS is always a rectangle
+function scopeGeom(){ const full=stIdx===2||stIdx===3||(document.body.classList.contains("full")&&stIdx<2), // WEAPONS and DEFENSE are always a rectangle
      R=Math.min(W,H)/2-(full?10:26); // full screen: no circle, the picture reaches the corners
   const p=canPan()&&R>0, pan=pans[stIdx], ox=p?Math.max(-W,Math.min(W,pan.x*R)):0, oy=p?Math.max(-H,Math.min(H,pan.y*R)):0; // the ship can go at most one screen off centre
   return {cx:W/2+ox,cy:H/2+oy,R,full,V:full?Math.hypot(W/2+Math.abs(ox),H/2+Math.abs(oy))+4:R}; } // R = px of the picked range, V = how far out things are drawn
@@ -1120,6 +1119,8 @@ function draw(){
     if(ally.wreck){ g.moveTo(sx-7,sy-7); g.lineTo(sx+7,sy+7); g.moveTo(sx+7,sy-7); g.lineTo(sx-7,sy+7); g.stroke(); } else allyMark(sx,sy,ally.sunk?null:A(ally.hdg)); // destroyed: red circle while drifting, red X as a wreck
     if(S.labels){ g.textAlign="left"; g.textBaseline="middle"; g.fillText(ally.wreck?String(ally.id).toUpperCase()+" WRECK":String(ally.id||"A1").toUpperCase()+(goalKey===ally.id?" \u2605":""),sx+14,sy); } g.restore(); } }
   aimMark(g,G,px,rot);
+  if(stIdx===3&&!ship.dead[3]) for(const [k,col,n] of [["chaff","#ffd83a","CHAFF"],["noise","#b388ff","NOISEMAKER"]]){ if(!(ship.def[k]>0)||ship.def[k+"Cd"]>0) continue; // ring only while the item is ready
+    const r=Sim.CFG.DEFENSE[k.toUpperCase()].RANGE*px; g.save(); g.strokeStyle=g.fillStyle=col; g.lineWidth=1; g.globalAlpha=0.7; g.setLineDash([5,5]); g.beginPath(); g.arc(cx,cy,r,0,6.283); g.stroke(); g.font="9px monospace"; g.textAlign="center"; g.textBaseline="bottom"; if(r>24) g.fillText(n,cx,cy-r-2); g.restore(); }
   // missiles and interceptors: upright chevron, a line from its centre gives the direction, number in the middle
   const air=(o,col,label,size)=>{ const dx=o.x-ship.x, dy=o.y-ship.y, r=Math.hypot(dx,dy); if(r>vis) return;
     const b=Math.atan2(dx,dy)-rot*Math.PI/180, a=A(o.hdg||0), from=label?7:0; g.save(); g.translate(cx+Math.sin(b)*r*px,cy-Math.cos(b)*r*px);
@@ -1130,9 +1131,10 @@ function draw(){
     g.restore(); };
   for(const m of missiles){ const dx=m.x-ship.x, dy=m.y-ship.y, r=Math.hypot(dx,dy); if(r>vis) continue;
     const b=Math.atan2(dx,dy)-rot*Math.PI/180, sx=cx+Math.sin(b)*r*px, sy=cy-Math.cos(b)*r*px;
+    if(stIdx===3&&m.uid===msel){ g.strokeStyle="#fff"; g.lineWidth=1; g.strokeRect(sx-12,sy-12,24,24); }
     if(m.state==="dead"){ g.save(); g.translate(sx,sy); g.strokeStyle="#fff"; g.lineWidth=1.5; g.beginPath(); g.moveTo(-4,-4); g.lineTo(4,4); g.moveTo(4,-4); g.lineTo(-4,4); g.stroke(); g.restore(); continue; } // destroyed: small white X
     const mc=m.state?"#777":m.side==="enemy"?(m.tid==="own"?"#ff3b3b":"#ff9a2e"):m.side==="ally"?"#3d8bff":"#00e5ff"; // enemy red (orange if aimed at an ally), diverted grey, ally blue, own cyan
-    if(m.uid===msel){ g.strokeStyle="#fff"; g.lineWidth=1; g.strokeRect(sx-12,sy-12,24,24); }
+    if(stIdx!==3&&m.uid===msel){ g.strokeStyle="#fff"; g.lineWidth=1; g.strokeRect(sx-12,sy-12,24,24); }
     air(m,mc,S.labels?m.lbl||"M"+m.n:"",10); }
   // interceptors (SAM): same symbol, smaller, no number: own cyan, enemy red, ally blue
   const sam=(q,col)=>air(q,q.miss?"rgba(130,130,130,.55)":col,"",7); // a failed round is grey and dim
@@ -1360,6 +1362,8 @@ function tapScope(e){
   const r=cv.getBoundingClientRect(), mx=e.clientX-r.left, my=e.clientY-r.top;
   const G=scopeGeom(), range=RANGES[S.ri], px=G.R/range, vis=G.V/px, rot=S.hup?ship.hdg:0;
   let best=null,bd=22;
+  if(stIdx===3){ let bm=null,md=bd; for(const m of missiles){ if(m.side!=="enemy"||m.state||Math.hypot(m.x-ship.x,m.y-ship.y)>vis) continue; const p=proj({px:m.x,py:m.y,id:"m"},G,px,rot), d=Math.hypot(p.x-mx,p.y-my); if(d<md){ md=d; bm=m; } }
+    if(bm){ msel=msel===bm.uid?null:bm.uid; defList(); defPanel(); } return; } // the view holds only what is detected, so only that can be picked
   if(altView()===3) return; // ESM screen: nothing to aim at
   if(altView()===4){ if(sonMode) fanTap(mx,my); else sonTap(mx,my); return; }
   for(const c of altView()?[]:all()){ if(!TK(c).seen||c.sunk||rng(c)>vis) continue; const p=proj(c,G,px,rot), d=Math.hypot(p.x-mx,p.y-my); if(d<bd){bd=d;best=c;} }
