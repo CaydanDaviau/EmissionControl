@@ -29,8 +29,8 @@
     DAMAGE: { P_HIT: 0.9, DRIFT_DECEL: 1, DEBUG_DIST: 20, SSM: { second: 0.15, nav: false }, ASM: { second: 0.55, nav: true } },
     // Defense (game data, tunable). Chaff: missiles only. Noisemaker: torpedoes only. Each rolls P once per target inside its range per use, then a reload timer runs (CD, or CD_FAST at game speed >= WEAPON.SALVO.FAST_X). A hit item sends the target off on a straight course. CIWS: fixed chance per second on ONE missile inside its range.
     // SAM: long range, highest kill chance, limited ammo; resolves after flight time. Dead missiles stay as a white X for X_TIME real seconds.
-    DEFENSE: { ECM: { RANGE: 20, P: 0.04, EMIT: 40 }, CHAFF: { P: 0.8, AMMO: 20, CD: 120, CD_FAST: 30, RANGE: 4 }, NOISE: { P: 0.8, AMMO: 10, CD: 300, CD_FAST: 120, RANGE: 2 }, CIWS: { RANGE: 1, P: 0.4 }, SAM: { RANGE: 25, P: 0.5, AMMO: 16, SPEED: 2000, RELOAD: 20 }, X_TIME: 10, STRAY: 60, DECOY_SLOTS: 30, MISS_TIME: 10,
-      LRSAM: { RANGE: 60, P: 0.7, AMMO: 8, SPEED: 2000, RELOAD: 40 } }, // each SAM round rolls once; chaff, noisemaker, ECM and CIWS roll once per target
+    DEFENSE: { ECM: { RANGE: 20, P: 0.04, EMIT: 40 }, CHAFF: { P: 0.8, AMMO: 20, CD: 120, CD_FAST: 30, RANGE: 4 }, NOISE: { P: 0.8, AMMO: 10, CD: 300, CD_FAST: 120, RANGE: 2 }, CIWS: { RANGE: 1, P: 0.4 }, SAM: { RANGE: 25, P: 0.5, AMMO: 16, SPEED: 2000, RELOAD: 22 }, X_TIME: 10, STRAY: 60, DECOY_SLOTS: 30, MISS_TIME: 10,
+      LRSAM: { RANGE: 60, P: 0.7, AMMO: 8, SPEED: 2000, RELOAD: 42 } }, // each SAM round rolls once; chaff, noisemaker, ECM and CIWS roll once per target
     
     LINK: { EMIT: 25 }, FIX: { LIFE: 5, FRESH: 2.5, MIN_SIN: 0.05, MAXR: 120 }, ALLY: { OFFSET: 15 }, MAP: { SEP_MIN: 60, SEP_MAX: 80, WANDER: 20, SLOTS: 5 }, // MAP = Open sea: distance between the teams (nm) and spawn slots per side
      // LINK emits (enemy ESM hears it); FIX = marker where two ESM bearing lines cross: lives LIFE s, bearings count as fresh for FRESH s, lines must cross at > MIN_SIN and < MAXR nm; ALLY = formation slot nm abeam (starboard)
@@ -160,23 +160,23 @@
   // per hull: radar nm, passive/thermal picture quality, kt = top speed, tubes = torpedo tubes, ld = default missiles [ssm, asm, sam, lrsam].
   // The sum of ld = the missiles the real ship carries (launcher cells and canisters; point-defense mounts not counted) = its missile slots.
   const SHIPS = { dd963: { nation: "US", radar: 55, md: 5, pq: 0.5, tq: 0.5, kt: 32.5, tubes: 6, rt: "RT-A", ld: [8, 45, 24, 0],
-      rcs: 14000, samReload: 5, lrReload: 10, },
+      rcs: 14000, samReload: 7, lrReload: 12, },
     ddg51: { nation: "US", radar: 70, md: 8, pq: 0.75, tq: 0.5, kt: 31, tubes: 6, rt: "RT-A", ld: [8, 16, 58, 16],
-      rcs: 8000, samReload: 5, lrReload: 10, },
+      rcs: 8000, samReload: 7, lrReload: 12, },
     cg47: { nation: "US", radar: 80, md: 10, pq: 1, tq: 0.75, kt: 32.5, tubes: 6, rt: "RT-A", ld: [8, 26, 72, 24],
-      rcs: 14000, samReload: 3.5, lrReload: 7.5, },
+      rcs: 14000, samReload: 5.5, lrReload: 9.5, },
     pr956: { nation: "RU", radar: 50, md: 4, pq: 0.4, tq: 0.4, kt: 32.7, tubes: 4, ld: [8, 0, 48, 0],
-      rcs: 15000, samReload: 5, lrReload: 10, },
+      rcs: 15000, samReload: 7, lrReload: 12, },
     pr11551: { nation: "RU", radar: 60, md: 6, pq: 0.7, tq: 0.65, kt: 29, tubes: 8, rt: "RT-B", rtRange: 27, ld: [8, 0, 64, 0],
-      rcs: 13000, samReload: 5, lrReload: 10, },
+      rcs: 13000, samReload: 7, lrReload: 12, },
     pr1164: { nation: "RU", radar: 70, md: 7, pq: 0.8, tq: 0.75, kt: 32, tubes: 10, ld: [0, 16, 40, 64],
-      rcs: 20000, samReload: 4.5, lrReload: 9, asmSink: 0.75, asmCost: 4, salvoCap: 8, def: { asm: 8, sam: 24, lrsam: 64 } },
+      rcs: 20000, samReload: 6.5, lrReload: 11, asmSink: 0.75, asmCost: 4, salvoCap: 8, def: { asm: 8, sam: 24, lrsam: 64 } },
     t052c: { nation: "CN", radar: 60, md: 6, pq: 0.7, tq: 0.65, kt: 29, tubes: 6, ld: [0, 8, 0, 48],
-      rcs: 10000, samReload: 5, lrReload: 10, },
+      rcs: 10000, samReload: 7, lrReload: 12, },
     t052d: { nation: "CN", radar: 70, md: 8, pq: 0.9, tq: 0.85, kt: 30, tubes: 6, rt: "RT-C", ld: [0, 16, 16, 32],
-      rcs: 8000, samReload: 5, lrReload: 10, },
+      rcs: 8000, samReload: 7, lrReload: 12, },
     t055: { nation: "CN", radar: 80, md: 10, pq: 1, tq: 1, kt: 30, tubes: 6, rt: "RT-C", ld: [0, 24, 24, 64],
-      rcs: 7000, samReload: 3.5, lrReload: 7.5, } };
+      rcs: 7000, samReload: 5.5, lrReload: 9.5, } };
   for (const k in SHIPS) Object.assign(SHIPS[k], NAMES[k] || {}); // display names live in shipnames.js
   const classOf = u => SHIPS[u && u.type] || SHIPS.ddg51;
   const vmax = u => (SHIPS[u && u.type] || {}).kt || CFG.FLANK;
@@ -684,6 +684,9 @@
     const jm = ssm.some(k => !k.m.state && k.d <= S.ECM.RANGE); cmd({ type: "ecm", on: jm });
     if (jm) ecmStep(c, missiles, dt, k => ssmSet.has(k));
     c.ecm = !!df.ecm;
+    const tor = missiles.filter(m => m.w === "tor" && !m.state && mine(m) && mslD(c, m) <= S.NOISE.RANGE); // inside NEAR, so detected by the same rule as a player's; same reaction delay as for missiles
+    for (const m of tor) { if (m.aiT === undefined) m.aiT = A.REACT_MIN + rand(c.rng) * (A.REACT_MAX - A.REACT_MIN); if (m.aiT > 0) m.aiT -= dt; }
+    if (df.noiseCd <= 0 && df.noise > 0 && tor.some(m => m.aiT <= 0)) { const torSet = new Set(tor); cmd({ type: "deploy_noise" }, k => torSet.has(k) && !k.state); }
     ciwsStep(c, missiles, dt, k => ssmSet.has(k) && !k.state, true);
   }
   function aiSamMove(c, missiles, dt) { if (c.def) stepDefense(c, missiles, dt); } // SCALED dt: AI and ally SAM flight and hit roll = the same code as the player's

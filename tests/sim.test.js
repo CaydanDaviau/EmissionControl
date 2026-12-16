@@ -297,7 +297,7 @@ test("AI ESM investigation: hears us without a track -> heads along the bearing;
 });
 
 // ---- LINK, ally, ESM fixes ----
-test("defense chances: SAM 50%, long-range SAM 70%; default SAM reload 20 s; ASM seeker 10 nm", () => { const C = Sim.CFG, D = C.DEFENSE; assert.equal(D.SAM.P, 0.5); assert.equal(D.LRSAM.P, 0.7); assert.ok(D.LRSAM.RELOAD > D.SAM.RELOAD); assert.equal(D.SAM.RELOAD, 20); assert.equal(C.WEAPONS.asm.seeker, 10); assert.equal(C.WEAPONS.ssm.seeker, 5); });
+test("defense chances: SAM 50%, long-range SAM 70%; default SAM reload 20 s; ASM seeker 10 nm", () => { const C = Sim.CFG, D = C.DEFENSE; assert.equal(D.SAM.P, 0.5); assert.equal(D.LRSAM.P, 0.7); assert.ok(D.LRSAM.RELOAD > D.SAM.RELOAD); assert.equal(D.SAM.RELOAD, 22); assert.equal(C.WEAPONS.asm.seeker, 10); assert.equal(C.WEAPONS.ssm.seeker, 5); });
 test("rays: crossing point, rejects parallel / behind / too far", () => {
   const p = Sim.rays(0, 0, 45, 10, 0, 315); assert.ok(Math.abs(p.x - 5) < 1e-6 && Math.abs(p.y - 5) < 1e-6);
   assert.equal(Sim.rays(0, 0, 0, 5, 0, 0), null, "parallel"); assert.equal(Sim.rays(0, 0, 45, 10, 0, 135), null, "crossing behind");
@@ -1026,7 +1026,7 @@ test("views carry the hull and the stats (the end screen pays points from them)"
 
 test("Slava: own SAM reloads, heavy ASM carries a sink chance, per-hull RCS", () => {
   const u = Sim.newShip(); u.type = "pr1164"; Sim.applyLoad(u);
-  for (const [lr, key, t] of [[false, "samCd", 4.5], [true, "lrCd", 9]]) {
+  for (const [lr, key, t] of [[false, "samCd", 6.5], [true, "lrCd", 11]]) {
     Sim.launchSam(u, [{ uid: 1, side: "enemy", w: "asm", x: 0, y: 5 }], 1, () => true, lr); assert.equal(u.def[key], t);
   }
   assert.equal(Sim.SHIPS.pr1164.asmSink, 0.75);
@@ -1333,4 +1333,14 @@ test("a destroyed missile stops where it is and never hits", () => {
   const s = Sim.newShip(), m = { uid: 1, n: 1, side: "enemy", w: "ssm", tid: "own", x: s.x, y: s.y + 1, hdg: 180, spd: 480, fuel: 100, state: "dead", dieT: 10 }, ms = [m], y = m.y;
   run(dt => Sim.stepMissiles(ms, [], dt, s), 20, 0.5);
   assert.equal(m.y, y, "does not move"); assert.equal(s.hitSeq || 0, 0, "no hit"); assert.deepEqual(s.dead, [false, false, false, false]);
+});
+
+test("AI and ally use a noisemaker on an incoming torpedo through the player's command", () => {
+  const D = Sim.CFG.DEFENSE.NOISE, P = D.P; D.P = 1;
+  for (const step of [Sim.aiDefStep, Sim.allyDefStep]) {
+    const c = step === Sim.aiDefStep ? mkEn(0) : Sim.newAlly(15, 0), m = { uid: 1, n: 1, side: step === Sim.aiDefStep ? "own" : "enemy", team: c.team === "red" ? "blue" : "red", w: "tor", tid: c.id, x: c.x, y: c.y + 5, hdg: 180, spd: 0, fuel: 100 };
+    run(dt => step(c, [m], dt), 10, 0.5); assert.equal(c.def.noise, D.AMMO, "outside the range: nothing used");
+    m.y = c.y + 1.5; run(dt => step(c, [m], dt), 10, 0.5); assert.equal(c.def.noise, D.AMMO - 1); assert.equal(m.state, "noise"); assert.ok(c.def.noiseCd > 0);
+  }
+  D.P = P;
 });
