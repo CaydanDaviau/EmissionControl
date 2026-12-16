@@ -197,21 +197,23 @@ function stepWake(gdt,run){
     for(let j=0;j<C;j++){ wP.setXYZ(i*C+j,q.x-px+nx*WC[j],0,q.z-pz+nz*WC[j]); wD.setXYZ(i*C+j,d+q.age*4,WC[j],q.run); } }
   wP.needsUpdate=wD.needsUpdate=true; wakeG.setDrawRange(0,(L.length-1)*(C-1)*6);
 }
-// bow spray: a pool of low-poly lumps thrown up at the stem (alpha .8 = no dark outline around them)
-const SN=90, spray=[], sprayO=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1,0),new THREE.MeshBasicMaterial({color:0xeef5f7,transparent:true,opacity:.8,blending:THREE.NoBlending}),SN);
-sprayO.frustumCulled=false; sprayO.count=0; scene.add(sprayO);
-const sM=new THREE.Matrix4(); let owe=0;
+// bow foam: a pool of small flat streaks lying along the hull, more of it and further aft with speed (alpha .8 = no dark outline)
+const SN=420, spray=[], sprayO=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1,0),new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.8,blending:THREE.NoBlending}),SN);
+const sC=[0xf0f6f8,0xd7e7ee,0xb3cfdd].map(c=>new THREE.Color(c));
+sprayO.frustumCulled=false; sprayO.count=0; sprayO.setColorAt(0,sC[0]); scene.add(sprayO);
+const sM=new THREE.Matrix4(), sV=new THREE.Vector3(); let owe=0;
 function stepSpray(gdt,kn,bow){
-  const run=Math.min(1,Math.max(0,kn-4)/26); owe=Math.min(12,owe+gdt*110*run*run);
+  const run=Math.min(1,Math.max(0,kn-3)/27); owe=Math.min(30,owe+gdt*400*Math.pow(run,.4));
   const c=Math.cos(yaw), n=Math.sin(yaw), r=Math.random;
   for(;owe>=1;owe--){ if(spray.length>=SN) continue;
-    const side=r()<.5?-1:1, back=r()*16, lx=bow-back, lz=side*(.6+back*.17), out=side*(2+r()*5)*(.4+run), fw=kn*.514*(.55+r()*.3);
-    spray.push({x:px+lx*c+lz*n,z:pz-lx*n+lz*c,y:.3,vx:fw*c+out*n,vz:-fw*n+out*c,vy:(2.5+r()*6)*(.35+run)*(1-back/28),s:(.35+r()*.65)*(.6+run),a:0}); }
+    const side=r()<.5?-1:1, len=32+run*50, u=Math.pow(r(),1.5), back=u*len, stem=Math.max(0,1-back/14);
+    const lx=bow-back, lz=side*(Math.min(8,back*.16)+.3+r()*(.8+run*1.8)), out=side*(.8+r()*2.6)*(.5+run), fw=kn*.514*(.45+r()*.3);
+    spray.push({x:px+lx*c+lz*n,z:pz-lx*n+lz*c,y:.25,vx:fw*c+out*n,vz:-fw*n+out*c,vy:(.8+r()*2.2+stem*r()*2.6)*(.85+.15*run),s:(.4+r()*.5)*(.95+.3*run)*(1-.4*u),l:2+r()*2.5,t:sC[r()<.55?0:r()<.7?1:2],a:0}); }
   let k=0;
   for(let i=spray.length-1;i>=0;i--){ const q=spray[i]; q.a+=gdt; q.vy-=9.8*gdt; q.x+=q.vx*gdt; q.y+=q.vy*gdt; q.z+=q.vz*gdt;
     if(q.y<0||q.a>2){ spray.splice(i,1); continue; }
-    const z=q.s*(1+q.a*.8); sM.makeScale(z,z*.75,z).setPosition(q.x-px,q.y,q.z-pz); sprayO.setMatrixAt(k++,sM); }
-  sprayO.count=k; sprayO.instanceMatrix.needsUpdate=true;
+    const z=q.s*(1+q.a); sM.makeRotationY(yaw).scale(sV.set(z*q.l,z*.5,z*.85)).setPosition(q.x-px,q.y,q.z-pz); sprayO.setMatrixAt(k,sM); sprayO.setColorAt(k++,q.t); }
+  sprayO.count=k; sprayO.instanceMatrix.needsUpdate=sprayO.instanceColor.needsUpdate=true;
 }
 const full=new THREE.PlaneGeometry(2,2), flat=new THREE.OrthographicCamera(-1,1,1,-1,0,1);
 const bg=new THREE.Scene(); bg.add(new THREE.Mesh(full,back));
