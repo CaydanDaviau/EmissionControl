@@ -229,6 +229,9 @@ function missileMesh(){ const g=new THREE.Group(), b=(l,h,w,m,x)=>{ const o=new 
   const body=new THREE.MeshLambertMaterial({color:0xe4e8ea}), dark=new THREE.MeshLambertMaterial({color:0x4a5157});
   b(5,.6,.6,body,0); b(.8,.45,.45,dark,2.9); b(1,.08,2.4,dark,-1.9); b(1,2.4,.08,dark,-1.9); scene.add(g); return g; }
 const flying=new Map(); let sams=[], gone=[], seen=null, chaffT=0;
+const ARC=2000, PEAK=500, XAXIS=new THREE.Vector3(1,0,0), DIR=new THREE.Vector3(); // vertical launch: ARC = metres until it settles to cruise
+// nose along the path since the last frame (unchanged while paused); returns the direction
+function point(f,x,y,z){ if(f.p){ DIR.set(x-f.p[0],y-f.p[1],z-f.p[2]); if(DIR.lengthSq()>.01) f.mesh.quaternion.setFromUnitVectors(XAXIS,DIR.normalize()); } f.p=[x,y,z]; f.mesh.position.set(x-px,y,z-pz); return DIR.set(1,0,0).applyQuaternion(f.mesh.quaternion); }
 const HGT={ssm:18,asm:30,rt:180}, wx=o=>o.x*1852, wz=o=>-o.y*1852, hv=h=>{ const r=(h||0)*Math.PI/180; return [Math.sin(r),-Math.cos(r)]; };
 function trail(f,x,y,z,pal,r,life){ const d=Math.hypot(x-f.x,y-f.y,z-f.z); if(d<6) return; const n=d>800?0:Math.min(40,Math.ceil(d/9));
   for(let i=0;i<n;i++){ const k=i/n; puff(f.x+(x-f.x)*k,f.y+(y-f.y)*k,f.z+(z-f.z)*k,1,pal,r,{life,grow:.35,spread:1,side:.6,up:.8}); }
@@ -240,22 +243,28 @@ function stepFx(gdt,dt,s){
   // missiles and torpedoes
   const live=new Set();
   for(const m of s.missiles||[]){ live.add(m.uid); let f=flying.get(m.uid);
-    if(!f){ const born=!first&&nearShip(m); f={age:born?0:9,dead:m.state==="dead",x:wx(m),y:0,z:wz(m)}; f.y=m.w==="tor"?.3:born?9:HGT[m.w]||20; flying.set(m.uid,f); if(born){ if(m.w==="tor") splash(f.x,f.z); else launch(f.x,f.z); } }
+    if(!f){ const born=!first&&nearShip(m); f={age:born?0:9,dead:m.state==="dead",x:wx(m),y:0,z:wz(m)}; f.y=m.w==="tor"?.3:born?9:HGT[m.w]||20; if(born&&m.w!=="tor") f.from=[f.x,f.z]; flying.set(m.uid,f); if(born){ if(m.w==="tor") splash(f.x,f.z); else launch(f.x,f.z); } }
     f.m=m; f.age+=gdt;
     if(m.state==="dead"){ if(!f.dead){ f.dead=true; explode(f.x,f.y,f.z); } if(f.mesh){ scene.remove(f.mesh); f.mesh=null; } continue; }
-    const tor=m.w==="tor", x=wx(m), z=wz(m), y=tor?.3:9+((HGT[m.w]||20)-9)*Math.min(1,f.age/3);
+    const tor=m.w==="tor", cruise=HGT[m.w]||20; let x=wx(m), z=wz(m), y=tor?.3:cruise;
+    if(f.from&&!tor){ const ox=x-f.from[0], oz=z-f.from[1], d=Math.hypot(ox,oz), u=d/ARC; // climbs straight up first, then tips over toward the target
+      if(u<1){ const k=u*(2-u)*u, a=d?k*ARC/d:0; x=f.from[0]+ox*a; z=f.from[1]+oz*a; y=9+(cruise-9)*u+PEAK*Math.sin(Math.PI*Math.sqrt(u))**2; } else f.from=null; }
     if(tor) trail(f,x,y,z,FOAM,1.1,14);
-    else{ if(!f.mesh) f.mesh=missileMesh(); const h=hv(m.hdg); f.mesh.position.set(x-px,y,z-pz); f.mesh.rotation.y=Math.atan2(-h[1],h[0]);
-      if(gdt){ puff(x-h[0]*4,y,z-h[1]*4,2,FIRE,.9,{life:.12,spread:.4}); trail(f,x,y,z,SMOKE,1.4,5); } } }
+    else{ if(!f.mesh){ f.mesh=missileMesh(); const h=hv(m.hdg); f.mesh.quaternion.setFromUnitVectors(XAXIS,DIR.set(h[0],0,h[1])); if(f.from) f.mesh.quaternion.setFromUnitVectors(XAXIS,DIR.set(0,1,0)); }
+      const v=point(f,x,y,z);
+      if(gdt){ puff(x-v.x*4,y-v.y*4,z-v.z*4,2,FIRE,.9,{life:.12,spread:.4}); trail(f,x,y,z,SMOKE,1.4,5); } } }
   for(const [id,f] of flying) if(!live.has(id)){ if(!f.dead) gone.push({f,t:0}); if(f.mesh) scene.remove(f.mesh); flying.delete(id); }
   gone=gone.filter(g=>(g.t+=dt)<1.5);
   // interceptors (no stable id between updates: matched by position)
   const old=sams; sams=[];
   for(const q of s.sams||[]){ let i=old.findIndex(o=>Math.hypot(o.sx-q.x,o.sy-q.y)<.3), f;
     if(i>=0) f=old.splice(i,1)[0];
-    else{ const born=!first&&nearShip(q); f={x:wx(q),y:born?10:120,z:wz(q),h:born?10:120,mesh:missileMesh()}; if(born) launch(f.x,f.z); }
-    f.sx=q.x; f.sy=q.y; f.h=Math.min(150,f.h+gdt*70); const h=hv(q.hdg), x=wx(q), z=wz(q);
-    f.mesh.position.set(x-px,f.h,z-pz); f.mesh.rotation.y=Math.atan2(-h[1],h[0]); trail(f,x,f.h,z,SMOKE,1,4); sams.push(f); }
+    else{ const born=!first&&nearShip(q); f={x:wx(q),y:born?10:350,z:wz(q),from:born?[wx(q),wz(q)]:null,mesh:missileMesh()}; if(born) launch(f.x,f.z); }
+    f.sx=q.x; f.sy=q.y; const x=wx(q), z=wz(q), d=f.from?Math.hypot(x-f.from[0],z-f.from[1]):1e6;
+    let rem=1e9, th=20; for(const t of flying.values()) if(!t.dead&&t.m.w!=="tor"){ const r=Math.hypot(t.x-x,t.z-z); if(r<rem){ rem=r; th=t.y; } }
+    const y=Math.min(10+d*.8,350,th+rem*.5); // straight diagonal climb, then direct down to the target
+    if(!f.p){ const h=hv(q.hdg); f.mesh.quaternion.setFromUnitVectors(XAXIS,DIR.set(h[0],f.from?.8:0,h[1]).normalize()); }
+    point(f,x,y,z); trail(f,x,y,z,SMOKE,1,4); sams.push(f); }
   for(const o of old) scene.remove(o.mesh);
   // hit and miss results arrive as messages
   const onShip=u=>{ const h=hv(u.hdg), k=rnd(-50,50); return [wx(u)+h[0]*k,wz(u)+h[1]*k]; };
