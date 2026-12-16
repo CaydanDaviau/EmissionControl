@@ -13,7 +13,7 @@ One stage at a time, each pushed and checked on the phone. Opened with ^ on ever
 - **V3: events (done, to check on phone).** Launches, smoke, splashes, hits and damage, read from the player's view (missiles and torpedoes: only detected ones). Check: a salvo at 1x and at 15x.
 - **V4: terrain.** Coastlines and islands from the same map data as the scopes, low-poly, same palette. Check: a coast is at the same bearing in 3D and on the scope.
 - **V5: other units.** Ships, helicopters, surfaced subs within render distance. Submerged = not drawn. Camera focus switch + telephoto zoom (no enlarging).
-- **V6: hull models.** One hull per session, from side view + top view + photo. Then helicopters and subs.
+- **V6: hull models.** One hull per session: trace a side + top scale drawing, iterate on an artifact page, port into view3d.js once approved (Spruance done). Every Mk 45 uses the Spruance gun model. Then helicopters and subs.
 
 ## Later
 Night and weather (hook up the existing Time of day setting).
