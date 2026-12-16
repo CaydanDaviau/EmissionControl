@@ -142,9 +142,9 @@ const aim=new THREE.Vector3(0,11,0);
 function place(){ const d=dist*Math.max(1,1.45/cam.aspect), a=az-yaw; // az is relative to the bow, so the camera stays with the ship in a turn
   cam.position.set(aim.x+d*Math.cos(ev)*Math.cos(a),aim.y+d*Math.sin(ev),aim.z+d*Math.cos(ev)*Math.sin(a)); cam.lookAt(aim); cam.updateMatrixWorld(); }
 const back=new THREE.ShaderMaterial({depthTest:false,depthWrite:false,
- uniforms:{inv:{value:new THREE.Matrix4()},eye:{value:new THREE.Vector3()},t:{value:0},radar:{value:0},off:{value:new THREE.Vector2()},rot:{value:new THREE.Vector2(1,0)},run:{value:0}},
+ uniforms:{inv:{value:new THREE.Matrix4()},eye:{value:new THREE.Vector3()},t:{value:0},off:{value:new THREE.Vector2()},rot:{value:new THREE.Vector2(1,0)},run:{value:0}},
  vertexShader:"varying vec2 v; void main(){ v=position.xy; gl_Position=vec4(position.xy,0.,1.); }",
- fragmentShader:`precision highp float; varying vec2 v; uniform mat4 inv; uniform vec3 eye; uniform float t,radar,run; uniform vec2 off,rot;
+ fragmentShader:`precision highp float; varying vec2 v; uniform mat4 inv; uniform vec3 eye; uniform float t,run; uniform vec2 off,rot;
  float h(vec2 p){ return fract(sin(dot(p,vec2(41.3,289.1)))*43758.5453); }
  float n(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y); }
  vec3 rgb(float r,float g,float b){ return vec3(r,g,b)/255.; }
@@ -156,7 +156,7 @@ const back=new THREE.ShaderMaterial({depthTest:false,depthWrite:false,
     gl_FragColor=vec4(c,1.); return; }
   float k=-eye.y/d.y; vec2 p=(eye+d*k).xz;      // metres from own ship, world axes
   vec2 q=p+off;                                 // fixed to the water
-  float s=n(q*vec2(.035,.085)+vec2(0.,t*.25))*.65+n(q*vec2(.1,.22)-vec2(t*.3,0.))*.35;
+  float s=n(q*vec2(.035,.085)+vec2(0.,t*.05))*.65+n(q*vec2(.1,.22)-vec2(t*.06,0.))*.35;
   s=mix(s,.5,smoothstep(700.,2600.,k));
   vec3 c= s<.34?rgb(29.,64.,94.): s<.55?rgb(39.,85.,122.): s<.68?rgb(50.,104.,143.): rgb(74.,127.,164.);
   if(n(q*vec2(.16,.55))>.83&&s>.6&&k<900.) c=rgb(164.,198.,218.);
@@ -169,7 +169,6 @@ const back=new THREE.ShaderMaterial({depthTest:false,depthWrite:false,
     float hw=l.x>30.?8.*clamp((76.-l.x)/46.,0.,1.):8.;
     if(l.x>-84.&&l.x<74.&&z>hw-1.&&z<hw+.4+(1.1+max(0.,62.-l.x)*.025)*run&&f>.38+max(0.,36.-l.x)/400.+(1.-run)*.25) c=rgb(232.,241.,244.);
   }
-  if(radar>.5){ float r=length(l); if(abs(r-170.)<k*.0011+.5&&fract(atan(l.y,l.x)*14.)<.55) c=rgb(255.,165.,31.); }
   gl_FragColor=vec4(c,1.); }`});
 const full=new THREE.PlaneGeometry(2,2), flat=new THREE.OrthographicCamera(-1,1,1,-1,0,1);
 const bg=new THREE.Scene(); bg.add(new THREE.Mesh(full,back));
@@ -189,21 +188,24 @@ function tag(e,line,pt,dx,dy,on){ e.hidden=!on; line.style.display=on?"":"none";
   const w=e.offsetWidth, h=e.offsetHeight, lx=Math.max(8,Math.min(W-w-64,x+dx-w)), ly=Math.max(8,Math.min(H-h-60,y+dy));
   e.style.left=lx+"px"; e.style.top=ly+"px"; const left=x<lx+w/2, ex=left?lx:lx+w; line.setAttribute("points",ex+","+(ly+h/2)+" "+(ex+(left?-12:12))+","+(ly+h/2)+" "+x+","+y); }
 const still=matchMedia("(prefers-reduced-motion: reduce)").matches;
-let T=0, px=null, pz=0, hd=0;
+let T=0, px=null, pz=0, hd=0, sp0=0, heel=0;
 function draw(dt,s){
   const kind=use(s.type); if(!still) T+=dt;
   // position and heading run on locally between sim updates and ease toward the sim's values
-  const tx=s.x*1852, tz=-s.y*1852, v=s.spd*.514444*s.rate*dt, r0=s.hdg*Math.PI/180;
-  if(px===null||Math.hypot(tx-px,tz-pz)>600){ px=tx; pz=tz; hd=s.hdg; }
-  px+=Math.sin(r0)*v; pz-=Math.cos(r0)*v; const e=Math.min(1,dt*2); px+=(tx-px)*e; pz+=(tz-pz)*e;
-  hd+=(((s.hdg-hd)%360+540)%360-180)*Math.min(1,dt*6);
+  const tx=s.x*1852, tz=-s.y*1852;
+  if(px===null||Math.hypot(tx-px,tz-pz)>600){ px=tx; pz=tz; hd=s.hdg; sp0=s.spd; heel=0; }
+  const dh=(((s.hdg-hd)%360+540)%360-180)*Math.min(1,dt*4); hd+=dh; sp0+=(s.spd-sp0)*Math.min(1,dt*3);
+  const v=sp0*.514444*s.rate*dt, r0=hd*Math.PI/180;
+  px+=Math.sin(r0)*v; pz-=Math.cos(r0)*v; const e=Math.min(1,dt*.5); px+=(tx-px)*e; pz+=(tz-pz)*e;
+  // turning tilt: the ship leans out of the turn (right turn = lean to port), more at speed
+  const lean=s.rate&&dt?Math.max(-.14,Math.min(.14,-dh/(dt*s.rate)*Math.abs(sp0)*.0018)):0; heel+=(lean-heel)*Math.min(1,dt*1.5);
   yaw=(90-hd)*Math.PI/180;
-  const sw=s.sway&&!still?1:0; ship.rotation.set(Math.sin(T*.8)*.022*sw,yaw,Math.sin(T*.55)*.006*sw);
+  const sw=s.sway&&!still?1:0; ship.rotation.set(heel+Math.sin(T*.8)*.022*sw,yaw,Math.sin(T*.55)*.006*sw);
   if(spin&&s.radar) spin.rotation.y+=dt*1.6;
   place(); ship.updateMatrixWorld();
   const U=back.uniforms, wrap=x=>((x%20000)+20000)%20000;
   U.t.value=T%3600; U.off.value.set(wrap(px),wrap(pz)); U.rot.value.set(Math.cos(yaw),Math.sin(yaw));
-  U.run.value=Math.min(1,Math.abs(s.spd)/30); U.radar.value=s.radar?1:0;
+  U.run.value=Math.min(1,Math.abs(s.spd)/30);
   U.eye.value.copy(cam.position); U.inv.value.multiplyMatrices(cam.matrixWorld,cam.projectionMatrixInverse);
   R.setRenderTarget(rt); R.setClearColor(0,0); R.clear(); R.render(scene,cam);
   R.setRenderTarget(null); R.clear(); R.render(bg,flat); R.render(top,flat);

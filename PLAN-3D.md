@@ -9,7 +9,7 @@ One stage at a time, each pushed and checked on the phone. Opened with ^ on the 
 - Loaded from `file:///android_asset`: classic scripts only. New files go in `copyWeb` (android/app/build.gradle) and `paths` (android.yml).
 
 ## Stages
-- **V1+V2 (done, to check on phone):** old Bridge window and landscape 3D styling removed; `view3d.js` with own ship, sea, wake, radar ring. Spruance model, placeholder for other hulls.
+- **V1+V2 (done, to check on phone):** old Bridge window and landscape 3D styling removed; `view3d.js` with own ship, sea, wake, turning tilt. Spruance model, placeholder for other hulls.
 - **V3: events.** Launches, smoke, splashes, hits and damage, driven by sim events. Check: a salvo at 1x and at 15x.
 - **V4: terrain.** Coastlines and islands from the same map data as the scopes, low-poly, same palette. Check: a coast is at the same bearing in 3D and on the scope.
 - **V5: other units.** Ships, helicopters, surfaced subs within render distance. Submerged = not drawn. Camera focus switch + telephoto zoom (no enlarging).
