@@ -1671,7 +1671,7 @@ function frame(t){
   if(ship.hitSeq!==seenHit){ seenHit=ship.hitSeq; $("banner").style.color="#ff4a4a"; $("banner").textContent=ship.hitMsg; bannerT=8; applyDmg(); }
   if((ship.strikeSeq||0)!==seenStrike){ seenStrike=ship.strikeSeq; $("banner").style.color="#3fbf8a"; $("banner").textContent=ship.strikeMsg; bannerT=8; } // our missile result on an enemy (green)
   if(bannerT>0) bannerT-=rdt; $("banner").style.display=bannerT>0?"block":"none";
-  esmRecord(); hud(); ctlUi(); sound(); deadUi(); draw(); if(stIdx===1) identPanel(); if(stIdx===2) wpnPanel(); if(stIdx===3) defPanel(); requestAnimationFrame(frame);
+  esmRecord(); hud(); ctlUi(); sound(); deadUi(); if(!View3d.isOpen()) draw(); if(stIdx===1) identPanel(); if(stIdx===2) wpnPanel(); if(stIdx===3) defPanel(); requestAnimationFrame(frame);
 }
 setInterval(()=>{ for(const f of [fillTable,sensUi,wpnList,defList,applyDmg]) try{ f(); }catch(e){} },500); // one failing refresh must not stop the others
 pumpView(); resize(); ui(); sensUi(); identPanel(); wpnList(); wpnPanel(); defList(); defPanel(); requestAnimationFrame(frame);

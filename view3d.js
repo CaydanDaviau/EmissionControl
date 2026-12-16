@@ -98,7 +98,7 @@ deckAt(26.5,34.8,0,3.6,5); beam([26.5,29.5,0],[26.5,39,0],.45); beam([26.5,37,-1
 lattice(-4,7,29,3.6,1.1,0);                        // aft
 deckAt(-5,23,0,7.5,5.5); deckAt(-3,28,0,5,4); dome(-1,30.3,0,.9);
 deckAt(-6,34,0,2.4,6); beam([-4,28,0],[-6,34,0],.45); beam([-6,34,0],[-6,39.5,0],.4); deckAt(-6,38,0,1.2,2.6);
-spin=new THREE.Group(); spin.position.set(-3,30.8,0); ship.add(spin); // turning air-search antenna
+spin=new THREE.Group(); spin.position.set(-1.3,32.35,0); ship.add(spin); cyl(-1.3,30.6,0,.25,.8,darkM); // turning air-search antenna
 { const g=new THREE.BoxGeometry(.7,2,5.6), o=new THREE.Mesh(g,darkM); spin.add(o); }
 // close-in guns, Sea Sparrow box, after gun on the low stern
 function ciws(x,y,z){ cyl(x,y,z,1.1,1.1,darkM); cyl(x,y+1.1,z,1,2.3,lightM,.6); box(x+1.3,y+1.6,z,2,.3,.3,blackM); }
@@ -276,7 +276,7 @@ return {draw,size,reset(){ px=null; P.clear(); }};
 }
 let last=0;
 function frame(ms){
-  raf=requestAnimationFrame(frame); if(ms-last<32) return; const dt=Math.min(.1,(ms-last)/1000); last=ms;
+  raf=requestAnimationFrame(frame); if(ms-last<11) return; /* 60 fps (90 on a 90 Hz screen) */ const dt=Math.min(.1,(ms-last)/1000); last=ms;
   const s=get(); if(s.close) return close();
   if(!gl){ if(!window.THREE) return; try{ gl=build(); gl.size(); }catch(e){ console.warn(e); cancelAnimationFrame(raf); raf=0; return fail("This device could not start 3D graphics."); } }
   gl.draw(dt,s);
