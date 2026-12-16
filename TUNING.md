@@ -96,7 +96,7 @@ Display names (radar, jammer, weapons, defense) live in `shipnames.js` and are m
 | `X_TIME` | 10 s | how long a destroyed missile's X stays |
 | `STRAY` | 60 nm | diverted or jammed missile removed beyond this |
 
-Rules (not numbers): chaff acts on missiles only and noisemakers on torpedoes only (the other kind gives "Invalid target" and nothing is used); a diverted torpedo flies straight until its fuel is out; ECM and CIWS act on SSMs only; SAMs go at ASMs first, then SSMs.
+Rules (not numbers): chaff acts on missiles only and noisemakers on torpedoes only (the other kind gives "Invalid target" and nothing is used); a diverted torpedo flies straight until its fuel is out; ECM and CIWS act on SSMs and ASMs, for AI and players alike; SAMs go at ASMs first, then SSMs.
 
 ## Enemy and ally AI (`sim.js`, `CFG.AI`)
 | Key | Value | Meaning |

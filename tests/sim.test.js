@@ -254,14 +254,14 @@ test("launching at an unknown enemy makes it hostile and engage", () => {
   Sim.startFire(s, 0, c); run(dt => Sim.fireStep(s, [c], [], dt), 6);
   assert.equal(c.ai.known, "host"); assert.equal(c.ai.state, "engage");
 });
-test("enemy defenses: SAM at ASM after the reaction delay; chaff/ECM/CIWS only on SSM; ASM ignores soft-kill", () => {
+test("enemy defenses: SAM at ASM after the reaction delay; chaff/ECM/CIWS act on ASM too", () => {
   const c = mkEn(0), cfg = Sim.CFG;
   const asm = own(c, "asm", 0, 10, { uid: 1 }), ms = [asm]; run(dt => Sim.aiDefStep(c, ms, dt), 1); assert.equal(c.def.sam, 16, "still reacting");
-  run(dt => Sim.aiDefStep(c, ms, dt), 6); assert.equal(c.def.sam, 15); assert.equal(c.def.sams.length, 1); assert.equal(c.def.chaff, 20, "no chaff vs ASM");
+  run(dt => Sim.aiDefStep(c, ms, dt), 6); assert.equal(c.def.sam, 15); assert.equal(c.def.sams.length, 1); assert.equal(c.def.chaff, 20, "ASM still beyond chaff range");
   const c2 = mkEn(0), ssm = own(c2, "ssm", 0, 3.5, { uid: 2 }), m2 = [ssm];
   const cp0 = cfg.DEFENSE.CHAFF.P; cfg.DEFENSE.CHAFF.P = 0; run(dt => Sim.aiDefStep(c2, m2, dt), 7); cfg.DEFENSE.CHAFF.P = cp0; assert.equal(c2.def.sam, 15, "SSM also gets a SAM"); assert.equal(c2.def.chaff < 20, true, "chaff deployed vs SSM inside 4 nm"); assert.equal(c2.ecm, true);
   const c5 = mkEn(0), s5 = own(c5, "ssm", 0, 8, { uid: 5, aiT: 0 }); c5.def.sam = 0; run(dt => Sim.aiDefStep(c5, [s5], dt), 2); assert.equal(c5.def.chaff, 20, "no chaff beyond 4 nm");
-  const c3 = mkEn(0), a3 = own(c3, "asm", 0, 0.5, { uid: 3, aiT: 0 }); c3.def.sam = 0; run(dt => Sim.aiDefStep(c3, [a3], dt), 200); assert.ok(!a3.state, "ASM: no chaff/ECM/CIWS effect");
+  const c3 = mkEn(0), a3 = own(c3, "asm", 0, 0.5, { uid: 3, aiT: 0 }); c3.def.sam = 0; Sim.CFG.DEFENSE.CIWS.P = 1; run(dt => Sim.aiDefStep(c3, [a3], dt), 200); Sim.CFG.DEFENSE.CIWS.P = 0.4; assert.ok(a3.state, "ASM at 0.5 nm: defenses act on it"); assert.ok(c3.def.chaff < 20, "chaff vs ASM");
   const c4 = mkEn(0), s4 = own(c4, "ssm", 0, 0.5, { uid: 4, aiT: 0 }); c4.def.sam = 0; c4.def.chaff = 0; Sim.CFG.DEFENSE.CIWS.P = Sim.CFG.DEFENSE.ECM.P = 1; run(dt => Sim.aiDefStep(c4, [s4], dt), 200); Sim.CFG.DEFENSE.CIWS.P = 0.4; Sim.CFG.DEFENSE.ECM.P = 0.04; assert.ok(s4.state, "SSM at 0.5 nm: CIWS/ECM get it (forced to 100% here)");
   // SAM flight resolves the kill
   Sim.CFG.DEFENSE.SAM.P = 1; run(dt => Sim.aiSamMove(c, ms, dt), 30); assert.equal(asm.state, "dead"); Sim.CFG.DEFENSE.SAM.P = 0.5;

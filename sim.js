@@ -656,7 +656,7 @@
       const host = L.some(k => k.ai.known === "host"); for (const k of [L[i], L[j]]) k.ai.fix = { x: p.x, y: p.y, t: F.LIFE, host }; }
     for (const c of contacts) if (c.ai && c.ai.fix && (c.ai.fix.t -= dt) <= 0) c.ai.fix = null;
   }
-  // ---- enemy ship state: same station damage rules as ours, own defenses (SAM vs ASM; chaff, ECM, CIWS vs SSM) ----
+  // ---- enemy ship state: same station damage rules as ours, own defenses (SAM, chaff, ECM, CIWS vs missiles; noisemaker vs torpedoes) ----
   function initEnemy(c, seed) { initUnit(c, "red", "ai", seed); }
   function resetEnemy(c) { initEnemy(c, c.rng ? c.rng.seed : 1); if (c.ai) resetAi(c.ai); } // initUnit also refills the loadout
   function aiDefStep(c, missiles, dt) { defStep(c, missiles, dt, m => hostileTo(c, m) && m.tid === keyOf(c)); } // missiles of the other team aimed at this unit
@@ -675,19 +675,18 @@
       if (wait) continue;
       th.push({ m, d }); }
     th.sort((a, b) => (b.m.w === "asm") - (a.m.w === "asm") || a.d - b.d);
-    // the AI only decides; the actions are the same commands (and the same code) as the player's. Chaff, ECM and CIWS act on SSMs only; `mine` limits every command to the missiles it decided on
-    const set = new Set(th.map(k => k.m)), ssmSet = new Set(th.filter(k => k.m.w === "ssm").map(k => k.m)), ctx = { radar: AI_RADAR, contacts: [], missiles }, cmd = (o, mine) => command(c, o, Object.assign({ mine }, ctx));
+    // the AI only decides; the actions are the same commands (and the same code) as the player's. Chaff, ECM and CIWS act on SSMs and ASMs alike, as a player's do; `mine` limits every command to the missiles it decided on
+    const set = new Set(th.map(k => k.m)), ctx = { radar: AI_RADAR, contacts: [], missiles }, cmd = (o, mine) => command(c, o, Object.assign({ mine }, ctx));
     for (const { m } of th) if (df.lrsam > 0 && df.lrCd <= 0 && !df.sams.some(q => q.uid === m.uid && !q.miss)) cmd({ type: "launch_sam", uid: m.uid, lr: true }, k => set.has(k) && !k.state); // long-range SAM first, at anything identified in its range (ASMs sorted first)
     for (const { m } of th) if (Math.hypot(m.x - c.x, m.y - c.y) <= S.SAM.RANGE && df.samCd <= 0 && !df.sams.some(q => q.uid === m.uid && !q.miss) && df.sam > 0) cmd({ type: "launch_sam", uid: m.uid }, k => set.has(k) && !k.state); // short SAM fills in while LR reloads: ASMs first (sorted), then SSMs while ammo lasts
-    const ssm = th.filter(k => k.m.w === "ssm");
-    if (df.chaffCd <= 0 && df.chaff > 0 && ssm.some(k => !k.m.state && k.d <= S.CHAFF.RANGE)) cmd({ type: "deploy_chaff" }, k => ssmSet.has(k) && !k.state);
-    const jm = ssm.some(k => !k.m.state && k.d <= S.ECM.RANGE); cmd({ type: "ecm", on: jm });
-    if (jm) ecmStep(c, missiles, dt, k => ssmSet.has(k));
+    if (df.chaffCd <= 0 && df.chaff > 0 && th.some(k => !k.m.state && k.d <= S.CHAFF.RANGE)) cmd({ type: "deploy_chaff" }, k => set.has(k) && !k.state);
+    const jm = th.some(k => !k.m.state && k.d <= S.ECM.RANGE); cmd({ type: "ecm", on: jm });
+    if (jm) ecmStep(c, missiles, dt, k => set.has(k));
     c.ecm = !!df.ecm;
     const tor = missiles.filter(m => m.w === "tor" && !m.state && mine(m) && mslD(c, m) <= S.NOISE.RANGE); // inside NEAR, so detected by the same rule as a player's; same reaction delay as for missiles
     for (const m of tor) { if (m.aiT === undefined) m.aiT = A.REACT_MIN + rand(c.rng) * (A.REACT_MAX - A.REACT_MIN); if (m.aiT > 0) m.aiT -= dt; }
     if (df.noiseCd <= 0 && df.noise > 0 && tor.some(m => m.aiT <= 0)) { const torSet = new Set(tor); cmd({ type: "deploy_noise" }, k => torSet.has(k) && !k.state); }
-    ciwsStep(c, missiles, dt, k => ssmSet.has(k) && !k.state, true);
+    ciwsStep(c, missiles, dt, k => set.has(k) && !k.state, true);
   }
   function aiSamMove(c, missiles, dt) { if (c.def) stepDefense(c, missiles, dt); } // SCALED dt: AI and ally SAM flight and hit roll = the same code as the player's
   // Match builder: turns a room (lobby.js state) into units. Team A = blue, B = red. Crew mode: one human ship per crewed ship (seats from the roles; call Lobby.autoRoles first), empty ships = AI. Solo mode: one human ship per player on a team, AI fills each team up to Lobby cap (ceil(max/2)). Spectators get no unit.
