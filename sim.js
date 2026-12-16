@@ -29,7 +29,7 @@
     DAMAGE: { P_HIT: 0.9, DRIFT_DECEL: 1, DEBUG_DIST: 20, SSM: { second: 0.15, nav: false }, ASM: { second: 0.55, nav: true } },
     // Defense (game data, tunable). Chaff: missiles only. Noisemaker: torpedoes only. Each rolls P once per target inside its range per use, then a reload timer runs (CD, or CD_FAST at game speed >= WEAPON.SALVO.FAST_X). A hit item sends the target off on a straight course. CIWS: fixed chance per second on ONE missile inside its range.
     // SAM: long range, highest kill chance, limited ammo; resolves after flight time. Dead missiles stay as a white X for X_TIME real seconds.
-    DEFENSE: { ECM: { RANGE: 20, P: 0.04, EMIT: 40 }, CHAFF: { P: 0.8, AMMO: 20, CD: 120, CD_FAST: 30, RANGE: 4 }, NOISE: { P: 0.8, AMMO: 10, CD: 300, CD_FAST: 120, RANGE: 2 }, CIWS: { RANGE: 1, P: 0.04 }, SAM: { RANGE: 25, P: 0.5, AMMO: 16, SPEED: 2000, RELOAD: 20 }, X_TIME: 10, STRAY: 60, DECOY_SLOTS: 30, MISS_TIME: 10,
+    DEFENSE: { ECM: { RANGE: 20, P: 0.04, EMIT: 40 }, CHAFF: { P: 0.8, AMMO: 20, CD: 120, CD_FAST: 30, RANGE: 4 }, NOISE: { P: 0.8, AMMO: 10, CD: 300, CD_FAST: 120, RANGE: 2 }, CIWS: { RANGE: 1, P: 0.4 }, SAM: { RANGE: 25, P: 0.5, AMMO: 16, SPEED: 2000, RELOAD: 20 }, X_TIME: 10, STRAY: 60, DECOY_SLOTS: 30, MISS_TIME: 10,
       LRSAM: { RANGE: 60, P: 0.7, AMMO: 8, SPEED: 2000, RELOAD: 40 } }, // each SAM round rolls once; chaff, noisemaker, ECM and CIWS roll once per target
     
     LINK: { EMIT: 25 }, FIX: { LIFE: 5, FRESH: 2.5, MIN_SIN: 0.05, MAXR: 120 }, ALLY: { OFFSET: 15 }, MAP: { SEP_MIN: 60, SEP_MAX: 80, WANDER: 20, SLOTS: 5 }, // MAP = Open sea: distance between the teams (nm) and spawn slots per side

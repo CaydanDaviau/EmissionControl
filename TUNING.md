@@ -83,7 +83,7 @@ Display names (radar, jammer, weapons, defense) live in `shipnames.js` and are m
 | `NOISE.CD` / `NOISE.CD_FAST` | 300 s / 120 s | reload, same rule as chaff; own timer |
 | `NOISE.RANGE` | 2 nm | only torpedoes this close are affected |
 | `CIWS.RANGE` | 1 nm | engagement range |
-| `CIWS.P` | 0.1 per real s | kill chance (one target at a time) |
+| `CIWS.P` | 0.4 | chance per missile, rolled once (one target at a time) |
 | `SAM.RANGE` | 25 nm | launch range |
 | `SAM.P` | 0.5 | chance per round |
 | `SAM.AMMO` | 16 | SAMs |
