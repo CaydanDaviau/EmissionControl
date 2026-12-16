@@ -77,7 +77,7 @@ function draw(){
     if(label){ g.font="bold 8px monospace"; g.textAlign="center"; g.fillText(label,x,y+1); g.font="11px monospace"; g.textAlign="left"; } };
   for(const m of W.missiles){ if(m.state==="dead"){ g.strokeStyle="#fff"; g.lineWidth=1.5; cross(X(m.x),Y(m.y),4); continue; }
     const foe=m.team?m.team!=="blue":m.side==="enemy"; air(m,m.state?"#777":!foe?"#00e5ff":m.tid===me.id?"#ff3b3b":"#ff9a2e",m.lbl||"M"+m.n,10); }
-  for(const u of W.units) for(const q of u.def?u.def.sams:[]) air(q,u.team==="blue"?(u===me?"#00e5ff":"#3d8bff"):"#ff3b3b","",7);
+  for(const u of W.units) for(const q of u.def?u.def.sams:[]) air(q,q.miss?"rgba(130,130,130,.55)":u.team==="blue"?(u===me?"#00e5ff":"#3d8bff"):"#ff3b3b","",7);
   if(gl) blur();
 }
 function frame(now){ requestAnimationFrame(frame); if(now-last<15) return; const dt=Math.min(.1,(now-last)/1000); last=now;

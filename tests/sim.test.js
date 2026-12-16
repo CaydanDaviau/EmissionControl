@@ -264,7 +264,7 @@ test("enemy defenses: SAM at ASM after the reaction delay; chaff/ECM/CIWS only o
   const c3 = mkEn(0), a3 = own(c3, "asm", 0, 0.5, { uid: 3, aiT: 0 }); c3.def.sam = 0; run(dt => Sim.aiDefStep(c3, [a3], dt), 200); assert.ok(!a3.state, "ASM: no chaff/ECM/CIWS effect");
   const c4 = mkEn(0), s4 = own(c4, "ssm", 0, 0.5, { uid: 4, aiT: 0 }); c4.def.sam = 0; c4.def.chaff = 0; Sim.CFG.DEFENSE.CIWS.P = Sim.CFG.DEFENSE.ECM.P = 1; run(dt => Sim.aiDefStep(c4, [s4], dt), 200); Sim.CFG.DEFENSE.CIWS.P = 0.04; Sim.CFG.DEFENSE.ECM.P = 0.04; assert.ok(s4.state, "SSM at 0.5 nm: CIWS/ECM get it (forced to 100% here)");
   // SAM flight resolves the kill
-  Sim.CFG.DEFENSE.SAM.P = 1; run(dt => Sim.aiSamMove(c, ms, dt), 30); assert.equal(asm.state, "dead"); Sim.CFG.DEFENSE.SAM.P = 0.35;
+  Sim.CFG.DEFENSE.SAM.P = 1; run(dt => Sim.aiSamMove(c, ms, dt), 30); assert.equal(asm.state, "dead"); Sim.CFG.DEFENSE.SAM.P = 0.5;
 });
 
 test("horizon cap: radar and ESM detect nothing beyond it (radar 32 nm, ESM x1.3); both work inside", () => {
@@ -297,7 +297,7 @@ test("AI ESM investigation: hears us without a track -> heads along the bearing;
 });
 
 // ---- LINK, ally, ESM fixes ----
-test("defense chances: SAM 35%, long-range SAM 50%; SAM reload 20 s; ASM seeker 10 nm", () => { const C = Sim.CFG, D = C.DEFENSE; assert.equal(D.SAM.P, 0.35); assert.equal(D.LRSAM.P, 0.5); assert.ok(D.LRSAM.RELOAD > D.SAM.RELOAD); assert.equal(D.SAM.RELOAD, 20); assert.equal(C.WEAPONS.asm.seeker, 10); assert.equal(C.WEAPONS.ssm.seeker, 5); });
+test("defense chances: SAM 50%, long-range SAM 70%; default SAM reload 20 s; ASM seeker 10 nm", () => { const C = Sim.CFG, D = C.DEFENSE; assert.equal(D.SAM.P, 0.5); assert.equal(D.LRSAM.P, 0.7); assert.ok(D.LRSAM.RELOAD > D.SAM.RELOAD); assert.equal(D.SAM.RELOAD, 20); assert.equal(C.WEAPONS.asm.seeker, 10); assert.equal(C.WEAPONS.ssm.seeker, 5); });
 test("rays: crossing point, rejects parallel / behind / too far", () => {
   const p = Sim.rays(0, 0, 45, 10, 0, 315); assert.ok(Math.abs(p.x - 5) < 1e-6 && Math.abs(p.y - 5) < 1e-6);
   assert.equal(Sim.rays(0, 0, 0, 5, 0, 0), null, "parallel"); assert.equal(Sim.rays(0, 0, 45, 10, 0, 135), null, "crossing behind");
@@ -423,7 +423,7 @@ test("ally AI switches to the enemy it actually tracks (primary foe out of reach
   assert.equal(al.ai.pid, 2, "primary follows the tracked enemy"); assert.equal(al.ai.known, "host"); assert.ok(fired && fired.tid === 2 && fired.side === "ally", "fired at the near enemy");
 });
 
-test("player SAM reload: second launch refused for 20 s", () => {
+test("player SAM reload: second launch refused until the hull reload ends", () => {
   const ship = Sim.newShip(), ms = [{ uid: 1, n: 1, side: "enemy", w: "ssm", tid: "own", x: 0, y: 10, hdg: 180, spd: 480, fuel: 100 }, { uid: 2, n: 2, side: "enemy", w: "ssm", tid: "own", x: 0, y: 12, hdg: 180, spd: 480, fuel: 100 }];
   assert.equal(Sim.launchSam(ship, ms, 1), Sim.classOf(ship).sam + " launched.");
   assert.match(Sim.launchSam(ship, ms, 2), /reloading/);
@@ -982,15 +982,15 @@ test("loadout: budget, host/captain rules, applied to the unit (counts, torpedo 
   u.loadout[0].ammo = 0; Sim.resetShip(u); assert.equal(u.loadout[0].ammo, 4, "reset keeps the pick");
 });
 
-test("long-range SAM: 30% alone, own reload, own ammo; torpedoes: no SAM/CIWS/ECM", () => {
+test("long-range SAM: own reload, own ammo; torpedoes: no SAM/CIWS/ECM", () => {
   const D = Sim.CFG.DEFENSE, s = Sim.newShip(); s.def.lrsam = 2; const mkm = (w, uid) => ({ uid, n: uid, w, side: "enemy", team: "red", tid: "own", x: 0, y: 20, hdg: 180, spd: 400, fuel: 50 });
   const m = mkm("asm", 1), t = mkm("tor", 2), ms = [m, t];
-  assert.equal(Sim.launchSam(s, ms, 1, null, true), Sim.classOf(s).lrsam + " launched."); assert.equal(s.def.lrsam, 1); assert.equal(s.def.lrCd, D.LRSAM.RELOAD); assert.ok(s.def.sams[0].lr);
+  assert.equal(Sim.launchSam(s, ms, 1, null, true), Sim.classOf(s).lrsam + " launched."); assert.equal(s.def.lrsam, 1); assert.equal(s.def.lrCd, Sim.classOf(s).lrReload); assert.ok(s.def.sams[0].lr);
   assert.equal(Sim.launchSam(s, ms, 1, null, false), Sim.classOf(s).sam + " launched.", "normal SAM has its own reload"); assert.ok(/reloading/.test(Sim.launchSam(s, ms, 1, null, true)));
   assert.ok(/torpedo/.test(Sim.launchSam(s, ms, 2, null, false)));
   t.x = 0; t.y = 0.5; s.def.ecm = true; run(dt => { Sim.ciwsStep(s, ms, dt); Sim.ecmStep(s, ms, dt); }, 60, 0.5); assert.ok(!t.state, "CIWS and ECM ignore torpedoes");
   let hits = 0; const P = D.LRSAM.P; for (let i = 0; i < 400; i++) { const sh = Sim.newShip(); sh.rng = { seed: i + 1 }; sh.def.lrsam = 1; const mm = mkm("asm", 1); mm.y = 1; Sim.launchSam(sh, [mm], 1, null, true); run(dt => Sim.stepDefense(sh, [mm], dt), 5, 0.5); if (mm.state === "dead") hits++; }
-  assert.ok(Math.abs(hits / 400 - P) < 0.08, "about 30%: " + hits);
+  assert.ok(Math.abs(hits / 400 - P) < 0.08, "near LRSAM.P: " + hits);
 });
 
 test("ship classes: nine hulls, older = shorter radar, smaller thermal range, blocky passive flag; views carry the class", () => {
@@ -1024,9 +1024,9 @@ test("views carry the hull and the stats (the end screen pays points from them)"
   u.st = { kills: 2, ids: 3, icpt: 4 }; v = Sim.viewFor([u], [], u, null); assert.deepEqual(v.st, { civ: 0, kills: 2, ids: 3, icpt: 4 }); assert.notEqual(v.st, u.st, "a copy, not the live object");
 });
 
-test("Slava: faster SAM reloads, heavy ASM carries a sink chance, per-hull RCS", () => {
+test("Slava: own SAM reloads, heavy ASM carries a sink chance, per-hull RCS", () => {
   const u = Sim.newShip(); u.type = "pr1164"; Sim.applyLoad(u);
-  for (const [lr, key, t] of [[false, "samCd", 7], [true, "lrCd", 14]]) {
+  for (const [lr, key, t] of [[false, "samCd", 4.5], [true, "lrCd", 9]]) {
     Sim.launchSam(u, [{ uid: 1, side: "enemy", w: "asm", x: 0, y: 5 }], 1, () => true, lr); assert.equal(u.def[key], t);
   }
   assert.equal(Sim.SHIPS.pr1164.asmSink, 0.75);
@@ -1313,4 +1313,18 @@ test("decoy slots: one pool of 30 for chaff and noisemakers, apart from missile 
   assert.equal(u.def.chaff, 0); assert.equal(u.def.noise, 4); assert.equal(a.def.chaff, 20); assert.equal(a.def.noise, 10);
   Sim.resetShip(u); assert.equal(u.def.noise, 4, "reset keeps the pick");
   const x = { type: "ddg51" }; Sim.applyLoad(x, { chaff: 29, noise: 9 }); assert.deepEqual([x.def.chaff, x.def.noise], [20, 10], "over-full pick falls back to the default");
+});
+
+test("SAM reload per hull: every cruiser is quicker than every destroyer", () => {
+  const all = Object.keys(Sim.SHIPS), cru = ["cg47", "pr1164", "t055"];
+  for (const k of ["samReload", "lrReload"]) assert.ok(Math.max(...cru.map(h => Sim.SHIPS[h][k])) < Math.min(...all.filter(h => !cru.includes(h)).map(h => Sim.SHIPS[h][k])), k);
+});
+
+test("failed SAM round flies straight for 10 s, then is removed", () => {
+  const D = Sim.CFG.DEFENSE, P = D.SAM.P; D.SAM.P = 0;
+  const s = Sim.newShip(), m = { uid: 1, side: "enemy", w: "ssm", x: s.x, y: s.y + 1, hdg: 180 };
+  Sim.launchSam(s, [m], 1, () => true); run(dt => Sim.stepDefense(s, [m], dt), 2, 0.5); D.SAM.P = P;
+  const q = s.def.sams[0]; assert.equal(q.miss, D.MISS_TIME); assert.ok(!m.state);
+  const y = q.y; m.x += 5; Sim.stepDefense(s, [], 1); assert.ok(q.y > y && q.hdg === 0, "keeps its heading");
+  Sim.ciwsStep(s, [], 9.5); assert.equal(s.def.sams.length, 1); Sim.ciwsStep(s, [], 1); assert.equal(s.def.sams.length, 0);
 });

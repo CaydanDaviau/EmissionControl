@@ -85,10 +85,11 @@ Display names (radar, jammer, weapons, defense) live in `shipnames.js` and are m
 | `CIWS.RANGE` | 1 nm | engagement range |
 | `CIWS.P` | 0.1 per real s | kill chance (one target at a time) |
 | `SAM.RANGE` | 25 nm | launch range |
-| `SAM.P` | 0.5 | kill chance |
+| `SAM.P` | 0.5 | chance per round |
 | `SAM.AMMO` | 16 | SAMs |
 | `SAM.SPEED` | 2000 kt | flight speed |
-| `SAM.RELOAD` | 20 s | one reload timer per ship |
+| `SAM.RELOAD` | 20 s | fallback; each hull sets `samReload` / `lrReload` in `SHIPS`: destroyers 5 / 10 s, cruisers 3.5 / 7.5 s, pr1164 4.5 / 9 s |
+| `MISS_TIME` | 10 s | how long a failed round flies on (grey) |
 | `ECM.RANGE` | 20 nm | jams missiles inside this |
 | `ECM.P` | 0.06 per real s | jam chance per missile |
 | `ECM.EMIT` | 40 nm | enemy ESM hears our ECM at this emitter range |

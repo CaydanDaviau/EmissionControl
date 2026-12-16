@@ -1135,9 +1135,10 @@ function draw(){
     if(m.uid===msel){ g.strokeStyle="#fff"; g.lineWidth=1; g.strokeRect(sx-12,sy-12,24,24); }
     air(m,mc,S.labels?m.lbl||"M"+m.n:"",10); }
   // interceptors (SAM): same symbol, smaller, no number: own cyan, enemy red, ally blue
-  for(const q of ship.def.sams) air(q,"#00e5ff","",7);
-  for(const q of gFoeSams) air(q,"#ff3b3b","",7);
-  for(const q of drawAllies().flatMap(a=>a.def.sams)) air(q,"#3d8bff","",7);
+  const sam=(q,col)=>air(q,q.miss?"rgba(130,130,130,.55)":col,"",7); // a failed round is grey and dim
+  for(const q of ship.def.sams) sam(q,"#00e5ff");
+  for(const q of gFoeSams) sam(q,"#ff3b3b");
+  for(const q of drawAllies().flatMap(a=>a.def.sams)) sam(q,"#3d8bff");
   // missile lock warning: circle around the scope border, blinks red/white
   if(S.lock){ g.save(); g.strokeStyle=blink?"#fff":"#ff3b3b"; g.lineWidth=3; g.beginPath(); if(G.full) g.rect(2,2,W-4,H-4); else g.arc(cx,cy,R+24,0,Math.PI*2); g.stroke(); g.restore(); }
   // own ship: white square + short heading line (red while sinking), permanent red X once the wreck has stopped
@@ -1291,7 +1292,7 @@ function defList(){
   const L=missiles.filter(m=>m.side==="enemy"), df=ship.def;
   if(msel!=null&&!L.some(m=>m.uid===msel)) msel=null;
   const t=L.map(m=>{ const d=Math.hypot(m.x-ship.x,m.y-ship.y), cls=m.state==="dead"?"dx":m.state?"gry":m.tid==="own"?"inc":"ally2";
-    const st=m.state==="dead"?"X DESTROYED":m.state==="chaff"||m.state==="noise"?"DIVERTED":m.state==="jam"?"JAMMED":df.ciwsOn===m.uid?"CIWS":df.ciws===m.uid?"CIWS SET":ship.def.sams.some(q=>q.uid===m.uid)?Sim.classOf(ship)[ship.def.sams.find(q=>q.uid===m.uid).lr?"lrsam":"sam"]:"";
+    const st=m.state==="dead"?"X DESTROYED":m.state==="chaff"||m.state==="noise"?"DIVERTED":m.state==="jam"?"JAMMED":df.ciwsOn===m.uid?"CIWS":df.ciws===m.uid?"CIWS SET":ship.def.sams.some(q=>q.uid===m.uid&&!q.miss)?Sim.classOf(ship)[ship.def.sams.find(q=>q.uid===m.uid&&!q.miss).lr?"lrsam":"sam"]:"";
     return `<div class="idr ${cls}${msel===m.uid?" sel":""}" data-u="${m.uid}"><span>${mlbl(m)}</span><span>${m.tid==="own"?"YOU":"ALLY"}</span><span>${d.toFixed(1)} NM</span><span class="s">${st}</span></div>`; }).join("")
     ||'<div class="note" style="padding:6px">No incoming missiles.</div>';
   if(t!==dh.m){ dh.m=t; $("dmList").innerHTML=t; }
@@ -1305,7 +1306,7 @@ function defPanel(){
     .map(([lr,n,r,ammo,cd])=>`<div class="wr${samLr===lr?" sel":""}" data-lr="${lr?1:0}"><span>${n}</span><span>${r} NM</span><span class="s">${cd>0?Math.ceil(cd)+" s":""}</span><span class="am">${ammo}</span></div>`).join("");
   if(rows!==samRows) $("samList").innerHTML=samRows=rows; // only on change, so a tap is not lost to a redraw
   $("samB").textContent="LAUNCH "+(Sim.classOf(ship)[samLr?"lrsamS":"samS"]||"SAM"); // short name: the button is small
-  $("samB").disabled=dead||!live||(samLr?df.lrsam:df.sam)<=0||m.w==="tor"; $("samNote").textContent=df.sams.length?df.sams.length+" in flight":""; 
+  $("samB").disabled=dead||!live||(samLr?df.lrsam:df.sam)<=0||m.w==="tor"; const fly=df.sams.filter(q=>!q.miss).length; $("samNote").textContent=fly?fly+" in flight":""; 
   const cm=df.ciws!=null?missiles.find(k=>k.uid===df.ciws):null;
   $("ciwsNote").textContent=(cm?"MANUAL "+mlbl(cm):"AUTO")+" · "+(df.ciwsOn!=null?"ENGAGING "+mlbl(missiles.find(k=>k.uid===df.ciwsOn)||{n:"?"}):"idle");
   $("ciwsB").disabled=dead||!live; $("ciwsA").disabled=dead||df.ciws==null; $("ciwsA").classList.toggle("on",df.ciws==null);
@@ -1680,7 +1681,7 @@ let povOn=true; try{ povOn=localStorage.getItem("emcon.pov")!=="0"; }catch(e){}
 const povUi=()=>{ $("povB").textContent=povOn?"On":"Off"; $("povB").classList.toggle("off",!povOn); };
 $("povB").onclick=()=>{ povOn=!povOn; try{localStorage.setItem("emcon.pov",povOn?"1":"0");}catch(e){} povUi(); }; povUi();
 Pov.init(()=>({on:povOn,nat:Tech.nationOf(document.body.classList.contains("pre")?SPO.ship:ship.type||SPO.ship)||"US",sky:skyNow,hour:dayHour(),hdg:ship.hdg,spd:ship.sunk?0:ship.spd||0,sway:swayOn,
-  ssm:missiles.filter(m=>m.side==="own"&&m.w!=="tor").map(m=>m.uid),sam:ship.def.sams.map(q=>q.uid)})); // torpedoes leave from the side tubes: nothing to see climb
+  ssm:missiles.filter(m=>m.side==="own"&&m.w!=="tor").map(m=>m.uid),sam:ship.def.sams.filter(q=>!q.miss).map(q=>q.uid)})); // torpedoes leave from the side tubes: nothing to see climb
 // ---- damage: destroyed stations show DESTROYED; ----
 const STN_SHORT=["BRG","SENS","WPN","DEF"];
 function applyDmg(){ const hd=i=>!ship.holds||ship.holds[i]; // stations you do not hold: view only
@@ -1696,7 +1697,7 @@ $("deadMenu").onclick=()=>showMenu(true);
 // ---- loop ----
 function sound(){ const menu=!!document.querySelector(".ov.show:not(#endOv)"), game=!menu&&!spectating&&!document.body.classList.contains("pre");
   Sfx.update({menu,game,spd:ship.ordSpd,cruise:Sim.CFG.CRUISE,sunk:!!ship.sunk,nat:Tech.nationOf(ship.type||SPO.ship),ciws:!ship.sunk&&ship.def.ciwsOn!=null,foe:gFoe,
-    shots:missiles.filter(m=>m.side==="own"&&(m.w==="ssm"||m.w==="asm")).map(m=>({uid:m.uid,w:m.w})).concat(ship.def.sams.map(q=>({uid:"s"+q.uid,w:"sam"})))}); }
+    shots:missiles.filter(m=>m.side==="own"&&(m.w==="ssm"||m.w==="asm")).map(m=>({uid:m.uid,w:m.w})).concat(ship.def.sams.filter(q=>!q.miss).map(q=>({uid:"s"+q.uid,w:"sam"})))}); }
 let last=performance.now(), lastView=0;
 const specUnit=()=>WORLD.units.find(u=>u.ctl==="human"&&!u.sunk)||WORLD.units.find(u=>!u.sunk&&!u.civ)||WORLD.units[0], specSel=new Map(); // spectators (view only) start on the first live human ship, then cycle through any ship
 const specPick=pid=>{ let u=specSel.get(pid); if(!WORLD.units.includes(u)) specSel.set(pid,u=specUnit()); return u; };
