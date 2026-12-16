@@ -43,9 +43,11 @@ function quad(list,a,b,c,d){ list.push(...a,...b,...c,...a,...c,...d); }
 function solid(tris,m){ const g=new THREE.BufferGeometry(); g.setAttribute("position",new THREE.Float32BufferAttribute(tris,3)); g.computeVertexNormals(); return mesh(g,m); }
 let spin=null, aft=null;
 function spruance(){
+// Dimensions measured from a side and plan drawing (metres, y = height above water).
 // hull sections: x, half-width at deck, half-width at water, deck height
-const S=[[-86,6.8,5.6,4.2],[-66.8,7.6,6.8,4.2],[-62.7,7.8,7,7],[-31,8.4,8,7],[28,8.3,7.7,7.1],[35,7.7,6.6,7.3],[45.6,6.1,4.6,7.7],[56,4.8,3,8.5],[66,3.1,1.5,9.2],[77,1.5,.4,10],[86,.1,.1,10.7]];
-const bx=x=>x>=86?76:x>=77?73:x;
+const S=[[-85.8,7.6,6.4,5.2],[-72,8,7,5.2],[-66.5,8.2,7.2,5.2],[-61.3,8.4,7.5,8.2],[-45,8.8,8.2,8.2],[0,9,8.5,8.4],[30,8.8,8,8.5],[37,8.4,7,8.6],[54,5.5,3.7,8.7],[66,3.6,1.8,8.9],[72,2.6,1.1,9],[80,1.2,.3,9.2],[87,.1,.1,9.5]];
+const bx=x=>x>=87?78:x>=80?75:x;
+const lerp=k=>x=>{ let i=0; while(i<S.length-2&&x>S[i+1][0]) i++; const a=S[i], b=S[i+1]; return a[k]+(b[k]-a[k])*(x-a[0])/(b[0]-a[0]); }, at=lerp(1), aw=lerp(2), hy=lerp(3);
 { const side=[], deck=[], boot=[];
   for(let i=0;i<S.length-1;i++){ const [x0,d0,w0,h0]=S[i], [x1,d1,w1,h1]=S[i+1];
     for(const s of [1,-1]){ quad(side,[bx(x0),.7,s*w0],[bx(x1),.7,s*w1],[x1,h1,s*d1],[x0,h0,s*d0]); quad(boot,[bx(x0),-1,s*w0],[bx(x1),-1,s*w1],[bx(x1),.7,s*w1],[bx(x0),.7,s*w0]); }
@@ -55,86 +57,99 @@ const bx=x=>x>=86?76:x>=77?73:x;
 // hull number on both bows, lying on the hull plating
 { const c=document.createElement("canvas"); c.width=256; c.height=96; const g=c.getContext("2d"); g.font="bold 92px sans-serif"; g.textAlign="center"; g.textBaseline="middle"; g.lineWidth=8; g.strokeStyle="#333a40"; g.strokeText("963",128,50); g.fillStyle="#f2f4f5"; g.fillText("963",128,50);
   const tx=new THREE.CanvasTexture(c), m=new THREE.MeshBasicMaterial({map:tx,transparent:true,alphaTest:.5,side:THREE.DoubleSide,clippingPlanes:clip});
-  const hz=(x,y)=>{ let i=0; while(x>S[i+1][0]) i++; const a=S[i], b=S[i+1], t=(x-a[0])/(b[0]-a[0]), d=a[1]+(b[1]-a[1])*t, w=a[2]+(b[2]-a[2])*t, h=a[3]+(b[3]-a[3])*t; return w+(d-w)*(y-.7)/(h-.7)+.15; };
-  for(const s of [1,-1]){ const l=s>0?63:74, r=s>0?74:63, P=[], U=[]; // text reads left to right from outside
-    const v=[[l,3,0,0],[r,3,1,0],[r,7.2,1,1],[l,7.2,0,1]]; for(const i of [0,1,2,0,2,3]){ const [x,y,u,w]=v[i]; P.push(x,y,s*hz(x,y)); U.push(u,w); }
+  const hz=(x,y)=>aw(x)+(at(x)-aw(x))*(y-.7)/(hy(x)-.7)+.15;
+  for(const s of [1,-1]){ const l=s>0?62:73, r=s>0?73:62, P=[], U=[]; // text reads left to right from outside
+    const v=[[l,3.2,0,0],[r,3.2,1,0],[r,7.4,1,1],[l,7.4,0,1]]; for(const i of [0,1,2,0,2,3]){ const [x,y,u,w]=v[i]; P.push(x,y,s*hz(x,y)); U.push(u,w); }
     const gm=new THREE.BufferGeometry(); gm.setAttribute("position",new THREE.Float32BufferAttribute(P,3)); gm.setAttribute("uv",new THREE.Float32BufferAttribute(U,2)); ship.add(new THREE.Mesh(gm,m)); } }
-function gun(x,y,dir){ cyl(x,y,0,3.1,.7,darkM);
-  const prof=[[2.75,0],[2.8,1.3],[2.45,2.5],[1.75,3.3],[.8,3.7],[0,3.8]].map(p=>new THREE.Vector2(p[0],p[1]));
-  mesh(new THREE.LatheGeometry(prof,10),lightM,x,y+.7,0).scale.set(1.15,1,.9); // rounded gun house
-  box(x+dir*2.7,y+1.7,0,1.2,1.5,1.3,supM); // mantlet
-  beam([x+dir*2.8,y+2.4,0],[x+dir*6,y+2.95,0],.6,darkM); beam([x+dir*6,y+2.95,0],[x+dir*10.4,y+3.7,0],.36,darkM); beam([x+dir*10.2,y+3.66,0],[x+dir*10.8,y+3.77,0],.55,blackM); }
 function beam(a,b,r,m){ const A=new THREE.Vector3(...a), B=new THREE.Vector3(...b), d=B.clone().sub(A), o=new THREE.Mesh(new THREE.BoxGeometry(r,d.length(),r),m||mastM); o.position.copy(A).addScaledVector(d,.5); o.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),d.normalize()); ship.add(o); }
-function dome(x,y,z,r){ mesh(new THREE.SphereGeometry(r,8,6),lightM,x,y,z); }
+function dome(x,y,z,r){ mesh(new THREE.SphereGeometry(r,10,7),lightM,x,y,z); }
+// angular gun shield: plan rings [height, back, front, half-width] joined into one faceted solid
+function gun(x,y,dir){ cyl(x,y,0,2.5,.8,darkM);
+  const R=[[.8,-2.6,2.3,2.2],[1.7,-3,2.9,2.5],[4.3,-2.4,.7,1.35]].map(([h,a,b,w])=>[[a,w*.8],[a+.7,w],[b-1.1,w],[b,w*.45],[b,-w*.45],[b-1.1,-w],[a+.7,-w],[a,-w*.8]].map(([u,z])=>[x+dir*u,y+h,z])), t=[];
+  for(let k=0;k<2;k++) for(let i=0;i<8;i++) quad(t,R[k][i],R[k][(i+1)%8],R[k+1][(i+1)%8],R[k+1][i]);
+  for(let i=1;i<7;i++) t.push(...R[2][0],...R[2][i],...R[2][i+1]);
+  solid(t,lightM);
+  box(x+dir*2,y+1.5,0,1,1.8,.9,darkM); // barrel slot
+  beam([x+dir*2.2,y+2.3,0],[x+dir*4.6,y+2.6,0],.7,darkM); beam([x+dir*4.6,y+2.6,0],[x+dir*9.4,y+3.2,0],.38,darkM); beam([x+dir*9.2,y+3.18,0],[x+dir*9.9,y+3.27,0],.6,blackM); }
 // platform with a light railing
-function deckAt(x,y,z,l,w){ box(x,y,z,l,.5,w,supM); const X=l/2, Z=w/2, C=[[X,Z],[X,-Z],[-X,-Z],[-X,Z]]; for(let i=0;i<4;i++){ const a=C[i], b=C[(i+1)%4]; beam([x+a[0],y+1.5,z+a[1]],[x+b[0],y+1.5,z+b[1]],.18); beam([x+a[0],y+.5,z+a[1]],[x+a[0],y+1.5,z+a[1]],.18); } }
-// plan outline [x, half-width] kept just inside the deck edge
+function deckAt(x,y,z,l,w){ box(x,y,z,l,.4,w,supM); const X=l/2, Z=w/2, C=[[X,Z],[X,-Z],[-X,-Z],[-X,Z]]; for(let i=0;i<4;i++){ const a=C[i], b=C[(i+1)%4]; beam([x+a[0],y+1.3,z+a[1]],[x+b[0],y+1.3,z+b[1]],.16); beam([x+a[0],y+.4,z+a[1]],[x+a[0],y+1.3,z+a[1]],.16); } }
+// plan outline [x, half-width] extruded between two heights
 function prism(o,y0,y1,m){ const t=[]; for(let i=0;i<o.length-1;i++){ const [x0,a]=o[i], [x1,b]=o[i+1];
     for(const s of [1,-1]) quad(t,[x0,y0,s*a],[x1,y0,s*b],[x1,y1,s*b],[x0,y1,s*a]); quad(t,[x0,y1,a],[x1,y1,b],[x1,y1,-b],[x0,y1,-a]); }
   for(const [x,h] of [o[0],o[o.length-1]]) quad(t,[x,y0,h],[x,y1,h],[x,y1,-h],[x,y0,-h]); return solid(t,m); }
 // deck-edge outline between two stations, so a block sits exactly on the hull side
-function edge(a,b){ const at=x=>{ let i=0; while(x>S[i+1][0]) i++; const p=S[i], q=S[i+1]; return p[1]+(q[1]-p[1])*(x-p[0])/(q[0]-p[0]); }; return [a,...S.map(p=>p[0]).filter(x=>x>a&&x<b),b].map(x=>[x,at(x)+.03]); }
-// forward gun and vertical launch cells
-gun(53,8.3,1);
-box(37.6,7.2,0,8.6,.5,7.8,darkM); for(let i=0;i<8;i++) for(let j=0;j<8;j++) if(i!==4&&j!==4) box(34+i*1.05,7.7,-3.3+j*.95,.75,.12,.65,lightM);
-// forward superstructure: flush with the hull sides, no rails; bridge on top
-prism(edge(5,33),6.9,13.6,supM);
-prism([[14,7],[28,7],[33,6.6]],13.6,14.9,lightM); prism([[25,7.4],[33,6.8]],14.9,17.4,lightM); prism([[24.6,7.8],[33.4,7.1]],17.4,17.8,supM);
-for(let z=-6;z<=6;z+=1.5) box(33.02,15.8,z,.15,.9,1.05,blackM);                 // bridge windows, front
-for(const s of [1,-1]){ for(let x=26;x<=31.6;x+=1.6) box(x,15.8,s*(7.4-(x-25)*.075+.02),1.05,.9,.15,blackM); box(25.5,14.9,s*8,3,.4,2,supM); box(25.5,15.3,s*8.9,3,1,.15,supM); } // side windows, bridge wings
-box(33.3,7,0,.7,9.8,5.2,lightM);                                                // raised centre of the front face
-for(const [z,y] of [[-5,7.2],[5,7.2],[-3.4,10.6]]) box(33.05,y,z,.15,2,1,darkM);
-box(29,17.8,3.6,1.4,1.2,1.4,supM); cyl(29,19,3.6,.55,1.7,lightM); dome(29,21,3.6,.65); box(29,17.8,-3.6,1.6,1.4,1.6,supM); dome(29,20,-3.6,1)
-box(10,13.6,0,9,2,12,supM); box(18,14.9,0,5,2.2,7,supM);
-for(const s of [1,-1]){ for(const x of [9,11.4,13.8]) box(x,10,s*8.45,2,1.5,.2,darkM); box(31.5,17,s*5,2,1,1.6,lightM); }
-// midships house (inset, with a side walkway) and the aft block, flush again
-box(-5,7,0,20,6,12.6,supM); box(-5,13,0,8,1.6,9,supM);
-for(const s of [1,-1]){ box(-5,10,s*7,19,.3,1.6,darkM); for(const x of [-13,-7,-1,3]) box(x,7,s*6.35,1.1,2.1,.15,darkM); }
-prism(edge(-31,-14.5),6.9,13,supM); box(-22,13,0,14,4,13.6,supM); box(-19,17,-3,6,2.2,5,lightM); box(-30.9,7,0,.3,5.4,9,darkM); // hangar door
-for(const s of [1,-1]){ box(-21,14.6,s*7.3,9,.3,1.6,supM); for(const x of [-26,-21,-17]) box(x,13.2,s*6.85,1.1,2.1,.15,darkM); } box(-27,17,3,3,1.6,4,lightM); box(-26,17,-3,2,1.6,2,supM); cyl(-26,18.6,-3,.8,1,lightM); dome(-26,20.4,-3,1.2);
-// flight deck on top of the after deckhouse
-prism(edge(-52,-31),6.9,11.3,supM); box(-41.5,11.3,0,20,.12,14,darkM);
-box(-41.5,11.45,0,.35,.05,11,lightM); for(const r of [.56,-.56]){ const l=box(-41.5,11.45,0,23,.05,.3,lightM); l.rotation.y=r; }
-// funnels: forward one to port, aft one to starboard, six uptakes each
-function funnel(x,z,y,h){ box(x,y,z,9,h,8,supM); box(x,y+h,z,9.4,.5,8.4,darkM); for(const dx of [-2.7,0,2.7]) for(const dz of [-1.7,1.7]){ cyl(x+dx,y+h+.5,z+dz,1.15,2.8,pipeM); cyl(x+dx,y+h+3.3,z+dz,1.25,.6,blackM); }
-  for(const s of [1,-1]) for(let k=-3;k<=3;k+=1.5) box(x+k,y+h-2.2,z+s*4.02,.7,1.6,.1,darkM); }
-funnel(12.5,-2.4,13.6,7); funnel(-19.5,2.6,17,3.6);
-// boats and launchers amidships
-for(const s of [1,-1]){ taper(-12,11.8,s*6.6,6,1.1,2,7.4,2.3,lightM); for(const k of [0,1.6]){ const c=box(3-k*.4,13+k*.35,s*3+k*s,5.6,.9,.9,lightM); c.rotation.y=s*1.15; c.rotation.z=.22; } }
-// lattice masts
-function lattice(x,y,top,a,b,lean){ const n=4, at=(i,c)=>{ const t=i/n, r=a+(b-a)*t; return [x+lean*t+c[0]*r,y+t*(top-y),c[1]*r]; }, C=[[1,1],[1,-1],[-1,-1],[-1,1]];
-  for(let k=0;k<4;k++){ const c=C[k], d=C[(k+1)%4]; beam(at(0,c),at(n,c),.55); for(let i=0;i<n;i++){ beam(at(i,c),at(i+1,d),.26); beam(at(i+1,c),at(i+1,d),.26); } } }
-lattice(23.5,13.6,29.5,3.8,1.4,3);                 // forward, taller, raked aft legs
-deckAt(28,24.5,0,8,7); dome(31.6,27.2,0,2.2); deckAt(30,20,0,5,6); dome(31.5,21.6,0,1.2); deckAt(26.5,29.5,0,5.5,7.5); box(27.5,30.6,0,1.6,1.8,1.6,supM); dome(29,31.2,1.6,.8);
-deckAt(26.5,34.8,0,3.6,5); beam([26.5,29.5,0],[26.5,39,0],.45); beam([26.5,37,-1.4],[26.5,37,1.4],.22);
-lattice(-4,7,29,3.6,1.1,0);                        // aft
-deckAt(-5,23,0,7.5,5.5); deckAt(-3,28,0,5,4); dome(-1,30.3,0,.9);
-deckAt(-6,34,0,2.4,6); beam([-4,28,0],[-6,34,0],.45); beam([-6,34,0],[-6,39.5,0],.4); deckAt(-6,38,0,1.2,2.6);
-spin=new THREE.Group(); spin.position.set(-1.3,32.35,0); ship.add(spin); cyl(-1.3,30.6,0,.25,.8,darkM); // turning air-search antenna
-{ const g=new THREE.BoxGeometry(.7,2,5.6), o=new THREE.Mesh(g,darkM); spin.add(o); }
-// close-in guns, Sea Sparrow box, after gun on the low stern
-function ciws(x,y,z){ cyl(x,y,z,1.1,1.1,darkM); cyl(x,y+1.1,z,1,2.3,lightM,.6); box(x+1.3,y+1.6,z,2,.3,.3,blackM); }
-ciws(30,17,-4.6); ciws(-30,16,5);
-{ cyl(-61.6,4.2,0,1.9,.6,darkM); cyl(-61.6,4.8,0,1.1,4.2,lightM,.9);
-  aft=new THREE.Group(); aft.position.set(-61.6,9.6,0); aft.rotation.y=Math.PI; ship.add(aft); const hull0=ship; ship=aft; // parts below turn with the mount; +x = firing direction
+function edge(a,b){ return [a,...S.map(p=>p[0]).filter(x=>x>a&&x<b),b].map(x=>[x,at(x)+.03]); }
+function rail(a,b){ const P=new THREE.Vector3(...a), Q=new THREE.Vector3(...b), n=Math.max(1,Math.ceil(P.distanceTo(Q)/3)); lines([[a[0],a[1]+1.1,a[2]],[b[0],b[1]+1.1,b[2]]]); for(let k=0;k<=n;k++){ const p=P.clone().lerp(Q,k/n); lines([[p.x,p.y,p.z],[p.x,p.y+1.1,p.z]]); } }
+function ring(x0,x1,w,y){ for(const s of [1,-1]) rail([x0,y,s*w],[x1,y,s*w]); rail([x0,y,-w],[x0,y,w]); rail([x1,y,-w],[x1,y,w]); }
+function windows(xs,y,z){ for(const s of [1,-1]) for(const x of xs){ box(x,y,s*z,1.5,1.2,.14,darkM); box(x,y+.55,s*(z+.05),1.5,.1,.14,lightM); } }
+// ---- foredeck: gun, vertical launch cells ----
+gun(56.5,8.7,1);
+box(41,8.55,0,6.4,.35,6.4,darkM); for(let i=0;i<6;i++) for(let j=0;j<6;j++) box(38.4+i*1.04,8.9,-2.6+j*1.04,.78,.12,.78,lightM);
+// ---- bridge block: full beam, cut front corners, window band, wings ----
+prism([...edge(23,31),[33,8.5],[36,5.6]],8.4,15.4,supM);
+prism([[22.8,7],[31,7.2],[34.6,4.8]],15.4,17.6,lightM); prism([[22.6,7.6],[31.3,7.8],[35.2,5]],17.6,17.95,supM);
+for(let z=-4;z<=4;z+=1.6) box(34.62,16,z,.14,1,1.15,blackM);
+for(const s of [1,-1]){ for(let x=24.4;x<=30.5;x+=1.55) box(x,16,s*7.2,1.1,1,.3,blackM);
+  const f=box(32.8,16,s*6.02,2.6,1,.16,blackM); f.rotation.y=s*.59;      // windows round the cut corner
+  box(24.5,15.2,s*8.4,3.6,.25,2.2,supM); box(24.5,15.4,s*9.4,3.6,1,.14,supM);
+  box(34,8.5,s*3,.2,2.1,1,darkM); }
+ring(22.8,31,6.9,17.9); box(31,17.95,0,2.2,1.6,2,supM); cyl(31,19.55,0,.5,.9,darkM); box(31,20.2,0,.4,.5,3,darkM);
+box(28,17.95,3.4,1.4,1,1.4,supM); dome(28,19.8,3.4,.8);
+// ---- forward house under the funnel ----
+prism(edge(12,23),8.4,13,supM);
+box(12.8,13,0,21,1.4,13,supM); box(14.6,14.4,0,16.8,2.6,11,supM);
+windows([6,10.5,15],11,at(12)+.05);
+for(const s of [1,-1]){ box(8,8.4,s*8,9,4.6,.5,supM); box(20.5,8.5,s*9.02,3.4,2.2,.14,darkM); }
+ring(2.3,23,6.4,14.4); ring(6.2,23,5.4,17);
+// funnels: tapered casing, low dark cap with uptakes
+function funnel(x,z,y,l){ taper(x,y,z,l,5.2,6,l*.76,4.6,supM); box(x,y+5.2,z,l*.78,.35,4.8,darkM); for(const dx of [-1.8,0,1.8]) for(const s of [-1.1,1.1]){ cyl(x+dx,y+5.55,z+s,.75,.8,blackM); } }
+funnel(13.3,-2.2,17,9.2);
+// ---- midships, boats ----
+box(-6.5,8.4,0,19,4.6,13,supM); box(-6.5,13,0,19,1.6,9.6,supM); box(-7,14.6,0,8,1,7,supM);
+for(const s of [1,-1]){ box(-6.5,11.6,s*7.6,19,.3,2.6,darkM); for(const x of [-14,-9,-4,1]){ box(x,8.4,s*6.56,1,2.1,.14,darkM); beam([x,8.4,s*8.7],[x,11.6,s*8.7],.3); }
+  const b=taper(-10.3,12.6,s*8,6.6,1.3,2,8.4,2.6,lightM); box(-10.3,13.9,s*8,7,.25,1.6,darkM); beam([-13,11.9,s*7],[-13,15.4,s*8],.3); beam([-7.6,11.9,s*7],[-7.6,15.4,s*8],.3);
+  for(const x of [-1.5,.8,3.1]){ const c=cyl(x,12,s*8,.55,1.9,lightM); c.rotation.z=Math.PI/2; } }
+ring(-16,3,4.8,14.6);
+// ---- aft block, funnel, helicopter deck ----
+prism(edge(-30,-16),8.2,13,supM); box(-23,13,0,14,4.4,13.4,supM);
+windows([-24.5,-20.5],12.4,at(-23)+.06); windows([-27,-22.5],15,6.75);
+box(-30.05,8.2,0,.24,5.8,10,darkM); // hangar doors
+box(-30.12,8.2,0,.3,5.8,.3,lightM);
+funnel(-20.8,2.4,17.4,9.2); ring(-30,-16,6.6,17.4);
+box(-17,17.4,-4,2.4,1.4,2.4,supM); dome(-17,20,-4,1.2);
+prism(edge(-51.5,-30),8.2,10.6,supM); box(-41,10.6,0,20,.12,14.6,darkM);
+box(-41,10.75,0,.35,.05,11,lightM); for(const r of [.56,-.56]){ const l=box(-41,10.75,0,23,.05,.3,lightM); l.rotation.y=r; }
+for(const s of [1,-1]) for(let x=-50;x<=-32;x+=3) box(x,8.8,s*(at(x)+.07),1.3,1.3,.14,darkM); // deck-edge openings
+ring(-51.5,-30,8.4,10.6);
+// ---- lattice masts ----
+function lattice(x0,y0,x1,y1,a,b){ const n=4, P=(i,c)=>{ const t=i/n, r=a+(b-a)*t; return [x0+(x1-x0)*t+c[0]*r,y0+t*(y1-y0),c[1]*r]; }, C=[[1,1],[1,-1],[-1,-1],[-1,1]];
+  for(let k=0;k<4;k++){ const c=C[k], d=C[(k+1)%4]; beam(P(0,c),P(n,c),.55); for(let i=0;i<n;i++){ beam(P(i,c),P(i+1,d),.28); beam(P(i+1,c),P(i+1,d),.28); } } }
+// forward mast
+lattice(25,17,23.8,28,2.4,1.1);
+deckAt(24.6,25,0,8.6,6); deckAt(23.8,28,0,5.4,7); dome(23.8,30.3,0,1.8); dome(27.7,26.7,0,1.15);
+beam([21.4,28,0],[21.4,40,0],.5); deckAt(21.8,32,0,2.4,3); box(21.8,33,0,.7,.5,4.4,darkM); deckAt(21.8,35.8,0,7.6,2.4); dome(19.4,37,0,.8); beam([23.6,36,0],[23.6,41,0],.3); beam([21.4,37,-3.4],[21.4,37,3.4],.25);
+// aft mast
+lattice(-4.6,15.6,-5,29,2.3,.9);
+deckAt(-5.2,24.6,0,6,5); deckAt(-5,28,0,5,3.6); box(-7.4,29,0,1.4,.5,1.4,darkM);
+spin=new THREE.Group(); spin.position.set(-4.6,31.2,0); ship.add(spin); cyl(-4.6,28.4,0,.35,2,darkM); // turning air-search antenna
+{ const m=new THREE.Mesh(new THREE.CylinderGeometry(3.4,3.4,2,10,1,true,-.8,1.6),darkM); m.position.x=-3; spin.add(m); }
+beam([-7.9,28,0],[-7.9,39.5,0],.35); beam([-8.6,36.5,0],[-7.2,36.5,0],.3);
+// ---- close-in guns, box launcher mount, after gun ----
+function ciws(x,y,z){ cyl(x,y,z,1.1,1.1,darkM); cyl(x,y+1.1,z,1,2.3,lightM,.6); dome(x,y+3.4,z,.62); box(x+1.3,y+1.6,z,2,.3,.3,blackM); }
+ciws(27.5,17.95,-4.4); ciws(-28.6,17.4,4);
+{ cyl(-57.5,8.2,0,1.9,.5,darkM); cyl(-57.5,8.7,0,1.1,1.6,lightM,.9);
+  aft=new THREE.Group(); aft.position.set(-57.5,11.1,0); aft.rotation.y=Math.PI; ship.add(aft); const hull0=ship; ship=aft; // parts below turn with the mount; +x = firing direction
   box(0,-1,0,1.6,2,1.8,lightM);
   for(const s of [-1,1]){ const pod=new THREE.Group(); pod.position.set(0,.5,s*2.1); pod.rotation.z=.45; aft.add(pod); ship=pod;
     box(0,-1.3,0,4.6,2.6,2.6,lightM); for(const dy of [-.65,.65]) for(const dz of [-.65,.65]) mesh(new THREE.BoxGeometry(.2,1.05,1.05),supM,2.4,dy,dz); box(-2.4,-1.1,0,.3,2.2,2.2,darkM); }
   ship=aft; box(0,.2,0,.5,.5,4.4,darkM); ship=hull0; }
-gun(-73,4.2,-1);
-// rails: open foredeck, quarterdeck and the after deck edges (none along the flush superstructure sides)
-function rail(a,b){ const P=new THREE.Vector3(...a), Q=new THREE.Vector3(...b), n=Math.max(1,Math.ceil(P.distanceTo(Q)/3)); lines([[a[0],a[1]+1.1,a[2]],[b[0],b[1]+1.1,b[2]]]); for(let k=0;k<=n;k++){ const p=P.clone().lerp(Q,k/n); lines([[p.x,p.y,p.z],[p.x,p.y+1.1,p.z]]); } }
-{ const at=x=>{ let i=0; while(i<S.length-2&&x>S[i+1][0]) i++; const p=S[i], q=S[i+1]; return p[1]+(q[1]-p[1])*(x-p[0])/(q[0]-p[0]); }, hy=x=>{ let i=0; while(x>S[i+1][0]) i++; const p=S[i], q=S[i+1]; return p[3]+(q[3]-p[3])*(x-p[0])/(q[0]-p[0]); };
-  for(const [x0,x1] of [[-86,-52],[35,86]]){ const X=[x0,...S.map(p=>p[0]).filter(x=>x>x0&&x<x1),x1]; for(let i=0;i<X.length-1;i++) for(const s of [1,-1]) rail([bx(X[i]),hy(X[i]),s*at(X[i])],[bx(X[i+1]),hy(X[i+1]),s*at(X[i+1])]); }
-  rail([-86,4.2,-6.8],[-86,4.2,6.8]);
-  for(const s of [1,-1]){ rail([-52,11.3,s*at(-52)],[-31,11.3,s*at(-31)]); rail([-31,13,s*at(-31)],[-14.5,13,s*at(-14.5)]); rail([-28.5,16,s*6.5],[-15.5,16,s*6.5]); }
-  rail([-52,11.3,-at(-52)],[-52,11.3,at(-52)]); rail([-31,13,-at(-31)],[-31,13,at(-31)]); }
-{ const ring=(x0,x1,w,y)=>{ for(const s of [1,-1]) rail([x0,y,s*w],[x1,y,s*w]); rail([x0,y,-w],[x0,y,w]); rail([x1,y,-w],[x1,y,w]); };
-  ring(14,24.6,6.8,14.9); ring(24.8,33,7.2,17.8); ring(-15,5,6,13); ring(-29,-15,6.6,17);
-  for(const s of [1,-1]) for(const [x,y,z] of [[-10,11,7.3],[-7.6,11,7.3],[-5.2,11,7.3],[16,15.4,6.4],[18.4,15.4,6.4],[-24,15.4,7.6],[-21.6,15.4,7.6]]){ const c=cyl(x,y,s*z,.55,1.9,lightM); c.rotation.z=Math.PI/2; } }
-beam([83,10.5,0],[83,14,0],.22); beam([-85,4.2,0],[-86.5,9,0],.22);
-for(const s of [1,-1]) box(79,7,s*1.6,1.6,1.4,.5,blackM);
-lines([[20,17,3],[20,29,3]]); lines([[-23,17,4],[-23,28,4]]); lines([[26.5,37,0],[-6,38,0],[26.5,29.5,3],[30,17,6],[26.5,29.5,-3],[30,17,-6]]);
+gun(-71.5,5.2,-1);
+// ---- rails, staffs, anchors, wires ----
+for(const [x0,x1] of [[-85.8,-66.5],[37,87]]){ const X=[x0,...S.map(p=>p[0]).filter(x=>x>x0&&x<x1),x1]; for(let i=0;i<X.length-1;i++) for(const s of [1,-1]) rail([bx(X[i]),hy(X[i]),s*at(X[i])],[bx(X[i+1]),hy(X[i+1]),s*at(X[i+1])]); }
+rail([-85.8,5.2,-7.6],[-85.8,5.2,7.6]);
+beam([83.5,9.3,0],[84.5,14.5,0],.22); beam([-84.5,5.2,0],[-85.5,11,0],.22);
+for(const s of [1,-1]) box(79,7,s*1.5,1.6,1.4,.5,blackM);
+lines([[23.6,39,0],[-7.9,38,0]]); lines([[21.4,37,3],[29,18,6]]); lines([[21.4,37,-3],[29,18,-6]]);
 }
 // stand-in for hulls that have no model yet
 function placeholder(){
@@ -248,7 +263,7 @@ const splash=(x,z)=>{ puff(x,0,z,60,FOAM,2.2,{side:5,up:38,g:14,life:4,spread:3}
 function missileMesh(){ const g=new THREE.Group(), b=(l,h,w,m,x)=>{ const o=new THREE.Mesh(new THREE.BoxGeometry(l,h,w),m); o.position.x=x; g.add(o); };
   const body=new THREE.MeshLambertMaterial({color:0xe4e8ea}), dark=new THREE.MeshLambertMaterial({color:0x4a5157});
   b(5,.6,.6,body,0); b(.8,.45,.45,dark,2.9); b(1,.08,2.4,dark,-1.9); b(1,2.4,.08,dark,-1.9); scene.add(g); return g; }
-const VLS=[37.6,8.4,0], AFT=[-61.6,10.6,0];
+const VLS=[41,9.2,0], AFT=[-57.5,11.4,0];
 // world position of a point on the deck of the ship nearest to o, and that ship's own position
 function mount(s,o,p){ let u=s, bd=1e9; for(const v of [s,...(s.allies||[])]){ const d=Math.hypot(o.x-v.x,o.y-v.y); if(d<bd){ bd=d; u=v; } }
   if(u===s){ const w=ship.localToWorld(new THREE.Vector3(...p)); return {x:w.x+px,y:w.y,z:w.z+pz,ox:wx(u),oz:wz(u)}; }
@@ -353,7 +368,7 @@ function draw(dt,s){
   const sw=s.sway&&!still?1:0; ship.rotation.set(heel+Math.sin(T*.8)*.022*sw,yaw,Math.sin(T*.55)*.006*sw);
   if(spin&&s.radar) spin.rotation.y+=dt*1.6;
   const gdt=dt*Math.min(s.rate,4);
-  stepWake(dt*s.rate,Math.min(1,Math.max(0,sp0)/30)); stepSpray(gdt,sp0,kind==="dd963"?77:73);
+  stepWake(dt*s.rate,Math.min(1,Math.max(0,sp0)/30)); stepSpray(gdt,sp0,kind==="dd963"?78:73);
   stepFx(gdt,dt,s);
   sunkT=s.sunk?Math.min(40,sunkT+gdt):0; ship.position.y=-sunkT*1.25; // 50 m down: the mastheads go under too
   if(s.sunk) ship.rotation.set(0,yaw,0); ship.updateMatrixWorld();
@@ -365,7 +380,7 @@ function draw(dt,s){
   R.setRenderTarget(rt); R.setClearColor(0,0); R.clear(); R.render(scene,cam);
   R.setRenderTarget(null); R.clear(); R.render(bg,flat); R.render(sea2,cam); R.render(top,flat);
   const sp=kind==="dd963", t1=$(".t1"); if(t1.textContent!==s.name) t1.textContent=s.name;
-  tag(t1,lines2[0],sp?[26.5,39,0]:[12,33,0],-70,-30,!s.sunk); tag($(".t2"),lines2[1],sp?[-6,39.5,0]:[-10,19,0],170,-30,s.radar&&!s.sunk);
+  tag(t1,lines2[0],sp?[23.6,41,0]:[12,33,0],-70,-30,!s.sunk); tag($(".t2"),lines2[1],sp?[-7.9,39.5,0]:[-10,19,0],170,-30,s.radar&&!s.sunk);
 }
 const P=new Map(); let gap=0;
 const clampD=d=>Math.max(150,Math.min(3000,d));
