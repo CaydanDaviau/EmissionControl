@@ -1,4 +1,5 @@
 const test = require("node:test"), assert = require("node:assert/strict"), Sim = require("../sim.js");
+Sim.CFG.DEFENSE.SAM_DELAY = 0; // existing tests step SAM flight directly; the launcher delay has its own test
 Sim.CFG.AI.SALVO_P = 0; // existing AI tests expect single shots; the salvo test switches it on and restores it
 const run = (fn, secs, dt = 0.1) => { for (let i = 0; i < secs / dt; i++) fn(dt); };
 const mk = (b, r, o) => Sim.newContact(1, b, r, o);
@@ -1343,4 +1344,14 @@ test("AI and ally use a noisemaker on an incoming torpedo through the player's c
     m.y = c.y + 1.5; run(dt => step(c, [m], dt), 10, 0.5); assert.equal(c.def.noise, D.AMMO - 1); assert.equal(m.state, "noise"); assert.ok(c.def.noiseCd > 0);
   }
   D.P = P;
+});
+
+test("a SAM stays on the launcher until its delay is over, then flies", () => {
+  const s = Sim.newShip ? Sim.newShip() : null, u = s || { x: 0, y: 0 };
+  u.x = 0; u.y = 0; u.dead = [false, false, false, false]; u.def = { sams: [{ uid: 1, t: 1, x: 0, y: 0, hdg: 0 }], ciwsOn: null };
+  const ms = [{ uid: 1, x: 20, y: 0 }];
+  Sim.stepDefense(u, ms, 0.5);
+  assert.equal(u.def.sams[0].x, 0); assert.equal(Math.round(u.def.sams[0].hdg), 90);
+  u.def.sams[0].t = 0; Sim.stepDefense(u, ms, 0.5);
+  assert.ok(u.def.sams[0].x > 0);
 });

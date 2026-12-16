@@ -29,7 +29,7 @@
     DAMAGE: { P_HIT: 0.9, DRIFT_DECEL: 1, DEBUG_DIST: 20, SSM: { second: 0.15, nav: false }, ASM: { second: 0.55, nav: true } },
     // Defense (game data, tunable). Chaff: missiles only. Noisemaker: torpedoes only. Each rolls P once per target inside its range per use, then a reload timer runs (CD, or CD_FAST at game speed >= WEAPON.SALVO.FAST_X). A hit item sends the target off on a straight course. CIWS: fixed chance per second on ONE missile inside its range.
     // SAM: long range, highest kill chance, limited ammo; resolves after flight time. Dead missiles stay as a white X for X_TIME real seconds.
-    DEFENSE: { ECM: { RANGE: 20, P: 0.04, EMIT: 40 }, CHAFF: { P: 0.8, AMMO: 20, CD: 120, CD_FAST: 30, RANGE: 4 }, NOISE: { P: 0.8, AMMO: 10, CD: 300, CD_FAST: 120, RANGE: 2 }, CIWS: { RANGE: 1, P: 0.4 }, SAM: { RANGE: 25, P: 0.5, AMMO: 16, SPEED: 2000, RELOAD: 22 }, X_TIME: 10, STRAY: 60, DECOY_SLOTS: 30, MISS_TIME: 10,
+    DEFENSE: { ECM: { RANGE: 20, P: 0.04, EMIT: 40 }, CHAFF: { P: 0.8, AMMO: 20, CD: 120, CD_FAST: 30, RANGE: 4 }, NOISE: { P: 0.8, AMMO: 10, CD: 300, CD_FAST: 120, RANGE: 2 }, CIWS: { RANGE: 1, P: 0.4 }, SAM: { RANGE: 25, P: 0.5, AMMO: 16, SPEED: 2000, RELOAD: 22 }, X_TIME: 10, SAM_DELAY: 1, STRAY: 60, DECOY_SLOTS: 30, MISS_TIME: 10,
       LRSAM: { RANGE: 60, P: 0.7, AMMO: 8, SPEED: 2000, RELOAD: 42 } }, // each SAM round rolls once; chaff, noisemaker, ECM and CIWS roll once per target
     
     LINK: { EMIT: 25 }, FIX: { LIFE: 5, FRESH: 2.5, MIN_SIN: 0.05, MAXR: 120 }, ALLY: { OFFSET: 15 }, MAP: { SEP_MIN: 60, SEP_MAX: 80, WANDER: 20, SLOTS: 5 }, // MAP = Open sea: distance between the teams (nm) and spawn slots per side
@@ -597,7 +597,7 @@
     const S = lr ? CFG.DEFENSE.LRSAM : CFG.DEFENSE.SAM, nm = (lr ? classOf(ship).lrsam : classOf(ship).sam) || "SAM", m = missiles.find(k => k.uid === uid), why = defCheck(ship), ok = mine || (k => !k.state && hostileTo(ship, k));
     if (why) return why; if (!m || !ok(m)) return "Select a live incoming missile."; if (m.w === "tor") return "A SAM cannot engage a torpedo."; if ((lr ? ship.def.lrsam : ship.def.sam) <= 0) return "No " + nm + " ammo."; if (((lr ? ship.def.lrCd : ship.def.samCd) || 0) > 0) return nm + " reloading: " + Math.ceil(lr ? ship.def.lrCd : ship.def.samCd) + " s.";
     const d = mdist(ship, m); if (d > S.RANGE) return "Out of " + nm + " range: " + d.toFixed(1) + " / " + S.RANGE + " NM.";
-    if (lr) { ship.def.lrsam--; ship.def.lrCd = classOf(ship).lrReload || S.RELOAD; } else { ship.def.sam--; ship.def.samCd = classOf(ship).samReload || S.RELOAD; } ship.def.sams.push({ uid, lr: !!lr, x: ship.x, y: ship.y, hdg: norm(Math.atan2(m.x - ship.x, m.y - ship.y) * 180 / Math.PI) }); return nm + " launched.";
+    if (lr) { ship.def.lrsam--; ship.def.lrCd = classOf(ship).lrReload || S.RELOAD; } else { ship.def.sam--; ship.def.samCd = classOf(ship).samReload || S.RELOAD; } ship.def.sams.push({ uid, lr: !!lr, t: CFG.DEFENSE.SAM_DELAY, x: ship.x, y: ship.y, hdg: norm(Math.atan2(m.x - ship.x, m.y - ship.y) * 180 / Math.PI) }); return nm + " launched.";
   }
   function setCiws(ship, uid) { ship.def.ciws = uid == null ? null : uid; } // manual target (even out of range) disables auto
   function stepDefense(ship, missiles, dt) { // SCALED dt: only SAM flight speed (time button affects speeds only). A round with q.miss failed its roll: it flies straight until reloadStep removes it
@@ -607,12 +607,13 @@
       const SS = q.lr ? S.LRSAM : S.SAM, mv = SS.SPEED * dt / 3600;
       if (q.miss) { const a = q.hdg * Math.PI / 180; q.x += Math.sin(a) * mv; q.y += Math.cos(a) * mv; continue; }
       if (!m || m.state) { ship.def.sams.splice(i, 1); continue; }
+      if (q.t > 0) { q.x = ship.x; q.y = ship.y; q.hdg = norm(Math.atan2(m.x - q.x, m.y - q.y) * 180 / Math.PI); continue; } // still on the launcher, which trains on the target
       const dx = m.x - q.x, dy = m.y - q.y, dd = Math.hypot(dx, dy); q.hdg = norm(Math.atan2(dx, dy) * 180 / Math.PI);
       if (dd <= mv + 0.3) { if (rand(ship.rng) < SS.P) { ship.def.sams.splice(i, 1); m.state = "dead"; m.dieT = S.X_TIME; bump(ship, "icpt"); } else q.miss = S.MISS_TIME; continue; }
       q.x += dx / dd * mv; q.y += dy / dd * mv; }
   }
   function reloadStep(u, dt) { u.def.chaffCd = Math.max(0, (u.def.chaffCd || 0) - dt); u.def.noiseCd = Math.max(0, (u.def.noiseCd || 0) - dt); u.def.samCd = Math.max(0, (u.def.samCd || 0) - dt); u.def.lrCd = Math.max(0, (u.def.lrCd || 0) - dt);
-    for (let i = u.def.sams.length - 1; i >= 0; i--) { const q = u.def.sams[i]; if (q.miss && (q.miss -= dt) <= 0) u.def.sams.splice(i, 1); } } // chaff, noisemaker and SAM reload timers, failed SAM rounds (real dt)
+    for (let i = u.def.sams.length - 1; i >= 0; i--) { const q = u.def.sams[i]; if (q.t > 0) q.t = Math.max(0, q.t - dt); if (q.miss && (q.miss -= dt) <= 0) u.def.sams.splice(i, 1); } } // chaff, noisemaker and SAM reload timers, failed SAM rounds (real dt)
   function ciwsStep(ship, missiles, dt, mine, noReload) { // REAL dt: chaff reload and CIWS rolls are not sped up by the time button. mine(m) = missiles it may shoot at (default: live enemy missiles)
     const df = ship.def, S = CFG.DEFENSE, ok0 = mine || (k => !k.state && hostileTo(ship, k)), ok = k => k.w !== "tor" && ok0(k); if (!noReload) reloadStep(ship, dt); // CIWS cannot engage torpedoes
     if (ship.dead[3]) { df.ciwsOn = null; return; }
@@ -1119,8 +1120,8 @@
     const friends = [], sams = [];
     for (const u of units) { if (u === v) continue; const mine = u.team === v.team;
       if (mine) friends.push({ id: keyOf(u), x: r1(u.x), y: r1(u.y), hdg: r1(u.hdg), spd: r1(u.spd || 0), sunk: !!u.sunk, wreck: !!u.wreck, et: r1(u.esmS ? u.esmS.t : 0), sensDead: !!(u.dead && u.dead[1]) });
-      for (const q of (u.def && u.def.sams) || []) { if (!mine && Math.hypot(q.x - v.x, q.y - v.y) > CFG.RADAR.HORIZON) continue; sams.push({ x: r1(q.x), y: r1(q.y), hdg: r1(q.hdg || 0), mine, miss: q.miss ? 1 : 0 }); } }
-    for (const q of v.def.sams || []) sams.push({ x: r1(q.x), y: r1(q.y), hdg: r1(q.hdg || 0), mine: true, own: true, uid: q.uid, lr: !!q.lr, miss: q.miss ? 1 : 0 });
+      for (const q of (u.def && u.def.sams) || []) { if (!mine && Math.hypot(q.x - v.x, q.y - v.y) > CFG.RADAR.HORIZON) continue; sams.push({ x: r1(q.x), y: r1(q.y), hdg: r1(q.hdg || 0), mine, miss: q.miss ? 1 : 0, wait: q.t > 0 ? 1 : 0 }); } }
+    for (const q of v.def.sams || []) sams.push({ x: r1(q.x), y: r1(q.y), hdg: r1(q.hdg || 0), mine: true, own: true, uid: q.uid, lr: !!q.lr, miss: q.miss ? 1 : 0, wait: q.t > 0 ? 1 : 0 });
     for (const t of tracks) if (t.seen) { const g = t.id >= 9000 && t.id < AIR_ID ? ghostOf(v, t.id) : null; t.no = trackNo(v, g ? "g" + g.x + "," + g.y : String(t.id)); }
     const so = v.sonar, sonar = { t: r1(so ? so.t : 0), on: !!(so && so.active), next: r1(so ? so.ping : 0), con: so ? Object.keys(so.con).map(k => { const c = so.con[k], r = T[k] || {}, tor = k[0] === "m" && !byKey[k];
       return { id: k, n: so.num[k] || 0, brg: r1(c.brg), t: r1(c.t), lv: r1(c.lv || 0.5), ping: c.ping !== undefined && so.t - c.ping < 1, tor, identified: !!r.identified, cls: r.identified ? r.cls : "unk", idp: so.id && so.id.k === k ? r1(so.id.p) : null, note: so.note && so.note.k === k ? so.note.why : "", trk: so.trk[k] || r.seen && marked(k, r) ? trackNo(v, String(k)) : 0, // same number as radar's for the same object

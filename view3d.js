@@ -114,7 +114,7 @@ box(1215,1300,330,324,-38,37,darkM);
 for(let i=0;i<8;i++)for(let j=0;j<8;j++)box(1219+i*10+(i>3?3:0),1226+i*10+(i>3?3:0),324,323,-35+j*9+(j>3?1:0),-29+j*9+(j>3?1:0),lightM);
 // Sea Sparrow launcher
 cyl(272,333,313,0,8,darkM);
-aft=new THREE.Group(); aft.position.set(X(272),Y(313),0); aft.rotation.y=Math.PI; ship.add(aft); P=aft; // turns with the SAM in flight; +x = firing direction
+aft=new THREE.Group(); aft.position.set(X(272),Y(313),0); aft.rotation.y=Math.PI; ship.add(aft); P=aft; // trains on the target before the SAM leaves, then follows it; +x = firing direction
 for(const s of [-1,1]){ const o=mesh(new THREE.BoxGeometry(4.1,1.45,1.88),darkM); o.position.set(0,-.1,s*1.36); }
 mesh(new THREE.BoxGeometry(1.25,.62,1.05),darkM);
 P=ship;
@@ -304,7 +304,7 @@ function stepFx(gdt,dt,s){
   gone=gone.filter(g=>(g.t+=dt)<1.5);
   // interceptors (no stable id between updates: matched by position)
   const old=sams; sams=[];
-  for(const q of s.sams||[]){ let i=old.findIndex(o=>Math.hypot(o.sx-q.x,o.sy-q.y)<.3), f;
+  for(const q of s.sams||[]){ if(q.t>0||q.wait) continue; let i=old.findIndex(o=>Math.hypot(o.sx-q.x,o.sy-q.y)<.3), f;
     if(i>=0) f=old.splice(i,1)[0];
     else{ const born=!first&&nearShip(q); const a=born?mount(s,q,q.lr?VLS:AFT):null; f={x:a?a.x:wx(q),y:a?a.y:350,z:a?a.z:wz(q),from:a,mesh:missileMesh()}; if(a) launch(a.x,a.y,a.z); }
     f.sx=q.x; f.sy=q.y; let x=wx(q), z=wz(q), d=1e6;
