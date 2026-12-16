@@ -1632,7 +1632,7 @@ $("dayB").onclick=()=>{ dayMode=dayMode==="set"?"real":"set"; dayRun=0; daySave(
 $("dayIn").onchange=()=>{ const h=parseTime($("dayIn").value); if(h!==null){ const n=Math.round(h*60); dayStart=String(Math.floor(n/60)).padStart(2,"0")+":"+String(n%60).padStart(2,"0"); dayRun=0; daySave(); } dayUi(); };
 dayUi();
 // ---- external 3D view (view3d.js), opened with ^ ----
-View3d.init(()=>({type:ship.type||SPO.ship,name:shipName(ship.type||SPO.ship),x:ship.x,y:ship.y,hdg:ship.hdg,spd:ship.sunk?0:ship.spd||0,rate:remote?gTs:S.paused?0:speed,radar:radar.on&&!ship.dead[1],sway:swayOn,
+View3d.init(()=>({land:!!ship.land,type:ship.type||SPO.ship,name:shipName(ship.type||SPO.ship),x:ship.x,y:ship.y,hdg:ship.hdg,spd:ship.sunk?0:ship.spd||0,rate:remote?gTs:S.paused?0:speed,radar:radar.on&&!ship.dead[1],sway:swayOn,
   close:document.body.classList.contains("pre")||!!document.querySelector(".ov.show"),
   // events drawn in the view (only what this player's screen already receives)
   missiles,sams:ship.def.sams.concat(allies.flatMap(a=>a.def.sams),gFoeSams),allies,hitSeq:ship.hitSeq||0,hitMsg:ship.hitMsg||"",strikeSeq:ship.strikeSeq||0,strikeMsg:ship.strikeMsg||"",

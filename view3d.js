@@ -1,5 +1,5 @@
 // External 3D view, opened with ^ on any station (also a destroyed one). Pixel render at 1:1 scale: 1 unit = 1 m, water is y=0, world +x = east, +z = south, ship models have the bow at +x.
-// View3d.init(getState): getState() -> {type, name, x, y (nm), hdg (deg), spd (kn), rate (game speed, 0 = paused), radar, sway, close, plus the event fields read by stepFx}
+// View3d.init(getState): getState() -> {type, name, x, y (nm), hdg (deg), spd (kn), rate (game speed, 0 = paused), radar, sway, land, close, plus the event fields read by stepFx}
 // three.js is loaded on first use; nothing is rendered while the view is closed.
 (function(){
 "use strict";
@@ -177,13 +177,14 @@ function use(type){
 }
 scene.add(new THREE.HemisphereLight(0xffffff,0x6d7884,3.0)); const sun=new THREE.DirectionalLight(0xfff6e8,2.0); sun.position.set(.5,.8,.6); scene.add(sun);
 R.localClippingEnabled=true;
-const cam=new THREE.PerspectiveCamera(32,1,2,60000);
+const cam=new THREE.PerspectiveCamera(32,1,2,70000);
 const V={q:[.72,.2,280],s:[Math.PI/2,.07,300],t:[Math.PI/2,1.25,420],b:[.12,.1,270]};
 let [az,ev,dist]=V.q, yaw=0, follow=false, preset=V.q;
 try{ follow=localStorage.getItem("emcon.cam3d")==="follow"; }catch(e){}
 const aim=new THREE.Vector3(0,11,0);
 function place(){ const d=dist*Math.max(1,1.45/cam.aspect), a=follow?az-yaw:az; // follow: az is relative to the bow; free: az is a compass angle
-  cam.position.set(aim.x+d*Math.cos(ev)*Math.cos(a),aim.y+d*Math.sin(ev),aim.z+d*Math.cos(ev)*Math.sin(a)); cam.lookAt(aim); cam.updateMatrixWorld(); }
+  cam.position.set(aim.x+d*Math.cos(ev)*Math.cos(a),aim.y+d*Math.sin(ev),aim.z+d*Math.cos(ev)*Math.sin(a)); if(window.Terrain&&tiles.size) cam.position.y=Math.max(cam.position.y,window.Terrain.height((px+cam.position.x)/NM,-(pz+cam.position.z)/NM)+15); // not inside a hill
+  cam.lookAt(aim); cam.updateMatrixWorld(); }
 const back=new THREE.ShaderMaterial({depthTest:false,depthWrite:false,
  uniforms:{inv:{value:new THREE.Matrix4()},eye:{value:new THREE.Vector3()},t:{value:0},off:{value:new THREE.Vector2()},rot:{value:new THREE.Vector2(1,0)},run:{value:0}},
  vertexShader:"varying vec2 v; void main(){ v=position.xy; gl_Position=vec4(position.xy,0.,1.); }",
@@ -341,6 +342,45 @@ function stepFx(gdt,dt,s){
     const r=q.s*(1+q.a*q.grow)*Math.min(1,(q.life-q.a)/(q.life*.3)); sM.makeScale(r,r,r).setPosition(q.x-px,q.y,q.z-pz); fxM.setMatrixAt(n,sM); fxM.setColorAt(n++,q.c); }
   parts.length=n; fxM.count=n; fxM.instanceMatrix.needsUpdate=fxM.instanceColor.needsUpdate=true;
 }
+// ---- terrain: the scopes' coastlines (Sim.LAND) with real heights (terrain.js). Built in grid tiles around own ship, fine near, coarse far; haze hides the rest ----
+const NM=1852, SEE=55000, FINE=14000, landM=new THREE.MeshLambertMaterial({vertexColors:true,flatShading:true,side:THREE.DoubleSide});
+const farM=new THREE.MeshLambertMaterial({vertexColors:true,flatShading:true,side:THREE.DoubleSide,transparent:true,opacity:.8,blending:THREE.NoBlending}); // alpha .8 = no dark outline far off
+const GROUND=[[9,0xc2b694],[120,0x7f8a5c],[320,0x6b7a50],[600,0x77735a],[950,0x8a8378],[1e9,0xaaa59c]].map(([h,c])=>[h,new THREE.Color(c).multiplyScalar(.68)]);
+scene.fog=new THREE.Fog(0xaac2d3,5000,SEE+5000);
+const tiles=new Map();
+function cut(p,axis,v,keep){ const out=[]; for(let i=0;i<p.length;i++){ const a=p[i], b=p[(i+1)%p.length], A=(a[axis]-v)*keep, B=(b[axis]-v)*keep;
+  if(A>=0) out.push(a); if((A<0&&B>0)||(A>0&&B<0)){ const k=A/(A-B), q=[a[0]+(b[0]-a[0])*k,a[1]+(b[1]-a[1])*k]; q[axis]=v; out.push(q); } } return out; }
+const strip=(p,axis,lo,hi)=>cut(cut(p,axis,lo,1),axis,hi,-1);
+function tileGeo(i,j,step){ const T=window.Terrain, s=T.cell*step, size=T.cell*T.n, x0=i*size, y0=j*size, pos=[], col=[];
+  const grid=v=>Math.abs(v/s-Math.round(v/s))<1e-6, y=q=>grid(q[0])&&grid(q[1])?Math.max(3,T.height(q[0],q[1])):3, at=(q,h)=>[(q[0]-x0)*NM,h,-(q[1]-y0)*NM];
+  function tri(a,b,c){ const h=[a[1],b[1],c[1]], m=(h[0]+h[1]+h[2])/3, g=GROUND.find(e=>m<e[0])[1], k=.93+.14*(Math.abs(Math.sin((a[0]+x0*NM)*.0137+(c[2]-y0*NM)*.0291)*43758.5)%1);
+    pos.push(...a,...b,...c); for(let n=0;n<3;n++) col.push(g.r*k,g.g*k,g.b*k); }
+  const wall=(a,b,h0,h1)=>{ const A=at(a,h0), B=at(b,h1), C=at(b,-1), D=at(a,-1); tri(A,B,C); tri(A,C,D); };
+  for(const L of window.Sim.LAND){ const B=L.box; if(B[2]<x0||B[0]>x0+size||B[3]<y0||B[1]>y0+size) continue;
+    const isle=strip(strip(L.p,0,x0,x0+size),1,y0,y0+size); if(isle.length<3) continue;
+    for(let r=0;r<T.n/step;r++){ const ly=y0+r*s, row=strip(isle,1,ly,ly+s); if(row.length<3) continue;
+      for(let c=0;c<T.n/step;c++){ const lx=x0+c*s, p=strip(row,0,lx,lx+s).filter((q,n,l)=>{ const o=l[(n+l.length-1)%l.length]; return Math.hypot(q[0]-o[0],q[1]-o[1])>1e-7; }); if(p.length<3) continue;
+        let area=0; for(let n=0;n<p.length;n++){ const a=p[n], b=p[(n+1)%p.length]; area+=a[0]*b[1]-b[0]*a[1]; } if(Math.abs(area)<1e-8) continue;
+        const h=p.map(y), v=p.map((q,n)=>at(q,h[n]));
+        for(const [a,b,c2] of THREE.ShapeUtils.triangulateShape(p.map(q=>new THREE.Vector2(q[0],q[1])),[])) tri(v[a],v[b],v[c2]);
+        for(let n=0;n<p.length;n++){ const m=(n+1)%p.length, a=p[n], b=p[m];
+          const onGrid=ax=>Math.abs(a[ax]-b[ax])<1e-7&&grid(a[ax]), border=(onGrid(0)&&(Math.abs(a[0]-x0)<1e-6||Math.abs(a[0]-x0-size)<1e-6))||(onGrid(1)&&(Math.abs(a[1]-y0)<1e-6||Math.abs(a[1]-y0-size)<1e-6));
+          if(border||(!onGrid(0)&&!onGrid(1))) wall(a,b,h[n],h[m]); } } } } // walls: the shore, and tile edges (hides gaps between fine and coarse)
+  if(!pos.length) return null;
+  const g=new THREE.BufferGeometry(); g.setAttribute("position",new THREE.Float32BufferAttribute(pos,3)); g.setAttribute("color",new THREE.Float32BufferAttribute(col,3)); g.computeVertexNormals(); return g; }
+const drop=t=>{ if(t.mesh){ scene.remove(t.mesh); t.mesh.geometry.dispose(); } };
+function stepLand(s){
+  const T=window.Terrain; if(!s.land||!T||!window.Sim){ tiles.forEach(drop); tiles.clear(); return; }
+  const size=T.cell*T.n*NM, want=[], keep=new Set(), ci=Math.floor(px/size), cj=Math.floor(-pz/size), R=Math.ceil(SEE/size);
+  for(let i=ci-R;i<=ci+R;i++) for(let j=cj-R;j<=cj+R;j++){ const d=Math.hypot(Math.max(i*size-px,0,px-(i+1)*size),Math.max(j*size+pz,0,-pz-(j+1)*size)); if(d>SEE) continue;
+    const k=i+","+j, t=tiles.get(k), step=d<(t&&t.step===1?FINE+1500:FINE)?1:4; keep.add(k); if(!t||t.step!==step) want.push({k,i,j,d,step}); }
+  for(const [k,t] of tiles) if(!keep.has(k)){ drop(t); tiles.delete(k); }
+  want.sort((a,b)=>a.d-b.d); const t0=performance.now();
+  for(const w of want){ const g=tileGeo(w.i,w.j,w.step), old=tiles.get(w.k); if(old) drop(old); let mesh=null;
+    if(g){ mesh=new THREE.Mesh(g,w.step===1?landM:farM); scene.add(mesh); } tiles.set(w.k,{mesh,step:w.step,i:w.i,j:w.j});
+    if(performance.now()-t0>8) break; } // a few tiles per frame, nearest first
+  for(const t of tiles.values()) if(t.mesh) t.mesh.position.set(t.i*size-px,0,-t.j*size-pz);
+}
 const full=new THREE.PlaneGeometry(2,2), flat=new THREE.OrthographicCamera(-1,1,1,-1,0,1);
 const bg=new THREE.Scene(); bg.add(new THREE.Mesh(full,back));
 const rt=new THREE.WebGLRenderTarget(4,4,{minFilter:THREE.NearestFilter,magFilter:THREE.NearestFilter});
@@ -376,7 +416,7 @@ function draw(dt,s){
   if(spin&&s.radar) spin.rotation.y+=dt*1.6;
   const gdt=dt*Math.min(s.rate,4);
   stepWake(dt*s.rate,Math.min(1,Math.max(0,sp0)/30)); stepSpray(gdt,sp0,kind==="dd963"?77:73);
-  stepFx(gdt,dt,s);
+  stepFx(gdt,dt,s); stepLand(s);
   sunkT=s.sunk?Math.min(40,sunkT+gdt):0; ship.position.y=-sunkT*1.25; // 50 m down: the mastheads go under too
   if(s.sunk) ship.rotation.set(0,yaw,0); ship.updateMatrixWorld();
   place(); ship.updateMatrixWorld();
@@ -401,7 +441,7 @@ el.querySelectorAll("[data-v]").forEach(b=>b.onclick=()=>{ preset=V[b.dataset.v]
 const camUi=()=>{ $(".cam").textContent="Cam: "+(follow?"follow":"free"); };
 $(".cam").onclick=()=>{ az+=follow?-yaw:yaw; follow=!follow; try{ localStorage.setItem("emcon.cam3d",follow?"follow":"free"); }catch(e){} camUi(); }; camUi();
 $(".px").onclick=()=>{ lv=(lv+1)%3; size(); };
-return {draw,size,dispose(){ ro.disconnect(); R.dispose(); R.forceContextLoss(); }};
+return {draw,size,dispose(){ tiles.forEach(drop); ro.disconnect(); R.dispose(); R.forceContextLoss(); }};
 }
 let last=0;
 function frame(ms){
@@ -413,6 +453,7 @@ function frame(ms){
 function open(){
   if(!el) dom(); if(raf) return; el.hidden=false; el.querySelector(".err").hidden=true;
   if(!window.THREE&&!document.getElementById("threeJs")){ const e=document.createElement("script"); e.id="threeJs"; e.src="three.min.js"; e.onerror=()=>{ e.remove(); cancelAnimationFrame(raf); raf=0; fail("The 3D library did not load."); }; document.head.appendChild(e); }
+  if(!window.Terrain&&!document.getElementById("terrJs")){ const e=document.createElement("script"); e.id="terrJs"; e.src="terrain.js"; e.onerror=()=>e.remove(); document.head.appendChild(e); }
   raf=requestAnimationFrame(frame);
 }
 function close(){ cancelAnimationFrame(raf); raf=0;
