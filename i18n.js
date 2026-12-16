@@ -5,7 +5,7 @@
 const PT={
 // menus
 "RESUME":"CONTINUAR","LEAVE":"SAIR","SINGLEPLAYER":"UM JOGADOR","MULTIPLAYER":"MULTIJOGADOR","TECH TREE":"PROGRESSO","SETTINGS":"AJUSTES","BACK":"VOLTAR","DONE":"PRONTO","CLOSE":"FECHAR","MENU":"MENU","Menu":"Menu",
-"VISUAL":"VISUAL","AUDIO":"ÁUDIO","LANGUAGES":"IDIOMAS","3D sea":"Mar 3D","Radar sweep":"Varredura do radar","Ship motion":"Balanço do navio","Time of day":"Hora do dia","REAL TIME":"HORA REAL","SET TIME":"DEFINIR","HH:MM":"HH:MM",
+"VISUAL":"VISUAL","AUDIO":"ÁUDIO","LANGUAGES":"IDIOMAS","Radar sweep":"Varredura do radar","Ship motion":"Balanço do navio","Time of day":"Hora do dia","REAL TIME":"HORA REAL","SET TIME":"DEFINIR","HH:MM":"HH:MM",
 "Missile detection":"Detecção de mísseis","Ambient":"Ambiente","Engine":"Motor","Firing":"Disparos","Alarms":"Alarmes","On":"Sim","Off":"Não","ON":"LIGADO","OFF":"DESLIGADO",
 // single player and rooms
 "Your team (you + AI)":"Sua equipe (você + IA)","Enemy team (AI)":"Equipe inimiga (IA)","Neutral traffic":"Tráfego neutro","NEUTRAL SHIP DESTROYED":"NAVIO NEUTRO DESTRUÍDO","NEUTRAL RIG DESTROYED":"PLATAFORMA NEUTRA DESTRUÍDA","Invalid target":"Alvo inválido","Map":"Mapa","Aegean: eastern Cyclades":"Egeu: Cíclades","Aegean":"Egeu","Ship":"Navio","SHIP":"NAVIO","Mission":"Missão","Match time":"Duração","Loadout":"Armamento","LOADOUT":"ARMAMENTO","EDIT":"EDITAR","Game speed":"Velocidade do jogo","START":"INICIAR",
