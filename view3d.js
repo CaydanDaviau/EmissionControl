@@ -16,7 +16,7 @@ function dom(){
   '#v3d .err{position:absolute;top:40%;left:16px;right:16px;text-align:center;color:#eef2f4}</style>'+
   '<canvas></canvas><svg><polyline fill="none" stroke="#2f6fe0" stroke-width="2"/><polyline fill="none" stroke="#ffa51f" stroke-width="2"/></svg>'+
   '<div class="tag t1" hidden></div><div class="tag t2" hidden>RADAR ON</div><div class="err" hidden></div>'+
-  '<div class="v3bar"><button data-v="q">Quarter</button><button data-v="s">Side</button><button data-v="t">Top</button><button data-v="b">Bow</button><button class="px"></button></div>'+
+  '<div class="v3bar"><button data-v="q">Quarter</button><button data-v="s">Side</button><button data-v="t">Top</button><button data-v="b">Bow</button><button class="cam"></button><button class="px"></button></div>'+
   '<button class="x" aria-label="Close">&#10005;</button>';
   document.body.appendChild(el);
   el.querySelector(".x").onclick=close;
@@ -137,9 +137,10 @@ scene.add(new THREE.HemisphereLight(0xffffff,0x6d7884,3.0)); const sun=new THREE
 R.localClippingEnabled=true;
 const cam=new THREE.PerspectiveCamera(32,1,2,60000);
 const V={q:[.72,.2,280],s:[Math.PI/2,.07,300],t:[Math.PI/2,1.25,420],b:[.12,.1,270]};
-let [az,ev,dist]=V.q, yaw=0;
+let [az,ev,dist]=V.q, yaw=0, follow=false, preset=V.q;
+try{ follow=localStorage.getItem("emcon.cam3d")==="follow"; }catch(e){}
 const aim=new THREE.Vector3(0,11,0);
-function place(){ const d=dist*Math.max(1,1.45/cam.aspect), a=az-yaw; // az is relative to the bow, so the camera stays with the ship in a turn
+function place(){ const d=dist*Math.max(1,1.45/cam.aspect), a=follow?az-yaw:az; // follow: az is relative to the bow; free: az is a compass angle
   cam.position.set(aim.x+d*Math.cos(ev)*Math.cos(a),aim.y+d*Math.sin(ev),aim.z+d*Math.cos(ev)*Math.sin(a)); cam.lookAt(aim); cam.updateMatrixWorld(); }
 const back=new THREE.ShaderMaterial({depthTest:false,depthWrite:false,
  uniforms:{inv:{value:new THREE.Matrix4()},eye:{value:new THREE.Vector3()},t:{value:0},off:{value:new THREE.Vector2()},rot:{value:new THREE.Vector2(1,0)},run:{value:0}},
@@ -164,12 +165,54 @@ const back=new THREE.ShaderMaterial({depthTest:false,depthWrite:false,
   vec2 l=vec2(p.x*rot.x-p.y*rot.y,p.x*rot.y+p.y*rot.x); // ship axes: bow is +x
   float z=abs(l.y), f=n(q*vec2(.3,.3)+t*.6);
   if(run>.02){
-    if(l.x<-82.){ float u=(-82.-l.x)/run; if(z<6.+u*.07*run&&f>.3+u/650.) c=rgb(232.,241.,244.);
-      if(abs(z-(7.+u*.3*run))<1.6+u*.008&&f>.5+u/900.) c=rgb(150.,190.,212.); }
     float hw=l.x>30.?8.*clamp((76.-l.x)/46.,0.,1.):8.;
     if(l.x>-84.&&l.x<74.&&z>hw-1.&&z<hw+.4+(1.1+max(0.,62.-l.x)*.025)*run&&f>.38+max(0.,36.-l.x)/400.+(1.-run)*.25) c=rgb(232.,241.,244.);
   }
   gl_FragColor=vec4(c,1.); }`});
+// stern wake: points dropped on the water as the ship passes, so it curves through a turn and stays there
+const WN=140, WC=[-205,-28,-9,0,9,28,205], wake=[];
+const wakeG=new THREE.BufferGeometry(), wAt=(n,k)=>{ const a=new THREE.BufferAttribute(new Float32Array(WN*WC.length*k),k).setUsage(THREE.DynamicDrawUsage); wakeG.setAttribute(n,a); return a; };
+const wP=wAt("position",3), wD=wAt("wk",3);
+{ const ix=[], C=WC.length; for(let i=0;i<WN-1;i++) for(let j=0;j<C-1;j++){ const a=i*C+j, b=a+C; ix.push(a,b,a+1,a+1,b,b+1); } wakeG.setIndex(ix); }
+const wakeM=new THREE.ShaderMaterial({depthTest:false,depthWrite:false,side:THREE.DoubleSide,uniforms:{t:back.uniforms.t,off:back.uniforms.off},
+ vertexShader:"attribute vec3 wk; varying vec3 k; varying vec2 p; void main(){ k=wk; p=position.xz; gl_Position=projectionMatrix*viewMatrix*vec4(position,1.); }",
+ fragmentShader:`precision highp float; varying vec3 k; varying vec2 p; uniform float t; uniform vec2 off;
+ float h(vec2 p){ return fract(sin(dot(p,vec2(41.3,289.1)))*43758.5453); }
+ float n(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y); }
+ void main(){ float run=k.z; if(run<.02) discard; float u=k.x/run, z=abs(k.y), f=n((p+off)*.3+t*.6);
+  if(z<6.+u*.07*run&&f>.3+u/650.) gl_FragColor=vec4(vec3(232.,241.,244.)/255.,1.);
+  else if(abs(z-(7.+u*.3*run))<1.6+u*.008&&f>.5+u/900.) gl_FragColor=vec4(vec3(150.,190.,212.)/255.,1.);
+  else discard; }`});
+const wakeO=new THREE.Mesh(wakeG,wakeM); wakeO.frustumCulled=false;
+const sea2=new THREE.Scene(); sea2.add(wakeO);
+function stepWake(gdt,run){
+  const sx=px-82*Math.cos(yaw), sz=pz+82*Math.sin(yaw);
+  for(const q of wake) q.age+=gdt;
+  if(!wake.length||Math.hypot(sx-wake[0].x,sz-wake[0].z)>7){ wake.unshift({x:sx,z:sz,run,age:0}); if(wake.length>WN-1) wake.pop(); }
+  while(wake.length&&wake[wake.length-1].age>180) wake.pop();
+  const L=[{x:sx,z:sz,run,age:0},...wake], C=WC.length; let d=0, nx=Math.sin(yaw), nz=Math.cos(yaw);
+  for(let i=0;i<L.length;i++){ const q=L[i], a=L[Math.max(0,i-1)], b=L[Math.min(L.length-1,i+1)];
+    if(i) d+=Math.hypot(q.x-a.x,q.z-a.z);
+    const tx=a.x-b.x, tz=a.z-b.z, m=Math.hypot(tx,tz); if(i&&m>.5){ nx=-tz/m; nz=tx/m; }
+    for(let j=0;j<C;j++){ wP.setXYZ(i*C+j,q.x-px+nx*WC[j],0,q.z-pz+nz*WC[j]); wD.setXYZ(i*C+j,d+q.age*4,WC[j],q.run); } }
+  wP.needsUpdate=wD.needsUpdate=true; wakeG.setDrawRange(0,(L.length-1)*(C-1)*6);
+}
+// bow spray: a pool of low-poly lumps thrown up at the stem (alpha .8 = no dark outline around them)
+const SN=90, spray=[], sprayO=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1,0),new THREE.MeshBasicMaterial({color:0xeef5f7,transparent:true,opacity:.8,blending:THREE.NoBlending}),SN);
+sprayO.frustumCulled=false; sprayO.count=0; scene.add(sprayO);
+const sM=new THREE.Matrix4(); let owe=0;
+function stepSpray(gdt,kn,bow){
+  const run=Math.min(1,Math.max(0,kn-4)/26); owe=Math.min(12,owe+gdt*110*run*run);
+  const c=Math.cos(yaw), n=Math.sin(yaw), r=Math.random;
+  for(;owe>=1;owe--){ if(spray.length>=SN) continue;
+    const side=r()<.5?-1:1, back=r()*16, lx=bow-back, lz=side*(.6+back*.17), out=side*(2+r()*5)*(.4+run), fw=kn*.514*(.55+r()*.3);
+    spray.push({x:px+lx*c+lz*n,z:pz-lx*n+lz*c,y:.3,vx:fw*c+out*n,vz:-fw*n+out*c,vy:(2.5+r()*6)*(.35+run)*(1-back/28),s:(.35+r()*.65)*(.6+run),a:0}); }
+  let k=0;
+  for(let i=spray.length-1;i>=0;i--){ const q=spray[i]; q.a+=gdt; q.vy-=9.8*gdt; q.x+=q.vx*gdt; q.y+=q.vy*gdt; q.z+=q.vz*gdt;
+    if(q.y<0||q.a>2){ spray.splice(i,1); continue; }
+    const z=q.s*(1+q.a*.8); sM.makeScale(z,z*.75,z).setPosition(q.x-px,q.y,q.z-pz); sprayO.setMatrixAt(k++,sM); }
+  sprayO.count=k; sprayO.instanceMatrix.needsUpdate=true;
+}
 const full=new THREE.PlaneGeometry(2,2), flat=new THREE.OrthographicCamera(-1,1,1,-1,0,1);
 const bg=new THREE.Scene(); bg.add(new THREE.Mesh(full,back));
 const rt=new THREE.WebGLRenderTarget(4,4,{minFilter:THREE.NearestFilter,magFilter:THREE.NearestFilter});
@@ -193,22 +236,25 @@ function draw(dt,s){
   const kind=use(s.type); if(!still) T+=dt;
   // position and heading run on locally between sim updates and ease toward the sim's values
   const tx=s.x*1852, tz=-s.y*1852;
-  if(px===null||Math.hypot(tx-px,tz-pz)>600){ px=tx; pz=tz; hd=s.hdg; sp0=s.spd; heel=0; }
+  if(px===null||Math.hypot(tx-px,tz-pz)>600){ wake.length=spray.length=0; px=tx; pz=tz; hd=s.hdg; sp0=s.spd; heel=0; }
   const dh=(((s.hdg-hd)%360+540)%360-180)*Math.min(1,dt*4); hd+=dh; sp0+=(s.spd-sp0)*Math.min(1,dt*3);
   const v=sp0*.514444*s.rate*dt, r0=hd*Math.PI/180;
   px+=Math.sin(r0)*v; pz-=Math.cos(r0)*v; const e=Math.min(1,dt*.5); px+=(tx-px)*e; pz+=(tz-pz)*e;
   // turning tilt: the ship leans out of the turn (right turn = lean to port), more at speed
   const lean=s.rate&&dt?Math.max(-.14,Math.min(.14,-dh/(dt*s.rate)*Math.abs(sp0)*.0018)):0; heel+=(lean-heel)*Math.min(1,dt*1.5);
   yaw=(90-hd)*Math.PI/180;
+  if(preset){ az=follow?preset[0]:preset[0]-yaw; preset=null; }
   const sw=s.sway&&!still?1:0; ship.rotation.set(heel+Math.sin(T*.8)*.022*sw,yaw,Math.sin(T*.55)*.006*sw);
   if(spin&&s.radar) spin.rotation.y+=dt*1.6;
+  const gdt=dt*Math.min(s.rate,4);
+  stepWake(dt*s.rate,Math.min(1,Math.max(0,sp0)/30)); stepSpray(gdt,sp0,kind==="dd963"?77:73);
   place(); ship.updateMatrixWorld();
   const U=back.uniforms, wrap=x=>((x%20000)+20000)%20000;
   U.t.value=T%3600; U.off.value.set(wrap(px),wrap(pz)); U.rot.value.set(Math.cos(yaw),Math.sin(yaw));
   U.run.value=Math.min(1,Math.abs(s.spd)/30);
   U.eye.value.copy(cam.position); U.inv.value.multiplyMatrices(cam.matrixWorld,cam.projectionMatrixInverse);
   R.setRenderTarget(rt); R.setClearColor(0,0); R.clear(); R.render(scene,cam);
-  R.setRenderTarget(null); R.clear(); R.render(bg,flat); R.render(top,flat);
+  R.setRenderTarget(null); R.clear(); R.render(bg,flat); R.render(sea2,cam); R.render(top,flat);
   const sp=kind==="dd963", t1=$(".t1"); if(t1.textContent!==s.name) t1.textContent=s.name;
   tag(t1,lines2[0],sp?[26.5,39,0]:[12,33,0],-70,-30,true); tag($(".t2"),lines2[1],sp?[-6,39.5,0]:[-10,19,0],170,-30,s.radar);
 }
@@ -220,7 +266,9 @@ cv.onpointermove=e=>{ const o=P.get(e.pointerId); if(!o) return; const dx=e.clie
   else { const [a,b]=[...P.values()], g=Math.hypot(a[0]-b[0],a[1]-b[1]); if(gap&&g) dist=clampD(dist*gap/g); gap=g; } };
 cv.onpointerup=cv.onpointercancel=e=>{ P.delete(e.pointerId); gap=0; };
 cv.onwheel=e=>{ e.preventDefault(); dist=clampD(dist*(1+e.deltaY*.001)); };
-el.querySelectorAll("[data-v]").forEach(b=>b.onclick=()=>{ [az,ev,dist]=V[b.dataset.v]; });
+el.querySelectorAll("[data-v]").forEach(b=>b.onclick=()=>{ preset=V[b.dataset.v]; [az,ev,dist]=preset; if(!follow) az-=yaw; });
+const camUi=()=>{ $(".cam").textContent="Cam: "+(follow?"follow":"free"); };
+$(".cam").onclick=()=>{ az+=follow?-yaw:yaw; follow=!follow; try{ localStorage.setItem("emcon.cam3d",follow?"follow":"free"); }catch(e){} camUi(); }; camUi();
 $(".px").onclick=()=>{ lv=(lv+1)%3; size(); };
 return {draw,size,reset(){ px=null; P.clear(); }};
 }
