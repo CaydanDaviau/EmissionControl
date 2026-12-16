@@ -226,7 +226,7 @@ let W=1,H=1;
 function size(){ const r=el.getBoundingClientRect(); if(!r.width||!r.height) return; W=r.width; H=r.height; const short=Math.min(LV[lv][1],Math.min(W,H)*(window.devicePixelRatio||1)), k=short/Math.min(W,H);
   const w=Math.round(W*k), h=Math.round(H*k); R.setSize(w,h,false); rt.setSize(w,h); comp.uniforms.px.value.set(1/w,1/h); cam.aspect=W/H; cam.updateProjectionMatrix();
   $(".px").textContent="Pixels: "+LV[lv][0]; }
-new ResizeObserver(size).observe(el);
+const ro=new ResizeObserver(size); ro.observe(el);
 const lines2=el.querySelectorAll("polyline");
 function tag(e,line,pt,dx,dy,on){ e.hidden=!on; line.style.display=on?"":"none"; if(!on) return;
   const p=ship.localToWorld(new THREE.Vector3(...pt)).project(cam), x=(p.x+1)/2*W, y=(1-p.y)/2*H;
@@ -272,7 +272,7 @@ el.querySelectorAll("[data-v]").forEach(b=>b.onclick=()=>{ preset=V[b.dataset.v]
 const camUi=()=>{ $(".cam").textContent="Cam: "+(follow?"follow":"free"); };
 $(".cam").onclick=()=>{ az+=follow?-yaw:yaw; follow=!follow; try{ localStorage.setItem("emcon.cam3d",follow?"follow":"free"); }catch(e){} camUi(); }; camUi();
 $(".px").onclick=()=>{ lv=(lv+1)%3; size(); };
-return {draw,size,reset(){ px=null; P.clear(); }};
+return {draw,size,dispose(){ ro.disconnect(); R.dispose(); R.forceContextLoss(); }};
 }
 let last=0;
 function frame(ms){
@@ -284,9 +284,10 @@ function frame(ms){
 function open(){
   if(!el) dom(); if(raf) return; el.hidden=false; el.querySelector(".err").hidden=true;
   if(!window.THREE&&!document.getElementById("threeJs")){ const e=document.createElement("script"); e.id="threeJs"; e.src="three.min.js"; e.onerror=()=>{ e.remove(); cancelAnimationFrame(raf); raf=0; fail("The 3D library did not load."); }; document.head.appendChild(e); }
-  if(gl){ gl.reset(); gl.size(); }
   raf=requestAnimationFrame(frame);
 }
-function close(){ cancelAnimationFrame(raf); raf=0; if(el) el.hidden=true; }
+function close(){ cancelAnimationFrame(raf); raf=0;
+  if(gl){ gl.dispose(); gl=null; } // give the WebGL context and its memory back while the 2D screens are up
+  if(el){ el.remove(); el=null; } }
 window.View3d={init(f){ get=f; }, open, close, isOpen:()=>!!raf};
 })();

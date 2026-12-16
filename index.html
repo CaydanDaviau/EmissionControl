@@ -634,7 +634,7 @@ function goStation(i,dir){ const to=(i+STATIONS.length)%STATIONS.length; if(to==
   showStation(to); [0,1,2,3].forEach(k=>$("act"+k).classList.toggle("active",k===stIdx));
   if(still) return;
   walking=true; const o={duration:520,easing:"cubic-bezier(.45,0,.2,1)"}, gap=innerWidth*1.15;
-  ghost.animate([{transform:"translateX(0)"},{transform:"translateX("+-dir*gap+"px)"}],{...o,fill:"forwards"}).onfinish=()=>{ ghost.remove(); walking=false; };
+  ghost.animate([{transform:"translateX(0)"},{transform:"translateX("+-dir*gap+"px)"}],{...o,fill:"forwards"}).onfinish=()=>{ const c=ghost.querySelector("canvas"); c.width=c.height=0; ghost.remove(); walking=false; };
   app.animate([{transform:"translateX("+dir*gap+"px)"},{transform:"translateX(0)"}],o); }
 $("navL").onclick=()=>goStation(stIdx-1,-1); $("navR").onclick=()=>goStation(stIdx+1,1);
 document.querySelectorAll(".stb").forEach(b=>b.onclick=()=>goStation(stIdx+Number(b.dataset.d),Number(b.dataset.d)));
