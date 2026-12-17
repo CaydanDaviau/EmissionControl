@@ -16,7 +16,7 @@ Values you can change by hand. Everything in `sim.js` lives in the `CFG` object 
 | `TURN_WARP` | 2 | game speed cap for ship turn rate (multiplayer split clock only) |
 | `ROOM_TIMER_X` | `{5: 2}` | multiplayer room speed -> reload and salvo-delay durations are divided by this (5x room: half as long); set on each unit as `tk` at match start |
 | `ALLY.OFFSET` | 15 nm | ally escort slot abeam (starboard) |
-| `DAMAGE.DRIFT_DECEL` | 1 kt/s | destroyed ship slows down |
+| `DAMAGE.DRIFT_DECEL` | 1 kt/s | destroyed ship, or ship with bridge out, slows down |
 
 ## Sensors (`sim.js`, `CFG`)
 | Key | Value | Meaning |
@@ -51,8 +51,10 @@ Values you can change by hand. Everything in `sim.js` lives in the `CFG` object 
 | `WEAPONS.ssm` | range 70, speed 408, turn 10, seeker 5 | SSM |
 | `WEAPONS.asm` | range 150, speed 602, turn 8, seeker 10 | ASM |
 | `DAMAGE.P_HIT` | 0.9 | hit chance on arrival |
-| `DAMAGE.SSM.second` | 0.15 | chance to destroy a 2nd station (never NAV) |
-| `DAMAGE.ASM.second` | 0.55 | chance of a 2nd station (NAV allowed) |
+| `WEAPONS.ssm.hp` | 100 | damage value, split at random over the 4 sections |
+| `WEAPONS.asm.hp` | 200 | same |
+| `WEAPONS.tor.hp`, `WEAPONS.rt.hp` | 200 | same |
+| `SHIPS.<id>.hpMax` | 100 (default) | hit points per section; 100 = 1 HP per % |
 | `DAMAGE.DEBUG_DIST` | 20 nm | debug missile start distance |
 
 ## Ships (`sim.js`, `SHIPS`)
