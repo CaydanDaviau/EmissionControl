@@ -89,14 +89,14 @@ test("fire: 5 s countdown, then launch uses one ammo and spawns a missile", () =
   run(dt => Sim.fireStep(s, [c], ms, dt), 4); assert.equal(ms.length, 0); assert.equal(s.loadout[0].ammo, 8);
   run(dt => Sim.fireStep(s, [c], ms, dt), 1.5); assert.equal(ms.length, 1); assert.equal(s.loadout[0].ammo, 7); assert.equal(s.fire, null);
 });
-test("salvo: delay by game speed, 1 s apart, fanned headings, cap, ammo per launch, cancel", () => {
+test("salvo: one delay at any speed, 1 s apart, fanned headings, cap, ammo per launch, cancel", () => {
   const s = Sim.newShip(), c = { id: 1, tracked: true, seen: true, px: 0, py: 40 }, ms = [];
-  Sim.startFire(s, 0, c, 3); assert.equal(s.fire.t, 60); Sim.cancelFire(s); s.warp = 15; Sim.startFire(s, 0, c, 3); assert.equal(s.fire.t, 30);
-  run(dt => Sim.fireStep(s, [c], ms, dt), 29); assert.equal(ms.length, 0);
+  Sim.startFire(s, 0, c, 3); assert.equal(s.fire.t, 60); Sim.cancelFire(s); s.warp = 15; Sim.startFire(s, 0, c, 3); assert.equal(s.fire.t, 60, "game speed does not change the delay");
+  run(dt => Sim.fireStep(s, [c], ms, dt), 59); assert.equal(ms.length, 0);
   run(dt => Sim.fireStep(s, [c], ms, dt), 1.5); assert.equal(ms.length, 1); assert.equal(s.loadout[0].ammo, 7); assert.ok(s.fire);
   run(dt => Sim.fireStep(s, [c], ms, dt), 2); assert.equal(ms.length, 3); assert.equal(s.fire, null);
   assert.equal(new Set(ms.map(m => m.hdg)).size, 3);
-  Sim.startFire(s, 0, c, 99); assert.equal(s.fire.n, 5); run(dt => Sim.fireStep(s, [c], ms, dt), 30.5); s.dead[2] = true; run(dt => Sim.fireStep(s, [c], ms, dt), 5); assert.equal(ms.length, 4); assert.equal(s.loadout[0].ammo, 4);
+  Sim.startFire(s, 0, c, 99); assert.equal(s.fire.n, 5); run(dt => Sim.fireStep(s, [c], ms, dt), 60.5); s.dead[2] = true; run(dt => Sim.fireStep(s, [c], ms, dt), 5); assert.equal(ms.length, 4); assert.equal(s.loadout[0].ammo, 4);
   const k = Sim.newShip(); k.type = "pr1164"; k.loadout[0].ammo = 16; assert.equal(Sim.salvoMax(k, 0), 8);
 });
 test("fire: aborts on lost track, out of range, manual cancel; blocked with no ammo", () => {
@@ -1265,17 +1265,16 @@ test("stage 6 AI: a shot that reaches its last known position searches the cone 
   assert.ok(found(2.5), "inside the cone, beyond the seeker radius"); assert.ok(!found(-2.5), "behind the point: miss"); assert.ok(!found(4), "too far");
 });
 
-test("chaff and noisemaker: own kind only, reload picked on use (15x shortens it), second press shows the timer", () => {
+test("chaff and noisemaker: own kind only, one reload at any speed, second press shows the timer", () => {
   const C = Sim.CFG.DEFENSE.CHAFF, N = Sim.CFG.DEFENSE.NOISE, mkm = (uid, w, y) => ({ uid, n: uid, w, side: "enemy", team: "red", tid: "own", x: 0, y, hdg: 180, spd: 400, fuel: 50 });
-  assert.equal(C.CD, 120); assert.equal(C.CD_FAST, 30); assert.equal(N.CD, 300); assert.equal(N.CD_FAST, 120); assert.equal(C.P, 0.8); assert.equal(N.P, 0.8);
+  assert.equal(C.CD, 120); assert.equal(N.CD, 300); assert.equal(C.CD_FAST, undefined); assert.equal(N.CD_FAST, undefined); assert.equal(C.P, 0.8); assert.equal(N.P, 0.8);
   const s = Sim.newShip(), m = mkm(1, "ssm", 3), t = mkm(2, "tor", 1), ms = [m, t];
-  C.P = N.P = 1; const R0 = Sim.CFG.WEAPON.SALVO.FAST_X;
+  C.P = N.P = 1;
   assert.match(Sim.deployChaff(s, ms), /^Chaff deployed: 1 missile\(s\) diverted/); assert.equal(m.state, "chaff"); assert.ok(!t.state, "chaff leaves the torpedo alone"); assert.equal(s.def.chaffCd, 120); assert.equal(s.def.chaff, C.AMMO - 1);
   assert.equal(Sim.deployChaff(s, ms), "Chaff reloading: 120 s."); assert.equal(s.def.chaff, C.AMMO - 1, "nothing used while reloading");
   assert.match(Sim.deployNoise(s, ms), /^Noisemaker deployed: 1 torpedo\(s\) diverted/); assert.equal(t.state, "noise"); assert.equal(s.def.noiseCd, 300, "own timer"); assert.equal(s.def.noise, N.AMMO - 1);
   Sim.ciwsStep(s, [], 100); assert.equal(s.def.chaffCd, 20); assert.equal(s.def.noiseCd, 200, "timers run on real dt"); Sim.ciwsStep(s, [], 20); assert.equal(Sim.deployChaff(s, []), "Chaff deployed: no missile within 4 NM.");
-  const f = Sim.newShip(); f.warp = R0; Sim.deployChaff(f, []); Sim.deployNoise(f, []); assert.equal(f.def.chaffCd, 30); assert.equal(f.def.noiseCd, 120);
-  const g = Sim.newShip(); g.warp = R0 - 5; Sim.deployChaff(g, []); assert.equal(g.def.chaffCd, 120, "below 15x: the long timer");
+  const f = Sim.newShip(); f.warp = 25; Sim.deployChaff(f, []); Sim.deployNoise(f, []); assert.equal(f.def.chaffCd, 120); assert.equal(f.def.noiseCd, 300, "no fast-speed timer");
   C.P = 0.8; N.P = 0.8;
 });
 

@@ -27,14 +27,14 @@
     // Damage is per station (index 0..3 = NAVIGATION, SENSORS, WEAPONS, DEFENSE). second = chance a hit destroys a 2nd station; nav = can hit NAVIGATION.
     // Ship is destroyed when 1 or fewer stations are left. Destroyed ship decelerates by DRIFT_DECEL (kt/s), then stays as a wreck.
     DAMAGE: { P_HIT: 0.9, DRIFT_DECEL: 1, DEBUG_DIST: 20, SSM: { second: 0.15, nav: false }, ASM: { second: 0.55, nav: true } },
-    // Defense (game data, tunable). Chaff: missiles only. Noisemaker: torpedoes only. Each rolls P once per target inside its range per use, then a reload timer runs (CD, or CD_FAST at game speed >= WEAPON.SALVO.FAST_X). A hit item sends the target off on a straight course. CIWS: fixed chance per second on ONE missile inside its range.
+    // Defense (game data, tunable). Chaff: missiles only. Noisemaker: torpedoes only. Each rolls P once per target inside its range per use, then a reload timer runs (CD). A hit item sends the target off on a straight course. CIWS: fixed chance per second on ONE missile inside its range.
     // SAM: long range, highest kill chance, limited ammo; resolves after flight time. Dead missiles stay as a white X for X_TIME real seconds.
-    DEFENSE: { ECM: { RANGE: 20, P: 0.04, EMIT: 40 }, CHAFF: { P: 0.8, AMMO: 20, CD: 120, CD_FAST: 30, RANGE: 4 }, NOISE: { P: 0.8, AMMO: 10, CD: 300, CD_FAST: 120, RANGE: 2 }, CIWS: { RANGE: 1, P: 0.4 }, SAM: { RANGE: 25, P: 0.5, AMMO: 16, SPEED: 2000, RELOAD: 22 }, X_TIME: 10, SAM_DELAY: 1, STRAY: 60, DECOY_SLOTS: 30, MISS_TIME: 10,
+    DEFENSE: { ECM: { RANGE: 20, P: 0.04, EMIT: 40 }, CHAFF: { P: 0.8, AMMO: 20, CD: 120, RANGE: 4 }, NOISE: { P: 0.8, AMMO: 10, CD: 300, RANGE: 2 }, CIWS: { RANGE: 1, P: 0.4 }, SAM: { RANGE: 25, P: 0.5, AMMO: 16, SPEED: 2000, RELOAD: 22 }, X_TIME: 10, SAM_DELAY: 1, STRAY: 60, DECOY_SLOTS: 30, MISS_TIME: 10,
       LRSAM: { RANGE: 60, P: 0.7, AMMO: 8, SPEED: 2000, RELOAD: 42 } }, // each SAM round rolls once; chaff, noisemaker, ECM and CIWS roll once per target
     
     LINK: { EMIT: 25 }, FIX: { LIFE: 5, FRESH: 2.5, MIN_SIN: 0.05, MAXR: 120 }, ALLY: { OFFSET: 15 }, MAP: { SEP_MIN: 60, SEP_MAX: 80, WANDER: 20, SLOTS: 5 }, // MAP = Open sea: distance between the teams (nm) and spawn slots per side
      // LINK emits (enemy ESM hears it); FIX = marker where two ESM bearing lines cross: lives LIFE s, bearings count as fresh for FRESH s, lines must cross at > MIN_SIN and < MAXR nm; ALLY = formation slot nm abeam (starboard)
-    WEAPON: { RT: { AMMO: 8, SHORT: 3 }, COUNTDOWN: 5, ARRIVE: 0.5, SEEKER: 5, SALVO: { DELAY: 60, DELAY_FAST: 30, FAST_X: 15, GAP: 1, FAN: 12, FAN_MAX: 45, FAN_NM: 6 } }, // SALVO: delay s (FAST at game speed >= FAST_X), s between launches, heading fan deg per missile for the first FAN_NM nm; SEEKER = nm: a missile reaching the last known position hits only if the target is truly within this; // launch countdown (s, real time); arrive radius (nm)
+    WEAPON: { RT: { AMMO: 8, SHORT: 3 }, COUNTDOWN: 5, ARRIVE: 0.5, SEEKER: 5, SALVO: { DELAY: 60, GAP: 1, FAN: 12, FAN_MAX: 45, FAN_NM: 6 } }, // SALVO: delay s, s between launches, heading fan deg per missile for the first FAN_NM nm; SEEKER = nm: a missile reaching the last known position hits only if the target is truly within this; // launch countdown (s, real time); arrive radius (nm)
     AI: { SALVO_P: 0.35, SALVO_MIN: 2, SALVO_MAX: 4, DUTY_PERIOD: 60, DUTY_ON: 20, ALERT: 30, QUIET: 1.7, JITTER: 1, SWEEP: 4, SHIP_RCS: 10000, SHIP_H: 60, H_ANT: 100, COAST: 0.02, TURN: 3, WP_NM: 1, FIRE_Q: 0.5, FIRE_CD: 30, FIX_CD: 180, HOLD: 0.8, BAND: 4, GIVE_UP: 180, REACT_MIN: 2, REACT_MAX: 5, INV_HOLD: 60 }, // HOLD = fraction of its radar range it tries to keep us at (detection edge), BAND = +- nm around that, GIVE_UP = real s without a track before it goes back to patrol; // enemy radar on 20 s of every 60 s; FIRE_Q = min track quality to fire, FIRE_CD = seconds between launches
     // AI sonar (real s): LISTEN = slow down LEN of every EVERY; ping while something seems close (LOUD = contact strength), PING_ON s at most, then PING_OFF; HIDE = a trick every GAP (+ up to the same again), lasting LEN
     AISONAR: { LISTEN_EVERY: 150, LISTEN_LEN: 40, INV_EVERY: 60, INV_LEN: 20, LOUD: 0.6, INV_LV: 0.4, PING_ON: 30, PING_OFF: 60, HIDE_GAP: 240, HIDE_LEN: 150, ROCK_NM: 12, ROCK_AT: 0.4, CARGO_KT: [11, 17] },
@@ -454,7 +454,7 @@
     // mk: a FIX marker expires in 5 s, so keep its point for the countdown
     ship.fire = { slot, tid: c.id, t: CFG.WEAPON.COUNTDOWN, mk: c.marker ? { id: c.id, marker: true, tracked: true, seen: true, px: c.px, py: c.py } : null }; ship.fireMsg = "";
     const V = CFG.WEAPON.SALVO, k = Math.min(Math.floor(+n) || 1, salvoMax(ship, slot));
-    if (k >= 2) Object.assign(ship.fire, { t: (ship.warp || 1) >= V.FAST_X - 0.5 ? V.DELAY_FAST : V.DELAY, n: k, i: 0 });
+    if (k >= 2) Object.assign(ship.fire, { t: V.DELAY, n: k, i: 0 });
     return true;
   }
   function cancelFire(ship) { if (ship.fire) { ship.fire = null; ship.fireMsg = "Launch aborted."; } }
@@ -590,7 +590,7 @@
     if (why) return why; if (df[key] <= 0) return chaff ? "No chaff left." : "No noisemakers left."; if (df[cdKey] > 0) return nm + " reloading: " + Math.ceil(df[cdKey]) + " s.";
     const inRange = missiles.filter(m => hit(m) && mdist(ship, m) <= D.RANGE), mineOk = inRange.filter(kindOk);
     if (inRange.length && !mineOk.length) return "Invalid target"; // only the other kind is inside the range: nothing is used
-    df[key]--; df[cdKey] = (ship.warp || 1) >= CFG.WEAPON.SALVO.FAST_X - 0.5 ? D.CD_FAST : D.CD; let n = 0; // the reload length is picked now, like the salvo delay
+    df[key]--; df[cdKey] = D.CD; let n = 0;
     for (const m of mineOk) if (rand(ship.rng) < D.P) { seduce(ship, m, key); n++; }
     return n ? nm + " deployed: " + n + " " + noun + "(s) diverted." : mineOk.length ? nm + " deployed: no effect." : nm + " deployed: no " + noun + " within " + D.RANGE + " NM.";
   }
@@ -878,7 +878,6 @@
     if (W.over) return; // match finished: the world is frozen (the host starts a new one)
     const U = W.units, M = W.missiles, ref = W.ref, rest = U.filter(u => u !== ref), foesOfU = u => U.filter(f => f !== u && f.team !== u.team);
     const warp = rdt > 0 ? sdt / rdt : 1, mf = Math.min(1, CFG.MSL_WARP / warp), tf = Math.min(1, CFG.TURN_WARP / warp); // missiles and turning are capped below the game speed
-    for (const u of U) u.warp = warp; // the salvo delay depends on the game speed
     while (sdt > 0) { const h = Math.min(0.5, sdt); for (const u of U) if (u.civ) civStep(u, h); else stepUnit(u, h, ref, h * tf); stepMissiles(M, rest, h * mf, ref, null, []); for (const u of U) if (u.def) stepDefense(u, M, h * mf); sdt -= h; }
     for (const u of U) if (!u.civ) sonarStep(u, U, M, rdt);
     for (const u of U) { if (u.civ) continue; if (u.ai) { aiStep(u, ref, rdt, null, rest, M); aiFireStep(u, ref, M, rdt, null, rest); aiDefStep(u, M, rdt); continue; }

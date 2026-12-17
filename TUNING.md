@@ -76,11 +76,11 @@ Display names (radar, jammer, weapons, defense) live in `shipnames.js` and are m
 | `DECOY_SLOTS` | 30 | one pool for chaff + noisemakers, apart from the missile slots; picked on the loadout page |
 | `CHAFF.P` | 0.8 | chance per missile per use (rolled once) |
 | `CHAFF.AMMO` | 20 | default chaff pick |
-| `CHAFF.CD` / `CHAFF.CD_FAST` | 120 s / 30 s | reload; the short one when game speed is at least `WEAPON.SALVO.FAST_X` (picked on use) |
+| `CHAFF.CD` | 120 s | reload (one value at every game speed) |
 | `CHAFF.RANGE` | 4 nm | only missiles this close are affected |
 | `NOISE.P` | 0.8 | chance per torpedo per use (rolled once) |
 | `NOISE.AMMO` | 10 | default noisemaker pick |
-| `NOISE.CD` / `NOISE.CD_FAST` | 300 s / 120 s | reload, same rule as chaff; own timer |
+| `NOISE.CD` | 300 s | reload; own timer |
 | `NOISE.RANGE` | 2 nm | only torpedoes this close are affected |
 | `CIWS.RANGE` | 1 nm | engagement range |
 | `CIWS.P` | 0.4 | chance per missile, rolled once (one target at a time) |
@@ -190,4 +190,4 @@ AI sonar and hiding: `CFG.AISONAR` (real s unless noted).
 | `CARGO_KT` | 11 to 17 | speed while posing as cargo |
 
 ## Salvo (CFG.WEAPON.SALVO)
-Delay 60 s (30 s at game speed 15x+), 1 s between launches, hulls with `salvoCap` (pr1164: 8) max per salvo, fan 12° per missile (max 45°) for the first 6 nm.
+Delay 60 s, 1 s between launches, hulls with `salvoCap` (pr1164: 8) max per salvo, fan 12° per missile (max 45°) for the first 6 nm.
