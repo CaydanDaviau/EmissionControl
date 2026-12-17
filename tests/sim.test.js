@@ -1409,16 +1409,13 @@ test("GS4 lobby: speeds are 1x and 5x only; old 15x / 25x rooms fall back to 1x;
   assert.equal(L.nextSpeed(1), 5); assert.equal(L.nextSpeed(5), 1);
   assert.equal(L.act(r, "host", { a: "speed", v: 25 }).ok, false); assert.ok(L.act(r, "host", { a: "speed", v: 5 }).ok); assert.equal(r.speed, 5);
 });
-test("GS4 split clock: a 5x room halves reload and salvo delay; a 1x room is unchanged; motion caps stay", () => {
+test("GS4 5x room: reload and salvo delay start at half length (unit.tk), 1x rooms unchanged", () => {
   assert.equal(Sim.timerK(1), 1); assert.equal(Sim.timerK(5), 2);
-  const mk = sp => { const g = gs2(sp, false), c = { id: 1, marker: true, tracked: true, seen: true, px: 0, py: 40 }; g.W.timerK = Sim.timerK(sp); g.me.def.samCd = 20; Sim.startFire(g.me, 0, c, 3); return g; };
-  const a = mk(1), b = mk(5); assert.equal(b.me.fire.t, 60);
-  for (let i = 0; i < 80; i++) { a.step(); b.step(); } // 8 real seconds
-  assert.ok(Math.abs(a.me.def.chaffCd - 112) < 0.01 && Math.abs(b.me.def.chaffCd - 104) < 0.01, "chaff: " + a.me.def.chaffCd + " / " + b.me.def.chaffCd);
-  assert.ok(Math.abs(a.me.def.noiseCd - 292) < 0.01 && Math.abs(b.me.def.noiseCd - 284) < 0.01);
-  assert.ok(Math.abs(a.me.def.samCd - 12) < 0.01 && Math.abs(b.me.def.samCd - 4) < 0.01, "SAM reload");
-  assert.ok(a.me.fire && b.me.fire, "countdown still running"); assert.ok(Math.abs(a.me.fire.t - 52) < 0.2 && Math.abs(b.me.fire.t - 44) < 0.2, "salvo delay: " + a.me.fire.t + " / " + b.me.fire.t);
-  for (let i = 0; i < 300; i++) b.step(); // 30 more s: delay (60 s) done at 30 real s, then 1 s gaps
-  assert.equal(b.me.fire, null, "5x room: salvo fully launched within 40 s"); assert.equal(b.ms.filter(m => m.w).length >= 3, true);
-  const k = gs2(5, false); k.step(); assert.equal(k.W.timerK, undefined, "no boost unless the host sets it");
+  const c = { id: 1, marker: true, tracked: true, seen: true, px: 0, py: 40 }, mk = sp => { const g = gs2(sp, false); g.me.tk = Sim.timerK(sp); Sim.startFire(g.me, 0, c, 3); return g; };
+  const a = mk(1), b = mk(5); assert.equal(a.me.fire.t, 60); assert.equal(b.me.fire.t, 30, "salvo delay 30 s in a 5x room");
+  const D = Sim.CFG.DEFENSE, one = Sim.newShip(), five = Sim.newShip(); five.tk = 2; const m = () => [{ uid: 9, n: 9, w: "ssm", side: "enemy", team: "red", tid: "own", x: 0, y: 2, hdg: 180, spd: 400, fuel: 50 }];
+  Sim.deployChaff(one, m()); Sim.deployChaff(five, m()); assert.equal(one.def.chaffCd, D.CHAFF.CD); assert.equal(five.def.chaffCd, D.CHAFF.CD / 2);
+  Sim.deployNoise(one, []); Sim.deployNoise(five, []); // nothing in range: no timer either way
+  for (let i = 0; i < 400; i++) b.step(); // 40 real s: 30 s delay + two 1 s gaps, no extra speed-up
+  assert.equal(b.me.fire, null); assert.ok(b.ms.length >= 3);
 });

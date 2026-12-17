@@ -14,7 +14,7 @@ Values you can change by hand. Everything in `sim.js` lives in the `CFG` object 
 | `TURN_MIN` | 0.2 | fraction of turn rate when slow/stopped |
 | `MSL_WARP` | 5 | game speed cap for missiles and SAMs in flight (multiplayer split clock only; single player has no cap) |
 | `TURN_WARP` | 2 | game speed cap for ship turn rate (multiplayer split clock only) |
-| `ROOM_TIMER_X` | `{5: 2}` | multiplayer room speed -> reload / salvo-delay timers run this many times faster (5x room: half as long) |
+| `ROOM_TIMER_X` | `{5: 2}` | multiplayer room speed -> reload and salvo-delay durations are divided by this (5x room: half as long); set on each unit as `tk` at match start |
 | `ALLY.OFFSET` | 15 nm | ally escort slot abeam (starboard) |
 | `DAMAGE.DRIFT_DECEL` | 1 kt/s | destroyed ship slows down |
 

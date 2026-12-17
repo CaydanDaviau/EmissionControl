@@ -455,7 +455,7 @@
     // mk: a FIX marker expires in 5 s, so keep its point for the countdown
     ship.fire = { slot, tid: c.id, t: CFG.WEAPON.COUNTDOWN, mk: c.marker ? { id: c.id, marker: true, tracked: true, seen: true, px: c.px, py: c.py } : null }; ship.fireMsg = "";
     const V = CFG.WEAPON.SALVO, k = Math.min(Math.floor(+n) || 1, salvoMax(ship, slot));
-    if (k >= 2) Object.assign(ship.fire, { t: V.DELAY, n: k, i: 0 });
+    if (k >= 2) Object.assign(ship.fire, { t: V.DELAY / (ship.tk || 1), n: k, i: 0 }); // ship.tk = room timer factor (5x room: 2)
     return true;
   }
   function cancelFire(ship) { if (ship.fire) { ship.fire = null; ship.fireMsg = "Launch aborted."; } }
@@ -591,7 +591,7 @@
     if (why) return why; if (df[key] <= 0) return chaff ? "No chaff left." : "No noisemakers left."; if (df[cdKey] > 0) return nm + " reloading: " + Math.ceil(df[cdKey]) + " s.";
     const inRange = missiles.filter(m => hit(m) && mdist(ship, m) <= D.RANGE), mineOk = inRange.filter(kindOk);
     if (inRange.length && !mineOk.length) return "Invalid target"; // only the other kind is inside the range: nothing is used
-    df[key]--; df[cdKey] = D.CD; let n = 0;
+    df[key]--; df[cdKey] = D.CD / (ship.tk || 1); let n = 0;
     for (const m of mineOk) if (rand(ship.rng) < D.P) { seduce(ship, m, key); n++; }
     return n ? nm + " deployed: " + n + " " + noun + "(s) diverted." : mineOk.length ? nm + " deployed: no effect." : nm + " deployed: no " + noun + " within " + D.RANGE + " NM.";
   }
@@ -600,7 +600,7 @@
     const S = lr ? CFG.DEFENSE.LRSAM : CFG.DEFENSE.SAM, nm = (lr ? classOf(ship).lrsam : classOf(ship).sam) || "SAM", m = missiles.find(k => k.uid === uid), why = defCheck(ship), ok = mine || (k => !k.state && hostileTo(ship, k));
     if (why) return why; if (!m || !ok(m)) return "Select a live incoming missile."; if (m.w === "tor") return "A SAM cannot engage a torpedo."; if ((lr ? ship.def.lrsam : ship.def.sam) <= 0) return "No " + nm + " ammo."; if (((lr ? ship.def.lrCd : ship.def.samCd) || 0) > 0) return nm + " reloading: " + Math.ceil(lr ? ship.def.lrCd : ship.def.samCd) + " s.";
     const d = mdist(ship, m); if (d > S.RANGE) return "Out of " + nm + " range: " + d.toFixed(1) + " / " + S.RANGE + " NM.";
-    if (lr) { ship.def.lrsam--; ship.def.lrCd = classOf(ship).lrReload || S.RELOAD; } else { ship.def.sam--; ship.def.samCd = classOf(ship).samReload || S.RELOAD; } ship.def.sams.push({ uid, lr: !!lr, t: CFG.DEFENSE.SAM_DELAY, x: ship.x, y: ship.y, hdg: norm(Math.atan2(m.x - ship.x, m.y - ship.y) * 180 / Math.PI) }); return nm + " launched.";
+    if (lr) { ship.def.lrsam--; ship.def.lrCd = (classOf(ship).lrReload || S.RELOAD) / (ship.tk || 1); } else { ship.def.sam--; ship.def.samCd = (classOf(ship).samReload || S.RELOAD) / (ship.tk || 1); } ship.def.sams.push({ uid, lr: !!lr, t: CFG.DEFENSE.SAM_DELAY, x: ship.x, y: ship.y, hdg: norm(Math.atan2(m.x - ship.x, m.y - ship.y) * 180 / Math.PI) }); return nm + " launched.";
   }
   function setCiws(ship, uid) { ship.def.ciws = uid == null ? null : uid; } // manual target (even out of range) disables auto
   function stepDefense(ship, missiles, dt) { // SCALED dt: only SAM flight speed (time button affects speeds only). A round with q.miss failed its roll: it flies straight until reloadStep removes it
@@ -889,7 +889,6 @@
     W.over = matchStatus(W) || null;
   }
   const timerK = speed => CFG.ROOM_TIMER_X[speed] || 1;
-  function timerBoost(W, dt) { for (const u of W.units) { if (u.civ || !u.def) continue; const d = u.def; for (const k of ["chaffCd", "noiseCd", "samCd", "lrCd"]) d[k] = Math.max(0, (d[k] || 0) - dt); if (u.fire && u.fire.n && !u.fire.i) u.fire.t = Math.max(0, u.fire.t - dt); } } // split clock: extra decrement on reload timers and the salvo delay (not the 1 s gap between launches)
   function stepWorld(W, rdt, sdt) {
     if (W.over) return; // match finished: the world is frozen (the host starts a new one)
     const rest = W.units.filter(u => u !== W.ref);
@@ -898,7 +897,7 @@
       return; }
     const warp = rdt > 0 ? sdt / rdt : 1, mf = Math.min(1, CFG.MSL_WARP / warp), tf = Math.min(1, CFG.TURN_WARP / warp); // missiles and turning are capped below the game speed
     while (sdt > 0) { const h = Math.min(0.5, sdt); motionStep(W, h, mf, tf, rest); sdt -= h; }
-    logicStep(W, rdt, rest); if (W.timerK > 1) timerBoost(W, rdt * (W.timerK - 1));
+    logicStep(W, rdt, rest);
   }
   const allySamMove = aiSamMove;
   // ---- enemy AI (first stage): patrol, duty-cycled radar, ESM; same sensor rules as the player, no weapons yet. Real-time dt ----
