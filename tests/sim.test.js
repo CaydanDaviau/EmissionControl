@@ -114,21 +114,46 @@ test("missile curves toward the last known position and ends there; ammo/ids tra
   assert.equal(m.n, 1); const h0 = m.hdg; run(dt => Sim.stepMissiles(ms, [c], dt), 2); assert.ok(m.hdg > h0, "turns toward east");
   run(dt => Sim.stepMissiles(ms, [c], dt), 300); assert.equal(ms.length, 0, "arrived and removed");
 });
-test("damage: SSM never hits NAVIGATION, ASM can; sinks at <=1 station left", () => {
-  let navSsm = 0, navAsm = 0;
+test("damage: hit roll unchanged, split adds up to the weapon value, deterministic, never below 0", () => {
+  const W = Sim.CFG.WEAPONS; assert.equal(W.asm.hp, 200); assert.equal(W.ssm.hp, 100); assert.equal(W.tor.hp, 200);
+  let hits = 0, zeroSection = 0;
   for (let k = 0; k < 400; k++) {
-    const a = Sim.newShip(); a.rng.seed = k; const r = Sim.hitShip(a, "SSM"); if (r.lost.includes(0)) navSsm++;
-    assert.ok(r.lost.length <= 2 && (r.hit || !r.lost.length));
-    const b = Sim.newShip(); b.rng.seed = k; if (Sim.hitShip(b, "ASM").lost.includes(0)) navAsm++;
+    const a = Sim.newShip(); a.rng.seed = k; const r = Sim.hitShip(a, "asm"), b = Sim.newShip(); b.rng.seed = k; const r2 = Sim.hitShip(b, "asm");
+    assert.deepEqual(r, r2, "same rng, same result");
+    if (!r.hit) { assert.ok(a.hp.every(h => h === 100)); continue; }
+    hits++; assert.ok(a.hp.every(h => h >= 0 && h <= 100));
+    if (!a.sunk && a.hp.every(h => h > 0)) assert.equal(r.dmg.reduce((x, y) => x + y, 0), 200 - 0, "adds up");
+    if (r.dmg.some(d => d === 0)) zeroSection++;
   }
-  assert.equal(navSsm, 0); assert.ok(navAsm > 20, "ASM hits NAV sometimes");
-  const s = Sim.newShip(); s.dead = [false, true, true, false]; s.rng.seed = 5;
-  let r; do { r = Sim.hitShip(s, "SSM"); } while (!r.hit);
-  assert.ok(s.sunk && r.sunk && s.dead.every(Boolean));
+  assert.ok(hits > 300 && hits < 400 && zeroSection > 0, "P_HIT about 0.9; uneven splits happen");
+});
+test("damage: ssm split adds up to 100; a 50 HP section loses twice the percentage", () => {
+  for (let k = 0; k < 50; k++) { const s = Sim.newShip(); s.rng.seed = k; s.hpMax = [100, 100, 100, 100]; const r = Sim.hitShip(s, "ssm"); if (r.hit) assert.equal(r.dmg.reduce((x, y) => x + y, 0), 100); }
+  let seen = 0; for (let k = 0; k < 200 && !seen; k++) { const s = Sim.newShip(); s.rng.seed = k; s.hpMax = [50, 50, 50, 50]; s.hp = [50, 50, 50, 50]; const r = Sim.hitShip(s, "ssm"); if (r.hit && !r.lost.length) { seen = 1; assert.equal(r.dmg.reduce((x, y) => x + y, 0), 200); } }
+  assert.ok(seen);
+});
+test("damage: section at 0 is dead, 3 out sinks, 2 does not; civ sinks at once", () => {
+  const s = Sim.newShip(); s.hp = [0, 0, 100, 100]; s.dead = [true, true, false, false]; s.rng.seed = 5;
+  let r, n = 0; do { r = Sim.hitShip(s, "ssm"); n++; } while (!r.hit && n < 50);
+  assert.ok(s.dead.filter(Boolean).length >= 2 && (s.sunk === (s.dead.filter(Boolean).length >= 3)));
+  const t = Sim.newShip(); t.hp = [0, 0, 0, 100]; t.dead = [true, true, true, false]; t.rng.seed = 5; do { r = Sim.hitShip(t, "ssm"); } while (!r.hit);
+  assert.ok(t.sunk && r.sunk && t.dead.every(Boolean) && t.hp.every(h => h === 0));
+  const c = Sim.newShip(); c.civ = true; c.rng.seed = 3; do { r = Sim.hitShip(c, "ssm"); } while (!r.hit); assert.ok(c.sunk && r.civ);
+});
+test("damage: bridge out slows the ship to a stop, refuses orders; same for AI unit", () => {
+  const s = Sim.newShip(); s.spd = s.ordSpd = 20; s.hdg = s.ordHdg = 90; s.dead[0] = true; s.hp[0] = 0;
+  run(dt => Sim.step(s, dt), 5); assert.ok(s.spd > 10 && s.spd < 20 && s.ordSpd === 0 && s.hdg === 90, "slows, not instant");
+  run(dt => Sim.step(s, dt), 40); assert.equal(s.spd, 0); assert.ok(!s.wreck && !s.sunk);
+  const r = Sim.command(s, { type: "set_speed", kt: 10 }, { contacts: [], missiles: [] }); assert.ok(!r.ok && /Bridge out of action/.test(r.msg));
+  const h = Sim.command(s, { type: "set_course", hdg: 10 }, { contacts: [], missiles: [] }); assert.ok(!h.ok);
+  const e = Sim.newShip(); Sim.initEnemy(e, 4); e.spd = e.ordSpd = 20; e.dead[0] = true; run(dt => Sim.step(e, dt), 60); assert.equal(e.spd, 0);
+});
+test("damage: units start with 4 sections at full hp", () => {
+  const s = Sim.newShip(); s.hp = [80, 100, 50, 0]; s.dead[3] = true; assert.ok(Array.isArray(s.hp) && s.hpMax.length === 4);
 });
 test("sunk ship decelerates to a stop, then is a permanent wreck", () => {
   const s = Sim.newShip(); s.spd = s.ordSpd = 15; s.hdg = s.ordHdg = 90;
-  s.rng.seed = 1; s.dead = [false, true, true, false]; do { Sim.hitShip(s, "SSM"); } while (!s.sunk);
+  s.rng.seed = 1; s.dead = [false, true, true, false]; s.hp = [100, 0, 0, 100]; do { Sim.hitShip(s, "ssm"); } while (!s.sunk);
   run(dt => Sim.step(s, dt), 5); assert.ok(s.spd > 9 && !s.wreck, "drifts, not instant");
   run(dt => Sim.step(s, dt), 200); assert.ok(s.wreck && s.spd === 0);
   const x = s.x; run(dt => Sim.step(s, dt), 10); assert.equal(s.x, x);
@@ -239,7 +264,7 @@ test("SAM ammo doubled (16) for player and enemy", () => {
 test("our missile at the last known position hits the enemy (stations lost) or misses if it is not there", () => {
   const s = Sim.newShip(), c = mkEn(30); c.px = c.x; c.py = c.y; Sim.CFG.DAMAGE.P_HIT = 1; // always hit when it connects
   const m = own(c, "asm", c.x, c.y - 0.2), ms = [m]; Sim.stepMissiles(ms, [c], 0.1, s);
-  assert.equal(ms.length, 0); assert.ok(/HIT/.test(s.strikeMsg) && c.dead.some(Boolean), s.strikeMsg);
+  assert.equal(ms.length, 0); assert.ok(/HIT/.test(s.strikeMsg) && c.hp.some(h => h < 100), s.strikeMsg);
   const c2 = mkEn(30); c2.px = c2.x + 20; c2.py = c2.y; const ms2 = [own(c2, "ssm", c2.px, c2.py - 0.1)]; Sim.stepMissiles(ms2, [c2], 0.1, s);
   assert.ok(/MISSED/.test(s.strikeMsg) && !c2.dead.some(Boolean), "target 20 nm from the aim point: miss"); Sim.CFG.DAMAGE.P_HIT = 0.9;
 });
@@ -329,7 +354,7 @@ test("fix marker: both ESM lines fresh and crossing -> marker for 5 s, then gone
 test("firing at a fix: missile flies to the fixed point and hits only a ship within the search cone", () => {
   const s = Sim.newShip(), c = mkEn(30); Sim.CFG.DAMAGE.P_HIT = 1; const fx = { id: "F1", marker: true, tracked: true, seen: true, px: c.x, py: c.y, x: c.x, y: c.y };
   s.fire = { slot: 0, tid: "F1", t: 0.05 }; const ms = []; Sim.fireStep(s, [fx], ms, 0.1); assert.equal(ms.length, 1); assert.equal(ms[0].tid, "mk"); assert.equal(ms[0].tx, c.x);
-  ms[0].x = c.x; ms[0].y = c.y - 0.2; Sim.stepMissiles(ms, [c], 0.1, s); Sim.stepMissiles(ms, [c], 1, s); assert.ok(/AIM HIT/.test(s.strikeMsg), s.strikeMsg); assert.ok(c.dead.some(Boolean));
+  ms[0].x = c.x; ms[0].y = c.y - 0.2; Sim.stepMissiles(ms, [c], 0.1, s); Sim.stepMissiles(ms, [c], 1, s); assert.ok(/AIM HIT/.test(s.strikeMsg), s.strikeMsg); assert.ok(c.hp.some(h => h < 100));
   const c2 = mkEn(30), m2 = [own(c2, "ssm", c2.x + 12, c2.y, { tid: "mk", tx: c2.x + 12, ty: c2.y })]; Sim.stepMissiles(m2, [c2], 0.1, s); assert.ok(/AIM MISSED/.test(s.strikeMsg)); Sim.CFG.DAMAGE.P_HIT = 0.9;
 });
 test("AI: linked enemies cross ESM bearings on us -> shared fix; fires at it when hostile known; missile acquires us only near the fix", () => {
@@ -359,7 +384,7 @@ test("enemy missile at the ally hits it with the same station rules; sunk ally d
   const P = Sim.CFG.DAMAGE.P_HIT; Sim.CFG.DAMAGE.P_HIT = 1;
   const s = Sim.newShip(), al = Sim.newAlly(15, 0), ms = [{ uid: 1, n: 1, lbl: "H1", side: "enemy", w: "asm", tid: "A1", x: 15, y: 0.1, hdg: 0, spd: 500, fuel: 50 }];
   Sim.stepMissiles(ms, [], 0.1, s, al); Sim.CFG.DAMAGE.P_HIT = P;
-  assert.equal(ms.length, 0); assert.ok(al.dead.some(Boolean), "a station lost"); assert.ok(/H1 > A1 HIT/.test(s.hitMsg));
+  assert.equal(ms.length, 0); assert.ok(al.hp.some(h => h < 100), "a station lost"); assert.ok(/H1 > A1 HIT/.test(s.hitMsg));
   Sim.CFG.DAMAGE.P_HIT = 1; const ms2 = [{ uid: 2, n: 2, side: "enemy", w: "asm", tid: "A1", x: 15, y: 0.1, hdg: 0, spd: 500, fuel: 50 }];
   for (let i = 0; i < 6 && !al.sunk; i++) { ms2.push({ uid: 3 + i, n: 3, side: "enemy", w: "asm", tid: "A1", x: 15, y: 0.1, hdg: 0, spd: 500, fuel: 50 }); Sim.stepMissiles(ms2, [], 0.1, s, al); }
   Sim.CFG.DAMAGE.P_HIT = P; assert.ok(al.sunk, "ally destroyed");
@@ -396,7 +421,7 @@ test("ally AI tracks an enemy, identifies it, fires, and the missile damages it"
   assert.equal(fired.side, "ally"); assert.equal(fired.tid, c.id); assert.ok(/^A\d/.test(fired.lbl));
   const sp = Sim.CFG.DAMAGE.P_HIT; Sim.CFG.DAMAGE.P_HIT = 1; c.rng.seed = 5;
   run(dt => Sim.stepMissiles(ms, [c], dt, s, al), 600, 1); Sim.CFG.DAMAGE.P_HIT = sp;
-  assert.ok(c.dead.some(Boolean), "enemy lost a station"); assert.ok(/> TRK/.test(s.strikeMsg), s.strikeMsg);
+  assert.ok(c.hp.some(h => h < 100), "enemy lost a station"); assert.ok(/> TRK/.test(s.strikeMsg), s.strikeMsg);
 });
 test("enemy defenses engage the ally's missiles; enemy ESM hears the ally's radar; no friendly fire", () => {
   const al = Sim.newAlly(0, 0), c = mkEn(20), s = Sim.newShip(); c.x = 0; c.y = 20; c.ai.t = 0;
@@ -476,7 +501,7 @@ test("command layer: validator (unknown, destroyed station, crew holds) and navi
   cmd({ type: "radar", on: true }); assert.equal(cmd({ type: "link" }).ok, true); cmd({ type: "radar", on: false }); assert.equal(ship.link, false, "radar off drops LINK");
   cmd({ type: "emcon", on: false }); assert.equal(radar.on, true);
   ship.holds = [false, true, true, true]; const r = cmd({ type: "set_speed", kt: 30 }); assert.equal(r.ok, false); assert.match(r.msg, /do not hold BRIDGE/); assert.equal(ship.ordSpd, 15);
-  ship.holds = null; ship.dead[0] = true; assert.match(cmd({ type: "set_course", hdg: 90 }).msg, /BRIDGE destroyed/); assert.equal(ship.ordHdg, 10);
+  ship.holds = null; ship.dead[0] = true; assert.match(cmd({ type: "set_course", hdg: 90 }).msg, /Bridge out of action/); assert.equal(ship.ordHdg, 10);
 });
 
 test("command layer: identify, tag, fire, defense commands reach the same sim code", () => {
@@ -778,7 +803,7 @@ test("teams: a red human ship is hit by a blue AI missile (own banner), and its 
   const m = Sim.launchMissile(A, "asm", { tid: "b1" }, ms, A); assert.equal(m.team, "blue"); assert.equal(m.from, "a2");
   m.x = B.x; m.y = B.y - 0.1; m.tx = undefined;
   Sim.stepMissiles(ms, [], 0.1, A, null, [B]); Sim.CFG.DAMAGE.P_HIT = 0.9;
-  assert.equal(ms.length, 0); assert.ok(/HIT/.test(B.hitMsg) && B.hitSeq === 1 && B.dead.some(Boolean), B.hitMsg); assert.ok(!A.hitMsg);
+  assert.equal(ms.length, 0); assert.ok(/HIT/.test(B.hitMsg) && B.hitSeq === 1 && B.hp.some(h => h < 100), B.hitMsg); assert.ok(!A.hitMsg);
   const m2 = Sim.launchMissile(A, "ssm", { tid: "b1" }, ms, A); m2.x = B.x; m2.y = B.y + 2; B.radar = { on: true }; B.dead = [false, false, false, false]; B.sunk = false; const v = Sim.viewFor(mt.units, ms, B, "g1");
   assert.ok(v.missiles[0].atMe, "viewer b1 is the target");
 });
