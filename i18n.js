@@ -4,7 +4,7 @@
 "use strict";
 const PT={
 // menus
-"RESUME":"CONTINUAR","LEAVE":"SAIR","SINGLEPLAYER":"UM JOGADOR","MULTIPLAYER":"MULTIJOGADOR","TECH TREE":"PROGRESSO","SETTINGS":"AJUSTES","BACK":"VOLTAR","DONE":"PRONTO","CLOSE":"FECHAR","MENU":"MENU","Menu":"Menu",
+"RESUME":"CONTINUAR","LEAVE":"SAIR","SINGLEPLAYER":"UM JOGADOR","MULTIPLAYER":"MULTIJOGADOR","TECH TREE":"PROGRESSO","SETTINGS":"AJUSTES","CREDITS":"CRÉDITOS","BACK":"VOLTAR","DONE":"PRONTO","CLOSE":"FECHAR","MENU":"MENU","Menu":"Menu",
 "VISUAL":"VISUAL","AUDIO":"ÁUDIO","LANGUAGES":"IDIOMAS","Radar sweep":"Varredura do radar","Ship motion":"Balanço do navio","Time of day":"Hora do dia","REAL TIME":"HORA REAL","SET TIME":"DEFINIR","HH:MM":"HH:MM",
 "Missile detection":"Detecção de mísseis","Ambient":"Ambiente","Engine":"Motor","Firing":"Disparos","Alarms":"Alarmes","On":"Sim","Off":"Não","ON":"LIGADO","OFF":"DESLIGADO",
 // single player and rooms

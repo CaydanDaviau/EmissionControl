@@ -525,7 +525,8 @@ body.full #sensPage #scopeWrap,body.full #wpnPage #scopeWrap,body.full #defPage 
 <button id="navL" class="nav" aria-label="Previous station">&#8249;</button><button id="navR" class="nav" aria-label="Next station">&#8250;</button>
 <div id="deadOv"><button id="deadMenu" aria-label="Menu">&#9776;</button><svg viewBox="0 0 100 100" preserveAspectRatio="none"><path d="M8 8L92 92M92 8L8 92"/></svg><b id="deadStn"></b><span>DESTROYED</span></div>
 <canvas id="menuRadar"></canvas>
-<div class="ov show" id="menu"><h1><img src="art/title.webp" alt="Emission Control"></h1><button id="startB" style="display:none">RESUME</button><button id="leaveB">LEAVE</button><button id="spB">SINGLEPLAYER</button><button id="mpB">MULTIPLAYER</button><button id="techB">TECH TREE</button><button id="setB">SETTINGS</button></div>
+<div class="ov show" id="menu"><h1><img src="art/title.webp" alt="Emission Control"></h1><button id="startB" style="display:none">RESUME</button><button id="leaveB">LEAVE</button><button id="spB">SINGLEPLAYER</button><button id="mpB">MULTIPLAYER</button><button id="techB">TECH TREE</button><button id="setB">SETTINGS</button><button id="credB">CREDITS</button></div>
+<div class="ov" id="credits"><h1>CREDITS</h1><div style="max-width:520px;padding:0 20px;text-align:center;line-height:1.5;font-size:14px;user-select:text;overflow-wrap:anywhere"><b>Arleigh Burke 3D model</b><br>Based on "1:1 Low poly US NAVY DDG-51 USS Arleigh Burke." by Yi Tsung Lee<br>sketchfab.com/3d-models/11-low-poly-us-navy-ddg-51-uss-arleigh-burke-17be09c31c6047e4a5969b68c29eba03<br>sketchfab.com/WTigerTw<br>Licensed under CC BY 4.0<br>creativecommons.org/licenses/by/4.0<br>Modified: simplified, recoloured, parts replaced.</div><button id="credBack">BACK</button></div>
 
 <button id="viewB">^</button>
 <div class="ov" id="mp" style="justify-content:flex-start;overflow:auto;padding:18px 0;gap:10px"><h1>MULTIPLAYER</h1>
@@ -570,6 +571,7 @@ body.full #sensPage #scopeWrap,body.full #wpnPage #scopeWrap,body.full #defPage 
 <script src="net.js"></script>
 <script src="lobby.js"></script>
 <script src="tech.js"></script>
+<script src="ddg51.js"></script>
 <script src="view3d.js"></script>
 <script src="menuradar.js"></script>
 <script src="audio.js"></script>
@@ -1600,6 +1602,8 @@ function shipInfo(id){ const own=Tech.owned(techS,id), i=Tech.tierOf(id), n=Tech
   u.onclick=()=>{ if(Tech.unlock(techS,id).ok) techSave(); techDraw(); shipInfo(id); };
   $("shipInfo").classList.add("show"); }
 $("siClose").onclick=()=>$("shipInfo").classList.remove("show");
+$("credB").onclick=()=>{ $("menu").classList.remove("show"); $("credits").classList.add("show"); };
+$("credBack").onclick=()=>{ $("credits").classList.remove("show"); $("menu").classList.add("show"); };
 $("techB").onclick=()=>{ $("menu").classList.remove("show"); $("tech").classList.add("show"); techDraw(); };
 $("techBack").onclick=()=>{ $("tech").classList.remove("show"); $("menu").classList.add("show"); };
 $("backB").onclick=()=>{ if($("settings").dataset.p){ $("settings").dataset.p=""; return; } $("settings").classList.remove("show"); $("menu").classList.add("show"); }; // back goes up one level
