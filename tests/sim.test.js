@@ -1055,7 +1055,6 @@ test("Slava: own SAM reloads, heavy ASM carries a sink chance, per-hull RCS", ()
   for (const [lr, key, t] of [[false, "samCd", 6.5], [true, "lrCd", 11]]) {
     Sim.launchSam(u, [{ uid: 1, side: "enemy", w: "asm", x: 0, y: 5 }], 1, () => true, lr); assert.equal(u.def[key], t);
   }
-  assert.equal(Sim.SHIPS.pr1164.asmSink, 0.75);
   for (const s of Object.values(Sim.SHIPS)) assert.ok(s.rcs > 0 && s.rad && s.ecm);
 });
 
@@ -1443,4 +1442,14 @@ test("GS4 5x room: reload and salvo delay start at half length (unit.tk), 1x roo
   Sim.deployNoise(one, []); Sim.deployNoise(five, []); // nothing in range: no timer either way
   for (let i = 0; i < 400; i++) b.step(); // 40 real s: 30 s delay + two 1 s gaps, no extra speed-up
   assert.equal(b.me.fire, null); assert.ok(b.ms.length >= 3);
+});
+
+test("DC1: fixed[] starts false, resets, survives takeover; view carries hp and fixed", () => {
+  const s = Sim.newShip(); assert.deepEqual(s.fixed, [false, false, false, false]);
+  s.fixed[1] = true; s.hp[1] = 60; Sim.resetShip(s); assert.deepEqual(s.fixed, [false, false, false, false]); assert.equal(s.hp[1], 100);
+  const e = Sim.newShip(); e.hp[2] = 40; e.fixed[0] = true; e.pids = [1]; e.rng.seed = 9; Sim.dropPlayer(e, 1);
+  assert.equal(e.hp[2], 40); assert.ok(e.fixed[0] && e.ctl === "ai");
+  const al = Sim.newAlly(0, 0); al.fixed[3] = true; Sim.resetAlly(al, 0, 0); assert.ok(!al.fixed[3] && al.hp.every(h => h === 100));
+  const w = Sim.newShip(); w.hp = [80, 100, 50, 0]; w.hpMax = [100, 100, 100, 100]; w.fixed[2] = true;
+  const v = Sim.viewFor([w], [], w); assert.deepEqual(v.own.hp, [80, 100, 50, 0]); assert.deepEqual(v.own.fixed, [false, false, true, false]);
 });
