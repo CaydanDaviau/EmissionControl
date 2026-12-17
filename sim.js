@@ -11,8 +11,9 @@
     TURN: 3,       // deg per sim-second at full steering speed
     TURN_FULL_AT: 8, // kt at which turn rate is 100%
     TURN_MIN: 0.2, // fraction of turn rate left when slow/stopped
-    MSL_WARP: 5,  // game speed cap for missiles and interceptors in flight (15x/25x matches still fly them at 5x)
+    MSL_WARP: 5,  // game speed cap for missiles and interceptors in flight (multiplayer split clock)
     TURN_WARP: 2, // game speed cap for ship turn rate
+    ROOM_TIMER_X: { 5: 2 }, // multiplayer room speed -> how much faster reload and salvo-delay timers run (5x room: timers are half as long)
     // Burke radar (per-ship data later)
     RADAR: { HORIZON: 48, RANGE: 70, H_ANT: 100, PERIOD: 4, RCS_REF: 10000, Q_HIT: 0.35, Q_MISS: 0.08, Q_DROP: 0.10 },
     // ESM (passive): hears emitting radars, bearing only. Own-ship data, per-ship later.
@@ -887,6 +888,8 @@
     if (W.goal) W.goal.left = Math.max(0, W.goal.left - rdt); // match clock (split: real seconds; uniform: game seconds)
     W.over = matchStatus(W) || null;
   }
+  const timerK = speed => CFG.ROOM_TIMER_X[speed] || 1;
+  function timerBoost(W, dt) { for (const u of W.units) { if (u.civ || !u.def) continue; const d = u.def; for (const k of ["chaffCd", "noiseCd", "samCd", "lrCd"]) d[k] = Math.max(0, (d[k] || 0) - dt); if (u.fire && u.fire.n && !u.fire.i) u.fire.t = Math.max(0, u.fire.t - dt); } } // split clock: extra decrement on reload timers and the salvo delay (not the 1 s gap between launches)
   function stepWorld(W, rdt, sdt) {
     if (W.over) return; // match finished: the world is frozen (the host starts a new one)
     const rest = W.units.filter(u => u !== W.ref);
@@ -895,7 +898,7 @@
       return; }
     const warp = rdt > 0 ? sdt / rdt : 1, mf = Math.min(1, CFG.MSL_WARP / warp), tf = Math.min(1, CFG.TURN_WARP / warp); // missiles and turning are capped below the game speed
     while (sdt > 0) { const h = Math.min(0.5, sdt); motionStep(W, h, mf, tf, rest); sdt -= h; }
-    logicStep(W, rdt, rest);
+    logicStep(W, rdt, rest); if (W.timerK > 1) timerBoost(W, rdt * (W.timerK - 1));
   }
   const allySamMove = aiSamMove;
   // ---- enemy AI (first stage): patrol, duty-cycled radar, ESM; same sensor rules as the player, no weapons yet. Real-time dt ----
@@ -1162,6 +1165,6 @@
     return out;
   }
   const unitOf = (W, pid) => W.units.find(u => u.pids && u.pids.includes(pid)) || null; // the unit a connected player crews (null = spectator / unknown)
-  const api = { salvoMax, rangeOf, SONAR, newSonar, sonarStep, sonarSpec, passiveRange, activeRange, TRAFFIC, SHIPS, vmax, defaultLoad, classOf, applyLoad, newLoadout, ECHO, echoView, THERM, heatView, aiThermal, markAt, seesMissile, DETECT, CLUTTER, COAST, nearCoast, LAND, MAP_ORIGIN, onLand, masked, matchStatus, goalView, teamLinkStep, newWorld, stepWorld, buildMatch, offlineScenario, newInbox, enqueue, drain, unitOf, dropPlayer, seatsOf, viewFor, linkShare, command, trkOf, reloadStep, newTrk, toggleLink, newAlly, resetAlly, allyStep, stepUnit, launchMissile, rays, fixStep, aiFixStep, initEnemy, resetEnemy, aiDefStep, aiSamMove, allyDefStep, allySamMove, resetAi, aiIdTime, aiFireStep, newAi, aiStep, ciwsStep, ecmStep, toggleEcm, deployChaff, deployNoise, launchSam, setCiws, stepDefense, reap, defCheck, CFG, norm, diff, newShip, step, newRadar, newContact, pDetect, radarStep, setTag, stepContact, newEsm, pEsm, esmStep, startIdentify, cancelIdentify, identifyStep, identifyTime, fireCheck, startFire, cancelFire, fireStep, stepMissiles, hitShip, debugMissile, resetShip, STN };
+  const api = { timerK, salvoMax, rangeOf, SONAR, newSonar, sonarStep, sonarSpec, passiveRange, activeRange, TRAFFIC, SHIPS, vmax, defaultLoad, classOf, applyLoad, newLoadout, ECHO, echoView, THERM, heatView, aiThermal, markAt, seesMissile, DETECT, CLUTTER, COAST, nearCoast, LAND, MAP_ORIGIN, onLand, masked, matchStatus, goalView, teamLinkStep, newWorld, stepWorld, buildMatch, offlineScenario, newInbox, enqueue, drain, unitOf, dropPlayer, seatsOf, viewFor, linkShare, command, trkOf, reloadStep, newTrk, toggleLink, newAlly, resetAlly, allyStep, stepUnit, launchMissile, rays, fixStep, aiFixStep, initEnemy, resetEnemy, aiDefStep, aiSamMove, allyDefStep, allySamMove, resetAi, aiIdTime, aiFireStep, newAi, aiStep, ciwsStep, ecmStep, toggleEcm, deployChaff, deployNoise, launchSam, setCiws, stepDefense, reap, defCheck, CFG, norm, diff, newShip, step, newRadar, newContact, pDetect, radarStep, setTag, stepContact, newEsm, pEsm, esmStep, startIdentify, cancelIdentify, identifyStep, identifyTime, fireCheck, startFire, cancelFire, fireStep, stepMissiles, hitShip, debugMissile, resetShip, STN };
   if (typeof module !== "undefined" && module.exports) module.exports = api; else root.Sim = api;
 })(typeof self !== "undefined" ? self : this);

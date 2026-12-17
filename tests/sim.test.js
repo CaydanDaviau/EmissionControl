@@ -950,10 +950,10 @@ test("passive radar echoes: anonymous, shadowed by islands (thermal is not)", ()
   assert.deepEqual(Object.keys(Sim.echoView([me, open], [], me)[0]).sort(), ["i", "mv", "q", "s", "x", "y"]);
 });
 
-test("game speed: room setting, host only, 1/5/15/25", () => {
+test("game speed: room setting, host only, 1/5 only", () => {
   const L = require("../lobby.js"), r = L.newRoom({ name: "x" }, "host", "H");
   assert.equal(L.view(r, "host").speed, 1); assert.equal(L.act(r, "g1", { a: "speed", v: 5 }).ok, false); assert.equal(L.act(r, "host", { a: "speed", v: 20 }).ok, false);
-  assert.ok(L.act(r, "host", { a: "speed", v: 25 }).ok); assert.equal(L.view(r, "g1").speed, 25); assert.equal(L.nextSpeed(25), 1);
+  assert.equal(L.act(r, "host", { a: "speed", v: 25 }).ok, false); assert.ok(L.act(r, "host", { a: "speed", v: 5 }).ok); assert.equal(L.view(r, "g1").speed, 5); assert.equal(L.nextSpeed(5), 1);
 });
 
 test("key target: attackers win by sinking it, defenders by time or wiping them out; only defenders learn which ship", () => {
@@ -1400,4 +1400,25 @@ test("GS2 split clock (multiplayer) is unchanged: timers on real time, missiles 
   assert.ok(Math.abs(b.me.def.chaffCd - 112) < 0.01 && Math.abs(a.me.def.chaffCd - 112) < 0.01, "reload on real dt at any speed");
   assert.ok(Math.abs(b.W.goal.left - 292) < 0.01, "goal clock on real dt");
   const d1 = 40 - a.ms[0].y, d25 = 40 - b.ms[0].y; assert.ok(Math.abs(d25 / d1 - Sim.CFG.MSL_WARP) < 0.3, "missile at 25x flies at the 5x cap: " + d25 / d1);
+});
+
+// GS4: multiplayer room speeds 1x / 5x; a 5x room halves reload and salvo-delay timers
+test("GS4 lobby: speeds are 1x and 5x only; old 15x / 25x rooms fall back to 1x; bad speed refused", () => {
+  const L = require("../lobby.js"), r = L.newRoom({ name: "R", mode: "solo", max: 4 }, "host", "H");
+  assert.deepEqual(L.SPEEDS, [1, 5]); assert.equal(L.speedOf(15), 1); assert.equal(L.speedOf(25), 1); assert.equal(L.speedOf(5), 5);
+  assert.equal(L.nextSpeed(1), 5); assert.equal(L.nextSpeed(5), 1);
+  assert.equal(L.act(r, "host", { a: "speed", v: 25 }).ok, false); assert.ok(L.act(r, "host", { a: "speed", v: 5 }).ok); assert.equal(r.speed, 5);
+});
+test("GS4 split clock: a 5x room halves reload and salvo delay; a 1x room is unchanged; motion caps stay", () => {
+  assert.equal(Sim.timerK(1), 1); assert.equal(Sim.timerK(5), 2);
+  const mk = sp => { const g = gs2(sp, false), c = { id: 1, marker: true, tracked: true, seen: true, px: 0, py: 40 }; g.W.timerK = Sim.timerK(sp); g.me.def.samCd = 20; Sim.startFire(g.me, 0, c, 3); return g; };
+  const a = mk(1), b = mk(5); assert.equal(b.me.fire.t, 60);
+  for (let i = 0; i < 80; i++) { a.step(); b.step(); } // 8 real seconds
+  assert.ok(Math.abs(a.me.def.chaffCd - 112) < 0.01 && Math.abs(b.me.def.chaffCd - 104) < 0.01, "chaff: " + a.me.def.chaffCd + " / " + b.me.def.chaffCd);
+  assert.ok(Math.abs(a.me.def.noiseCd - 292) < 0.01 && Math.abs(b.me.def.noiseCd - 284) < 0.01);
+  assert.ok(Math.abs(a.me.def.samCd - 12) < 0.01 && Math.abs(b.me.def.samCd - 4) < 0.01, "SAM reload");
+  assert.ok(a.me.fire && b.me.fire, "countdown still running"); assert.ok(Math.abs(a.me.fire.t - 52) < 0.2 && Math.abs(b.me.fire.t - 44) < 0.2, "salvo delay: " + a.me.fire.t + " / " + b.me.fire.t);
+  for (let i = 0; i < 300; i++) b.step(); // 30 more s: delay (60 s) done at 30 real s, then 1 s gaps
+  assert.equal(b.me.fire, null, "5x room: salvo fully launched within 40 s"); assert.equal(b.ms.filter(m => m.w).length >= 3, true);
+  const k = gs2(5, false); k.step(); assert.equal(k.W.timerK, undefined, "no boost unless the host sets it");
 });

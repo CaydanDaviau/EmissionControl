@@ -6,7 +6,7 @@
   const ROLES = ["BRIDGE", "SENSORS", "WEAPONS", "DEFENSE"]; // = station index 0..3
   const CREW = 4, MAX_SHIPS = 8;
   const mkShip = () => ({ type: SHIP_TYPES[0].id, cap: null, roles: [null, null, null, null], ready: false });
-  const SPEEDS = [1, 5, 15, 25]; // game speed (time compression) choices
+  const SPEEDS = [1, 5]; // game speed (time compression) choices
   const speedOf = v => SPEEDS.includes(v) ? v : 1, nextSpeed = v => SPEEDS[(SPEEDS.indexOf(speedOf(v)) + 1) % SPEEDS.length];
   // goal: "annihilation" (sink every enemy ship) or "key" (team `def` must keep its key ship alive for `mins`; the other team must sink it). key = player id on the defending team, null = random
   // loadout: each hull's slots = the number of missiles the real ship carries. Slots are for missiles only (torpedoes and decoys are fixed: Sim.defaultLoad).

@@ -1560,7 +1560,7 @@ function roomRender(rm){ rmLast=rm; roomStatus(rm,mpS&&mpS.role==="host"); endSh
 function startMatch(){ // the host's server builds the match from the room; every player (host included) then plays through viewOf(pid)
   if(mpRoom.mode==="crew") Lobby.autoRoles(mpRoom,Math.random);
   speed=Lobby.speedOf(mpRoom.speed); mpRoom.land=true; const match=Sim.buildMatch(mpRoom,Date.now()%1e9), hu=Sim.unitOf({units:match.units},"host"), hum=match.units.filter(u=>u.ctl==="human");
-  specSel.clear(); wMissiles.length=0; WORLD=Sim.newWorld(match,wMissiles,hu||hum[0]); wShip=WORLD.ref; wContacts=WORLD.units.filter(u=>u.team!==wShip.team); wAllies=WORLD.units.filter(u=>u!==wShip&&u.team===wShip.team); localPid="host";
+  specSel.clear(); wMissiles.length=0; WORLD=Sim.newWorld(match,wMissiles,hu||hum[0]); WORLD.timerK=Sim.timerK(speed); wShip=WORLD.ref; wContacts=WORLD.units.filter(u=>u.team!==wShip.team); wAllies=WORLD.units.filter(u=>u!==wShip&&u.team===wShip.team); localPid="host";
   dayRun=0; ship.trk={}; aim=null; ship.fixes.length=0; ship.linkMsg=""; gC.clear(); esmHist.clear(); sonHist.clear(); actHist.clear(); gA.clear(); gM.clear(); Sfx.newMatch(); contacts.length=0; allies.length=0; missiles.length=0; S.sel=null; msel=null; bannerT=0; defMsg=""; remote=false;
   pumpView(); seenHit=ship.hitSeq||0; seenStrike=ship.strikeSeq||0; applyDmg(); sensUi();
   mpRun=true; mpS.meta(true); for(const id of mpOpen) mpS.send(id,{t:"start"}); $("room").classList.remove("show"); $("startB").click(); }
