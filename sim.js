@@ -874,19 +874,28 @@
   // what a player is told about the goal: only the defenders (and spectators) learn which ship is the key target
   function goalView(W, v, spec) { if (!W.goal) return null; const key = W.units.find(u => u.isKey), know = spec || v.team === W.goal.def;
     return { left: Math.ceil(W.goal.left), defend: v.team === W.goal.def, def: W.goal.def, key: know ? keyOf(key) : null, mine: !spec && key === v }; }
-  function stepWorld(W, rdt, sdt) {
-    if (W.over) return; // match finished: the world is frozen (the host starts a new one)
-    const U = W.units, M = W.missiles, ref = W.ref, rest = U.filter(u => u !== ref), foesOfU = u => U.filter(f => f !== u && f.team !== u.team);
-    const warp = rdt > 0 ? sdt / rdt : 1, mf = Math.min(1, CFG.MSL_WARP / warp), tf = Math.min(1, CFG.TURN_WARP / warp); // missiles and turning are capped below the game speed
-    while (sdt > 0) { const h = Math.min(0.5, sdt); for (const u of U) if (u.civ) civStep(u, h); else stepUnit(u, h, ref, h * tf); stepMissiles(M, rest, h * mf, ref, null, []); for (const u of U) if (u.def) stepDefense(u, M, h * mf); sdt -= h; }
+  // Two clock modes. SPLIT (default, multiplayer): rdt = real time for sensors / AI / defense rolls / reload timers / goal clock, sdt = game time for motion, with missiles capped at CFG.MSL_WARP and turning at CFG.TURN_WARP. UNIFORM (W.uniform, single player): one game clock, dt = rdt * W.speed (pause = speed 0); every timer, sensor, AI step and motion runs on it, no caps, in sub-steps of at most 0.5 s.
+  function motionStep(W, h, mf, tf, rest) { const U = W.units, M = W.missiles, ref = W.ref; for (const u of U) if (u.civ) civStep(u, h); else stepUnit(u, h, ref, h * tf); stepMissiles(M, rest, h * mf, ref, null, []); for (const u of U) if (u.def) stepDefense(u, M, h * mf); }
+  function logicStep(W, rdt, rest) {
+    const U = W.units, M = W.missiles, ref = W.ref, foesOfU = u => U.filter(f => f !== u && f.team !== u.team);
     for (const u of U) if (!u.civ) sonarStep(u, U, M, rdt);
     for (const u of U) { if (u.civ) continue; if (u.ai) { aiStep(u, ref, rdt, null, rest, M); aiFireStep(u, ref, M, rdt, null, rest); aiDefStep(u, M, rdt); continue; }
       const foes = foesOfU(u); if (u.dead[1]) u.radar.on = false;
       radarSweep(u, u.radar, foes, rdt); if (!u.dead[1]) esmSweep(u, u.esmS, foes, rdt, "esm"); identifySweep(u, foes, rdt, u.radar.on); mslIdStep(u, M, rdt); ghostIdStep(u, rdt);
       fireStep(u, foes.concat(u.fixes || []), M, rdt, ref); reloadStep(u, rdt); ecmStep(u, M, rdt); ciwsStep(u, M, rdt, m => !m.state && hostileTo(u, m), true); }
     teamLinkStep(W, rdt); reap(M, rdt);
-    if (W.goal) W.goal.left = Math.max(0, W.goal.left - rdt); // match clock: real seconds, not scaled by game speed
+    if (W.goal) W.goal.left = Math.max(0, W.goal.left - rdt); // match clock (split: real seconds; uniform: game seconds)
     W.over = matchStatus(W) || null;
+  }
+  function stepWorld(W, rdt, sdt) {
+    if (W.over) return; // match finished: the world is frozen (the host starts a new one)
+    const rest = W.units.filter(u => u !== W.ref);
+    if (W.uniform) { let g = W.speed !== undefined ? rdt * W.speed : sdt; // game seconds this call; speed 0 = paused
+      while (g > 1e-9 && !W.over) { const h = Math.min(0.5, g); motionStep(W, h, 1, 1, rest); logicStep(W, h, rest); g -= h; }
+      return; }
+    const warp = rdt > 0 ? sdt / rdt : 1, mf = Math.min(1, CFG.MSL_WARP / warp), tf = Math.min(1, CFG.TURN_WARP / warp); // missiles and turning are capped below the game speed
+    while (sdt > 0) { const h = Math.min(0.5, sdt); motionStep(W, h, mf, tf, rest); sdt -= h; }
+    logicStep(W, rdt, rest);
   }
   const allySamMove = aiSamMove;
   // ---- enemy AI (first stage): patrol, duty-cycled radar, ESM; same sensor rules as the player, no weapons yet. Real-time dt ----

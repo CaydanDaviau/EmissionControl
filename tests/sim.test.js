@@ -1372,3 +1372,32 @@ test("3D view list: units in visual range are listed undetected, far and submerg
   assert.equal(vis.length, 2);
   assert.ok(!vis.find(q => String(q.id) === "2").mine && vis.find(q => String(q.id) === "5").mine);
 });
+
+// GS2: uniform clock. 40 game seconds are run at 1x, 5x and 25x (steps of 0.1 real seconds: 400 / 80 / 16 calls).
+const gs2 = (speed, uniform = true) => {
+  const me = Sim.newShip(), ms = [{ uid: 3, n: 1, side: "enemy", w: "asm", tid: "own", x: 0, y: 40, hdg: 180, spd: 600, fuel: 100 }];
+  const W = Sim.newWorld({ units: [me] }, ms); W.goal = { def: "blue", left: 300 }; me.def.chaffCd = 120; me.def.noiseCd = 300;
+  if (uniform) { W.uniform = true; W.speed = speed; }
+  return { me, ms, W, step: () => Sim.stepWorld(W, 0.1, 0.1 * speed) };
+};
+test("GS2 uniform clock: reload, goal clock and a missile crossing take 1/5 and 1/25 of the time at 5x and 25x", () => {
+  const out = {};
+  for (const s of [1, 5, 25]) { const g = gs2(s); for (let i = 0; i < 400 / s; i++) g.step(); out[s] = g; }
+  for (const s of [5, 25]) {
+    assert.ok(Math.abs(out[s].ms[0].y - out[1].ms[0].y) < 0.05, s + "x: same missile position after the same game time");
+    assert.ok(Math.abs(out[s].me.def.chaffCd - 80) < 0.01 && Math.abs(out[s].me.def.noiseCd - 260) < 0.01, s + "x: reload timers on game time");
+    assert.ok(Math.abs(out[s].W.goal.left - 260) < 0.01, s + "x: goal clock on game time"); }
+  assert.ok(out[1].ms[0].y < 39, "the missile did fly");
+});
+test("GS2 uniform clock: pause (speed 0) freezes motion, timers and the goal clock; speed undefined falls back to the scaled dt", () => {
+  const g = gs2(0); const y = g.ms[0].y; for (let i = 0; i < 50; i++) g.step();
+  assert.equal(g.ms[0].y, y); assert.equal(g.me.def.chaffCd, 120); assert.equal(g.W.goal.left, 300);
+  g.W.speed = undefined; Sim.stepWorld(g.W, 0.1, 5); assert.ok(Math.abs(g.me.def.chaffCd - 115) < 0.01, "no W.speed: the scaled dt is used");
+});
+test("GS2 split clock (multiplayer) is unchanged: timers on real time, missiles capped at MSL_WARP", () => {
+  const a = gs2(1, false), b = gs2(25, false);
+  for (let i = 0; i < 80; i++) { a.step(); b.step(); } // 8 real seconds
+  assert.ok(Math.abs(b.me.def.chaffCd - 112) < 0.01 && Math.abs(a.me.def.chaffCd - 112) < 0.01, "reload on real dt at any speed");
+  assert.ok(Math.abs(b.W.goal.left - 292) < 0.01, "goal clock on real dt");
+  const d1 = 40 - a.ms[0].y, d25 = 40 - b.ms[0].y; assert.ok(Math.abs(d25 / d1 - Sim.CFG.MSL_WARP) < 0.3, "missile at 25x flies at the 5x cap: " + d25 / d1);
+});
