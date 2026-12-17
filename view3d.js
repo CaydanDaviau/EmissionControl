@@ -343,31 +343,40 @@ function stepFx(gdt,dt,s){
   parts.length=n; fxM.count=n; fxM.instanceMatrix.needsUpdate=fxM.instanceColor.needsUpdate=true;
 }
 // ---- terrain: the scopes' coastlines (Sim.LAND) with real heights (terrain.js). Built in grid tiles around own ship, fine near, coarse far; haze hides the rest ----
-const NM=1852, SEE=55000, FINE=14000, landM=new THREE.MeshLambertMaterial({vertexColors:true,flatShading:true,side:THREE.DoubleSide});
-const farM=new THREE.MeshLambertMaterial({vertexColors:true,flatShading:true,side:THREE.DoubleSide,transparent:true,opacity:.8,blending:THREE.NoBlending}); // alpha .8 = no dark outline far off
+const NM=1852, SEE=55000, FINE=14000, landM=new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide});
+const farM=new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide,transparent:true,opacity:.8,blending:THREE.NoBlending}); // alpha .8 = no dark outline far off
 const GROUND=[[9,0xc2b694],[120,0x7f8a5c],[320,0x6b7a50],[600,0x77735a],[950,0x8a8378],[1e9,0xaaa59c]].map(([h,c])=>[h,new THREE.Color(c).multiplyScalar(.68)]);
 scene.fog=new THREE.Fog(0xaac2d3,5000,SEE+5000);
 const tiles=new Map();
 function cut(p,axis,v,keep){ const out=[]; for(let i=0;i<p.length;i++){ const a=p[i], b=p[(i+1)%p.length], A=(a[axis]-v)*keep, B=(b[axis]-v)*keep;
   if(A>=0) out.push(a); if((A<0&&B>0)||(A>0&&B<0)){ const k=A/(A-B), q=[a[0]+(b[0]-a[0])*k,a[1]+(b[1]-a[1])*k]; q[axis]=v; out.push(q); } } return out; }
 const strip=(p,axis,lo,hi)=>cut(cut(p,axis,lo,1),axis,hi,-1);
-function tileGeo(i,j,step){ const T=window.Terrain, s=T.cell*step, size=T.cell*T.n, x0=i*size, y0=j*size, pos=[], col=[];
-  const grid=v=>Math.abs(v/s-Math.round(v/s))<1e-6, y=q=>grid(q[0])&&grid(q[1])?Math.max(3,T.height(q[0],q[1])):3, at=(q,h)=>[(q[0]-x0)*NM,h,-(q[1]-y0)*NM];
-  function tri(a,b,c){ const h=[a[1],b[1],c[1]], m=(h[0]+h[1]+h[2])/3, g=GROUND.find(e=>m<e[0])[1], k=.93+.14*(Math.abs(Math.sin((a[0]+x0*NM)*.0137+(c[2]-y0*NM)*.0291)*43758.5)%1);
-    pos.push(...a,...b,...c); for(let n=0;n<3;n++) col.push(g.r*k,g.g*k,g.b*k); }
-  const wall=(a,b,h0,h1)=>{ const A=at(a,h0), B=at(b,h1), C=at(b,-1), D=at(a,-1); tri(A,B,C); tri(A,C,D); };
+function tileGeo(i,j,step){ const T=window.Terrain, s=T.cell*step, size=T.cell*T.n, x0=i*size, y0=j*size, pos=[], col=[], nor=[];
+  const grid=v=>Math.abs(v/s-Math.round(v/s))<1e-6;
+  let edges=[], seen=new Map();
+  // ground height: the real one, held down near the shore so it slopes into the water
+  const ground=(x,y)=>{ let m=1e9; for(const [ax,ay,ex,ey] of edges){ const t=Math.max(0,Math.min(1,((x-ax)*ex+(y-ay)*ey)/(ex*ex+ey*ey||1))); m=Math.min(m,Math.hypot(x-ax-ex*t,y-ay-ey*t)); }
+    return Math.min(Math.max(.2,T.height(x,y)),.2+m*NM*.3); };
+  const at=q=>{ const k=q[0].toFixed(6)+","+q[1].toFixed(6); let v=seen.get(k); if(v) return v;
+    const e=.03, h=grid(q[0])&&grid(q[1])?ground(q[0],q[1]):.2, gx=(ground(q[0]+e,q[1])-ground(q[0]-e,q[1]))/(2*e*NM), gy=(ground(q[0],q[1]+e)-ground(q[0],q[1]-e))/(2*e*NM), l=Math.hypot(gx,1,gy);
+    let n=1; while(n<GROUND.length-1&&h>GROUND[n][0]) n++;
+    const [h0,c0]=GROUND[n-1], [h1,c1]=GROUND[n], f=Math.max(0,Math.min(1,(h-h0)/(Math.min(h1,1400)-h0))), c=c0.clone().lerp(c1,f);
+    v={p:[(q[0]-x0)*NM,h,-(q[1]-y0)*NM],n:[-gx/l,1/l,gy/l],c:[c.r,c.g,c.b]}; seen.set(k,v); return v; };
+  function tri(...vs){ for(const v of vs){ pos.push(...v.p); nor.push(...v.n); col.push(...v.c); } }
+  const wall=(a,b)=>{ const A=at(a), B=at(b), low=v=>({p:[v.p[0],-1,v.p[2]],n:v.n,c:v.c}); tri(A,B,low(B)); tri(A,low(B),low(A)); };
   for(const L of window.Sim.LAND){ const B=L.box; if(B[2]<x0||B[0]>x0+size||B[3]<y0||B[1]>y0+size) continue;
     const isle=strip(strip(L.p,0,x0,x0+size),1,y0,y0+size); if(isle.length<3) continue;
+    edges=L.p.map((q,n)=>{ const r=L.p[(n+1)%L.p.length]; return [q[0],q[1],r[0]-q[0],r[1]-q[1]]; }); seen=new Map();
     for(let r=0;r<T.n/step;r++){ const ly=y0+r*s, row=strip(isle,1,ly,ly+s); if(row.length<3) continue;
       for(let c=0;c<T.n/step;c++){ const lx=x0+c*s, p=strip(row,0,lx,lx+s).filter((q,n,l)=>{ const o=l[(n+l.length-1)%l.length]; return Math.hypot(q[0]-o[0],q[1]-o[1])>1e-7; }); if(p.length<3) continue;
         let area=0; for(let n=0;n<p.length;n++){ const a=p[n], b=p[(n+1)%p.length]; area+=a[0]*b[1]-b[0]*a[1]; } if(Math.abs(area)<1e-8) continue;
-        const h=p.map(y), v=p.map((q,n)=>at(q,h[n]));
+        const v=p.map(at);
         for(const [a,b,c2] of THREE.ShapeUtils.triangulateShape(p.map(q=>new THREE.Vector2(q[0],q[1])),[])) tri(v[a],v[b],v[c2]);
         for(let n=0;n<p.length;n++){ const m=(n+1)%p.length, a=p[n], b=p[m];
           const onGrid=ax=>Math.abs(a[ax]-b[ax])<1e-7&&grid(a[ax]), border=(onGrid(0)&&(Math.abs(a[0]-x0)<1e-6||Math.abs(a[0]-x0-size)<1e-6))||(onGrid(1)&&(Math.abs(a[1]-y0)<1e-6||Math.abs(a[1]-y0-size)<1e-6));
-          if(border||(!onGrid(0)&&!onGrid(1))) wall(a,b,h[n],h[m]); } } } } // walls: the shore, and tile edges (hides gaps between fine and coarse)
+          if(border) wall(a,b); } } } } // walls only on tile edges (hides gaps between fine and coarse); the shore itself slopes to the water
   if(!pos.length) return null;
-  const g=new THREE.BufferGeometry(); g.setAttribute("position",new THREE.Float32BufferAttribute(pos,3)); g.setAttribute("color",new THREE.Float32BufferAttribute(col,3)); g.computeVertexNormals(); return g; }
+  const g=new THREE.BufferGeometry(); g.setAttribute("position",new THREE.Float32BufferAttribute(pos,3)); g.setAttribute("color",new THREE.Float32BufferAttribute(col,3)); g.setAttribute("normal",new THREE.Float32BufferAttribute(nor,3)); return g; }
 const drop=t=>{ if(t.mesh){ scene.remove(t.mesh); t.mesh.geometry.dispose(); } };
 function stepLand(s){
   const T=window.Terrain; if(!s.land||!T||!window.Sim){ tiles.forEach(drop); tiles.clear(); return; }

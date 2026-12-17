@@ -368,8 +368,10 @@
         if (nav) { if (u.dead) { const ctx = { contacts: [], missiles: [] }; command(u, { type: "set_course", hdg }, ctx); command(u, { type: "set_speed", kt: spd }, ctx); } else { u.ordHdg = norm(hdg); u.ordSpd = spd; } } }
     }
     const px = u.x, py = u.y; step(u, dt, turnDt);
-    if (u.land && onLand(u.x, u.y)) { u.x = px; u.y = py; u.spd = 0; } // aground: stops at the coast (turn or reverse to get off)
+    if (u.land && (onLand(u.x, u.y) || (!u.fly && u.spd && hullEndOnLand(u)))) { u.x = px; u.y = py; u.spd = 0; } // aground: stops at the coast (turn or reverse to get off)
   }
+  const HALF_HULL = 0.046; // nm (about 85 m): the end of the hull that leads the movement grounds first (bow ahead, stern astern)
+  const hullEndOnLand = u => { const r = u.hdg * Math.PI / 180, k = Math.sign(u.spd) * HALF_HULL; return onLand(u.x + Math.sin(r) * k, u.y + Math.cos(r) * k); };
   function stepContact(c, dt) { stepUnit(c, dt); }
   // ---- ESM ----
   function newEsm(seed) { return { t: 0, acc: 0, n: 0, seed: seed | 0 }; }

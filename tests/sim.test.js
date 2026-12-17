@@ -1355,3 +1355,12 @@ test("a SAM stays on the launcher until its delay is over, then flies", () => {
   u.def.sams[0].t = 0; Sim.stepDefense(u, ms, 0.5);
   assert.ok(u.def.sams[0].x > 0);
 });
+
+test("grounding stops the leading end of the hull at the coast, ahead and astern", () => {
+  const b = Sim.LAND.find(L => L.name === "Naxos").box, y = (b[1] + b[3]) / 2;
+  for (const [hdg, kt] of [[90, 10], [270, -5]]) {
+    const s = Sim.newShip(); s.land = true; s.x = b[0] - 1.5; s.y = y; s.hdg = s.ordHdg = hdg; s.spd = s.ordSpd = kt;
+    let px = s.x; for (let i = 0; i < 8000; i++) { Sim.stepUnit(s, 0.5); assert.ok(!Sim.onLand(s.x + 0.044, s.y), "hull end on land " + hdg); px = Math.max(px, s.x); }
+    assert.ok(px > b[0] - 1.4, "it did move toward the coast " + hdg);
+  }
+});
