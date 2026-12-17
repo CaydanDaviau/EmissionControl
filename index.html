@@ -18,6 +18,10 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--text);
 #top b{color:var(--dim);font-weight:normal}
 #top .st{color:#fff;font-weight:bold}
 #main{flex:1;display:flex;min-height:0;position:relative}
+#spdB{display:flex;gap:2px;align-self:center;order:99;margin-left:auto}
+#spdB button{min-width:0;padding:3px 7px;font-size:11px;line-height:1.1}
+#spdB button.on{background:var(--act);color:#000}
+body.guest #spdB,body.mp #spdB{display:none}
 #menuB{align-self:center;min-width:0;padding:3px 9px;font-size:16px;line-height:1.1}
 .stRow{display:flex;align-items:stretch;background:var(--panel);border-bottom:1px solid var(--line-dim)}
 .stb{flex:none;width:34px;min-width:0;padding:0;font-size:18px;background:#16191b;border:0}
@@ -412,6 +416,7 @@ body.full #sensPage #scopeWrap,body.full #wpnPage #scopeWrap,body.full #defPage 
   <div id="mon">
   <div id="top">
     <button id="menuB">&#9776;</button>
+    <div id="spdB"><button data-s="0" aria-label="Pause">||</button><button data-s="1" aria-label="1x">&gt;</button><button data-s="5" aria-label="5x">&gt;&gt;</button><button data-s="25" aria-label="25x">&gt;&gt;&gt;</button></div>
     <div class="st" id="stName">BRIDGE</div>
     <div><b>POS</b> <span id="pos"></span></div>
     <div class="hide-s"><b>UTC</b> <span id="utc"></span></div>
@@ -557,7 +562,6 @@ body.full #sensPage #scopeWrap,body.full #wpnPage #scopeWrap,body.full #defPage 
 <div class="spr" id="spMinsRow"><span>Match time</span><button id="spMins" class="sps"></button></div>
 <div class="spr"><span>Loadout</span><button id="spLoad" class="sps">EDIT</button></div>
 <div class="spr"><span>Neutral traffic</span><button id="spTraf" class="sps"></button></div>
-<div class="spr"><span>Game speed</span><button id="spSpeed" class="sps"></button></div>
 <button id="spGo">START</button><button id="spBack">BACK</button></div></div>
 <div class="ov" id="loadSel" style="z-index:25"><h1 style="font-size:20px">LOADOUT</h1><div id="lsBud" style="color:#ffd83a;font-size:13px"></div><div id="lsBud2" style="color:#ffd83a;font-size:13px"></div><div id="lsList" style="width:290px;display:flex;flex-direction:column;gap:6px"></div><button id="lsBack" style="width:290px">DONE</button></div>
 <div class="ov" id="mapSel" style="z-index:25"><h1 style="font-size:20px">SELECT MAP</h1><button class="on" style="width:300px">Aegean: eastern Cyclades</button><canvas id="mapPrev"></canvas><button id="mapBack" style="width:260px">DONE</button></div>
@@ -648,7 +652,7 @@ let SPO={a:2,b:2,ship:"ddg51"}; try{ Object.assign(SPO,JSON.parse(localStorage.g
 let techS; try{ techS=Tech.load(localStorage); }catch(e){ techS=Tech.fresh(); } const techSave=()=>{ try{ Tech.save(localStorage,techS); }catch(e){} }; // per-nation points + unlocked hulls, saved on this device
 if(!Tech.owned(techS,SPO.ship)) SPO.ship=Tech.TREE[Tech.nationOf(SPO.ship)||"US"][0]; // a locked saved pick falls back to that nation's free hull
 if(SPO.loadShip!==SPO.ship) delete SPO.load; // a saved loadout belongs to one hull
-const room0=Lobby.newRoom({name:"offline",mode:"solo",max:10},"me","Player"); Lobby.move(room0,"me","A"); room0.counts={A:SPO.a,B:SPO.b}; room0.land=true; room0.traffic=SPO.traffic!==false; room0.hullSeed=Math.floor(Math.random()*1e9); room0.players[0].type=SPO.ship; room0.players[0].load=SPO.load||null; SPO.speed=Lobby.speedOf(SPO.speed); let speed=SPO.speed; // game speed of the running match (offline: singleplayer option, host: room setting)
+const room0=Lobby.newRoom({name:"offline",mode:"solo",max:10},"me","Player"); Lobby.move(room0,"me","A"); room0.counts={A:SPO.a,B:SPO.b}; room0.land=true; room0.traffic=SPO.traffic!==false; room0.hullSeed=Math.floor(Math.random()*1e9); room0.players[0].type=SPO.ship; room0.players[0].load=SPO.load||null; delete SPO.speed; let speed=1; // game speed of the running match (offline: starts at 1x, changed by the speed buttons; host: room setting)
  // offline = a solo room on Open sea: you + (a-1) AI allies vs b AI enemies (singleplayer options screen)
 room0.goal=Lobby.newGoal({type:SPO.goal==="defend"||SPO.goal==="attack"?"key":"annihilation",def:SPO.goal==="attack"?"B":"A",mins:SPO.mins,key:"me"}); SPO.mins=room0.goal.mins; 
 const wMissiles=[]; let WORLD=Sim.newWorld(Sim.offlineScenario(Sim.buildMatch(room0,Math.floor(Math.random()*1e9))),wMissiles), wShip=WORLD.ref; WORLD.uniform=true; WORLD.speed=speed; delete wShip.seats; // single player: one game clock (GS2); multiplayer keeps the split clock // SERVER side: the world (sim). The UI never touches these; it reads views of it (below)
@@ -1348,19 +1352,20 @@ function sweepUi(){ $("sweepB").textContent=sweepOn?"On":"Off"; $("sweepB").clas
 $("startB").onclick=()=>{ document.body.classList.remove("pre"); $("startB").style.display=""; showMenu(false); }; // RESUME (hidden until a game is running)
 $("leaveB").onclick=()=>{ if(mpS){ mpS.close(); mpS=null; } location.reload(); }; // a fresh page is the main menu, with nothing of the match left over
 try{ if(sessionStorage.getItem("emcon.spgo")){ sessionStorage.removeItem("emcon.spgo"); $("startB").click(); } }catch(e){} // a singleplayer START reloads the page with the chosen options and goes straight into the game
-function spUi(){ $("spA").textContent=SPO.a; $("spB2").textContent=SPO.b; const t=Lobby.SHIP_TYPES.find(x=>x.id===SPO.ship); $("spShip").textContent=t?t.name:SPO.ship; $("spSpeed").textContent=SPO.speed+"x"; $("spTraf").textContent=SPO.traffic!==false?"On":"Off"; $("spGoal").textContent=SPGOAL[SPO.goal]||SPGOAL.all; $("spMinsRow").style.display=SPGOAL[SPO.goal]&&SPO.goal!=="all"?"":"none"; $("spMins").textContent=SPO.mins+" min"; }
+function spUi(){ $("spA").textContent=SPO.a; $("spB2").textContent=SPO.b; const t=Lobby.SHIP_TYPES.find(x=>x.id===SPO.ship); $("spShip").textContent=t?t.name:SPO.ship; $("spTraf").textContent=SPO.traffic!==false?"On":"Off"; $("spGoal").textContent=SPGOAL[SPO.goal]||SPGOAL.all; $("spMinsRow").style.display=SPGOAL[SPO.goal]&&SPO.goal!=="all"?"":"none"; $("spMins").textContent=SPO.mins+" min"; }
 const SPGOAL={all:"Annihilation",defend:"Key target: defend",attack:"Key target: attack"};
 $("spGoal").onclick=()=>{ const k=Object.keys(SPGOAL); SPO.goal=k[(Math.max(0,k.indexOf(SPO.goal))+1)%k.length]; spUi(); };
 $("spMins").onclick=()=>{ SPO.mins=Lobby.MINS[(Lobby.MINS.indexOf(SPO.mins)+1)%Lobby.MINS.length]; spUi(); };
 $("spLoad").onclick=()=>loadShow(Lobby.loadOf({type:SPO.ship,load:SPO.load}),SPO.ship,n=>n,a=>{ SPO.load=Object.assign(Lobby.loadOf({type:SPO.ship,load:SPO.load}),{[a.item]:a.n}); SPO.loadShip=SPO.ship; });
 $("spTraf").onclick=()=>{ SPO.traffic=SPO.traffic===false; spUi(); };
-$("spSpeed").onclick=()=>{ SPO.speed=Lobby.nextSpeed(SPO.speed); spUi(); };
 $("spB").onclick=()=>{ $("menu").classList.remove("show"); $("sp").classList.add("show"); spUi(); };
 $("spBack").onclick=()=>{ $("sp").classList.remove("show"); $("menu").classList.add("show"); };
 for(const [id,k,d] of [["spADec","a",-1],["spAInc","a",1],["spBDec","b",-1],["spBInc","b",1]]) $(id).onclick=()=>{ SPO[k]=Math.max(1,Math.min(5,SPO[k]+d)); spUi(); };
 $("spShip").onclick=()=>shipPick(SPO.ship,id=>{ if(id!==SPO.ship) delete SPO.load; SPO.ship=id; spUi(); });
 $("spGo").onclick=()=>{ try{ localStorage.setItem("emcon.spopt",JSON.stringify(SPO)); sessionStorage.setItem("emcon.spgo","1"); }catch(e){} location.reload(); };
 $("menuB").onclick=()=>showMenu(true);
+function spdUi(){ const on=!remote&&WORLD.uniform; $("spdB").style.display=on?"":"none"; if(!on) return; for(const b of $("spdB").children) b.classList.toggle("on",+b.dataset.s===(S.paused?0:speed)); }
+for(const b of $("spdB").children) b.onclick=()=>{ if(remote||!WORLD.uniform) return; const n=+b.dataset.s; if(n===0) S.paused=true; else { speed=n; if(!$("menu").classList.contains("show")) S.paused=false; } spdUi(); pumpView(); }; // GS3: || pauses (no menu), the others resume at that speed; the menu keeps its own pause
 let mpS=null; const mpLog=s=>{ $("mpLog").textContent=s; };
 const mpNames={}; let mpRun=false, mpRoom=null, mpSeq=0, mpTick=0; const mpInbox=Sim.newInbox(), mpOpen=new Set();
 // ---- guest: the real UI runs on shadow objects (ship / contacts / missiles / ally) filled from the host's filtered view; every action goes to the host as a cmd message ----
@@ -1680,7 +1685,7 @@ function frame(t){
   if(bannerT>0) bannerT-=rdt; $("banner").style.display=bannerT>0?"block":"none";
   esmRecord(); hud(); ctlUi(); sound(); deadUi(); if(!View3d.isOpen()) draw(); if(stIdx===1) identPanel(); if(stIdx===2) wpnPanel(); if(stIdx===3) defPanel(); requestAnimationFrame(frame);
 }
-setInterval(()=>{ for(const f of [fillTable,sensUi,wpnList,defList,applyDmg]) try{ f(); }catch(e){} },500); // one failing refresh must not stop the others
+setInterval(()=>{ for(const f of [fillTable,sensUi,wpnList,defList,applyDmg,spdUi]) try{ f(); }catch(e){} },500); // one failing refresh must not stop the others
 pumpView(); resize(); ui(); sensUi(); identPanel(); wpnList(); wpnPanel(); defList(); defPanel(); requestAnimationFrame(frame);
 </script>
 </body>
