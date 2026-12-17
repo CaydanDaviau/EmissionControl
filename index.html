@@ -659,7 +659,7 @@ const radar=ship.radar, esm=ship.esmS;
 let sweepOn=true; try{ sweepOn=localStorage.getItem("emcon.sweep")!=="0"; }catch(e){}
 const S={paused:true,ri:4,rings:true,labels:true,grid:true,sel:null,hup:false,ws:null};
 let blink=0,seenHit=0,seenStrike=0,bannerT=0,msel=null,defMsg=""; // msel = selected incoming missile uid
-let spectating=false, remote=false, gFoeSams=[], gFoe=false; // remote = a guest in someone else's room (the local world is not stepped)
+let spectating=false, remote=false, gFoeSams=[], gFoe=false, gVis=[]; // remote = a guest in someone else's room (the local world is not stepped)
 let hostDay=null; const gHold={hdg:0,spd:0}, gC=new Map(), gPend={}, gM=new Map(); let gTs=1; // gTs = host time scale (0 = paused); gM = guest missile objects by uid (kept so they move smoothly)
 const angD=(a,b)=>((b-a+540)%360)-180;
 function gSet(e,x,y,hdg,spd){ if(e.bx===undefined||Math.hypot(x-e.x,y-e.y)>2){ e.x=x; e.y=y; e.hdg=hdg; } e.bx=x; e.by=y; e.bh=hdg; e.spd=spd; } // new host sample: becomes the base; the displayed position eases toward the moving base
@@ -1368,7 +1368,7 @@ function applyView(v){
   if(remote&&typeof v.day==="number") hostDay=v.day; // everyone in a room sees the host's time of day
   const switched=specCheck(v); if(switched){ ship.trk={}; gC.clear(); esmHist.clear(); sonHist.clear(); actHist.clear(); gA.clear(); gM.clear(); S.sel=null; aim=null; msel=null; bannerT=0; defMsg=""; ship.linkMsg=""; }
   const o=v.own, oh=ship.ordHdg, os=ship.ordSpd, now=performance.now();
-  spectating=!!v.spec; gFoe=!!v.foe; if(v.hull) ship.type=v.hull; gSet(ship,o.x,o.y,o.hdg,o.spd); ship.pq=o.pq; ship.tq=o.tq; ship.rr=o.rr; ship.vmax=o.vmax; Object.assign(ship,{ordHdg:o.ordHdg,ordSpd:o.ordSpd,dead:o.dead,sunk:!!o.sunk,wreck:!!o.wreck,holds:o.holds,link:o.link,loadout:o.loadout,fire:o.fire,fireMsg:o.fireMsg,hitMsg:o.hitMsg,hitSeq:o.hitSeq,strikeMsg:o.strikeMsg,strikeSeq:o.strikeSeq});
+  gVis=v.vis||[]; spectating=!!v.spec; gFoe=!!v.foe; if(v.hull) ship.type=v.hull; gSet(ship,o.x,o.y,o.hdg,o.spd); ship.pq=o.pq; ship.tq=o.tq; ship.rr=o.rr; ship.vmax=o.vmax; Object.assign(ship,{ordHdg:o.ordHdg,ordSpd:o.ordSpd,dead:o.dead,sunk:!!o.sunk,wreck:!!o.wreck,holds:o.holds,link:o.link,loadout:o.loadout,fire:o.fire,fireMsg:o.fireMsg,hitMsg:o.hitMsg,hitSeq:o.hitSeq,strikeMsg:o.strikeMsg,strikeSeq:o.strikeSeq});
   if(now<gHold.hdg) ship.ordHdg=oh; if(now<gHold.spd) ship.ordSpd=os; // an order just sent stays shown until the host's view catches up
   Object.assign(ship.def,{chaff:o.def.chaff,noise:o.def.noise,sam:o.def.sam,lrsam:o.def.lrsam,lrCd:o.def.lrCd,chaffCd:o.def.chaffCd,noiseCd:o.def.noiseCd,samCd:o.def.samCd,ciws:o.def.ciws,ciwsOn:o.def.ciwsOn,ecm:o.ecm});
   sonRecord(v.sonar); radar.on=o.radarOn; ship.land=v.land; heat=v.heat||[]; echo=v.echo||[]; // clocks: blend toward the host's value instead of snapping (the local clock drifts a little between views, a snap made the sweep jump back and forth)
@@ -1632,7 +1632,7 @@ $("dayB").onclick=()=>{ dayMode=dayMode==="set"?"real":"set"; dayRun=0; daySave(
 $("dayIn").onchange=()=>{ const h=parseTime($("dayIn").value); if(h!==null){ const n=Math.round(h*60); dayStart=String(Math.floor(n/60)).padStart(2,"0")+":"+String(n%60).padStart(2,"0"); dayRun=0; daySave(); } dayUi(); };
 dayUi();
 // ---- external 3D view (view3d.js), opened with ^ ----
-View3d.init(()=>({land:!!ship.land,type:ship.type||SPO.ship,name:shipName(ship.type||SPO.ship),x:ship.x,y:ship.y,hdg:ship.hdg,spd:ship.sunk?0:ship.spd||0,rate:remote?gTs:S.paused?0:speed,radar:radar.on&&!ship.dead[1],sway:swayOn,
+View3d.init(()=>({land:!!ship.land,units:gVis.map(q=>q.mine?Object.assign({},q,{name:shipName(q.type)}):q),type:ship.type||SPO.ship,name:shipName(ship.type||SPO.ship),x:ship.x,y:ship.y,hdg:ship.hdg,spd:ship.sunk?0:ship.spd||0,rate:remote?gTs:S.paused?0:speed,radar:radar.on&&!ship.dead[1],sway:swayOn,
   close:document.body.classList.contains("pre")||!!document.querySelector(".ov.show"),
   // events drawn in the view (only what this player's screen already receives)
   missiles,sams:ship.def.sams.concat(allies.flatMap(a=>a.def.sams),gFoeSams),allies,hitSeq:ship.hitSeq||0,hitMsg:ship.hitMsg||"",strikeSeq:ship.strikeSeq||0,strikeMsg:ship.strikeMsg||"",

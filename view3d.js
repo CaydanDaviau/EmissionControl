@@ -13,9 +13,11 @@ function dom(){
   '#v3d .v3bar{position:absolute;left:0;right:0;bottom:calc(env(safe-area-inset-bottom) + 8px);display:flex;gap:6px;justify-content:center;flex-wrap:wrap;padding:0 12px}'+
   '#v3d button{font:bold 11px "Roboto Mono",monospace;text-transform:uppercase;background:#eef2f4;color:#10181f;border:2px solid #10181f;border-radius:0;box-shadow:2px 2px 0 #10181f;padding:10px 8px}'+
   '#v3d button.x{position:absolute;right:calc(env(safe-area-inset-right) + 10px);top:calc(env(safe-area-inset-top) + 8px);width:46px;height:42px;padding:0;font-size:20px}'+
+  '#v3d .v3look{position:absolute;left:calc(env(safe-area-inset-left) + 10px);right:66px;top:calc(env(safe-area-inset-top) + 8px);display:flex;gap:6px}#v3d .v3look .who{min-width:0;min-height:42px}#v3d .v3look .prev,#v3d .v3look .next{width:42px;font-size:16px}'+
   '#v3d .err{position:absolute;top:40%;left:16px;right:16px;text-align:center;color:#eef2f4}</style>'+
   '<canvas></canvas><svg><polyline fill="none" stroke="#2f6fe0" stroke-width="2"/><polyline fill="none" stroke="#ffa51f" stroke-width="2"/></svg>'+
   '<div class="tag t1" hidden></div><div class="tag t2" hidden>RADAR ON</div><div class="err" hidden></div>'+
+  '<div class="v3look"><button class="prev" aria-label="Previous contact">&#9664;</button><button class="who">Own ship</button><button class="next" aria-label="Next contact">&#9654;</button></div>'+
   '<div class="v3bar"><button data-v="q">Quarter</button><button data-v="s">Side</button><button data-v="t">Top</button><button data-v="b">Bow</button><button class="cam"></button><button class="px"></button></div>'+
   '<button class="x" aria-label="Close">&#10005;</button>';
   document.body.appendChild(el);
@@ -168,6 +170,50 @@ function placeholder(){
   box(5,6,0,58,7,14,supM); box(20,13,0,18,6,11,lightM); box(-10,13,0,12,6,8,supM);
   cyl(12,19,0,.6,14,darkM); box(50,8,0,6,3,5,lightM);
 }
+// ---- other units (V5): everything in the view's `units` list, at its real size and place ----
+const protos={}, others=new Map();
+const BUILD={ dd963:spruance, ship:placeholder,
+  cargo(){ const t=[], d=[], P=[[-90,12,10,9],[55,14,12,9],[78,8,4,11],[92,.2,.1,13]];
+    for(let i=0;i<P.length-1;i++){ const [x0,d0,w0,h0]=P[i], [x1,d1,w1,h1]=P[i+1];
+      for(const s of [1,-1]) quad(t,[x0,-1,s*w0],[x1,-1,s*w1],[x1,h1,s*d1],[x0,h0,s*d0]);
+      quad(d,[x0,h0,d0],[x1,h1,d1],[x1,h1,-d1],[x0,h0,-d0]); }
+    quad(t,[-90,-1,10],[-90,9,12],[-90,9,-12],[-90,-1,-10]); solid(t,M(0x7d3f38)); solid(d,deckM);
+    const C=[0x3f6f8f,0xa8763a,0x5d7d55,0x9a4f45].map(M);
+    for(let i=0;i<8;i++) for(let j=-1;j<=1;j++) box(-52+i*13.5,9,j*7.6,12.4,5.2+2.6*((i+j+3)%3),7,C[(i*2+j+5)%4]);
+    box(-74,9,0,16,22,22,lightM); box(-78,31,0,6,7,6,darkM); },
+  rig(){ for(const x of [-28,28]) for(const z of [-28,28]) box(x,-1,z,8,26,8,M(0xc79332));
+    box(0,25,0,72,8,72,supM); box(-20,33,-16,26,12,30,lightM); box(16,33,14,16,48,16,darkM); box(30,33,-24,28,2,24,deckM); },
+  heli(){ box(0,0,0,10,2.6,2.5,darkM); box(-9,1.2,0,9,.9,.8,darkM); box(-13,1,0,1.4,3.4,.5,darkM);
+    spin=new THREE.Group(); spin.position.set(0,3.2,0); ship.add(spin);
+    for(const [l,w] of [[16,.6],[.6,16]]){ const o=new THREE.Mesh(new THREE.BoxGeometry(l,.15,w),blackM); spin.add(o); } } };
+const SIZE={ship:160,cargo:185,rig:90,heli:20}, TALL={ship:15,cargo:15,rig:40,heli:2};
+function makeUnit(k){
+  if(!protos[k]){ const keep=[ship,spin,aft]; ship=new THREE.Group(); spin=aft=null; BUILD[k](); if(spin) spin.name="spin"; protos[k]=ship; [ship,spin,aft]=keep; }
+  const g=protos[k].clone(true); g.rotation.order="YXZ"; scene.add(g); return g; }
+function stepUnits(dt,s){
+  const live=new Set();
+  for(const q of s.units||[]){ const id=String(q.id); let u=others.get(id);
+    if(!u){ const k=q.kind==="ship"?(q.type==="dd963"?"dd963":"ship"):BUILD[q.kind]?q.kind:"ship";
+      u={k,g:makeUnit(k),x:q.x*1852,z:-q.y*1852,h:q.hdg,sink:q.sunk?40:0}; u.spin=u.g.getObjectByName("spin"); others.set(id,u); }
+    live.add(id); u.q=q;
+    const tx=q.x*1852, tz=-q.y*1852, r=u.h*Math.PI/180, v=q.spd*.514444*s.rate*dt, e=Math.min(1,dt*2);
+    if(Math.hypot(tx-u.x,tz-u.z)>1500){ u.x=tx; u.z=tz; }
+    u.x+=Math.sin(r)*v; u.z-=Math.cos(r)*v; u.x+=(tx-u.x)*e; u.z+=(tz-u.z)*e;
+    u.h+=(((q.hdg-u.h)%360+540)%360-180)*Math.min(1,dt*4);
+    u.sink=q.sunk?Math.min(40,u.sink+dt*Math.min(s.rate,4)):0;
+    u.y=u.k==="heli"?150:-u.sink*1.6;
+    u.g.visible=u.sink<40; u.g.position.set(u.x-px,u.y,u.z-pz); u.g.rotation.y=(90-u.h)*Math.PI/180;
+    if(u.spin){ if(u.k==="heli") u.spin.rotation.y+=dt*25; } }
+  for(const [id,u] of others) if(!live.has(id)){ scene.remove(u.g); others.delete(id); }
+}
+// look: the camera stays at own ship and points a telephoto lens at another unit (no enlarging, only a narrower field of view)
+let look=null, zoom=1;
+const brgOf=u=>(Math.atan2(u.x-px,-(u.z-pz))*180/Math.PI+360)%360;
+function setLook(id){ look=id; const u=others.get(id);
+  if(u){ const d=Math.hypot(u.x-px,u.z-pz), span=(SIZE[u.k]||160)*2.6; zoom=Math.max(1,Math.min(40,32/(2*Math.atan(span/2/d/Math.max(1,cam.aspect))*180/Math.PI))); } }
+function cycleLook(step){
+  const L=[...others].filter(([,u])=>u.g.visible).sort((a,b)=>brgOf(a[1])-brgOf(b[1])).map(e=>e[0]); L.unshift(null);
+  setLook(L[(L.indexOf(look)+step+L.length)%L.length]); }
 const made={};
 function use(type){
   const k=type==="dd963"?"dd963":"other";
@@ -182,7 +228,12 @@ const V={q:[.72,.2,280],s:[Math.PI/2,.07,300],t:[Math.PI/2,1.25,420],b:[.12,.1,2
 let [az,ev,dist]=V.q, yaw=0, follow=false, preset=V.q;
 try{ follow=localStorage.getItem("emcon.cam3d")==="follow"; }catch(e){}
 const aim=new THREE.Vector3(0,11,0);
-function place(){ const d=dist*Math.max(1,1.45/cam.aspect), a=follow?az-yaw:az; // follow: az is relative to the bow; free: az is a compass angle
+function place(){ const u=look!==null&&others.get(look);
+  if(look!==null&&(!u||!u.g.visible)) look=null;
+  const fov=look!==null?32/zoom:32; if(cam.fov!==fov){ cam.fov=fov; cam.updateProjectionMatrix(); }
+  if(look!==null){ cam.position.set(0,48,0); if(window.Terrain&&tiles.size) cam.position.y=Math.max(48,window.Terrain.height(px/NM,-pz/NM)+15);
+    cam.lookAt(u.x-px,u.y+TALL[u.k==="dd963"?"ship":u.k],u.z-pz); cam.updateMatrixWorld(); return; }
+  const d=dist*Math.max(1,1.45/cam.aspect), a=follow?az-yaw:az; // follow: az is relative to the bow; free: az is a compass angle
   cam.position.set(aim.x+d*Math.cos(ev)*Math.cos(a),aim.y+d*Math.sin(ev),aim.z+d*Math.cos(ev)*Math.sin(a)); if(window.Terrain&&tiles.size) cam.position.y=Math.max(cam.position.y,window.Terrain.height((px+cam.position.x)/NM,-(pz+cam.position.z)/NM)+15); // not inside a hill
   cam.lookAt(aim); cam.updateMatrixWorld(); }
 const back=new THREE.ShaderMaterial({depthTest:false,depthWrite:false,
@@ -425,7 +476,7 @@ function draw(dt,s){
   if(spin&&s.radar) spin.rotation.y+=dt*1.6;
   const gdt=dt*Math.min(s.rate,4);
   stepWake(dt*s.rate,Math.min(1,Math.max(0,sp0)/30)); stepSpray(gdt,sp0,kind==="dd963"?77:73);
-  stepFx(gdt,dt,s); stepLand(s);
+  stepFx(gdt,dt,s); stepLand(s); stepUnits(dt,s);
   sunkT=s.sunk?Math.min(40,sunkT+gdt):0; ship.position.y=-sunkT*1.25; // 50 m down: the mastheads go under too
   if(s.sunk) ship.rotation.set(0,yaw,0); ship.updateMatrixWorld();
   place(); ship.updateMatrixWorld();
@@ -435,20 +486,23 @@ function draw(dt,s){
   U.eye.value.copy(cam.position); U.inv.value.multiplyMatrices(cam.matrixWorld,cam.projectionMatrixInverse);
   R.setRenderTarget(rt); R.setClearColor(0,0); R.clear(); R.render(scene,cam);
   R.setRenderTarget(null); R.clear(); R.render(bg,flat); R.render(sea2,cam); R.render(top,flat);
+  { const u=look!==null&&others.get(look), t=u?(u.q.mine&&u.q.name?u.q.name+" \u00b7 ":"")+"BRG "+String(Math.round(brgOf(u))%360).padStart(3,"0")+" \u00b7 "+Math.round(zoom)+"\u00d7":"Own ship", e=$(".who"); if(e.textContent!==t) e.textContent=t; }
   const sp=kind==="dd963", t1=$(".t1"); if(t1.textContent!==s.name) t1.textContent=s.name;
-  tag(t1,lines2[0],sp?[25.1,38.5,0]:[12,33,0],-70,-30,!s.sunk); tag($(".t2"),lines2[1],sp?[-4.6,39.5,0]:[-10,19,0],170,-30,s.radar&&!s.sunk);
+  tag(t1,lines2[0],sp?[25.1,38.5,0]:[12,33,0],-70,-30,!s.sunk&&look===null); tag($(".t2"),lines2[1],sp?[-4.6,39.5,0]:[-10,19,0],170,-30,s.radar&&!s.sunk&&look===null);
 }
 const P=new Map(); let gap=0;
 const clampD=d=>Math.max(150,Math.min(3000,d));
 cv.onpointerdown=e=>{ cv.setPointerCapture(e.pointerId); P.set(e.pointerId,[e.clientX,e.clientY]); gap=0; };
 cv.onpointermove=e=>{ const o=P.get(e.pointerId); if(!o) return; const dx=e.clientX-o[0], dy=e.clientY-o[1]; P.set(e.pointerId,[e.clientX,e.clientY]);
+  if(look!==null){ if(P.size===2){ const [a,b]=[...P.values()], g=Math.hypot(a[0]-b[0],a[1]-b[1]); if(gap&&g) zoom=Math.max(1,Math.min(40,zoom*g/gap)); gap=g; } return; }
   if(P.size===1){ az+=dx*.008; ev=Math.max(.03,Math.min(1.45,ev+dy*.005)); }
   else { const [a,b]=[...P.values()], g=Math.hypot(a[0]-b[0],a[1]-b[1]); if(gap&&g) dist=clampD(dist*gap/g); gap=g; } };
 cv.onpointerup=cv.onpointercancel=e=>{ P.delete(e.pointerId); gap=0; };
-cv.onwheel=e=>{ e.preventDefault(); dist=clampD(dist*(1+e.deltaY*.001)); };
-el.querySelectorAll("[data-v]").forEach(b=>b.onclick=()=>{ preset=V[b.dataset.v]; [az,ev,dist]=preset; if(!follow) az-=yaw; });
+cv.onwheel=e=>{ e.preventDefault(); if(look!==null) zoom=Math.max(1,Math.min(40,zoom/(1+e.deltaY*.001))); else dist=clampD(dist*(1+e.deltaY*.001)); };
+el.querySelectorAll("[data-v]").forEach(b=>b.onclick=()=>{ look=null; preset=V[b.dataset.v]; [az,ev,dist]=preset; if(!follow) az-=yaw; });
 const camUi=()=>{ $(".cam").textContent="Cam: "+(follow?"follow":"free"); };
 $(".cam").onclick=()=>{ az+=follow?-yaw:yaw; follow=!follow; try{ localStorage.setItem("emcon.cam3d",follow?"follow":"free"); }catch(e){} camUi(); }; camUi();
+$(".prev").onclick=()=>cycleLook(-1); $(".next").onclick=()=>cycleLook(1); $(".who").onclick=()=>{ look=null; };
 $(".px").onclick=()=>{ lv=(lv+1)%3; size(); };
 return {draw,size,dispose(){ tiles.forEach(drop); ro.disconnect(); R.dispose(); R.forceContextLoss(); }};
 }

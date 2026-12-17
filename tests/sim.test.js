@@ -1364,3 +1364,12 @@ test("grounding stops the leading end of the hull at the coast, ahead and astern
     assert.ok(px > b[0] - 1.4, "it did move toward the coast " + hdg);
   }
 });
+
+test("3D view list: units in visual range are listed undetected, far and submerged ones are not, and no identity beyond ally", () => {
+  const mk = (id, x, o) => Object.assign(Sim.newShip(), { id, x, y: 0, team: "red" }, o);
+  const v = mk(1, 0, { team: "blue" }), units = [v, mk(2, 8), mk(3, 60), mk(4, 5, { sub: true, depth: 100 }), mk(5, 3, { team: "blue" })];
+  const vis = Sim.viewFor(units, [], v).vis;
+  assert.deepStrictEqual(vis.map(q => q.id).sort(), [2, 5].map(n => vis.find(q => String(q.id) === String(n)).id).sort());
+  assert.equal(vis.length, 2);
+  assert.ok(!vis.find(q => String(q.id) === "2").mine && vis.find(q => String(q.id) === "5").mine);
+});
