@@ -172,9 +172,10 @@ function placeholder(){
 }
 // ---- other units (V5): everything in the view's `units` list, at its real size and place ----
 const protos={}, others=new Map();
-const MODEL=t=>t==="dd963"||t==="ddg51"?t:null; // hulls with their own model
+const MODEL=t=>t==="dd963"||t==="ddg51"||t==="cg47"?t:null; // hulls with their own model
 function burke(){ const b=buildBurke(THREE).group; b.traverse(o=>{ if(o.material) o.material.clippingPlanes=clip; }); ship.add(b); }
-const BUILD={ dd963:spruance, ddg51:burke, ship:placeholder,
+function tico(){ const b=buildTico(THREE).group; b.traverse(o=>{ if(o.material) o.material.clippingPlanes=clip; }); ship.add(b); }
+const BUILD={ dd963:spruance, ddg51:burke, cg47:tico, ship:placeholder,
   cargo(){ const t=[], d=[], P=[[-90,12,10,9],[55,14,12,9],[78,8,4,11],[92,.2,.1,13]];
     for(let i=0;i<P.length-1;i++){ const [x0,d0,w0,h0]=P[i], [x1,d1,w1,h1]=P[i+1];
       for(const s of [1,-1]) quad(t,[x0,-1,s*w0],[x1,-1,s*w1],[x1,h1,s*d1],[x0,h0,s*d0]);
@@ -328,6 +329,7 @@ const VLS=[41,8.6,0], AFT=[-60.7,10.2,0];
 // world position of a point on the deck of the ship nearest to o, and that ship's own position
 function mount(s,o,p){ let u=s, bd=1e9; for(const v of [s,...(s.allies||[])]){ const d=Math.hypot(o.x-v.x,o.y-v.y); if(d<bd){ bd=d; u=v; } }
   if(p===AFT&&u.type==="ddg51") p=[-38.8,7.4,0]; // aft launcher block
+  if(u.type==="cg47") p=p===AFT?[-59,8,0]:p===VLS?[41.6,8,0]:p; // VLS decks
   if(u===s){ const w=ship.localToWorld(new THREE.Vector3(...p)); return {x:w.x+px,y:w.y,z:w.z+pz,ox:wx(u),oz:wz(u)}; }
   const h=hv(u.hdg); return {x:wx(u)+h[0]*p[0],y:p[1],z:wz(u)+h[1]*p[0],ox:wx(u),oz:wz(u)}; }
 const flying=new Map(); let sams=[], gone=[], seen=null, chaffT=0;
@@ -478,7 +480,7 @@ function draw(dt,s){
   const sw=s.sway&&!still?1:0; ship.rotation.set(heel+Math.sin(T*.8)*.022*sw,yaw,Math.sin(T*.55)*.006*sw);
   if(spin&&s.radar) spin.rotation.y+=dt*1.6;
   const gdt=dt*Math.min(s.rate,4);
-  stepWake(dt*s.rate,Math.min(1,Math.max(0,sp0)/30)); stepSpray(gdt,sp0,kind==="dd963"?77:kind==="ddg51"?79:73);
+  stepWake(dt*s.rate,Math.min(1,Math.max(0,sp0)/30)); stepSpray(gdt,sp0,kind==="dd963"?77:kind==="ddg51"?79:kind==="cg47"?76:73);
   stepFx(gdt,dt,s); stepLand(s); stepUnits(dt,s);
   sunkT=s.sunk?Math.min(40,sunkT+gdt):0; ship.position.y=-sunkT*1.25; // 50 m down: the mastheads go under too
   if(s.sunk) ship.rotation.set(0,yaw,0); ship.updateMatrixWorld();
@@ -491,7 +493,7 @@ function draw(dt,s){
   R.setRenderTarget(null); R.clear(); R.render(bg,flat); R.render(sea2,cam); R.render(top,flat);
   { const u=look!==null&&others.get(look), t=u?(u.q.mine&&u.q.name?u.q.name+" \u00b7 ":"")+"BRG "+String(Math.round(brgOf(u))%360).padStart(3,"0")+" \u00b7 "+Math.round(zoom)+"\u00d7":"Own ship", e=$(".who"); if(e.textContent!==t) e.textContent=t; }
   const sp=kind==="dd963", t1=$(".t1"); if(t1.textContent!==s.name) t1.textContent=s.name;
-  tag(t1,lines2[0],sp?[25.1,38.5,0]:kind==="ddg51"?[16,43,0]:[12,33,0],-70,-30,!s.sunk&&look===null); tag($(".t2"),lines2[1],sp?[-4.6,39.5,0]:kind==="ddg51"?[17,32,0]:[-10,19,0],170,-30,s.radar&&!s.sunk&&look===null);
+  tag(t1,lines2[0],sp?[25.1,38.5,0]:kind==="ddg51"?[16,43,0]:kind==="cg47"?[22.5,35,0]:[12,33,0],-70,-30,!s.sunk&&look===null); tag($(".t2"),lines2[1],sp?[-4.6,39.5,0]:kind==="ddg51"?[17,32,0]:kind==="cg47"?[-5,47,0]:[-10,19,0],170,-30,s.radar&&!s.sunk&&look===null);
 }
 const P=new Map(); let gap=0;
 const clampD=d=>Math.max(150,Math.min(3000,d));
