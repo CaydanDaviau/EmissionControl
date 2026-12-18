@@ -747,6 +747,19 @@
   // ---- enemy ship state: same station damage rules as ours, own defenses (COUNTER, chaff, ECM, C1 vs m0s; noisemaker vs torpedoes) ----
   function initEnemy(c, seed) { initUnit(c, "red", "ai", seed); }
   function resetEnemy(c) { initEnemy(c, c.rng ? c.rng.seed : 1); if (c.ai) resetAi(c.ai); } // initUnit also refills the loadout
+  function aiHUnitStep(u, units, m0s) {
+    if (u.sunk || !u.hunits || !u.hunits.length) return;
+    const H = CFG.HUNIT, cmd = o => command(u, o, { units, m0s }), hs = u.hunits;
+    const busy = hs.some(h => h.state === "starting" || h.state === "returning");
+    if (!busy && !hs.some(h => h.state === "air") && hs.some(h => h.state === "deck")) cmd({ type: "send_hunit" });
+    const foes = units.filter(f => f !== u && !f.civ && !f.sunk && f.team !== u.team);
+    for (const h of hs) { if (h.state !== "air" || h.hp <= 0) continue;
+      if ((h.flares <= 0 || h.sonobuoys <= 0) && !busy) { cmd({ type: "hunit_land", id: h.id }); continue; }
+      const threat = h.flares > 0 && !(h.flareCd > 0) && foes.some(f => (f.def && f.def.counters || []).some(q => !q.miss && q.hl && q.uid === h.id && Math.hypot(q.x - h.x, q.y - h.y) <= H.FLARE_RANGE));
+      if (threat) cmd({ type: "hunit_flare", id: h.id });
+      const wantEcm = h.alt >= H.ECM_MIN_ALT && foes.some(f => Math.hypot(f.x - h.x, f.y - h.y) <= H.ECM_RANGE);
+      if (wantEcm !== !!h.ecm) cmd({ type: "hunit_ecm", id: h.id, on: wantEcm });
+      if (h.hold || (!h.wp && Math.abs(h.spd) < 1)) { const a = ((u.hdg || 0) + (h.id.endsWith("2") ? 35 : -35)) * Math.PI / 180, d = 15; cmd({ type: "hunit_goto", id: h.id, x: u.x + Math.sin(a) * d, y: u.y + Math.cos(a) * d }); } } }
   function aiDefStep(c, m0s, dt, hunits) { defStep(c, m0s, dt, m => hostileTo(c, m) && m.tid === keyOf(c), hunits); } // m0s of the other team aimed at this unit
   function allyDefStep(al, m0s, dt, hunits) { defStep(al, m0s, dt, m => hostileTo(al, m) && m.tid === keyOf(al), hunits); } // ally defends itself with the same rules/numbers
   function defStep(c, m0s, dt, mine, hunits) { // REAL dt: reaction delay, chaff reload, ECM and C1 rolls; mine(m) = m0 is aimed at this unit
@@ -972,7 +985,7 @@
   function logicStep(W, rdt, rest) {
     const U = W.units, M = W.m0s, ref = W.ref, foesOfU = u => U.filter(f => f !== u && f.team !== u.team);
     for (const u of U) if (!u.civ) { sonarStep(u, U, M, rdt); buoyStep(u, U, M, rdt); }
-    for (const u of U) { if (u.civ) continue; repairStep(u, rdt); rotorStep(u, rdt); if (u.hunits && u.hunits.length) hunitRadarStep(u, foesOfU(u).concat(airHUnits(U, u)), rdt); if (u.ai) { aiRepairStep(u); aiStep(u, ref, rdt, null, rest, M); aiFireStep(u, ref, M, rdt, null, rest); aiDefStep(u, M, rdt, airHUnits(U, u)); continue; }
+    for (const u of U) { if (u.civ) continue; repairStep(u, rdt); rotorStep(u, rdt); if (u.hunits && u.hunits.length) hunitRadarStep(u, foesOfU(u).concat(airHUnits(U, u)), rdt); if (u.ai) { aiRepairStep(u); aiStep(u, ref, rdt, null, rest, M); aiFireStep(u, ref, M, rdt, null, rest); aiDefStep(u, M, rdt, airHUnits(U, u)); aiHUnitStep(u, U, M); continue; }
       const foes = foesOfU(u); if (u.dead[1]) u.radar.on = false;
       radarSweep(u, u.radar, foes.concat(airHUnits(U, u)), rdt); if (!u.dead[1]) esmSweep(u, u.esmS, foes, rdt, "esm"); identifySweep(u, foes, rdt, u.radar.on); mslIdStep(u, M, rdt); ghostIdStep(u, rdt);
       fireStep(u, foes.concat(u.fixes || []), M, rdt, ref); reloadStep(u, rdt); ecmStep(u, M, rdt); c1Step(u, M, rdt, m => !m.state && hostileTo(u, m), true); }
