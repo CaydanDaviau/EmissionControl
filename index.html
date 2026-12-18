@@ -1075,8 +1075,8 @@ function draw(){
   if(altView()===3){ fxSet(null,0); thKey=""; drawEsm(); return; }
   if(altView()===4){ fxSet(null,0); thKey=""; if(sonMode) drawActive(); else drawSonar(); return; }
   if(altView()){ drawThermal(G,range,px,rot); return; }
-  if(HF&&stIdx===0){ drawHUnitScope(HF); return; } // the hunit has its own aircraft-style scope
-  if(!HF) drawRadarRaw(G,range,px,rot);
+  // if(HF&&stIdx===0){ drawHUnitScope(HF); return; } // hunit now uses the regular ship radar scope
+  drawRadarRaw(G,range,px,rot);
 
   if(!G.full){
   g.strokeStyle="#fff"; g.lineWidth=1; g.beginPath(); g.arc(cx,cy,R,0,Math.PI*2); g.stroke();
@@ -1162,7 +1162,8 @@ function draw(){
     const a=A(C.hdg); g.save(); g.translate(cx,cy); hunitMark(); g.restore(); g.beginPath(); g.moveTo(cx,cy); g.lineTo(cx+Math.cos(a)*24,cy+Math.sin(a)*24); g.stroke(); }
   else { const a=A(ship.hdg); g.strokeStyle=ship.sunk?"#ff4a4a":"#fff"; g.lineWidth=1.6;
     g.strokeRect(cx-7,cy-7,14,14);
-    g.beginPath(); g.moveTo(cx,cy); g.lineTo(cx+Math.cos(a)*24,cy+Math.sin(a)*24); g.stroke(); }
+    g.beginPath(); g.moveTo(cx,cy); g.lineTo(cx+Math.cos(a)*24,cy+Math.sin(a)*24); g.stroke();
+    for(const h of hunitAirList()){ const dx=h.x-C.x, dy=h.y-C.y, r=Math.hypot(dx,dy); if(r>vis) continue; const b=Math.atan2(dx,dy)-rot*Math.PI/180, sx=cx+Math.sin(b)*r*px, sy=cy-Math.cos(b)*r*px, ha=A(h.hdg||0); g.save(); g.translate(sx,sy); g.strokeStyle=COL.own; g.lineWidth=1.6; hunitMark(); g.beginPath(); g.moveTo(0,0); g.lineTo(Math.cos(ha)*18,Math.sin(ha)*18); g.stroke(); if(S.labels){ g.fillStyle=COL.own; g.textAlign="left"; g.textBaseline="middle"; g.fillText(h.id.split(".").pop().toUpperCase(),12,0); } g.restore(); } }
   { const HF2=stIdx===0&&flying(); if(HF2){ const mk=(p,col,fill)=>{ const q=proj({marker:true,px:p.x,py:p.y},G,px,rot); g.strokeStyle=g.fillStyle=col; g.lineWidth=1.6; g.beginPath(); g.moveTo(q.x,q.y-9); g.lineTo(q.x+9,q.y); g.lineTo(q.x,q.y+9); g.lineTo(q.x-9,q.y); g.closePath(); if(fill) g.fill(); else g.stroke(); return q; };
       if(HF2.wp){ const q=mk(HF2.wp,"#ffb02e",true); g.setLineDash([4,5]); g.beginPath(); g.moveTo(cx,cy); g.lineTo(q.x,q.y); g.stroke(); g.setLineDash([]); }
       if(wpPend) mk(wpPend,"#4cf",false); } }
@@ -1388,10 +1389,6 @@ $("gridB").onclick=()=>{S.grid=!S.grid;ui();};
 function tapScope(e){
   const r=cv.getBoundingClientRect(), mx=e.clientX-r.left, my=e.clientY-r.top;
   const G=scopeGeom(), range=RANGES[S.ri], px=G.R/range, vis=G.V/px, rot=S.hup?ship.hdg:0;
-  { const HF=stIdx===0&&flying(); if(HF){ const Q=hunitGeom(), hp=(x,y)=>hunitPt(HF,Q,x,y); let bc=null,bd2=24; // flying the hunit: a tap picks a contact, or a place to fly to (GO sends it)
-      for(const c of contacts){ const t=TK(c); if(!t.seen||c.sunk) continue; const p=hp(t.px,t.py); if(!p.in) continue; const d=Math.hypot(p.x-mx,p.y-my); if(d<bd2){ bd2=d; bc=c; } }
-      if(bc){ hSel=hSel===bc.id?null:bc.id; return; }
-      const sx=mx-Q.ax, sy=Q.ay-my, rel=Math.atan2(sx,sy); if(Math.abs(rel)<=Q.A&&Math.hypot(sx,sy)<=Q.len){ const d=Math.hypot(sx,sy)/Q.ppn, b=HF.hdg*Math.PI/180+rel; wpPend={x:HF.x+Math.sin(b)*d,y:HF.y+Math.cos(b)*d}; } return; } }
   let best=null,bd=22;
   if(stIdx===3){ let bm=null,md=bd; for(const m of m0s){ if(m.side!=="enemy"||m.state||Math.hypot(m.x-ship.x,m.y-ship.y)>vis) continue; const p=proj({px:m.x,py:m.y,id:"m"},G,px,rot), d=Math.hypot(p.x-mx,p.y-my); if(d<md){ md=d; bm=m; } }
     if(bm){ msel=msel===bm.uid?null:bm.uid; defList(); defPanel(); return; }
@@ -1401,6 +1398,7 @@ function tapScope(e){
   if(altView()===4){ if(sonMode) fanTap(mx,my); else sonTap(mx,my); return; }
   for(const c of altView()?[]:all()){ if(!TK(c).seen||c.sunk||rng(c)>vis) continue; const p=proj(c,G,px,rot), d=Math.hypot(p.x-mx,p.y-my); if(d<bd){bd=d;best=c;} }
   const sx=mx-G.cx, sy=G.cy-my;
+  { const HF=stIdx===0&&flying(); if(HF&&!best&&Math.hypot(sx,sy)<=G.V){ const b=Math.atan2(sx,sy)+rot*Math.PI/180, d=Math.hypot(sx,sy)/px; wpPend={x:HF.x+Math.sin(b)*d,y:HF.y+Math.cos(b)*d}; return; } }
   if(!best&&(stIdx===2||altView())&&Math.hypot(sx,sy)<=G.V){ const b=Math.atan2(sx,sy)+rot*Math.PI/180, d=Math.hypot(sx,sy)/px; aim={id:"AIM",marker:true,seen:true,tracked:true,identified:true,cls:"unk",q:1,t:99,px:ship.x+Math.sin(b)*d,py:ship.y+Math.cos(b)*d}; S.sel="AIM"; wpnRefresh(); return; }
   if(altView()) return;
   if(stIdx===2){ let bm=null,md=bd; for(const m of m0s){ if(m.state||m.w==="tor"||m.side==="ally"||Math.hypot(m.x-ship.x,m.y-ship.y)>vis) continue; const p=proj({px:m.x,py:m.y,id:"m"},G,px,rot), d=Math.hypot(p.x-mx,p.y-my); if(d<md){ md=d; bm=m; } }
