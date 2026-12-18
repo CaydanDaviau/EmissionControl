@@ -16,7 +16,7 @@ Values you can change by hand. Everything in `sim.js` lives in the `CFG` object 
 | `TURN_WARP` | 2 | game speed cap for ship turn rate (multiplayer split clock only) |
 | `ROOM_TIMER_X` | `{5: 2}` | multiplayer room speed -> reload and salvo-delay durations are divided by this (5x room: half as long); set on each unit as `tk` at match start |
 | `ALLY.OFFSET` | 15 nm | ally escort slot abeam (starboard) |
-| `REPAIR.TIME` / `ZERO_X` / `GAIN` | 300 s / 1.5 / 35 % | one repair; x1.5 for a section at 0 (also restarts at that time if hit down to 0 while repaired); gain in % of hpMax |
+| `REPAIR.TIME` / `TIME_ZERO` / `GAIN` | 180 s / 300 s / 35 % | one repair; a section at 0 takes `TIME_ZERO` (also restarts at that time if hit down to 0 while repaired); gain in % of hpMax |
 | `DEGRADED.BRIDGE` | 0.15 | acceleration and top speed lost after a repaired bridge |
 | `DEGRADED.SENSORS` | 0.25 | radar range lost |
 | `DEGRADED.AMMO` | 0.5 | share of every weapon slot lost, once, when weapons return |

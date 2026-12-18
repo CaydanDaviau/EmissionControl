@@ -28,8 +28,8 @@
     // Damage is per station (index 0..3 = NAVIGATION, SENSORS, WEAPONS, DEFENSE). second = chance a hit destroys a 2nd station; nav = can hit NAVIGATION.
     // Ship is destroyed when 1 or fewer stations are left. Destroyed ship decelerates by DRIFT_DECEL (kt/s), then stays as a wreck.
     DAMAGE: { P_HIT: 0.9, DRIFT_DECEL: 1, DEBUG_DIST: 20 },
-    // Repair (game seconds, scaled by the match speed like every timer; in a 5x room the duration is divided by the unit's tk when it starts). GAIN = % of hpMax per repair; a section at 0 takes ZERO_X times as long.
-    REPAIR: { TIME: 300, ZERO_X: 1.5, GAIN: 35 },
+    // Repair (game seconds, scaled by the match speed like every timer; in a 5x room the duration is divided by the unit's tk when it starts). GAIN = % of hpMax per repair; a section at 0 takes TIME_ZERO seconds instead of TIME.
+    REPAIR: { TIME: 180, TIME_ZERO: 300, GAIN: 35 },
     // Degraded state: stays for the rest of the game once a section that was at 0 is repaired (fixed[i]). BRIDGE = acceleration and top speed lost; SENSORS = radar range lost; AMMO = share of every weapon slot lost, once; RELOAD_X = SAM, LR SAM, chaff and noisemaker reload multiplier.
     DEGRADED: { BRIDGE: 0.15, SENSORS: 0.25, AMMO: 0.5, RELOAD_X: 2 },
     // Defense (game data, tunable). Chaff: missiles only. Noisemaker: torpedoes only. Each rolls P once per target inside its range per use, then a reload timer runs (CD). A hit item sends the target off on a straight course. CIWS: fixed chance per second on ONE missile inside its range.
@@ -505,6 +505,17 @@
   function repairStep(u, dt) { const J = u.dcJobs; if (!J || !J.length) return; if (u.sunk) { J.length = 0; return; } // one running repair per DC team; dt in the timer clock (0 while paused)
     for (let k = J.length - 1; k >= 0; k--) { const j = J[k]; j.left -= dt; if (j.left > 0) continue; J.splice(k, 1);
       const i = j.stn; if (u.hp[i] === 0) { if (i === 2 && !u.fixed[2]) for (const l of u.loadout) l.ammo = Math.floor(l.ammo * (1 - CFG.DEGRADED.AMMO)); u.fixed[i] = true; } u.hp[i] = Math.min(u.hpMax[i], u.hp[i] + Math.round(u.hpMax[i] * CFG.REPAIR.GAIN / 100)); u.dead[i] = u.hp[i] === 0; } }
+  const AI_REPAIR = [1, 3, 2, 0]; // AI priority: SENSORS, DEFENSE, WEAPONS, BRIDGE. One repair per section per cycle, then the cycle starts again; a section at 100% is skipped
+  function aiRepairStep(u) { // uses all DC teams, but always keeps one team free: only a section at 0 may take the last team; a section at 0 also goes first
+    if (u.sunk || !u.ai) return; const a = u.ai, ctx = { contacts: [], missiles: [] }, J = () => (u.dcJobs || []).length, busy = i => (u.dcJobs || []).some(j => j.stn === i);
+    for (let n = 0; n < 8; n++) { // each pass starts at most one repair
+      if (J() >= dcTeamsOf(u)) return;
+      const z = AI_REPAIR.find(i => u.hp[i] === 0 && !busy(i));
+      if (z !== undefined) { if (command(u, { type: "repair", stn: z }, ctx).ok) continue; return; }
+      if (J() >= dcTeamsOf(u) - 1) return;
+      let started = false;
+      for (let k = 0; k < 4 && !started; k++) { const p = ((a.rp || 0) + k) % 4, i = AI_REPAIR[p]; if (u.hp[i] >= u.hpMax[i] || busy(i)) continue; if (command(u, { type: "repair", stn: i }, ctx).ok) { a.rp = (p + 1) % 4; started = true; } }
+      if (!started) return; } }
   function splitDmg(ship, n) { // n points over the 4 sections, in whole points, uniform over all splits (3 distinct cut positions out of n + 3), ship's own rng
     const c = []; while (c.length < 3) { const k = 1 + Math.floor(rand(ship.rng) * (n + 3)); if (!c.includes(k)) c.push(k); }
     c.sort((a, b) => a - b); return [c[0] - 1, c[1] - c[0] - 1, c[2] - c[1] - 1, n + 3 - c[2]];
@@ -516,7 +527,7 @@
     if (ship.civ) { res.lost = [0, 1, 2, 3]; sink(ship); res.sunk = res.civ = true; res.rig = ship.kind === "rig"; return res; } // a neutral does not survive a hit
     if (!ship.hp) fullHp(ship);
     const cut = splitDmg(ship, (CFG.WEAPONS[w] && CFG.WEAPONS[w].hp) || 100);
-    for (let i = 0; i < 4; i++) { const t = Math.min(cut[i], ship.hp[i]); if (!t) continue; ship.hp[i] -= t; res.dmg[i] = Math.round(100 * t / ship.hpMax[i]); if (!ship.hp[i]) { res.lost.push(i); ship.dead[i] = true; const j = (ship.dcJobs || []).find(q => q.stn === i); if (j) j.left = j.total = CFG.REPAIR.TIME * CFG.REPAIR.ZERO_X / (ship.tk || 1); } } // a section being repaired that drops to 0: the repair starts over at the 0% time
+    for (let i = 0; i < 4; i++) { const t = Math.min(cut[i], ship.hp[i]); if (!t) continue; ship.hp[i] -= t; res.dmg[i] = Math.round(100 * t / ship.hpMax[i]); if (!ship.hp[i]) { res.lost.push(i); ship.dead[i] = true; const j = (ship.dcJobs || []).find(q => q.stn === i); if (j) j.left = j.total = CFG.REPAIR.TIME_ZERO / (ship.tk || 1); } } // a section being repaired that drops to 0: the repair starts over at the 0% time
     if (ship.dead.filter(Boolean).length >= 3) { sink(ship); res.sunk = true; }
     return res;
   }
@@ -892,7 +903,7 @@
   function logicStep(W, rdt, rest) {
     const U = W.units, M = W.missiles, ref = W.ref, foesOfU = u => U.filter(f => f !== u && f.team !== u.team);
     for (const u of U) if (!u.civ) sonarStep(u, U, M, rdt);
-    for (const u of U) { if (u.civ) continue; repairStep(u, rdt); if (u.ai) { aiStep(u, ref, rdt, null, rest, M); aiFireStep(u, ref, M, rdt, null, rest); aiDefStep(u, M, rdt); continue; }
+    for (const u of U) { if (u.civ) continue; repairStep(u, rdt); if (u.ai) { aiRepairStep(u); aiStep(u, ref, rdt, null, rest, M); aiFireStep(u, ref, M, rdt, null, rest); aiDefStep(u, M, rdt); continue; }
       const foes = foesOfU(u); if (u.dead[1]) u.radar.on = false;
       radarSweep(u, u.radar, foes, rdt); if (!u.dead[1]) esmSweep(u, u.esmS, foes, rdt, "esm"); identifySweep(u, foes, rdt, u.radar.on); mslIdStep(u, M, rdt); ghostIdStep(u, rdt);
       fireStep(u, foes.concat(u.fixes || []), M, rdt, ref); reloadStep(u, rdt); ecmStep(u, M, rdt); ciwsStep(u, M, rdt, m => !m.state && hostileTo(u, m), true); }
@@ -1074,7 +1085,7 @@
       if (J.some(j => j.stn === i)) return R(false, "Team already working there.");
       if (u.hp[i] >= u.hpMax[i]) return R(false, "Already at 100%.");
       if (J.length >= dcTeamsOf(u)) return R(false, "No DC team free.");
-      const total = CFG.REPAIR.TIME * (u.hp[i] === 0 ? CFG.REPAIR.ZERO_X : 1) / (u.tk || 1); J.push({ stn: i, left: total, total }); return R(true); }
+      const total = (u.hp[i] === 0 ? CFG.REPAIR.TIME_ZERO : CFG.REPAIR.TIME) / (u.tk || 1); J.push({ stn: i, left: total, total }); return R(true); }
     if (st === undefined) return R(false, "Unknown command.");
     if (u.dead[st]) return R(false, st === 0 ? "Bridge out of action." : STN_LONG[st] + " destroyed.");
     if (!(ctx && ctx.pid != null) && u.holds && !u.holds[st]) return R(false, "You do not hold " + STN_LONG[st] + "."); // u.holds = the local (host/solo/AI) issuer's seats; network players are gated by u.seats below
@@ -1184,6 +1195,6 @@
     return out;
   }
   const unitOf = (W, pid) => W.units.find(u => u.pids && u.pids.includes(pid)) || null; // the unit a connected player crews (null = spectator / unknown)
-  const api = { timerK, salvoMax, rangeOf, SONAR, newSonar, sonarStep, sonarSpec, passiveRange, activeRange, TRAFFIC, SHIPS, vmax, defaultLoad, classOf, applyLoad, newLoadout, ECHO, echoView, THERM, heatView, aiThermal, markAt, seesMissile, DETECT, CLUTTER, COAST, nearCoast, LAND, MAP_ORIGIN, onLand, masked, matchStatus, goalView, teamLinkStep, newWorld, stepWorld, repairStep, buildMatch, offlineScenario, newInbox, enqueue, drain, unitOf, dropPlayer, seatsOf, viewFor, linkShare, command, trkOf, reloadStep, newTrk, toggleLink, newAlly, resetAlly, allyStep, stepUnit, launchMissile, rays, fixStep, aiFixStep, initEnemy, resetEnemy, aiDefStep, aiSamMove, allyDefStep, allySamMove, resetAi, aiIdTime, aiFireStep, newAi, aiStep, ciwsStep, ecmStep, toggleEcm, deployChaff, deployNoise, launchSam, setCiws, stepDefense, reap, defCheck, CFG, norm, diff, newShip, step, newRadar, newContact, pDetect, radarStep, setTag, stepContact, newEsm, pEsm, esmStep, startIdentify, cancelIdentify, identifyStep, identifyTime, fireCheck, startFire, cancelFire, fireStep, stepMissiles, hitShip, debugMissile, resetShip, STN };
+  const api = { timerK, salvoMax, rangeOf, SONAR, newSonar, sonarStep, sonarSpec, passiveRange, activeRange, TRAFFIC, SHIPS, vmax, defaultLoad, classOf, applyLoad, newLoadout, ECHO, echoView, THERM, heatView, aiThermal, markAt, seesMissile, DETECT, CLUTTER, COAST, nearCoast, LAND, MAP_ORIGIN, onLand, masked, matchStatus, goalView, teamLinkStep, newWorld, stepWorld, repairStep, aiRepairStep, buildMatch, offlineScenario, newInbox, enqueue, drain, unitOf, dropPlayer, seatsOf, viewFor, linkShare, command, trkOf, reloadStep, newTrk, toggleLink, newAlly, resetAlly, allyStep, stepUnit, launchMissile, rays, fixStep, aiFixStep, initEnemy, resetEnemy, aiDefStep, aiSamMove, allyDefStep, allySamMove, resetAi, aiIdTime, aiFireStep, newAi, aiStep, ciwsStep, ecmStep, toggleEcm, deployChaff, deployNoise, launchSam, setCiws, stepDefense, reap, defCheck, CFG, norm, diff, newShip, step, newRadar, newContact, pDetect, radarStep, setTag, stepContact, newEsm, pEsm, esmStep, startIdentify, cancelIdentify, identifyStep, identifyTime, fireCheck, startFire, cancelFire, fireStep, stepMissiles, hitShip, debugMissile, resetShip, STN };
   if (typeof module !== "undefined" && module.exports) module.exports = api; else root.Sim = api;
 })(typeof self !== "undefined" ? self : this);
