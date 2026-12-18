@@ -622,23 +622,23 @@
     return n ? nm + " deployed: " + n + " " + noun + "(s) diverted." : mineOk.length ? nm + " deployed: no effect." : nm + " deployed: no " + noun + " within " + D.RANGE + " NM.";
   }
   const deployChaff = (ship, missiles, mine) => deployCm(ship, missiles, mine, "chaff"), deployNoise = (ship, missiles, mine) => deployCm(ship, missiles, mine, "noise");
-  function launchSam(ship, missiles, uid, mine, lr) { // mine(m) = which missiles may be engaged (default: any live enemy missile)
-    const S = lr ? CFG.DEFENSE.LRSAM : CFG.DEFENSE.SAM, nm = (lr ? classOf(ship).lrsam : classOf(ship).sam) || "SAM", m = missiles.find(k => k.uid === uid), why = defCheck(ship), ok = mine || (k => !k.state && hostileTo(ship, k));
-    if (why) return why; if (!m || !ok(m)) return "Select a live incoming missile."; if (m.w === "tor") return "A SAM cannot engage a torpedo."; if ((lr ? ship.def.lrsam : ship.def.sam) <= 0) return "No " + nm + " ammo."; if (((lr ? ship.def.lrCd : ship.def.samCd) || 0) > 0) return nm + " reloading: " + Math.ceil(lr ? ship.def.lrCd : ship.def.samCd) + " s.";
+  function launchSam(ship, missiles, uid, mine, lr, helis) { // mine(m) = which missiles may be engaged (default: any live enemy missile)
+    const S = lr ? CFG.DEFENSE.LRSAM : CFG.DEFENSE.SAM, nm = (lr ? classOf(ship).lrsam : classOf(ship).sam) || "SAM", hl = typeof uid === "string", m = hl ? (helis || []).find(k => k.id === uid && k.hp > 0 && (k.state === "air" || k.state === "returning")) : missiles.find(k => k.uid === uid), why = defCheck(ship), ok = mine || (k => !k.state && hostileTo(ship, k));
+    if (why) return why; if (!m || !(hl || ok(m))) return (hl ? "Select an airborne helicopter." : "Select a live incoming missile."); if (m.w === "tor") return "A SAM cannot engage a torpedo."; if ((lr ? ship.def.lrsam : ship.def.sam) <= 0) return "No " + nm + " ammo."; if (((lr ? ship.def.lrCd : ship.def.samCd) || 0) > 0) return nm + " reloading: " + Math.ceil(lr ? ship.def.lrCd : ship.def.samCd) + " s.";
     const d = mdist(ship, m); if (d > S.RANGE) return "Out of " + nm + " range: " + d.toFixed(1) + " / " + S.RANGE + " NM.";
-    if (lr) { ship.def.lrsam--; ship.def.lrCd = (classOf(ship).lrReload || S.RELOAD) * relK(ship) / (ship.tk || 1); } else { ship.def.sam--; ship.def.samCd = (classOf(ship).samReload || S.RELOAD) * relK(ship) / (ship.tk || 1); } ship.def.sams.push({ uid, lr: !!lr, t: CFG.DEFENSE.SAM_DELAY, x: ship.x, y: ship.y, hdg: norm(Math.atan2(m.x - ship.x, m.y - ship.y) * 180 / Math.PI) }); return nm + " launched.";
+    if (lr) { ship.def.lrsam--; ship.def.lrCd = (classOf(ship).lrReload || S.RELOAD) * relK(ship) / (ship.tk || 1); } else { ship.def.sam--; ship.def.samCd = (classOf(ship).samReload || S.RELOAD) * relK(ship) / (ship.tk || 1); } ship.def.sams.push({ uid, hl, lr: !!lr, t: CFG.DEFENSE.SAM_DELAY, x: ship.x, y: ship.y, hdg: norm(Math.atan2(m.x - ship.x, m.y - ship.y) * 180 / Math.PI) }); return nm + " launched.";
   }
   function setCiws(ship, uid) { ship.def.ciws = uid == null ? null : uid; } // manual target (even out of range) disables auto
-  function stepDefense(ship, missiles, dt) { // SCALED dt: only SAM flight speed (time button affects speeds only). A round with q.miss failed its roll: it flies straight until reloadStep removes it
+  function stepDefense(ship, missiles, dt, helis) { // SCALED dt: only SAM flight speed (time button affects speeds only). A round with q.miss failed its roll: it flies straight until reloadStep removes it
     const df = ship.def, S = CFG.DEFENSE;
     if (ship.dead[3]) { df.ciwsOn = null; df.ecm = false; ship.def.sams.length = 0; return; }
-    for (let i = ship.def.sams.length - 1; i >= 0; i--) { const q = ship.def.sams[i], m = missiles.find(k => k.uid === q.uid); // SAM flies straight at its target
+    for (let i = ship.def.sams.length - 1; i >= 0; i--) { const q = ship.def.sams[i], m = q.hl ? (helis || []).find(k => k.id === q.uid) : missiles.find(k => k.uid === q.uid); // SAM flies straight at its target
       const SS = q.lr ? S.LRSAM : S.SAM, mv = SS.SPEED * dt / 3600;
       if (q.miss) { const a = q.hdg * Math.PI / 180; q.x += Math.sin(a) * mv; q.y += Math.cos(a) * mv; continue; }
-      if (!m || m.state) { ship.def.sams.splice(i, 1); continue; }
+      if (!m || m.state && !q.hl || q.hl && (m.hp <= 0 || m.state === "lost")) { ship.def.sams.splice(i, 1); continue; }
       if (q.t > 0) { q.x = ship.x; q.y = ship.y; q.hdg = norm(Math.atan2(m.x - q.x, m.y - q.y) * 180 / Math.PI); continue; } // still on the launcher, which trains on the target
       const dx = m.x - q.x, dy = m.y - q.y, dd = Math.hypot(dx, dy); q.hdg = norm(Math.atan2(dx, dy) * 180 / Math.PI);
-      if (dd <= mv + 0.3) { if (rand(ship.rng) < SS.P) { ship.def.sams.splice(i, 1); m.state = "dead"; m.dieT = S.X_TIME; bump(ship, "icpt"); } else q.miss = S.MISS_TIME; continue; }
+      if (dd <= mv + 0.3) { if (rand(ship.rng) < SS.P) { ship.def.sams.splice(i, 1); if (q.hl) { m.hp = 0; m.state = "lost"; m.landing = false; } else { m.state = "dead"; m.dieT = S.X_TIME; } bump(ship, "icpt"); } else q.miss = S.MISS_TIME; continue; }
       q.x += dx / dd * mv; q.y += dy / dd * mv; }
   }
   function reloadStep(u, dt) { u.def.chaffCd = Math.max(0, (u.def.chaffCd || 0) - dt); u.def.noiseCd = Math.max(0, (u.def.noiseCd || 0) - dt); u.def.samCd = Math.max(0, (u.def.samCd || 0) - dt); u.def.lrCd = Math.max(0, (u.def.lrCd || 0) - dt);
@@ -739,9 +739,9 @@
   // ---- enemy ship state: same station damage rules as ours, own defenses (SAM, chaff, ECM, CIWS vs missiles; noisemaker vs torpedoes) ----
   function initEnemy(c, seed) { initUnit(c, "red", "ai", seed); }
   function resetEnemy(c) { initEnemy(c, c.rng ? c.rng.seed : 1); if (c.ai) resetAi(c.ai); } // initUnit also refills the loadout
-  function aiDefStep(c, missiles, dt) { defStep(c, missiles, dt, m => hostileTo(c, m) && m.tid === keyOf(c)); } // missiles of the other team aimed at this unit
-  function allyDefStep(al, missiles, dt) { defStep(al, missiles, dt, m => hostileTo(al, m) && m.tid === keyOf(al)); } // ally defends itself with the same rules/numbers
-  function defStep(c, missiles, dt, mine) { // REAL dt: reaction delay, chaff reload, ECM and CIWS rolls; mine(m) = missile is aimed at this unit
+  function aiDefStep(c, missiles, dt, helis) { defStep(c, missiles, dt, m => hostileTo(c, m) && m.tid === keyOf(c), helis); } // missiles of the other team aimed at this unit
+  function allyDefStep(al, missiles, dt, helis) { defStep(al, missiles, dt, m => hostileTo(al, m) && m.tid === keyOf(al), helis); } // ally defends itself with the same rules/numbers
+  function defStep(c, missiles, dt, mine, helis) { // REAL dt: reaction delay, chaff reload, ECM and CIWS rolls; mine(m) = missile is aimed at this unit
     const df = c.def, A = CFG.AI, S = CFG.DEFENSE; if (!df) return;
     reloadStep(c, dt); c.ecm = false;
     if (c.sunk || c.dead[3]) { df.sams.length = 0; df.ecm = false; df.ciwsOn = null; return; }
@@ -756,9 +756,11 @@
       th.push({ m, d }); }
     th.sort((a, b) => (b.m.w === "asm") - (a.m.w === "asm") || a.d - b.d);
     // the AI only decides; the actions are the same commands (and the same code) as the player's. Chaff, ECM and CIWS act on SSMs and ASMs alike, as a player's do; `mine` limits every command to the missiles it decided on
-    const set = new Set(th.map(k => k.m)), ctx = { radar: AI_RADAR, contacts: [], missiles }, cmd = (o, mine) => command(c, o, Object.assign({ mine }, ctx));
+    const set = new Set(th.map(k => k.m)), ctx = { radar: AI_RADAR, contacts: [], missiles, helis }, cmd = (o, mine) => command(c, o, Object.assign({ mine }, ctx));
     for (const { m } of th) if (df.lrsam > 0 && df.lrCd <= 0 && !df.sams.some(q => q.uid === m.uid && !q.miss)) cmd({ type: "launch_sam", uid: m.uid, lr: true }, k => set.has(k) && !k.state); // long-range SAM first, at anything identified in its range (ASMs sorted first)
     for (const { m } of th) if (Math.hypot(m.x - c.x, m.y - c.y) <= S.SAM.RANGE && df.samCd <= 0 && !df.sams.some(q => q.uid === m.uid && !q.miss) && df.sam > 0) cmd({ type: "launch_sam", uid: m.uid }, k => set.has(k) && !k.state); // short SAM fills in while LR reloads: ASMs first (sorted), then SSMs while ammo lasts
+    for (const h of helis || []) { const t = peekTrk(c, h), SR = df.lrsam > 0 && df.lrCd <= 0 ? S.LRSAM : S.SAM, lr = SR === S.LRSAM; // enemy helicopter tracked on radar and inside range: same launch command as a player
+      if (!t || !t.tracked || Math.hypot(h.x - c.x, h.y - c.y) > SR.RANGE || (lr ? df.lrsam : df.sam) <= 0 || (lr ? df.lrCd : df.samCd) > 0 || df.sams.some(q => q.uid === h.id && !q.miss)) continue; cmd({ type: "launch_sam", uid: h.id, lr }, () => true); }
     if (df.chaffCd <= 0 && df.chaff > 0 && th.some(k => !k.m.state && k.d <= S.CHAFF.RANGE)) cmd({ type: "deploy_chaff" }, k => set.has(k) && !k.state);
     const jm = th.some(k => !k.m.state && k.d <= S.ECM.RANGE); cmd({ type: "ecm", on: jm });
     if (jm) ecmStep(c, missiles, dt, k => set.has(k));
@@ -768,7 +770,7 @@
     if (df.noiseCd <= 0 && df.noise > 0 && tor.some(m => m.aiT <= 0)) { const torSet = new Set(tor); cmd({ type: "deploy_noise" }, k => torSet.has(k) && !k.state); }
     ciwsStep(c, missiles, dt, k => set.has(k) && !k.state, true);
   }
-  function aiSamMove(c, missiles, dt) { if (c.def) stepDefense(c, missiles, dt); } // SCALED dt: AI and ally SAM flight and hit roll = the same code as the player's
+  function aiSamMove(c, missiles, dt, helis) { if (c.def) stepDefense(c, missiles, dt, helis); } // SCALED dt: AI and ally SAM flight and hit roll = the same code as the player's
   // Match builder: turns a room (lobby.js state) into units. Team A = blue, B = red. Crew mode: one human ship per crewed ship (seats from the roles; call Lobby.autoRoles first), empty ships = AI. Solo mode: one human ship per player on a team, AI fills each team up to Lobby cap (ceil(max/2)). Spectators get no unit.
   // Returns { units, ships: [{ id, team, type, pids, unit }] } (units = every ship incl. AI; ship.unit.pids lists the crew player ids, [] for AI).
   // ---- neutral traffic: cargo ships (ctl "civ", team "civ") shuttle along straight lanes at a steady speed; a navigation radar is their only emission ----
@@ -952,11 +954,11 @@
   function goalView(W, v, spec) { if (!W.goal) return null; const key = W.units.find(u => u.isKey), know = spec || v.team === W.goal.def;
     return { left: Math.ceil(W.goal.left), defend: v.team === W.goal.def, def: W.goal.def, key: know ? keyOf(key) : null, mine: !spec && key === v }; }
   // Two clock modes. SPLIT (default, multiplayer): rdt = real time for sensors / AI / defense rolls / reload timers / goal clock, sdt = game time for motion, with missiles capped at CFG.MSL_WARP and turning at CFG.TURN_WARP. UNIFORM (W.uniform, single player): one game clock, dt = rdt * W.speed (pause = speed 0); every timer, sensor, AI step and motion runs on it, no caps, in sub-steps of at most 0.5 s.
-  function motionStep(W, h, mf, tf, rest) { const U = W.units, M = W.missiles, ref = W.ref; for (const u of U) if (u.civ) civStep(u, h); else stepUnit(u, h, ref, h * tf); stepMissiles(M, rest, h * mf, ref, null, []); for (const u of U) if (u.def) stepDefense(u, M, h * mf); }
+  function motionStep(W, h, mf, tf, rest) { const U = W.units, M = W.missiles, ref = W.ref; for (const u of U) if (u.civ) civStep(u, h); else stepUnit(u, h, ref, h * tf); stepMissiles(M, rest, h * mf, ref, null, []); for (const u of U) if (u.def) stepDefense(u, M, h * mf, airHelis(U, u)); }
   function logicStep(W, rdt, rest) {
     const U = W.units, M = W.missiles, ref = W.ref, foesOfU = u => U.filter(f => f !== u && f.team !== u.team);
     for (const u of U) if (!u.civ) sonarStep(u, U, M, rdt);
-    for (const u of U) { if (u.civ) continue; repairStep(u, rdt); rotorStep(u, rdt); if (u.helis && u.helis.length) heliRadarStep(u, foesOfU(u).concat(airHelis(U, u)), rdt); if (u.ai) { aiRepairStep(u); aiStep(u, ref, rdt, null, rest, M); aiFireStep(u, ref, M, rdt, null, rest); aiDefStep(u, M, rdt); continue; }
+    for (const u of U) { if (u.civ) continue; repairStep(u, rdt); rotorStep(u, rdt); if (u.helis && u.helis.length) heliRadarStep(u, foesOfU(u).concat(airHelis(U, u)), rdt); if (u.ai) { aiRepairStep(u); aiStep(u, ref, rdt, null, rest, M); aiFireStep(u, ref, M, rdt, null, rest); aiDefStep(u, M, rdt, airHelis(U, u)); continue; }
       const foes = foesOfU(u); if (u.dead[1]) u.radar.on = false;
       radarSweep(u, u.radar, foes.concat(airHelis(U, u)), rdt); if (!u.dead[1]) esmSweep(u, u.esmS, foes, rdt, "esm"); identifySweep(u, foes, rdt, u.radar.on); mslIdStep(u, M, rdt); ghostIdStep(u, rdt);
       fireStep(u, foes.concat(u.fixes || []), M, rdt, ref); reloadStep(u, rdt); ecmStep(u, M, rdt); ciwsStep(u, M, rdt, m => !m.state && hostileTo(u, m), true); }
@@ -1172,7 +1174,7 @@
       case "ecm": { if (cmd.on !== undefined && !!u.def.ecm === !!cmd.on) return R(true); const m = toggleEcm(u, emcon); return R(!/unavailable/.test(m), m); } // on: true/false = set instead of toggle
       case "deploy_chaff": { const m = deployChaff(u, ctx.missiles, ctx.mine); return R(/^Chaff deployed/.test(m), m); }
       case "deploy_noise": { const m = deployNoise(u, ctx.missiles, ctx.mine); return R(/^Noisemaker deployed/.test(m), m); }
-      case "launch_sam": { const m = launchSam(u, ctx.missiles, cmd.uid, ctx.mine, !!cmd.lr); return R(/ launched\.$/.test(m), m); }
+      case "launch_sam": { const m = launchSam(u, ctx.missiles, cmd.uid, ctx.mine, !!cmd.lr, ctx.helis); return R(/ launched\.$/.test(m), m); }
       case "ciws": setCiws(u, cmd.uid == null ? null : cmd.uid); return R(true);
     }
   }

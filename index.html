@@ -1208,7 +1208,7 @@ function sensUi(){
   }).join(""):'<div class="note">No emitters heard.</div>';
 }
 const hInbox=Sim.newInbox(); let hSeq=0;
-const wCtx=u=>({radar:u.radar,contacts:WORLD.units.filter(f=>f.team!==u.team),missiles:wMissiles});
+const wCtx=u=>({radar:u.radar,contacts:WORLD.units.filter(f=>f.team!==u.team),missiles:wMissiles,helis:Sim.airHelis(WORLD.units,u)});
 function localCmd(o){ const a=Object.assign({},o); delete a.type; Sim.enqueue(hInbox,localPid,{t:"cmd",seq:++hSeq,type:o.type,args:a}); // the host player is a client of its own server: same queue, same seats, same validator as a guest
   const r=Sim.drain(hInbox,pid=>Sim.unitOf(WORLD,pid),wCtx)[0].reply; pumpView(); return {ok:r.t==="ack",msg:r.msg||""}; }
 const cmdr=o=>remote?guestCmd(o):localCmd(o); // every player action goes through the command layer: to the host for a remote guest, to the local server otherwise // every player action goes through the command layer (a guest sends it to the host instead)
