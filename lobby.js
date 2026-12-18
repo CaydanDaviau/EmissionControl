@@ -11,7 +11,7 @@
   // goal: "annihilation" (sink every enemy ship) or "key" (team `def` must keep its key ship alive for `mins`; the other team must sink it). key = player id on the defending team, null = random
   // loadout: each hull's slots = the number of missiles the real ship carries. Slots are for missiles only (torpedoes and decoys are fixed: Sim.defaultLoad).
   const S = typeof module !== "undefined" && module.exports ? require("./sim.js") : root.Sim;
-  const ITEMS = [{ id: "ssm", name: "SSM", cost: 1 }, { id: "asm", name: "ASM", cost: 1 }, { id: "sam", name: "SAM", cost: 1 }, { id: "lrsam", name: "LR SAM", cost: 1 }];
+  const ITEMS = [{ id: "ssm", name: "SSM", cost: 1 }, { id: "asm", name: "ASM", cost: 1 }, { id: "counter", name: "SAM", cost: 1 }, { id: "lrcounter", name: "LR SAM", cost: 1 }];
   const DECOYS = [{ id: "chaff", name: "Chaff" }, { id: "noise", name: "Noisemakers" }], DECOY_SLOTS = S.CFG.DEFENSE.DECOY_SLOTS, decoyUsed = lo => (lo.chaff || 0) + (lo.noise || 0); // one pool of decoy slots shared by both, apart from the missile slots
   const shipOf = type => S.SHIPS[type] || S.SHIPS.ddg51, budgetOf = type => shipOf(type).ld.reduce((n, v) => n + v, 0);
   const costOf = (it, type) => it.id === "asm" && shipOf(type).asmCost || it.cost; // some hulls pay more for their heavy anti-ship round

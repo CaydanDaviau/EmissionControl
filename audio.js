@@ -1,8 +1,8 @@
 // Sound: the user's .ogg files in sfx/. index.html calls Sfx.update() every frame with what is on screen; this decides what starts and stops.
 (function(){
 "use strict";
-const VOL={commandambience:1,sea:.4,enginestart:.7,enginecruise:.6,engineflank:.7,enginestop:.6,knobsound:5,CIWSfiring:.6,ssm:.8,asm:.8,sam:.8,generalquarters:.9,generalquartersRU:.9,generalquartersCN:.9};
-const BUS={ambient:["commandambience","sea","knobsound"],engine:["enginestart","enginecruise","engineflank","enginestop"],firing:["CIWSfiring","ssm","asm","sam"],alarms:["generalquarters","generalquartersRU","generalquartersCN"]}; // the four volume settings
+const VOL={commandambience:1,sea:.4,enginestart:.7,enginecruise:.6,engineflank:.7,enginestop:.6,knobsound:5,CIWSfiring:.6,ssm:.8,asm:.8,counter:.8,generalquarters:.9,generalquartersRU:.9,generalquartersCN:.9};
+const BUS={ambient:["commandambience","sea","knobsound"],engine:["enginestart","enginecruise","engineflank","enginestop"],firing:["CIWSfiring","ssm","asm","counter"],alarms:["generalquarters","generalquartersRU","generalquartersCN"]}; // the four volume settings
 const level={}; for(const k in BUS){ let v=null; try{ v=localStorage.getItem("emcon.vol."+k); }catch(e){} level[k]=v===null||isNaN(+v)?1:Math.max(0,Math.min(1,+v)); }
 const AC=window.AudioContext||window.webkitAudioContext, ctx=AC?new AC():null, buf={};
 if(ctx) for(const n in VOL){ const x=new XMLHttpRequest(); x.open("GET","sfx/"+n+".ogg"); x.responseType="arraybuffer"; // XHR, not fetch: the app loads from file://

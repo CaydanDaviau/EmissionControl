@@ -116,7 +116,7 @@ box(1215,1300,330,324,-38,37,darkM);
 for(let i=0;i<8;i++)for(let j=0;j<8;j++)box(1219+i*10+(i>3?3:0),1226+i*10+(i>3?3:0),324,323,-35+j*9+(j>3?1:0),-29+j*9+(j>3?1:0),lightM);
 // Sea Sparrow launcher
 cyl(272,333,313,0,8,darkM);
-aft=new THREE.Group(); aft.position.set(X(272),Y(313),0); aft.rotation.y=Math.PI; ship.add(aft); P=aft; // trains on the target before the SAM leaves, then follows it; +x = firing direction
+aft=new THREE.Group(); aft.position.set(X(272),Y(313),0); aft.rotation.y=Math.PI; ship.add(aft); P=aft; // trains on the target before the COUNTER leaves, then follows it; +x = firing direction
 for(const s of [-1,1]){ const o=mesh(new THREE.BoxGeometry(4.1,1.45,1.88),darkM); o.position.set(0,-.1,s*1.36); }
 mesh(new THREE.BoxGeometry(1.25,.62,1.05),darkM);
 P=ship;
@@ -186,10 +186,10 @@ const BUILD={ dd963:spruance, ddg51:burke, cg47:tico, ship:placeholder,
     box(-74,9,0,16,22,22,lightM); box(-78,31,0,6,7,6,darkM); },
   rig(){ for(const x of [-28,28]) for(const z of [-28,28]) box(x,-1,z,8,26,8,M(0xc79332));
     box(0,25,0,72,8,72,supM); box(-20,33,-16,26,12,30,lightM); box(16,33,14,16,48,16,darkM); box(30,33,-24,28,2,24,deckM); },
-  heli(){ box(0,0,0,10,2.6,2.5,darkM); box(-9,1.2,0,9,.9,.8,darkM); box(-13,1,0,1.4,3.4,.5,darkM);
+  hunit(){ box(0,0,0,10,2.6,2.5,darkM); box(-9,1.2,0,9,.9,.8,darkM); box(-13,1,0,1.4,3.4,.5,darkM);
     spin=new THREE.Group(); spin.position.set(0,3.2,0); ship.add(spin);
     for(const [l,w] of [[16,.6],[.6,16]]){ const o=new THREE.Mesh(new THREE.BoxGeometry(l,.15,w),blackM); spin.add(o); } } };
-const SIZE={ship:160,cargo:185,rig:90,heli:20}, TALL={ship:15,cargo:15,rig:40,heli:2};
+const SIZE={ship:160,cargo:185,rig:90,hunit:20}, TALL={ship:15,cargo:15,rig:40,hunit:2};
 function makeUnit(k){
   if(!protos[k]){ const keep=[ship,spin,aft]; ship=new THREE.Group(); spin=aft=null; BUILD[k](); if(spin) spin.name="spin"; protos[k]=ship; [ship,spin,aft]=keep; }
   const g=protos[k].clone(true); g.rotation.order="YXZ"; scene.add(g); return g; }
@@ -204,9 +204,9 @@ function stepUnits(dt,s){
     u.x+=Math.sin(r)*v; u.z-=Math.cos(r)*v; u.x+=(tx-u.x)*e; u.z+=(tz-u.z)*e;
     u.h+=(((q.hdg-u.h)%360+540)%360-180)*Math.min(1,dt*4);
     u.sink=q.sunk?Math.min(40,u.sink+dt*Math.min(s.rate,4)):0;
-    u.y=u.k==="heli"?150:-u.sink*1.6;
+    u.y=u.k==="hunit"?150:-u.sink*1.6;
     u.g.visible=u.sink<40; u.g.position.set(u.x-px,u.y,u.z-pz); u.g.rotation.y=(90-u.h)*Math.PI/180;
-    if(u.spin){ if(u.k==="heli") u.spin.rotation.y+=dt*25; } }
+    if(u.spin){ if(u.k==="hunit") u.spin.rotation.y+=dt*25; } }
   for(const [id,u] of others) if(!live.has(id)){ scene.remove(u.g); others.delete(id); }
 }
 // look: the camera stays at own ship and points a telephoto lens at another unit (no enlarging, only a narrower field of view)
@@ -230,7 +230,7 @@ const cam=new THREE.PerspectiveCamera(32,1,2,70000);
 const V={q:[.72,.2,280],s:[Math.PI/2,.07,300],t:[Math.PI/2,1.25,420],b:[.12,.1,270]};
 let [az,ev,dist]=V.q, yaw=0, follow=false, preset=V.q;
 try{ follow=localStorage.getItem("emcon.cam3d")==="follow"; }catch(e){}
-const aim=new THREE.Vector3(0,11,0); let hm=false; // hm: camera follows the helicopter being flown
+const aim=new THREE.Vector3(0,11,0); let hm=false; // hm: camera follows the hunit being flown
 function place(){ const u=look!==null&&others.get(look);
   if(look!==null&&(!u||!u.g.visible)) look=null;
   const fov=look!==null?32/zoom:32; if(cam.fov!==fov){ cam.fov=fov; cam.updateProjectionMatrix(); }
@@ -332,7 +332,7 @@ function mount(s,o,p){ let u=s, bd=1e9; for(const v of [s,...(s.allies||[])]){ c
   if(u.type==="cg47") p=p===AFT?[-59,8,0]:p===VLS?[41.6,8,0]:p; // VLS decks
   if(u===s){ const w=ship.localToWorld(new THREE.Vector3(...p)); return {x:w.x+px,y:w.y,z:w.z+pz,ox:wx(u),oz:wz(u)}; }
   const h=hv(u.hdg); return {x:wx(u)+h[0]*p[0],y:p[1],z:wz(u)+h[1]*p[0],ox:wx(u),oz:wz(u)}; }
-const flying=new Map(); let sams=[], gone=[], seen=null, chaffT=0;
+const flying=new Map(); let counters=[], gone=[], seen=null, chaffT=0;
 const ARC=1200, PEAK=170, XAXIS=new THREE.Vector3(1,0,0), DIR=new THREE.Vector3(); // vertical launch: ARC = metres until it settles to cruise
 // nose along the path since the last frame (unchanged while paused); returns the direction
 function point(f,x,y,z){ if(f.p){ DIR.set(x-f.p[0],y-f.p[1],z-f.p[2]); if(DIR.lengthSq()>.01) f.mesh.quaternion.setFromUnitVectors(XAXIS,DIR.normalize()); } f.p=[x,y,z]; f.mesh.position.set(x-px,y,z-pz); return DIR.set(1,0,0).applyQuaternion(f.mesh.quaternion); }
@@ -340,7 +340,7 @@ const HGT={ssm:70,asm:100,rt:180}, wx=o=>o.x*1852, wz=o=>-o.y*1852, hv=h=>{ cons
 function trail(f,x,y,z,pal,r,life){ const d=Math.hypot(x-f.x,y-f.y,z-f.z); if(d<6) return; const n=d>800?0:Math.min(40,Math.ceil(d/9));
   for(let i=0;i<n;i++){ const k=i/n; puff(f.x+(x-f.x)*k,f.y+(y-f.y)*k,f.z+(z-f.z)*k,1,pal,r,{life,grow:.35,spread:1,side:.6,up:.8}); }
   f.x=x; f.y=y; f.z=z; }
-function reset(){ for(const f of flying.values()) if(f.mesh) scene.remove(f.mesh); for(const q of sams) scene.remove(q.mesh); flying.clear(); sams=[]; gone=[]; parts.length=0; seen=null; }
+function reset(){ for(const f of flying.values()) if(f.mesh) scene.remove(f.mesh); for(const q of counters) scene.remove(q.mesh); flying.clear(); counters=[]; gone=[]; parts.length=0; seen=null; }
 function stepFx(gdt,dt,s){
   const ships=[s,...(s.allies||[])], nearShip=o=>ships.some(u=>Math.hypot(o.x-u.x,o.y-u.y)<.5), first=!seen;
   const launch=(x,y,z)=>{ puff(x,y,z,30,SMOKE,3,{side:9,up:7,life:5,grow:.5,spread:4}); puff(x,y+1,z,12,FIRE,2,{side:5,up:12,life:.6}); };
@@ -360,8 +360,8 @@ function stepFx(gdt,dt,s){
   for(const [id,f] of flying) if(!live.has(id)){ if(!f.dead) gone.push({f,t:0}); if(f.mesh) scene.remove(f.mesh); flying.delete(id); }
   gone=gone.filter(g=>(g.t+=dt)<1.5);
   // interceptors (no stable id between updates: matched by position)
-  const old=sams; sams=[];
-  for(const q of s.sams||[]){ if(q.t>0||q.wait) continue; let i=old.findIndex(o=>Math.hypot(o.sx-q.x,o.sy-q.y)<.3), f;
+  const old=counters; counters=[];
+  for(const q of s.counters||[]){ if(q.t>0||q.wait) continue; let i=old.findIndex(o=>Math.hypot(o.sx-q.x,o.sy-q.y)<.3), f;
     if(i>=0) f=old.splice(i,1)[0];
     else{ const born=!first&&nearShip(q); const a=born?mount(s,q,q.lr?VLS:AFT):null; f={x:a?a.x:wx(q),y:a?a.y:350,z:a?a.z:wz(q),from:a,mesh:missileMesh()}; if(a) launch(a.x,a.y,a.z); }
     f.sx=q.x; f.sy=q.y; let x=wx(q), z=wz(q), d=1e6;
@@ -369,9 +369,9 @@ function stepFx(gdt,dt,s){
     let rem=1e9, th=20; for(const t of flying.values()) if(!t.dead&&t.m.w!=="tor"){ const r=Math.hypot(t.x-x,t.z-z); if(r<rem){ rem=r; th=t.y; } }
     const y=Math.min((a0?a0.y:10)+d*.8,350,th+rem*.5); // straight diagonal climb, then direct down to the target
     if(!f.p){ const h=hv(q.hdg); f.mesh.quaternion.setFromUnitVectors(XAXIS,DIR.set(h[0],f.from?.8:0,h[1]).normalize()); }
-    point(f,x,y,z); trail(f,x,y,z,SMOKE,1,4); sams.push(f); }
+    point(f,x,y,z); trail(f,x,y,z,SMOKE,1,4); counters.push(f); }
   for(const o of old) scene.remove(o.mesh);
-  if(aft){ const q=[...(s.sams||[])].reverse().find(q=>!q.lr&&Math.hypot(q.x-s.x,q.y-s.y)<25); const want=q?(90-q.hdg)*Math.PI/180-yaw:Math.PI;
+  if(aft){ const q=[...(s.counters||[])].reverse().find(q=>!q.lr&&Math.hypot(q.x-s.x,q.y-s.y)<25); const want=q?(90-q.hdg)*Math.PI/180-yaw:Math.PI;
     aft.rotation.y+=Math.atan2(Math.sin(want-aft.rotation.y),Math.cos(want-aft.rotation.y))*Math.min(1,dt*4); }
   // hit and miss results arrive as messages
   const onShip=u=>{ const h=hv(u.hdg), k=rnd(-50,50); return [wx(u)+h[0]*k,wz(u)+h[1]*k]; };
@@ -464,21 +464,21 @@ function tag(e,line,pt,dx,dy,on){ e.hidden=!on; line.style.display=on?"":"none";
   const w=e.offsetWidth, h=e.offsetHeight, lx=Math.max(8,Math.min(W-w-64,x+dx-w)), ly=Math.max(8,Math.min(H-h-60,y+dy));
   e.style.left=lx+"px"; e.style.top=ly+"px"; const left=x<lx+w/2, ex=left?lx:lx+w; line.setAttribute("points",ex+","+(ly+h/2)+" "+(ex+(left?-12:12))+","+(ly+h/2)+" "+x+","+y); }
 const still=matchMedia("(prefers-reduced-motion: reduce)").matches;
-// ---- ship helicopters (stage H1): a simple model, on deck at the stern, rotors spin up slowly while the engine starts, then it lifts off and holds over the ship ----
-const heliM=M(0x4d565c), heliBladeM=M(0x1b1f23), helis=new Map(), HELI_DECK=[-58,6.5,0], FT=.3048;
-function makeHeli(){ const g=new THREE.Group(), add=(geo,m,x,y,z,par)=>{ const o=new THREE.Mesh(geo,m); o.position.set(x,y,z); (par||g).add(o); return o; };
-  add(new THREE.BoxGeometry(7.5,2.6,2.4),heliM,0,1.9,0); add(new THREE.BoxGeometry(7.5,.7,.7),heliM,-6.8,2.4,0); add(new THREE.BoxGeometry(.5,2,.3),heliM,-10.3,3,0);
-  add(new THREE.BoxGeometry(.4,.5,2.4),heliBladeM,-.5,.45,0); add(new THREE.BoxGeometry(.3,.4,3.6),heliBladeM,-1.8,.4,0); // skids
-  const rot=new THREE.Group(); rot.position.set(.4,3.5,0); g.add(rot); for(let i=0;i<4;i++){ const b=add(new THREE.BoxGeometry(.5,.06,7.4),heliBladeM,0,0,0,rot); b.position.set(0,0,0); const pv=new THREE.Group(); rot.add(pv); pv.rotation.y=i*Math.PI/2; pv.add(b); b.position.z=3.7; }
-  const tr=new THREE.Group(); tr.position.set(-10.3,3.4,.35); g.add(tr); add(new THREE.BoxGeometry(.12,2,.12),heliBladeM,0,0,0,tr); add(new THREE.BoxGeometry(.12,.12,2),heliBladeM,0,0,0,tr);
+// ---- ship hunits (stage H1): a simple model, on deck at the stern, rotors spin up slowly while the engine starts, then it lifts off and holds over the ship ----
+const hunitM=M(0x4d565c), hunitBladeM=M(0x1b1f23), hunits=new Map(), HUNIT_DECK=[-58,6.5,0], FT=.3048;
+function makeHUnit(){ const g=new THREE.Group(), add=(geo,m,x,y,z,par)=>{ const o=new THREE.Mesh(geo,m); o.position.set(x,y,z); (par||g).add(o); return o; };
+  add(new THREE.BoxGeometry(7.5,2.6,2.4),hunitM,0,1.9,0); add(new THREE.BoxGeometry(7.5,.7,.7),hunitM,-6.8,2.4,0); add(new THREE.BoxGeometry(.5,2,.3),hunitM,-10.3,3,0);
+  add(new THREE.BoxGeometry(.4,.5,2.4),hunitBladeM,-.5,.45,0); add(new THREE.BoxGeometry(.3,.4,3.6),hunitBladeM,-1.8,.4,0); // skids
+  const rot=new THREE.Group(); rot.position.set(.4,3.5,0); g.add(rot); for(let i=0;i<4;i++){ const b=add(new THREE.BoxGeometry(.5,.06,7.4),hunitBladeM,0,0,0,rot); b.position.set(0,0,0); const pv=new THREE.Group(); rot.add(pv); pv.rotation.y=i*Math.PI/2; pv.add(b); b.position.z=3.7; }
+  const tr=new THREE.Group(); tr.position.set(-10.3,3.4,.35); g.add(tr); add(new THREE.BoxGeometry(.12,2,.12),hunitBladeM,0,0,0,tr); add(new THREE.BoxGeometry(.12,.12,2),hunitBladeM,0,0,0,tr);
   g.userData={rot,tr,ang:0}; scene.add(g); return g; }
-// waypoint of the helicopter being flown: an orange beam and ring at its place, until reached or replaced
+// waypoint of the hunit being flown: an orange beam and ring at its place, until reached or replaced
 let wpm=null;
 function stepWp(s,q){ const w=q&&q.state==="air"&&q.wp; if(!w){ if(wpm) wpm.visible=false; return; }
   if(!wpm){ const mat=new THREE.MeshBasicMaterial({color:0xffb02e}); wpm=new THREE.Group(); const beam=new THREE.Mesh(new THREE.CylinderGeometry(6,6,500,6),mat); beam.position.y=250; const ring=new THREE.Mesh(new THREE.TorusGeometry(40,5,4,16),mat); ring.rotation.x=Math.PI/2; ring.position.y=3; wpm.add(beam,ring); scene.add(wpm); }
   wpm.visible=true; wpm.position.set(w.x*1852-px,0,-w.y*1852-pz); }
-function stepHelis(dt,s){ const live=new Set(); ship.updateMatrixWorld();
-  for(const q of s.helis||[]){ if(q.state==="lost"||q.state==="hangar") continue; live.add(q.id); let g=helis.get(q.id); if(!g){ g=makeHeli(); helis.set(q.id,g); }
+function stepHUnits(dt,s){ const live=new Set(); ship.updateMatrixWorld();
+  for(const q of s.hunits||[]){ if(q.state==="lost"||q.state==="hangar") continue; live.add(q.id); let g=hunits.get(q.id); if(!g){ g=makeHUnit(); hunits.set(q.id,g); }
     const free=(q.state==="air"||q.state==="returning")&&!q.hold&&q.x!==undefined, d0=g.userData;
     const y2=((q.alt||0)+(q.vs||0)*.1)*FT; d0.ay=d0.ay===undefined?y2:d0.ay+(y2-d0.ay)*Math.min(1,dt*8); // height: the sim sends it at 10 Hz, so it is led by the vertical speed and eased, not drawn in steps
     if(free){ // free flight: runs on locally between sim updates (extrapolated, then eased to the sim's value), like the ship
@@ -487,11 +487,11 @@ function stepHelis(dt,s){ const live=new Set(); ship.updateMatrixWorld();
       const r2=m.h*Math.PI/180, v2=(q.spd||0)*.514444*s.rate*dt; m.x+=Math.sin(r2)*v2; m.z-=Math.cos(r2)*v2; const e2=Math.min(1,dt*.5); m.x+=(tx2-m.x)*e2; m.z+=(tz2-m.z)*e2;
       m.h+=(((q.hdg-m.h)%360+540)%360-180)*Math.min(1,dt*4); d0.hd=m.h;
             g.position.set(m.x-px,d0.ay,m.z-pz); g.rotation.y=(90-m.h)*Math.PI/180; }
-    else { const p=ship.localToWorld(new THREE.Vector3(HELI_DECK[0],HELI_DECK[1],HELI_DECK[2])); p.y+=d0.ay; if(d0.sm) d0.off={x:g.position.x-p.x,z:g.position.z-p.z}; // coming in over the deck: the offset from free flight fades out, no jump
+    else { const p=ship.localToWorld(new THREE.Vector3(HUNIT_DECK[0],HUNIT_DECK[1],HUNIT_DECK[2])); p.y+=d0.ay; if(d0.sm) d0.off={x:g.position.x-p.x,z:g.position.z-p.z}; // coming in over the deck: the offset from free flight fades out, no jump
       if(d0.off){ const f=Math.exp(-dt*1.2); d0.off.x*=f; d0.off.z*=f; p.x+=d0.off.x; p.z+=d0.off.z; if(Math.hypot(d0.off.x,d0.off.z)<.3) d0.off=null; }
       d0.sm=null; d0.hd=undefined; g.position.copy(p); g.rotation.y=yaw; }
     const w=q.state==="starting"?Math.pow(q.prog||0,2)*32:(q.state==="air"||q.state==="returning")?32:0, d=g.userData; d.ang+=dt*w; d.rot.rotation.y=d.ang; d.tr.rotation.z=d.ang*3; g.visible=true; }
-  for(const [id,g] of helis) if(!live.has(id)){ scene.remove(g); helis.delete(id); } }
+  for(const [id,g] of hunits) if(!live.has(id)){ scene.remove(g); hunits.delete(id); } }
 let sunkT=0, T=0, px=null, pz=0, hd=0, sp0=0, heel=0;
 function draw(dt,s){
   const kind=use(s.type); if(!still) T+=dt;
@@ -512,9 +512,9 @@ function draw(dt,s){
   stepFx(gdt,dt,s); stepLand(s); stepUnits(dt,s);
   sunkT=s.sunk?Math.min(40,sunkT+gdt):0; ship.position.y=-sunkT*1.25; // 50 m down: the mastheads go under too
   if(s.sunk) ship.rotation.set(0,yaw,0); ship.updateMatrixWorld();
-  stepHelis(dt,s); { const hg=s.heliCam&&helis.get(s.heliCam)||null; if(!!hg!==hm){ hm=!!hg; dist=hm?70:280; preset=null; } if(hg) aim.set(hg.position.x,hg.position.y+2,hg.position.z); else aim.set(0,11,0);
-    const hb=$(".hc"), t=s.heliAir?(hm?"Ship":"Helicopter"):""; hb.hidden=!t; if(t&&hb.textContent!==t) hb.textContent=t;
-    const fq=hm&&(s.helis||[]).find(q=>q.id===s.heliCam), lb=$(".ld"), lt=fq?(fq.state==="returning"?"Cancel land":"Land"):""; lb.hidden=!lt; if(lt&&lb.textContent!==lt) lb.textContent=lt; stepWp(s,fq); }
+  stepHUnits(dt,s); { const hg=s.hunitCam&&hunits.get(s.hunitCam)||null; if(!!hg!==hm){ hm=!!hg; dist=hm?70:280; preset=null; } if(hg) aim.set(hg.position.x,hg.position.y+2,hg.position.z); else aim.set(0,11,0);
+    const hb=$(".hc"), t=s.hunitAir?(hm?"Ship":"Helicopter"):""; hb.hidden=!t; if(t&&hb.textContent!==t) hb.textContent=t;
+    const fq=hm&&(s.hunits||[]).find(q=>q.id===s.hunitCam), lb=$(".ld"), lt=fq?(fq.state==="returning"?"Cancel land":"Land"):""; lb.hidden=!lt; if(lt&&lb.textContent!==lt) lb.textContent=lt; stepWp(s,fq); }
   place(); ship.updateMatrixWorld();
   const U=back.uniforms, wrap=x=>((x%20000)+20000)%20000;
   U.t.value=T%3600; U.off.value.set(wrap(px),wrap(pz)); U.rot.value.set(Math.cos(yaw),Math.sin(yaw));
@@ -538,7 +538,7 @@ cv.onwheel=e=>{ e.preventDefault(); if(look!==null) zoom=Math.max(1,Math.min(40,
 el.querySelectorAll("[data-v]").forEach(b=>b.onclick=()=>{ look=null; preset=V[b.dataset.v]; [az,ev,dist]=preset; if(hm) dist*=.2; if(!follow) az-=yaw; });
 const camUi=()=>{ $(".cam").textContent="Cam: "+(follow?"follow":"free"); };
 $(".ld").onclick=()=>{ if(window.View3d.onLand) window.View3d.onLand(); };
-$(".hc").onclick=()=>{ if(window.View3d.onHeli) window.View3d.onHeli(); };
+$(".hc").onclick=()=>{ if(window.View3d.onHUnit) window.View3d.onHUnit(); };
 $(".cam").onclick=()=>{ az+=follow?-yaw:yaw; follow=!follow; try{ localStorage.setItem("emcon.cam3d",follow?"follow":"free"); }catch(e){} camUi(); }; camUi();
 $(".prev").onclick=()=>cycleLook(-1); $(".next").onclick=()=>cycleLook(1); $(".who").onclick=()=>{ look=null; };
 $(".px").onclick=()=>{ lv=(lv+1)%3; size(); };

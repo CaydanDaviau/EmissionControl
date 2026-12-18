@@ -12,7 +12,7 @@ Values you can change by hand. Everything in `sim.js` lives in the `CFG` object 
 | `TURN` | 3 deg/sim s | turn rate at full steering speed |
 | `TURN_FULL_AT` | 8 kt | speed for 100% turn rate |
 | `TURN_MIN` | 0.2 | fraction of turn rate when slow/stopped |
-| `MSL_WARP` | 5 | game speed cap for missiles and SAMs in flight (multiplayer split clock only; single player has no cap) |
+| `MSL_WARP` | 5 | game speed cap for missiles and COUNTERs in flight (multiplayer split clock only; single player has no cap) |
 | `TURN_WARP` | 2 | game speed cap for ship turn rate (multiplayer split clock only) |
 | `ROOM_TIMER_X` | `{5: 2}` | multiplayer room speed -> reload and salvo-delay durations are divided by this (5x room: half as long); set on each unit as `tk` at match start |
 | `ALLY.OFFSET` | 15 nm | ally escort slot abeam (starboard) |
@@ -20,7 +20,7 @@ Values you can change by hand. Everything in `sim.js` lives in the `CFG` object 
 | `DEGRADED.BRIDGE` | 0.15 | acceleration and top speed lost after a repaired bridge |
 | `DEGRADED.SENSORS` | 0.25 | radar range lost |
 | `DEGRADED.AMMO` | 0.5 | share of every weapon slot lost, once, when weapons return |
-| `DEGRADED.RELOAD_X` | 2 | SAM, LR SAM, chaff, noisemaker reload multiplier |
+| `DEGRADED.RELOAD_X` | 2 | COUNTER, LR COUNTER, chaff, noisemaker reload multiplier |
 | `DAMAGE.DRIFT_DECEL` | 1 kt/s | destroyed ship, or ship with bridge out, slows down |
 
 ## Sensors (`sim.js`, `CFG`)
@@ -66,7 +66,7 @@ Values you can change by hand. Everything in `sim.js` lives in the `CFG` object 
 Display names (radar, jammer, weapons, defense) live in `shipnames.js` and are merged into `SHIPS` at load.
 `kt` = top speed, `tubes` = torpedo tubes, `ld` = default missiles. The sum of `ld` is the hull's missile slots (missiles only, one slot each; `asmCost` hulls pay more). Torpedoes (one per tube), are fixed and take no slots; chaff and noisemakers come from their own pool (`DECOY_SLOTS`). Rocket torpedoes (`rt`, generic display names RT-A / RT-B / RT-C in `sim.js`, replaced by the real names in `shipnames.js`) are fixed too: `WEAPON.RT.AMMO` (8) on hulls that have an `rt` field; `rtRange` overrides the weapon range per hull (`pr11551`: 27 nm, default 12). `WEAPON.RT.SHORT` (3 nm) = how far short of the aim point or track the carrier splashes; from there it is a normal `tor`.
 
-| Hull | kt | SSM | ASM | SAM | LR SAM | total |
+| Hull | kt | SSM | ASM | COUNTER | LR COUNTER | total |
 |---|---|---|---|---|---|---|
 | Spruance | 32.5 | 8 | 45 | 24 | 0 | 77 |
 | Arleigh Burke | 31 | 8 | 16 | 58 | 16 | 98 |
@@ -92,11 +92,11 @@ Display names (radar, jammer, weapons, defense) live in `shipnames.js` and are m
 | `NOISE.RANGE` | 2 nm | only torpedoes this close are affected |
 | `CIWS.RANGE` | 1 nm | engagement range |
 | `CIWS.P` | 0.4 | chance per missile, rolled once (one target at a time) |
-| `SAM.RANGE` | 25 nm | launch range |
-| `SAM.P` | 0.5 | chance per round |
-| `SAM.AMMO` | 16 | SAMs |
-| `SAM.SPEED` | 2000 kt | flight speed |
-| `SAM.RELOAD` | 22 s | fallback; each hull sets `samReload` / `lrReload` in `SHIPS`: destroyers 7 / 12 s, cruisers 5.5 / 9.5 s, pr1164 6.5 / 11 s |
+| `COUNTER.RANGE` | 25 nm | launch range |
+| `COUNTER.P` | 0.5 | chance per round |
+| `COUNTER.AMMO` | 16 | COUNTERs |
+| `COUNTER.SPEED` | 2000 kt | flight speed |
+| `COUNTER.RELOAD` | 22 s | fallback; each hull sets `counterReload` / `lrReload` in `SHIPS`: destroyers 7 / 12 s, cruisers 5.5 / 9.5 s, pr1164 6.5 / 11 s |
 | `MISS_TIME` | 10 s | how long a failed round flies on (grey) |
 | `ECM.RANGE` | 20 nm | jams missiles inside this |
 | `ECM.P` | 0.06 per real s | jam chance per missile |
@@ -104,7 +104,7 @@ Display names (radar, jammer, weapons, defense) live in `shipnames.js` and are m
 | `X_TIME` | 10 s | how long a destroyed missile's X stays |
 | `STRAY` | 60 nm | diverted or jammed missile removed beyond this |
 
-Rules (not numbers): chaff acts on missiles only and noisemakers on torpedoes only (the other kind gives "Invalid target" and nothing is used); a diverted torpedo flies straight until its fuel is out; ECM and CIWS act on SSMs and ASMs, for AI and players alike; SAMs go at ASMs first, then SSMs.
+Rules (not numbers): chaff acts on missiles only and noisemakers on torpedoes only (the other kind gives "Invalid target" and nothing is used); a diverted torpedo flies straight until its fuel is out; ECM and CIWS act on SSMs and ASMs, for AI and players alike; COUNTERs go at ASMs first, then SSMs.
 
 ## Enemy and ally AI (`sim.js`, `CFG.AI`)
 | Key | Value | Meaning |
@@ -147,7 +147,7 @@ AI radar rule: a track shot needs the AI's radar on (it is duty-cycled) and SENS
 Seeds (`aiSeed`, `seed`, `newEsm(20261113)`) are in the same `mkEnemy`/`contacts` lines: change them to get different dice.
 
 ## Points and tech tree (`tech.js`)
-Points are saved per nation on the device (`localStorage` key `emcon.tech`) and paid on the end screen to the nation of the hull played. Stats are counted in `sim.js` (`bump`): ships sunk by your missiles, hostiles you identified, missiles defeated by SAM / CIWS / chaff / ECM.
+Points are saved per nation on the device (`localStorage` key `emcon.tech`) and paid on the end screen to the nation of the hull played. Stats are counted in `sim.js` (`bump`): ships sunk by your missiles, hostiles you identified, missiles defeated by COUNTER / CIWS / chaff / ECM.
 | Key | Value | Meaning |
 |---|---|---|
 | `PAY.kill` | 25 | per enemy ship sunk by your missile |
@@ -167,12 +167,12 @@ Locks apply to the ship pickers (singleplayer and room); AI ships and room defau
 | `HALF` / `MIN_HALF` | 40 / 12 nm | half length of a lane |
 | `AREA` | 30 nm | lane centres around the battle area |
 | `RADAR` | 12 nm | navigation radar (ESM hears it at about 2x) |
-| `RIGS` / `HELIS` | 2 / 2 | oil rigs and work helicopters |
-| `HELI_KT` | 80-140 kt | helicopter cruise |
-| `HELI_EDGE` | 70 nm | how far out they fly |
+| `RIGS` / `HUNITS` | 2 / 2 | oil rigs and work hunits |
+| `HUNIT_KT` | 80-140 kt | hunit cruise |
+| `HUNIT_EDGE` | 70 nm | how far out they fly |
 | `HOVER` | 60-180 sim s | hover over a rig |
 
-`CFG.AIR_KT` = 40: a track faster than this shows the helicopter symbol.
+`CFG.AIR_KT` = 40: a track faster than this shows the hunit symbol.
 
 Points: `PAY.civ` in `tech.js` = 25 lost per cargo ship sunk (from that match's earnings only). Stationary identify: `IDENTIFY.STILL` = 1.5.
 
@@ -200,8 +200,8 @@ AI sonar and hiding: `CFG.AISONAR` (real s unless noted).
 ## Salvo (CFG.WEAPON.SALVO)
 Delay 60 s, 1 s between launches, hulls with `salvoCap` (pr1164: 8) max per salvo, fan 12° per missile (max 45°) for the first 6 nm.
 
-## Ship helicopters (`sim.js`, `CFG.HELI`, `SHIPS[hull].heli`)
-Each hull lists its helicopter type id and count (`SHIPS[hull].heli = { type, count }`); a hull without it carries none. Altitudes in ft, rates in ft/s.
+## Ship hunits (`sim.js`, `CFG.HUNIT`, `SHIPS[hull].hunit`)
+Each hull lists its hunit type id and count (`SHIPS[hull].hunit = { type, count }`); a hull without it carries none. Altitudes in ft, rates in ft/s.
 | Key | Value | Meaning |
 |---|---|---|
 | `START` | 30 s | Send to lift-off (game time, scales with match speed) |
@@ -209,13 +209,13 @@ Each hull lists its helicopter type id and count (`SHIPS[hull].heli = { type, co
 | `CLIMB` | 25 ft/s | climb and descent rate |
 | `KT_MAX` / `ACCEL` / `TURN` | 130 kt / 5 kt/s / 6 deg/s | speed limit, acceleration, turn rate |
 | `HALF_K` / `BACK_KT` | 0.5 / 20 kt | 1/2 throttle = `KT_MAX` x K; BACK speed (flies backwards) |
-| `HP` | 100 | helicopter hit points (out of play at 0) |
+| `HP` | 100 | hunit hit points (out of play at 0) |
 | `RADAR_RANGE` / `RCS` | 40 nm / 3000 | own radar range, detectable size |
 | `LOW_ALT` / `LOW_DETECT_K` | 300 ft / 0.25 | at or below this height the detection range is multiplied by K |
 | `ECM_RANGE` / `ECM_MIN_ALT` | 20 nm / 500 ft | ECM reach, lowest height where it works |
-| `FLARES` | 30 | flare count per helicopter |
-| `SONOBUOYS` / `SONOBUOY_BATTERY` | 3 / 300 s | count per helicopter, base battery |
+| `FLARES` | 30 | flare count per hunit |
+| `SONOBUOYS` / `SONOBUOY_BATTERY` | 3 / 300 s | count per hunit, base battery |
 
-Launch (H1): `START` is divided by the unit's timer factor `tk` like repairs, and does not run while the game is paused. Send is a captain command (`send_heli`, `cancel_heli`), the same for human and AI units.
+Launch (H1): `START` is divided by the unit's timer factor `tk` like repairs, and does not run while the game is paused. Send is a captain command (`send_hunit`, `cancel_hunit`), the same for human and AI units.
 
-One deck spot (H2): only one helicopter is on deck (`deck` / `starting`) at a time; the others wait in the hangar and are brought out by Send when the deck is free ("Deck occupied." otherwise). Flight (H2): commands `heli_speed` (`thr`: max / half / hover / back, or `kt`), `heli_course`, `heli_alt`, same for human and AI. The first speed or course order ends the hold over the ship; after that the helicopter flies on its own (hover stays where it is). Flight runs on the motion clock (`stepUnit`), climb on the timer clock.
+One deck spot (H2): only one hunit is on deck (`deck` / `starting`) at a time; the others wait in the hangar and are brought out by Send when the deck is free ("Deck occupied." otherwise). Flight (H2): commands `hunit_speed` (`thr`: max / half / hover / back, or `kt`), `hunit_course`, `hunit_alt`, same for human and AI. The first speed or course order ends the hold over the ship; after that the hunit flies on its own (hover stays where it is). Flight runs on the motion clock (`stepUnit`), climb on the timer clock.

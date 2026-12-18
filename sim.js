@@ -30,14 +30,14 @@
     DAMAGE: { P_HIT: 0.9, DRIFT_DECEL: 1, DEBUG_DIST: 20 },
     // Repair (game seconds, scaled by the match speed like every timer; in a 5x room the duration is divided by the unit's tk when it starts). GAIN = % of hpMax per repair; a section at 0 takes TIME_ZERO seconds instead of TIME.
     REPAIR: { TIME: 180, TIME_ZERO: 300, GAIN: 35 },
-    // Ship helicopters (game data, tunable; one set for every type, per-type overrides later). START = game seconds from Send to lift-off (scaled by the match speed). Altitudes in ft, speeds in kt, rates in ft/s.
-    HELI: { START: 30, ALT_DEFAULT: 500, ALT_MAX: 3000, ALT_MIN: 50, BACK_KT: 20, HALF_K: 0.5, CLIMB: 25, CLIMB_ACCEL: 8, LAND_R: 0.15, RADAR_NAME: "AIRBORNE SEARCH", ARRIVE: 0.03, KT_MAX: 130, ACCEL: 5, TURN: 6, HP: 100, RADAR_RANGE: 40, RCS: 3000, LOW_ALT: 300, LOW_DETECT_K: 0.25, ECM_RANGE: 20, ECM_MIN_ALT: 500, FLARES: 30, SONOBUOYS: 3, SONOBUOY_BATTERY: 300 },
-    // Degraded state: stays for the rest of the game once a section that was at 0 is repaired (fixed[i]). BRIDGE = acceleration and top speed lost; SENSORS = radar range lost; AMMO = share of every weapon slot lost, once; RELOAD_X = SAM, LR SAM, chaff and noisemaker reload multiplier.
+    // Ship hunits (game data, tunable; one set for every type, per-type overrides later). START = game seconds from Send to lift-off (scaled by the match speed). Altitudes in ft, speeds in kt, rates in ft/s.
+    HUNIT: { START: 30, ALT_DEFAULT: 500, ALT_MAX: 3000, ALT_MIN: 50, BACK_KT: 20, HALF_K: 0.5, CLIMB: 25, CLIMB_ACCEL: 8, LAND_R: 0.15, RADAR_NAME: "AIRBORNE SEARCH", ARRIVE: 0.03, KT_MAX: 130, ACCEL: 5, TURN: 6, HP: 100, RADAR_RANGE: 40, RCS: 3000, LOW_ALT: 300, LOW_DETECT_K: 0.25, ECM_RANGE: 20, ECM_MIN_ALT: 500, FLARES: 30, SONOBUOYS: 3, SONOBUOY_BATTERY: 300 },
+    // Degraded state: stays for the rest of the game once a section that was at 0 is repaired (fixed[i]). BRIDGE = acceleration and top speed lost; SENSORS = radar range lost; AMMO = share of every weapon slot lost, once; RELOAD_X = COUNTER, LR COUNTER, chaff and noisemaker reload multiplier.
     DEGRADED: { BRIDGE: 0.15, SENSORS: 0.25, AMMO: 0.5, RELOAD_X: 2 },
     // Defense (game data, tunable). Chaff: missiles only. Noisemaker: torpedoes only. Each rolls P once per target inside its range per use, then a reload timer runs (CD). A hit item sends the target off on a straight course. CIWS: fixed chance per second on ONE missile inside its range.
-    // SAM: long range, highest kill chance, limited ammo; resolves after flight time. Dead missiles stay as a white X for X_TIME real seconds.
-    DEFENSE: { ECM: { RANGE: 20, P: 0.04, EMIT: 40 }, CHAFF: { P: 0.8, AMMO: 20, CD: 120, RANGE: 4 }, NOISE: { P: 0.8, AMMO: 10, CD: 300, RANGE: 2 }, CIWS: { RANGE: 1, P: 0.4 }, SAM: { RANGE: 25, P: 0.5, AMMO: 16, SPEED: 2000, RELOAD: 22 }, X_TIME: 10, SAM_DELAY: 1, STRAY: 60, DECOY_SLOTS: 30, MISS_TIME: 10,
-      LRSAM: { RANGE: 60, P: 0.7, AMMO: 8, SPEED: 2000, RELOAD: 42 } }, // each SAM round rolls once; chaff, noisemaker, ECM and CIWS roll once per target
+    // COUNTER: long range, highest kill chance, limited ammo; resolves after flight time. Dead missiles stay as a white X for X_TIME real seconds.
+    DEFENSE: { ECM: { RANGE: 20, P: 0.04, EMIT: 40 }, CHAFF: { P: 0.8, AMMO: 20, CD: 120, RANGE: 4 }, NOISE: { P: 0.8, AMMO: 10, CD: 300, RANGE: 2 }, CIWS: { RANGE: 1, P: 0.4 }, COUNTER: { RANGE: 25, P: 0.5, AMMO: 16, SPEED: 2000, RELOAD: 22 }, X_TIME: 10, COUNTER_DELAY: 1, STRAY: 60, DECOY_SLOTS: 30, MISS_TIME: 10,
+      LRCOUNTER: { RANGE: 60, P: 0.7, AMMO: 8, SPEED: 2000, RELOAD: 42 } }, // each COUNTER round rolls once; chaff, noisemaker, ECM and CIWS roll once per target
     
     LINK: { EMIT: 25 }, FIX: { LIFE: 5, FRESH: 2.5, MIN_SIN: 0.05, MAXR: 120 }, ALLY: { OFFSET: 15 }, MAP: { SEP_MIN: 60, SEP_MAX: 80, WANDER: 20, SLOTS: 5 }, // MAP = Open sea: distance between the teams (nm) and spawn slots per side
      // LINK emits (enemy ESM hears it); FIX = marker where two ESM bearing lines cross: lives LIFE s, bearings count as fresh for FRESH s, lines must cross at > MIN_SIN and < MAXR nm; ALLY = formation slot nm abeam (starboard)
@@ -51,14 +51,14 @@
   const norm = a => ((a % 360) + 360) % 360;
   const diff = (to, from) => { const d = norm(to - from); return d > 180 ? d - 360 : d; };
 
-  function newDef(lo) { lo = lo || {}; return { chaff: lo.chaff != null ? lo.chaff : CFG.DEFENSE.CHAFF.AMMO, noise: lo.noise != null ? lo.noise : CFG.DEFENSE.NOISE.AMMO, sam: lo.sam != null ? lo.sam : CFG.DEFENSE.SAM.AMMO, lrsam: lo.lrsam || 0, chaffCd: 0, noiseCd: 0, samCd: 0, lrCd: 0, ciws: null, ciwsOn: null, ecm: false, sams: [] }; } // defense state shared by every unit; ciws = manual target uid (null = auto), ciwsOn = uid engaged now; sams = pending intercepts
+  function newDef(lo) { lo = lo || {}; return { chaff: lo.chaff != null ? lo.chaff : CFG.DEFENSE.CHAFF.AMMO, noise: lo.noise != null ? lo.noise : CFG.DEFENSE.NOISE.AMMO, counter: lo.counter != null ? lo.counter : CFG.DEFENSE.COUNTER.AMMO, lrcounter: lo.lrcounter || 0, chaffCd: 0, noiseCd: 0, counterCd: 0, lrCd: 0, ciws: null, ciwsOn: null, ecm: false, counters: [] }; } // defense state shared by every unit; ciws = manual target uid (null = auto), ciwsOn = uid engaged now; counters = pending intercepts
   const newLoadout = lo => { lo = lo || {}; const L = [{ w: "ssm", ammo: lo.ssm != null ? lo.ssm : 8 }, { w: "asm", ammo: lo.asm != null ? lo.asm : 4 }]; if (lo.tor > 0) L.push({ w: "tor", ammo: lo.tor }); if (lo.rt > 0) L.push({ w: "rt", ammo: lo.rt }); return L; }; // lo = the picked loadout (counts per item); ssm/asm slots always exist (the AI reads them)
   const decoyLoad = lo => { const D = CFG.DEFENSE, c = lo.chaff != null ? Math.max(0, Math.floor(+lo.chaff) || 0) : D.CHAFF.AMMO, n = lo.noise != null ? Math.max(0, Math.floor(+lo.noise) || 0) : D.NOISE.AMMO; return c + n > D.DECOY_SLOTS ? { chaff: D.CHAFF.AMMO, noise: D.NOISE.AMMO } : { chaff: c, noise: n }; }; // picks from the 30-slot pool; an over-full or odd pick falls back to the default split
   const applyLoad = (u, lo) => { if (!lo && SHIPS[u.type]) lo = defaultLoad(u.type); if (lo && SHIPS[u.type]) lo = Object.assign({}, lo, { tor: SHIPS[u.type].tubes, rt: SHIPS[u.type].rt ? CFG.WEAPON.RT.AMMO : 0 }, decoyLoad(lo)); u.lo = lo || null; u.loadout = newLoadout(lo); u.def = newDef(lo); }; // missiles per weapon id; every unit carries one
   const slotOf = (u, w) => u.loadout.find(l => l.w === w);
   const dcTeamsOf = u => classOf(u).dcTeams || 2; // damage control teams per ship (carriers: 3)
   function fullHp(u) { const m = (u.type && SHIPS[u.type] && SHIPS[u.type].hpMax) || 100; u.hpMax = [m, m, m, m]; u.hp = u.hpMax.slice(); u.fixed = [false, false, false, false]; u.dcJobs = []; } // section hit points: hp[i] of hpMax[i] (default 100 = 1 HP per %); dead[i] = hp is 0
-  function initUnit(u, team, ctl, seed) { u.loadout = newLoadout(); u.team = team; u.ctl = ctl; u.rng = { seed: seed | 0 }; u.dead = [false, false, false, false]; fullHp(u); u.sunk = false; u.wreck = false; u.ecm = false; initHelis(u); u.fire = null; u.fireMsg = ""; u.def = newDef(); u.radar = ctl === "human" ? (u.radar || newRadar(seed)) : newRadar(seed ^ 0x2545); u.esmS = newEsm(seed ^ 0x5bd1); if (u.ordSpd === undefined) { u.ordSpd = u.spd || 0; u.ordHdg = u.hdg || 0; } return u; } // ctl = "human" | "ai": who issues this unit's commands
+  function initUnit(u, team, ctl, seed) { u.loadout = newLoadout(); u.team = team; u.ctl = ctl; u.rng = { seed: seed | 0 }; u.dead = [false, false, false, false]; fullHp(u); u.sunk = false; u.wreck = false; u.ecm = false; initHUnits(u); u.fire = null; u.fireMsg = ""; u.def = newDef(); u.radar = ctl === "human" ? (u.radar || newRadar(seed)) : newRadar(seed ^ 0x2545); u.esmS = newEsm(seed ^ 0x5bd1); if (u.ordSpd === undefined) { u.ordSpd = u.spd || 0; u.ordHdg = u.hdg || 0; } return u; } // ctl = "human" | "ai": who issues this unit's commands
   function newShip() { return initUnit({ fixes: [], linkMsg: "", rel: "host", x: 0, y: 0, hdg: 0, spd: 0, ordHdg: 0, ordSpd: 0,
     fire: null, fireMsg: "", nMsl: 0,
     nEnemy: 0, nAlly: 0, hitSeq: 0, hitMsg: "", uid: 0 }, "blue", "human", 20261113); } // x east nm, y north nm
@@ -166,33 +166,33 @@
   const steerClear = (u, want) => { for (const o of [0, 30, -30, 60, -60, 90, -90, 130, -130, 180]) if (clearWay(u, want + o)) return norm(want + o); return want; }; // AI coast avoidance
   // ---- thermal (passive IR picture): anonymous heat blobs only, no identity. Sees past islands, emits nothing. i = brightness 0..1, s = size in nm, hd = long axis, k = 1 launch flash
   // ship classes: radar = detection range (nm) at the reference RCS, md = guaranteed missile detection range (nm, radar must be on), pq = passive radar picture quality (below 0.6 it is drawn blocky), tq = thermal quality (range, sharpness). Older hulls are worse on all three.
-  // per hull: radar nm, passive/thermal picture quality, kt = top speed, tubes = torpedo tubes, ld = default missiles [ssm, asm, sam, lrsam].
+  // per hull: radar nm, passive/thermal picture quality, kt = top speed, tubes = torpedo tubes, ld = default missiles [ssm, asm, counter, lrcounter].
   // The sum of ld = the missiles the real ship carries (launcher cells and canisters; point-defense mounts not counted) = its missile slots.
-  const SHIPS = { dd963: { nation: "US", heli: { type: "hu1", count: 1 }, radar: 55, md: 5, pq: 0.5, tq: 0.5, kt: 32.5, tubes: 6, rt: "RT-A", ld: [8, 45, 24, 0],
-      rcs: 14000, samReload: 7, lrReload: 12, },
-    ddg51: { nation: "US", heli: { type: "hu2", count: 2 }, radar: 70, md: 8, pq: 0.75, tq: 0.5, kt: 31, tubes: 6, rt: "RT-A", ld: [8, 16, 58, 16],
-      rcs: 8000, samReload: 7, lrReload: 12, },
-    cg47: { nation: "US", heli: { type: "hu1", count: 2 }, radar: 80, md: 10, pq: 1, tq: 0.75, kt: 32.5, tubes: 6, rt: "RT-A", ld: [8, 26, 72, 24],
-      rcs: 14000, samReload: 5.5, lrReload: 9.5, },
-    pr956: { nation: "RU", heli: { type: "hr1", count: 1 }, radar: 50, md: 4, pq: 0.4, tq: 0.4, kt: 32.7, tubes: 4, ld: [8, 0, 48, 0],
-      rcs: 15000, samReload: 7, lrReload: 12, },
-    pr11551: { nation: "RU", heli: { type: "hr1", count: 2 }, radar: 60, md: 6, pq: 0.7, tq: 0.65, kt: 29, tubes: 8, rt: "RT-B", rtRange: 27, ld: [8, 0, 64, 0],
-      rcs: 13000, samReload: 7, lrReload: 12, },
-    pr1164: { nation: "RU", heli: { type: "hr1", count: 1 }, radar: 70, md: 7, pq: 0.8, tq: 0.75, kt: 32, tubes: 10, ld: [0, 16, 40, 64],
-      rcs: 20000, samReload: 6.5, lrReload: 11, asmCost: 4, salvoCap: 8, def: { asm: 8, sam: 24, lrsam: 64 } },
-    t052c: { nation: "CN", heli: { type: "hc1", count: 1 }, radar: 60, md: 6, pq: 0.7, tq: 0.65, kt: 29, tubes: 6, ld: [0, 8, 0, 48],
-      rcs: 10000, samReload: 7, lrReload: 12, },
-    t052d: { nation: "CN", heli: { type: "hc1", count: 2 }, radar: 70, md: 8, pq: 0.9, tq: 0.85, kt: 30, tubes: 6, rt: "RT-C", ld: [0, 16, 16, 32],
-      rcs: 8000, samReload: 7, lrReload: 12, },
-    t055: { nation: "CN", heli: { type: "hc2", count: 2 }, radar: 80, md: 10, pq: 1, tq: 1, kt: 30, tubes: 6, rt: "RT-C", ld: [0, 24, 24, 64],
-      rcs: 7000, samReload: 5.5, lrReload: 9.5, } };
+  const SHIPS = { dd963: { nation: "US", hunit: { type: "hu1", count: 1 }, radar: 55, md: 5, pq: 0.5, tq: 0.5, kt: 32.5, tubes: 6, rt: "RT-A", ld: [8, 45, 24, 0],
+      rcs: 14000, counterReload: 7, lrReload: 12, },
+    ddg51: { nation: "US", hunit: { type: "hu2", count: 2 }, radar: 70, md: 8, pq: 0.75, tq: 0.5, kt: 31, tubes: 6, rt: "RT-A", ld: [8, 16, 58, 16],
+      rcs: 8000, counterReload: 7, lrReload: 12, },
+    cg47: { nation: "US", hunit: { type: "hu1", count: 2 }, radar: 80, md: 10, pq: 1, tq: 0.75, kt: 32.5, tubes: 6, rt: "RT-A", ld: [8, 26, 72, 24],
+      rcs: 14000, counterReload: 5.5, lrReload: 9.5, },
+    pr956: { nation: "RU", hunit: { type: "hr1", count: 1 }, radar: 50, md: 4, pq: 0.4, tq: 0.4, kt: 32.7, tubes: 4, ld: [8, 0, 48, 0],
+      rcs: 15000, counterReload: 7, lrReload: 12, },
+    pr11551: { nation: "RU", hunit: { type: "hr1", count: 2 }, radar: 60, md: 6, pq: 0.7, tq: 0.65, kt: 29, tubes: 8, rt: "RT-B", rtRange: 27, ld: [8, 0, 64, 0],
+      rcs: 13000, counterReload: 7, lrReload: 12, },
+    pr1164: { nation: "RU", hunit: { type: "hr1", count: 1 }, radar: 70, md: 7, pq: 0.8, tq: 0.75, kt: 32, tubes: 10, ld: [0, 16, 40, 64],
+      rcs: 20000, counterReload: 6.5, lrReload: 11, asmCost: 4, salvoCap: 8, def: { asm: 8, counter: 24, lrcounter: 64 } },
+    t052c: { nation: "CN", hunit: { type: "hc1", count: 1 }, radar: 60, md: 6, pq: 0.7, tq: 0.65, kt: 29, tubes: 6, ld: [0, 8, 0, 48],
+      rcs: 10000, counterReload: 7, lrReload: 12, },
+    t052d: { nation: "CN", hunit: { type: "hc1", count: 2 }, radar: 70, md: 8, pq: 0.9, tq: 0.85, kt: 30, tubes: 6, rt: "RT-C", ld: [0, 16, 16, 32],
+      rcs: 8000, counterReload: 7, lrReload: 12, },
+    t055: { nation: "CN", hunit: { type: "hc2", count: 2 }, radar: 80, md: 10, pq: 1, tq: 1, kt: 30, tubes: 6, rt: "RT-C", ld: [0, 24, 24, 64],
+      rcs: 7000, counterReload: 5.5, lrReload: 9.5, } };
   for (const k in SHIPS) Object.assign(SHIPS[k], NAMES[k] || {}); // display names live in shipnames.js
   const classOf = u => SHIPS[u && u.type] || SHIPS.ddg51;
   const dgd = (u, i) => !!(u && u.fixed && u.fixed[i]);
   const vmax = u => ((SHIPS[u && u.type] || {}).kt || CFG.FLANK) * (dgd(u, 0) ? 1 - CFG.DEGRADED.BRIDGE : 1);
   const radK = u => dgd(u, 1) ? 1 - CFG.DEGRADED.SENSORS : 1, radarOf = u => classOf(u).radar * radK(u), relK = u => dgd(u, 3) ? CFG.DEGRADED.RELOAD_X : 1;
-  const defaultLoad = type => { const h = SHIPS[type] || SHIPS.ddg51, [ssm, asm, sam, lrsam] = h.ld; // slots hold missiles only; torpedoes (one per tube), chaff and noisemakers are fixed
-    return Object.assign({ ssm, asm, sam, lrsam, tor: h.tubes, rt: h.rt ? CFG.WEAPON.RT.AMMO : 0, chaff: CFG.DEFENSE.CHAFF.AMMO, noise: CFG.DEFENSE.NOISE.AMMO }, h.def); }; // h.def = hand-set where a missile takes more than 1 slot
+  const defaultLoad = type => { const h = SHIPS[type] || SHIPS.ddg51, [ssm, asm, counter, lrcounter] = h.ld; // slots hold missiles only; torpedoes (one per tube), chaff and noisemakers are fixed
+    return Object.assign({ ssm, asm, counter, lrcounter, tor: h.tubes, rt: h.rt ? CFG.WEAPON.RT.AMMO : 0, chaff: CFG.DEFENSE.CHAFF.AMMO, noise: CFG.DEFENSE.NOISE.AMMO }, h.def); }; // h.def = hand-set where a missile takes more than 1 slot
   const THERM = { RANGE: 24, MSL: 16, FLASH: 30, FLASH_NM: 1.5, JIT: 0.012 }; // ranges are horizon-limited (earth curvature): hulls, missile exhaust, launch flash (seen higher, so farther)
   const hash = (a, b) => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v); };
   const CLUTTER = (() => { const out = []; for (let n = 1; out.length < 40; n++) { const x = (hash(n, 1) - 0.5) * 110, y = (hash(n, 2) - 0.5) * 100; if (!onLand(x, y)) out.push({ x, y, i: 0.35 + 0.55 * hash(n, 3), s: 0.6 + 1.1 * hash(n, 4), hd: hash(n, 7) * 360 }); } return out; })(); // warm / reflective rocks and shoals (they never move)
@@ -316,7 +316,7 @@
   const rcsOf = f => f.rcs || (SHIPS[f.type] || {}).rcs || CFG.AI.SHIP_RCS; // radar cross section: per hull (game values); untyped units use the default
   function pDetectU(u, f, d) { // chance that unit u's radar detects f at distance d on one pass of the beam: flat horizon cap, then RCS and range
     const R = CFG.RADAR; if (d > R.HORIZON) return 0;
-    const rd = (u && u.emit ? u.emit.range * radK(u) : u ? radarOf(u) : R.RANGE) * Math.pow(rcsOf(f) / R.RCS_REF, 0.25) * (f.kind === "rotor" && f.alt <= CFG.HELI.LOW_ALT ? CFG.HELI.LOW_DETECT_K : 1); // low flight: detected much later
+    const rd = (u && u.emit ? u.emit.range * radK(u) : u ? radarOf(u) : R.RANGE) * Math.pow(rcsOf(f) / R.RCS_REF, 0.25) * (f.kind === "rotor" && f.alt <= CFG.HUNIT.LOW_ALT ? CFG.HUNIT.LOW_DETECT_K : 1); // low flight: detected much later
     return 1 / (1 + Math.exp(-(rd - d) / (0.15 * rd)));
   }
   function pDetect(d, c) { return pDetectU(null, c, d); }
@@ -381,7 +381,7 @@
     }
     const px = u.x, py = u.y; step(u, dt, turnDt);
     if (u.land && (onLand(u.x, u.y) || (!u.fly && u.spd && hullEndOnLand(u)))) { u.x = px; u.y = py; u.spd = 0; } // aground: stops at the coast (turn or reverse to get off)
-    if (u.helis) { rotorSync(u); heliFly(u, dt); }
+    if (u.hunits) { rotorSync(u); hunitFly(u, dt); }
   }
   const HALF_HULL = 0.046; // nm (about 85 m): the end of the hull that leads the movement grounds first (bow ahead, stern astern)
   const hullEndOnLand = u => { const r = u.hdg * Math.PI / 180, k = Math.sign(u.spd) * HALF_HULL; return onLand(u.x + Math.sin(r) * k, u.y + Math.cos(r) * k); };
@@ -450,7 +450,7 @@
     if (!c.tracked) return "Target not tracked.";
     if (c.sunk) return "Target destroyed.";
     if (c.air) return "Unidentified: identify it first.";
-    if (c.heli || (c.fly && (peekTrk(ship, c) || {}).heli)) return "Invalid target";
+    if (c.hunit || (c.fly && (peekTrk(ship, c) || {}).hunit)) return "Invalid target";
     const L = ship.loadout[slot], W = CFG.WEAPONS[L.w];
     if (L.ammo <= 0) return "No ammo.";
     const d = Math.hypot(c.px - ship.x, c.py - ship.y);
@@ -540,7 +540,7 @@
     missiles.push({ uid: ++ship.uid, n: ship.nEnemy, lbl: "H" + ship.nEnemy, side: "enemy", w, tid: "own", x: ship.x + Math.sin(a) * d, y: ship.y + Math.cos(a) * d, hdg: norm(b + 180), spd: W.speed, fuel: W.range });
   }
   function resetShip(ship) { ship.def = newDef(ship.lo); ship.loadout = newLoadout(ship.lo); ship.ecm = false;
-    ship.dead = [false, false, false, false]; fullHp(ship); initHelis(ship); ship.link = false; ship.radar.on = true; ship.holds = null; ship.sunk = false; ship.wreck = false; ship.fire = null; ship.fireMsg = ""; ship.hitMsg = ""; ship.st = null; }
+    ship.dead = [false, false, false, false]; fullHp(ship); initHUnits(ship); ship.link = false; ship.radar.on = true; ship.holds = null; ship.sunk = false; ship.wreck = false; ship.fire = null; ship.fireMsg = ""; ship.hitMsg = ""; ship.st = null; }
   function stepMissiles(missiles, contacts, dt, ship, ally, extra) { // scaled dt. Targets are found by key (tid: "own" = the local human ship, an id for any other unit); extra = further units (other human ships). A human shooter's missile follows its live track; an AI shooter's flies to the last known point (tx/ty) until its seeker finds the real unit
     const units = [ship, ally].concat(contacts || [], extra || []).filter(Boolean), byK = k => units.find(u => keyOf(u) === k), isHum = u => !!u && u.ctl === "human";
     const kill = (who, v, r) => { if (r && r.sunk && who && who.team !== v.team) bump(who, v.civ ? "civ" : "kills"); return r; }; // credit the shooter when its missile sinks a ship of the other team
@@ -622,27 +622,27 @@
     return n ? nm + " deployed: " + n + " " + noun + "(s) diverted." : mineOk.length ? nm + " deployed: no effect." : nm + " deployed: no " + noun + " within " + D.RANGE + " NM.";
   }
   const deployChaff = (ship, missiles, mine) => deployCm(ship, missiles, mine, "chaff"), deployNoise = (ship, missiles, mine) => deployCm(ship, missiles, mine, "noise");
-  function launchSam(ship, missiles, uid, mine, lr, helis) { // mine(m) = which missiles may be engaged (default: any live enemy missile)
-    const S = lr ? CFG.DEFENSE.LRSAM : CFG.DEFENSE.SAM, nm = (lr ? classOf(ship).lrsam : classOf(ship).sam) || "SAM", hl = typeof uid === "string", m = hl ? (helis || []).find(k => k.id === uid && k.hp > 0 && (k.state === "air" || k.state === "returning")) : missiles.find(k => k.uid === uid), why = defCheck(ship), ok = mine || (k => !k.state && hostileTo(ship, k));
-    if (why) return why; if (!m || !(hl || ok(m))) return (hl ? "Select an airborne helicopter." : "Select a live incoming missile."); if (m.w === "tor") return "A SAM cannot engage a torpedo."; if ((lr ? ship.def.lrsam : ship.def.sam) <= 0) return "No " + nm + " ammo."; if (((lr ? ship.def.lrCd : ship.def.samCd) || 0) > 0) return nm + " reloading: " + Math.ceil(lr ? ship.def.lrCd : ship.def.samCd) + " s.";
+  function launchCounter(ship, missiles, uid, mine, lr, hunits) { // mine(m) = which missiles may be engaged (default: any live enemy missile)
+    const S = lr ? CFG.DEFENSE.LRCOUNTER : CFG.DEFENSE.COUNTER, nm = (lr ? classOf(ship).lrcounter : classOf(ship).counter) || "SAM", hl = typeof uid === "string", m = hl ? (hunits || []).find(k => k.id === uid && k.hp > 0 && (k.state === "air" || k.state === "returning")) : missiles.find(k => k.uid === uid), why = defCheck(ship), ok = mine || (k => !k.state && hostileTo(ship, k));
+    if (why) return why; if (!m || !(hl || ok(m))) return (hl ? "Select an airborne helicopter." : "Select a live incoming missile."); if (m.w === "tor") return "A SAM cannot engage a torpedo."; if ((lr ? ship.def.lrcounter : ship.def.counter) <= 0) return "No " + nm + " ammo."; if (((lr ? ship.def.lrCd : ship.def.counterCd) || 0) > 0) return nm + " reloading: " + Math.ceil(lr ? ship.def.lrCd : ship.def.counterCd) + " s.";
     const d = mdist(ship, m); if (d > S.RANGE) return "Out of " + nm + " range: " + d.toFixed(1) + " / " + S.RANGE + " NM.";
-    if (lr) { ship.def.lrsam--; ship.def.lrCd = (classOf(ship).lrReload || S.RELOAD) * relK(ship) / (ship.tk || 1); } else { ship.def.sam--; ship.def.samCd = (classOf(ship).samReload || S.RELOAD) * relK(ship) / (ship.tk || 1); } ship.def.sams.push({ uid, hl, lr: !!lr, t: CFG.DEFENSE.SAM_DELAY, x: ship.x, y: ship.y, hdg: norm(Math.atan2(m.x - ship.x, m.y - ship.y) * 180 / Math.PI) }); return nm + " launched.";
+    if (lr) { ship.def.lrcounter--; ship.def.lrCd = (classOf(ship).lrReload || S.RELOAD) * relK(ship) / (ship.tk || 1); } else { ship.def.counter--; ship.def.counterCd = (classOf(ship).counterReload || S.RELOAD) * relK(ship) / (ship.tk || 1); } ship.def.counters.push({ uid, hl, lr: !!lr, t: CFG.DEFENSE.COUNTER_DELAY, x: ship.x, y: ship.y, hdg: norm(Math.atan2(m.x - ship.x, m.y - ship.y) * 180 / Math.PI) }); return nm + " launched.";
   }
   function setCiws(ship, uid) { ship.def.ciws = uid == null ? null : uid; } // manual target (even out of range) disables auto
-  function stepDefense(ship, missiles, dt, helis) { // SCALED dt: only SAM flight speed (time button affects speeds only). A round with q.miss failed its roll: it flies straight until reloadStep removes it
+  function stepDefense(ship, missiles, dt, hunits) { // SCALED dt: only COUNTER flight speed (time button affects speeds only). A round with q.miss failed its roll: it flies straight until reloadStep removes it
     const df = ship.def, S = CFG.DEFENSE;
-    if (ship.dead[3]) { df.ciwsOn = null; df.ecm = false; ship.def.sams.length = 0; return; }
-    for (let i = ship.def.sams.length - 1; i >= 0; i--) { const q = ship.def.sams[i], m = q.hl ? (helis || []).find(k => k.id === q.uid) : missiles.find(k => k.uid === q.uid); // SAM flies straight at its target
-      const SS = q.lr ? S.LRSAM : S.SAM, mv = SS.SPEED * dt / 3600;
+    if (ship.dead[3]) { df.ciwsOn = null; df.ecm = false; ship.def.counters.length = 0; return; }
+    for (let i = ship.def.counters.length - 1; i >= 0; i--) { const q = ship.def.counters[i], m = q.hl ? (hunits || []).find(k => k.id === q.uid) : missiles.find(k => k.uid === q.uid); // COUNTER flies straight at its target
+      const SS = q.lr ? S.LRCOUNTER : S.COUNTER, mv = SS.SPEED * dt / 3600;
       if (q.miss) { const a = q.hdg * Math.PI / 180; q.x += Math.sin(a) * mv; q.y += Math.cos(a) * mv; continue; }
-      if (!m || m.state && !q.hl || q.hl && (m.hp <= 0 || m.state === "lost")) { ship.def.sams.splice(i, 1); continue; }
+      if (!m || m.state && !q.hl || q.hl && (m.hp <= 0 || m.state === "lost")) { ship.def.counters.splice(i, 1); continue; }
       if (q.t > 0) { q.x = ship.x; q.y = ship.y; q.hdg = norm(Math.atan2(m.x - q.x, m.y - q.y) * 180 / Math.PI); continue; } // still on the launcher, which trains on the target
       const dx = m.x - q.x, dy = m.y - q.y, dd = Math.hypot(dx, dy); q.hdg = norm(Math.atan2(dx, dy) * 180 / Math.PI);
-      if (dd <= mv + 0.3) { if (rand(ship.rng) < SS.P) { ship.def.sams.splice(i, 1); if (q.hl) { m.hp = 0; m.state = "lost"; m.landing = false; } else { m.state = "dead"; m.dieT = S.X_TIME; } bump(ship, "icpt"); } else q.miss = S.MISS_TIME; continue; }
+      if (dd <= mv + 0.3) { if (rand(ship.rng) < SS.P) { ship.def.counters.splice(i, 1); if (q.hl) { m.hp = 0; m.state = "lost"; m.landing = false; } else { m.state = "dead"; m.dieT = S.X_TIME; } bump(ship, "icpt"); } else q.miss = S.MISS_TIME; continue; }
       q.x += dx / dd * mv; q.y += dy / dd * mv; }
   }
-  function reloadStep(u, dt) { u.def.chaffCd = Math.max(0, (u.def.chaffCd || 0) - dt); u.def.noiseCd = Math.max(0, (u.def.noiseCd || 0) - dt); u.def.samCd = Math.max(0, (u.def.samCd || 0) - dt); u.def.lrCd = Math.max(0, (u.def.lrCd || 0) - dt);
-    for (let i = u.def.sams.length - 1; i >= 0; i--) { const q = u.def.sams[i]; if (q.t > 0) q.t = Math.max(0, q.t - dt); if (q.miss && (q.miss -= dt) <= 0) u.def.sams.splice(i, 1); } } // chaff, noisemaker and SAM reload timers, failed SAM rounds (real dt)
+  function reloadStep(u, dt) { u.def.chaffCd = Math.max(0, (u.def.chaffCd || 0) - dt); u.def.noiseCd = Math.max(0, (u.def.noiseCd || 0) - dt); u.def.counterCd = Math.max(0, (u.def.counterCd || 0) - dt); u.def.lrCd = Math.max(0, (u.def.lrCd || 0) - dt);
+    for (let i = u.def.counters.length - 1; i >= 0; i--) { const q = u.def.counters[i]; if (q.t > 0) q.t = Math.max(0, q.t - dt); if (q.miss && (q.miss -= dt) <= 0) u.def.counters.splice(i, 1); } } // chaff, noisemaker and COUNTER reload timers, failed COUNTER rounds (real dt)
   function ciwsStep(ship, missiles, dt, mine, noReload) { // REAL dt: chaff reload and CIWS rolls are not sped up by the time button. mine(m) = missiles it may shoot at (default: live enemy missiles)
     const df = ship.def, S = CFG.DEFENSE, ok0 = mine || (k => !k.state && hostileTo(ship, k)), ok = k => k.w !== "tor" && ok0(k); if (!noReload) reloadStep(ship, dt); // CIWS cannot engage torpedoes
     if (ship.dead[3]) { df.ciwsOn = null; return; }
@@ -659,33 +659,33 @@
   function reap(missiles, dt) { for (let i = missiles.length - 1; i >= 0; i--) { const m = missiles[i]; if (m.state === "dead" && (m.dieT -= dt) <= 0) missiles.splice(i, 1); } } // real dt
   // ---- LINK, ally, ESM fixes ----
   function toggleLink(ship, emcon) { if (ship.dead[1]) return "Sensors destroyed."; if (emcon) { ship.link = false; return "EMCON active: LINK unavailable."; } if (!ship.link && ship.radar && !ship.radar.on) return "Radar off: LINK unavailable."; ship.link = !ship.link; return "LINK " + (ship.link ? "ON." : "OFF."); } // LINK is an emission: off under EMCON
-  // ---- ship helicopters (stage H0: data and unit; no controls yet). A helicopter is a unit carried by its ship (`ship.helis`, so reset, AI takeover and ally units keep it); `parent` is a hidden link back to the ship. Types are game ids; display names are data fields.
-  const HELI_TYPES = { hu1: { name: "SH-60B" }, hu2: { name: "MH-60R" }, hr1: { name: "Ka-27" }, hc1: { name: "Z-9" }, hc2: { name: "Z-18" } };
-  const HELI_STATES = ["hangar", "deck", "starting", "air", "returning", "lost"]; // one deck spot: only one helicopter on deck (deck / starting) at a time, the others wait in the hangar
-  const heliCap = u => (classOf(u).heli || { count: 0 }).count;
-  function newHeli(ship, i) { const H = CFG.HELI, h = { id: (ship.id || "own") + ".h" + (i + 1), kind: "rotor", type: classOf(ship).heli.type, state: i === 0 ? "deck" : "hangar", x: ship.x, y: ship.y, hdg: ship.hdg, spd: 0, alt: 0, ordHdg: ship.hdg, ordSpd: 0, hp: H.HP, hpMax: H.HP, rcs: H.RCS, fly: true, flares: H.FLARES, sonobuoys: H.SONOBUOYS };
+  // ---- ship hunits (stage H0: data and unit; no controls yet). A hunit is a unit carried by its ship (`ship.hunits`, so reset, AI takeover and ally units keep it); `parent` is a hidden link back to the ship. Types are game ids; display names are data fields.
+  const HUNIT_TYPES = { hu1: { name: "SH-60B" }, hu2: { name: "MH-60R" }, hr1: { name: "Ka-27" }, hc1: { name: "Z-9" }, hc2: { name: "Z-18" } };
+  const HUNIT_STATES = ["hangar", "deck", "starting", "air", "returning", "lost"]; // one deck spot: only one hunit on deck (deck / starting) at a time, the others wait in the hangar
+  const hunitCap = u => (classOf(u).hunit || { count: 0 }).count;
+  function newHUnit(ship, i) { const H = CFG.HUNIT, h = { id: (ship.id || "own") + ".h" + (i + 1), kind: "rotor", type: classOf(ship).hunit.type, state: i === 0 ? "deck" : "hangar", x: ship.x, y: ship.y, hdg: ship.hdg, spd: 0, alt: 0, ordHdg: ship.hdg, ordSpd: 0, hp: H.HP, hpMax: H.HP, rcs: H.RCS, fly: true, flares: H.FLARES, sonobuoys: H.SONOBUOYS };
     Object.defineProperty(h, "parent", { value: ship, enumerable: false, writable: true }); return h; }
-  function initHelis(ship) { ship.helis = []; for (let i = 0; i < heliCap(ship); i++) ship.helis.push(newHeli(ship, i)); return ship.helis; }
-  function rotorSync(ship) { for (const h of ship.helis || []) { if (h.hp <= 0) h.state = "lost"; if ((h.state === "hangar" || h.state === "deck" || h.state === "starting") && ship.sunk) h.state = "lost"; if (h.state === "hangar" || h.state === "deck" || h.state === "starting") { h.x = ship.x; h.y = ship.y; h.hdg = ship.hdg; h.spd = ship.spd; } } } // on deck = rides with the ship; out of play at 0 hp
-  // H1: launch. Send starts a START-second timer on deck (timer clock, divided by the unit's tk like repairs: scales with match speed, frozen on pause); at the end the helicopter lifts off, climbs to ALT_DEFAULT and holds over the ship.
-  function rotorStep(ship, dt) { const H = CFG.HELI; for (const h of ship.helis || []) {
+  function initHUnits(ship) { ship.hunits = []; for (let i = 0; i < hunitCap(ship); i++) ship.hunits.push(newHUnit(ship, i)); return ship.hunits; }
+  function rotorSync(ship) { for (const h of ship.hunits || []) { if (h.hp <= 0) h.state = "lost"; if ((h.state === "hangar" || h.state === "deck" || h.state === "starting") && ship.sunk) h.state = "lost"; if (h.state === "hangar" || h.state === "deck" || h.state === "starting") { h.x = ship.x; h.y = ship.y; h.hdg = ship.hdg; h.spd = ship.spd; } } } // on deck = rides with the ship; out of play at 0 hp
+  // H1: launch. Send starts a START-second timer on deck (timer clock, divided by the unit's tk like repairs: scales with match speed, frozen on pause); at the end the hunit lifts off, climbs to ALT_DEFAULT and holds over the ship.
+  function rotorStep(ship, dt) { const H = CFG.HUNIT; for (const h of ship.hunits || []) {
     if (h.state === "starting") { h.t = Math.max(0, h.t - dt); if (h.t === 0) { h.state = "air"; h.t = 0; h.hold = true; h.goalAlt = H.ALT_DEFAULT; } }
-    if (h.state === "air" || h.state === "returning") { if (h.hold) { h.x = ship.x; h.y = ship.y; h.hdg = ship.hdg; h.spd = ship.spd; h.ordHdg = h.hdg; h.ordSpd = 0; } heliClimb(h, dt);
-      if (h.state === "returning" && h.hold && h.alt === 0 && !(ship.helis || []).some(q => q !== h && (q.state === "deck" || q.state === "starting"))) { h.state = "deck"; h.hold = false; h.landing = false; h.vs = 0; h.spd = ship.spd; h.ordSpd = 0; h.flares = H.FLARES; h.sonobuoys = H.SONOBUOYS; } } } }
+    if (h.state === "air" || h.state === "returning") { if (h.hold) { h.x = ship.x; h.y = ship.y; h.hdg = ship.hdg; h.spd = ship.spd; h.ordHdg = h.hdg; h.ordSpd = 0; } hunitClimb(h, dt);
+      if (h.state === "returning" && h.hold && h.alt === 0 && !(ship.hunits || []).some(q => q !== h && (q.state === "deck" || q.state === "starting"))) { h.state = "deck"; h.hold = false; h.landing = false; h.vs = 0; h.spd = ship.spd; h.ordSpd = 0; h.flares = H.FLARES; h.sonobuoys = H.SONOBUOYS; } } } }
   // Smooth vertical motion: vertical speed ramps with CLIMB_ACCEL and eases out so it stops on the goal altitude.
-  function heliClimb(h, dt) { const H = CFG.HELI, g = h.goalAlt === undefined ? H.ALT_DEFAULT : h.goalAlt, d = g - h.alt; let vs = h.vs || 0;
+  function hunitClimb(h, dt) { const H = CFG.HUNIT, g = h.goalAlt === undefined ? H.ALT_DEFAULT : h.goalAlt, d = g - h.alt; let vs = h.vs || 0;
     const vt = Math.sign(d) * Math.min(H.CLIMB, Math.sqrt(2 * H.CLIMB_ACCEL * Math.abs(d))), dv = H.CLIMB_ACCEL * dt; vs += Math.max(-dv, Math.min(dv, vt - vs));
     const a = h.alt + vs * dt; if ((g - a) * d <= 0 || (Math.abs(g - a) < 0.5 && Math.abs(vs) < 1)) { h.alt = g; h.vs = 0; } else { h.alt = a; h.vs = vs; } }
-  // H4: helicopter radar. The beam is the shared driver; what the helicopter tracks is copied into its ship's own tracks (so LINK shares them with the team like any other track).
-  const airHelis = (U, u) => U.filter(f => f !== u && f.team !== u.team && !f.civ).flatMap(f => (f.helis || []).filter(h => (h.state === "air" || h.state === "returning") && h.hp > 0));
-  function heliRadarStep(ship, foes, dt) { const H = CFG.HELI; (ship.helis || []).forEach((h, i) => { if ((h.state !== "air" && h.state !== "returning") || h.hp <= 0) return;
+  // H4: hunit radar. The beam is the shared driver; what the hunit tracks is copied into its ship's own tracks (so LINK shares them with the team like any other track).
+  const airHUnits = (U, u) => U.filter(f => f !== u && f.team !== u.team && !f.civ).flatMap(f => (f.hunits || []).filter(h => (h.state === "air" || h.state === "returning") && h.hp > 0));
+  function hunitRadarStep(ship, foes, dt) { const H = CFG.HUNIT; (ship.hunits || []).forEach((h, i) => { if ((h.state !== "air" && h.state !== "returning") || h.hp <= 0) return;
     if (!h.radar) h.radar = newRadar(0x9e37 ^ (i + 1) * 7919); if (!h.emit) h.emit = { name: H.RADAR_NAME, range: H.RADAR_RANGE };
     radarSweep(h, h.radar, foes, dt);
     for (const f of foes) { const t = peekTrk(h, f); if (!t || !t.tracked || t.lastHit !== h.radar.t) continue; const s = trkOf(ship, f), first = !s.tracked;
       s.q += (1 - s.q) * CFG.RADAR.Q_HIT; s.lastHit = ship.radar ? ship.radar.t : h.radar.t; s.px = t.px; s.py = t.py; s.spd = t.spd; s.seen = true; s.lk = false; if (f.kind === "rotor") { s.mk = true; s.no = false; }
       if (first) { s.tracked = true; if (ship.ctl === "human" && !s.identified) s.cls = f.side === "ally" ? "ally" : "unk"; } } }); }
-  // H2: flight (SCALED dt, from stepUnit). Free flight only after the first order (hold = follow the ship). Turn rate, acceleration and top speed in CFG.HELI; speed below 0 = backing.
-  function heliFly(ship, dt) { const H = CFG.HELI; for (const h of ship.helis || []) { if ((h.state !== "air" && h.state !== "returning") || h.hold) continue;
+  // H2: flight (SCALED dt, from stepUnit). Free flight only after the first order (hold = follow the ship). Turn rate, acceleration and top speed in CFG.HUNIT; speed below 0 = backing.
+  function hunitFly(ship, dt) { const H = CFG.HUNIT; for (const h of ship.hunits || []) { if ((h.state !== "air" && h.state !== "returning") || h.hold) continue;
     if (h.state === "returning" && ship.sunk) { h.state = "air"; h.landing = false; h.ordSpd = 0; } // no ship to land on: hold position
     const tg = h.state === "returning" ? ship : h.wp; if (tg) { const dx = tg.x - h.x, dy = tg.y - h.y, d = Math.hypot(dx, dy), land = h.state === "returning";
       if (land && d < H.LAND_R) { h.hold = true; h.goalAlt = 0; continue; } // over the deck: follows the ship and descends
@@ -693,20 +693,20 @@
       h.ordHdg = norm(Math.atan2(dx, dy) * 180 / Math.PI); const sp = Math.min(H.KT_MAX, (land ? ship.spd : 0) + 0.8 * Math.sqrt(2 * H.ACCEL * 3600 * d)); h.ordSpd = Math.abs(diff(h.ordHdg, h.hdg)) > 45 ? Math.min(sp, 40) : sp; }
     const dh = diff(h.ordHdg, h.hdg), mt = H.TURN * dt; h.hdg = norm(Math.abs(dh) <= mt ? h.ordHdg : h.hdg + Math.sign(dh) * mt);
     const ds = h.ordSpd - h.spd, ma = H.ACCEL * dt; h.spd += Math.abs(ds) <= ma ? ds : Math.sign(ds) * ma; advance(h, dt); } }
-  const heliThrKt = t => t === "max" ? CFG.HELI.KT_MAX : t === "half" ? CFG.HELI.KT_MAX * CFG.HELI.HALF_K : t === "hover" ? 0 : t === "back" ? -CFG.HELI.BACK_KT : NaN;
-  const heliCmd = (u, cmd, ctx, R) => { const hs = u.helis || [];
+  const hunitThrKt = t => t === "max" ? CFG.HUNIT.KT_MAX : t === "half" ? CFG.HUNIT.KT_MAX * CFG.HUNIT.HALF_K : t === "hover" ? 0 : t === "back" ? -CFG.HUNIT.BACK_KT : NaN;
+  const hunitCmd = (u, cmd, ctx, R) => { const hs = u.hunits || [];
     if (u.sunk) return R(false, "Ship sunk."); if (ctx && ctx.pid != null && u.cap != null && u.cap !== ctx.pid) return R(false, "Captain only.");
     const pick = f => cmd.id !== undefined ? hs.find(h => h.id === cmd.id || h === hs[+cmd.id]) : hs.find(f);
-    if (cmd.type === "send_heli") { if (!hs.length) return R(false, "No helicopter."); if (hs.some(h => h.state === "starting")) return R(false, "Launch in progress.");
-      const free = !hs.some(q => q.state === "deck" || q.state === "starting" || q.state === "returning"), h = pick(q => q.state === "deck") || (free ? hs.find(q => q.state === "hangar") : null); if (!h || (h.state !== "deck" && !(h.state === "hangar" && free))) return R(false, h && h.state === "hangar" ? "Deck occupied." : "No helicopter on deck."); h.state = "starting"; h.total = h.t = CFG.HELI.START / (u.tk || 1); return R(true); }
-    if (cmd.type === "heli_cancel_land") { const f = pick(q => q.state === "returning"); if (!f || f.state !== "returning") return R(false, "Not landing."); f.state = "air"; f.landing = false; f.hold = false; f.wp = null; f.ordSpd = 0; f.ordHdg = f.hdg; f.goalAlt = Math.max(CFG.HELI.ALT_MIN, f.alt); return R(true); }
-    if (cmd.type === "heli_land") { const f = pick(q => q.state === "air"); if (!f || f.state !== "air") return R(false, "No helicopter in the air."); if (hs.some(q => q.state === "deck" || q.state === "starting" || q.state === "returning")) return R(false, "Deck occupied."); f.state = "returning"; f.landing = true; f.wp = null; if (f.hold) f.goalAlt = 0; return R(true); }
-    if (cmd.type === "heli_goto") { const f = pick(q => q.state === "air" || q.state === "returning"); if (!f) return R(false, "No helicopter in the air."); const x = +cmd.x, y = +cmd.y; if (!isFinite(x) || !isFinite(y) || cmd.x === null || cmd.y === null) return R(false, "Bad position."); f.state = "air"; f.landing = false; f.hold = false; f.wp = { x, y }; return R(true); }
-    if (cmd.type === "heli_speed" || cmd.type === "heli_course" || cmd.type === "heli_alt") { const f = pick(q => q.state === "air" || q.state === "returning"); if (!f) return R(false, "No helicopter in the air."); if (f.state === "returning" && cmd.type === "heli_alt") return R(false, "Landing.");
-      if (cmd.type !== "heli_alt") { f.wp = null; if (f.state === "returning") { f.state = "air"; f.landing = false; f.goalAlt = Math.max(CFG.HELI.ALT_MIN, f.alt); } }
-      if (cmd.type === "heli_speed") { const v = cmd.thr !== undefined ? heliThrKt(cmd.thr) : +cmd.kt; if (!isFinite(v)) return R(false, "Bad speed."); f.ordSpd = Math.max(-CFG.HELI.BACK_KT, Math.min(CFG.HELI.KT_MAX, v)); f.hold = false; }
-      else if (cmd.type === "heli_course") { const v = +cmd.hdg; if (!isFinite(v)) return R(false, "Bad heading."); f.ordHdg = norm(v); f.hold = false; }
-      else { const v = +cmd.alt; if (!isFinite(v)) return R(false, "Bad altitude."); f.goalAlt = Math.max(CFG.HELI.ALT_MIN, Math.min(CFG.HELI.ALT_MAX, v)); }
+    if (cmd.type === "send_hunit") { if (!hs.length) return R(false, "No helicopter."); if (hs.some(h => h.state === "starting")) return R(false, "Launch in progress.");
+      const free = !hs.some(q => q.state === "deck" || q.state === "starting" || q.state === "returning"), h = pick(q => q.state === "deck") || (free ? hs.find(q => q.state === "hangar") : null); if (!h || (h.state !== "deck" && !(h.state === "hangar" && free))) return R(false, h && h.state === "hangar" ? "Deck occupied." : "No helicopter on deck."); h.state = "starting"; h.total = h.t = CFG.HUNIT.START / (u.tk || 1); return R(true); }
+    if (cmd.type === "hunit_cancel_land") { const f = pick(q => q.state === "returning"); if (!f || f.state !== "returning") return R(false, "Not landing."); f.state = "air"; f.landing = false; f.hold = false; f.wp = null; f.ordSpd = 0; f.ordHdg = f.hdg; f.goalAlt = Math.max(CFG.HUNIT.ALT_MIN, f.alt); return R(true); }
+    if (cmd.type === "hunit_land") { const f = pick(q => q.state === "air"); if (!f || f.state !== "air") return R(false, "No helicopter in the air."); if (hs.some(q => q.state === "deck" || q.state === "starting" || q.state === "returning")) return R(false, "Deck occupied."); f.state = "returning"; f.landing = true; f.wp = null; if (f.hold) f.goalAlt = 0; return R(true); }
+    if (cmd.type === "hunit_goto") { const f = pick(q => q.state === "air" || q.state === "returning"); if (!f) return R(false, "No helicopter in the air."); const x = +cmd.x, y = +cmd.y; if (!isFinite(x) || !isFinite(y) || cmd.x === null || cmd.y === null) return R(false, "Bad position."); f.state = "air"; f.landing = false; f.hold = false; f.wp = { x, y }; return R(true); }
+    if (cmd.type === "hunit_speed" || cmd.type === "hunit_course" || cmd.type === "hunit_alt") { const f = pick(q => q.state === "air" || q.state === "returning"); if (!f) return R(false, "No helicopter in the air."); if (f.state === "returning" && cmd.type === "hunit_alt") return R(false, "Landing.");
+      if (cmd.type !== "hunit_alt") { f.wp = null; if (f.state === "returning") { f.state = "air"; f.landing = false; f.goalAlt = Math.max(CFG.HUNIT.ALT_MIN, f.alt); } }
+      if (cmd.type === "hunit_speed") { const v = cmd.thr !== undefined ? hunitThrKt(cmd.thr) : +cmd.kt; if (!isFinite(v)) return R(false, "Bad speed."); f.ordSpd = Math.max(-CFG.HUNIT.BACK_KT, Math.min(CFG.HUNIT.KT_MAX, v)); f.hold = false; }
+      else if (cmd.type === "hunit_course") { const v = +cmd.hdg; if (!isFinite(v)) return R(false, "Bad heading."); f.ordHdg = norm(v); f.hold = false; }
+      else { const v = +cmd.alt; if (!isFinite(v)) return R(false, "Bad altitude."); f.goalAlt = Math.max(CFG.HUNIT.ALT_MIN, Math.min(CFG.HUNIT.ALT_MAX, v)); }
       return R(true); }
     const h = pick(q => q.state === "starting"); if (!h || h.state !== "starting") return R(false, "Nothing to cancel."); h.state = "deck"; h.t = 0; return R(true); };
   function newAlly(x, y) { return initUnit({ id: "A1", escort: true, emit: { name: SHIPS.ddg51.rad, range: CFG.RADAR.RANGE }, emitting: false, ai: newAi(99, null), x, y, hdg: 0, spd: 0 }, "blue", "ai", 77); }
@@ -736,18 +736,18 @@
       const host = L.some(k => k.ai.known === "host"); for (const k of [L[i], L[j]]) k.ai.fix = { x: p.x, y: p.y, t: F.LIFE, host }; }
     for (const c of contacts) if (c.ai && c.ai.fix && (c.ai.fix.t -= dt) <= 0) c.ai.fix = null;
   }
-  // ---- enemy ship state: same station damage rules as ours, own defenses (SAM, chaff, ECM, CIWS vs missiles; noisemaker vs torpedoes) ----
+  // ---- enemy ship state: same station damage rules as ours, own defenses (COUNTER, chaff, ECM, CIWS vs missiles; noisemaker vs torpedoes) ----
   function initEnemy(c, seed) { initUnit(c, "red", "ai", seed); }
   function resetEnemy(c) { initEnemy(c, c.rng ? c.rng.seed : 1); if (c.ai) resetAi(c.ai); } // initUnit also refills the loadout
-  function aiDefStep(c, missiles, dt, helis) { defStep(c, missiles, dt, m => hostileTo(c, m) && m.tid === keyOf(c), helis); } // missiles of the other team aimed at this unit
-  function allyDefStep(al, missiles, dt, helis) { defStep(al, missiles, dt, m => hostileTo(al, m) && m.tid === keyOf(al), helis); } // ally defends itself with the same rules/numbers
-  function defStep(c, missiles, dt, mine, helis) { // REAL dt: reaction delay, chaff reload, ECM and CIWS rolls; mine(m) = missile is aimed at this unit
+  function aiDefStep(c, missiles, dt, hunits) { defStep(c, missiles, dt, m => hostileTo(c, m) && m.tid === keyOf(c), hunits); } // missiles of the other team aimed at this unit
+  function allyDefStep(al, missiles, dt, hunits) { defStep(al, missiles, dt, m => hostileTo(al, m) && m.tid === keyOf(al), hunits); } // ally defends itself with the same rules/numbers
+  function defStep(c, missiles, dt, mine, hunits) { // REAL dt: reaction delay, chaff reload, ECM and CIWS rolls; mine(m) = missile is aimed at this unit
     const df = c.def, A = CFG.AI, S = CFG.DEFENSE; if (!df) return;
     reloadStep(c, dt); c.ecm = false;
-    if (c.sunk || c.dead[3]) { df.sams.length = 0; df.ecm = false; df.ciwsOn = null; return; }
-    const th = []; // our missiles aimed at it, inside SAM range, after its 2-5 s reaction delay
-    for (const m of missiles) { if (m.state || !mine(m) || m.w === "tor" || !seesMissile(c, m)) continue; // no SAM for torpedoes; nothing is done about a missile not yet detected
-      const d = Math.hypot(m.x - c.x, m.y - c.y); if (d > (df.lrsam > 0 ? S.LRSAM.RANGE : S.SAM.RANGE)) continue;
+    if (c.sunk || c.dead[3]) { df.counters.length = 0; df.ecm = false; df.ciwsOn = null; return; }
+    const th = []; // our missiles aimed at it, inside COUNTER range, after its 2-5 s reaction delay
+    for (const m of missiles) { if (m.state || !mine(m) || m.w === "tor" || !seesMissile(c, m)) continue; // no COUNTER for torpedoes; nothing is done about a missile not yet detected
+      const d = Math.hypot(m.x - c.x, m.y - c.y); if (d > (df.lrcounter > 0 ? S.LRCOUNTER.RANGE : S.COUNTER.RANGE)) continue;
       if (m.aiT === undefined) m.aiT = A.REACT_MIN + rand(c.rng) * (A.REACT_MAX - A.REACT_MIN);
       let wait = m.aiT > 0; if (wait) m.aiT -= dt;
       if (!(mslD(c, m) <= DETECT.NEAR || seesClose(c, m) || seesThermal(c, m) || mslId(c, m))) { const k = keyOf(c), p = m.aiId || (m.aiId = {}); // radar echo only: same fixed identification time as a player
@@ -756,11 +756,11 @@
       th.push({ m, d }); }
     th.sort((a, b) => (b.m.w === "asm") - (a.m.w === "asm") || a.d - b.d);
     // the AI only decides; the actions are the same commands (and the same code) as the player's. Chaff, ECM and CIWS act on SSMs and ASMs alike, as a player's do; `mine` limits every command to the missiles it decided on
-    const set = new Set(th.map(k => k.m)), ctx = { radar: AI_RADAR, contacts: [], missiles, helis }, cmd = (o, mine) => command(c, o, Object.assign({ mine }, ctx));
-    for (const { m } of th) if (df.lrsam > 0 && df.lrCd <= 0 && !df.sams.some(q => q.uid === m.uid && !q.miss)) cmd({ type: "launch_sam", uid: m.uid, lr: true }, k => set.has(k) && !k.state); // long-range SAM first, at anything identified in its range (ASMs sorted first)
-    for (const { m } of th) if (Math.hypot(m.x - c.x, m.y - c.y) <= S.SAM.RANGE && df.samCd <= 0 && !df.sams.some(q => q.uid === m.uid && !q.miss) && df.sam > 0) cmd({ type: "launch_sam", uid: m.uid }, k => set.has(k) && !k.state); // short SAM fills in while LR reloads: ASMs first (sorted), then SSMs while ammo lasts
-    for (const h of helis || []) { const t = peekTrk(c, h), SR = df.lrsam > 0 && df.lrCd <= 0 ? S.LRSAM : S.SAM, lr = SR === S.LRSAM; // enemy helicopter tracked on radar and inside range: same launch command as a player
-      if (!t || !t.tracked || Math.hypot(h.x - c.x, h.y - c.y) > SR.RANGE || (lr ? df.lrsam : df.sam) <= 0 || (lr ? df.lrCd : df.samCd) > 0 || df.sams.some(q => q.uid === h.id && !q.miss)) continue; cmd({ type: "launch_sam", uid: h.id, lr }, () => true); }
+    const set = new Set(th.map(k => k.m)), ctx = { radar: AI_RADAR, contacts: [], missiles, hunits }, cmd = (o, mine) => command(c, o, Object.assign({ mine }, ctx));
+    for (const { m } of th) if (df.lrcounter > 0 && df.lrCd <= 0 && !df.counters.some(q => q.uid === m.uid && !q.miss)) cmd({ type: "launch_counter", uid: m.uid, lr: true }, k => set.has(k) && !k.state); // long-range COUNTER first, at anything identified in its range (ASMs sorted first)
+    for (const { m } of th) if (Math.hypot(m.x - c.x, m.y - c.y) <= S.COUNTER.RANGE && df.counterCd <= 0 && !df.counters.some(q => q.uid === m.uid && !q.miss) && df.counter > 0) cmd({ type: "launch_counter", uid: m.uid }, k => set.has(k) && !k.state); // short COUNTER fills in while LR reloads: ASMs first (sorted), then SSMs while ammo lasts
+    for (const h of hunits || []) { const t = peekTrk(c, h), SR = df.lrcounter > 0 && df.lrCd <= 0 ? S.LRCOUNTER : S.COUNTER, lr = SR === S.LRCOUNTER; // enemy hunit tracked on radar and inside range: same launch command as a player
+      if (!t || !t.tracked || Math.hypot(h.x - c.x, h.y - c.y) > SR.RANGE || (lr ? df.lrcounter : df.counter) <= 0 || (lr ? df.lrCd : df.counterCd) > 0 || df.counters.some(q => q.uid === h.id && !q.miss)) continue; cmd({ type: "launch_counter", uid: h.id, lr }, () => true); }
     if (df.chaffCd <= 0 && df.chaff > 0 && th.some(k => !k.m.state && k.d <= S.CHAFF.RANGE)) cmd({ type: "deploy_chaff" }, k => set.has(k) && !k.state);
     const jm = th.some(k => !k.m.state && k.d <= S.ECM.RANGE); cmd({ type: "ecm", on: jm });
     if (jm) ecmStep(c, missiles, dt, k => set.has(k));
@@ -770,12 +770,12 @@
     if (df.noiseCd <= 0 && df.noise > 0 && tor.some(m => m.aiT <= 0)) { const torSet = new Set(tor); cmd({ type: "deploy_noise" }, k => torSet.has(k) && !k.state); }
     ciwsStep(c, missiles, dt, k => set.has(k) && !k.state, true);
   }
-  function aiSamMove(c, missiles, dt, helis) { if (c.def) stepDefense(c, missiles, dt, helis); } // SCALED dt: AI and ally SAM flight and hit roll = the same code as the player's
+  function aiCounterMove(c, missiles, dt, hunits) { if (c.def) stepDefense(c, missiles, dt, hunits); } // SCALED dt: AI and ally COUNTER flight and hit roll = the same code as the player's
   // Match builder: turns a room (lobby.js state) into units. Team A = blue, B = red. Crew mode: one human ship per crewed ship (seats from the roles; call Lobby.autoRoles first), empty ships = AI. Solo mode: one human ship per player on a team, AI fills each team up to Lobby cap (ceil(max/2)). Spectators get no unit.
   // Returns { units, ships: [{ id, team, type, pids, unit }] } (units = every ship incl. AI; ship.unit.pids lists the crew player ids, [] for AI).
   // ---- neutral traffic: cargo ships (ctl "civ", team "civ") shuttle along straight lanes at a steady speed; a navigation radar is their only emission ----
   const TRAFFIC = { CARGO: 6, KT: [10, 18], HALF: 40, MIN_HALF: 12, AREA: 30, MARGIN: 1, CLEAR: 4, TURN: 1, RCS: 14000, RAD: "X-BAND NAV", RADAR: 12,
-    RIGS: 2, RIG_RCS: 30000, HELIS: 2, HELI_KT: [80, 140], HELI_ACCEL: 5, HELI_TURN: 6, HELI_RCS: 3000, HELI_EDGE: 70, HOVER: [60, 180] }; // HOVER = sim-s over a rig
+    RIGS: 2, RIG_RCS: 30000, HUNITS: 2, HUNIT_KT: [80, 140], HUNIT_ACCEL: 5, HUNIT_TURN: 6, HUNIT_RCS: 3000, HUNIT_EDGE: 70, HOVER: [60, 180] }; // HOVER = sim-s over a rig
   function makeTraffic(seed, land, cx, cy, ships) {
     const r = { seed: (seed | 0) ^ 0x7a11 }, out = []; for (let i = 0; i < 4; i++) rand(r);
     const wet = (x, y) => !land || !(onLand(x, y) || onLand(x + TRAFFIC.MARGIN, y) || onLand(x - TRAFFIC.MARGIN, y) || onLand(x, y + TRAFFIC.MARGIN) || onLand(x, y - TRAFFIC.MARGIN));
@@ -790,32 +790,32 @@
       const c = newContact("c" + (out.length + 1), 0, 1, { course: hdg, speed: spd, rcs: TRAFFIC.RCS, emit: { name: TRAFFIC.RAD, range: TRAFFIC.RADAR } });
       initUnit(c, "civ", "civ", (seed | 0) + out.length * 149 + 17); Object.assign(c, { civ: true, kind: "cargo", x, y, ordHdg: hdg, ordSpd: spd, route, leg, land: !!land }); out.push(c);
     }
-    // oil rigs: fixed, in open water. Work helicopters: shuttle between the rigs and the edge of the area, over land too, and hover over a rig for a while
+    // oil rigs: fixed, in open water. Work hunits: shuttle between the rigs and the edge of the area, over land too, and hover over a rig for a while
     const rigs = [], add = (kind, x, y, o) => { const c = newContact("c" + (out.length + 1), 0, 1, o); initUnit(c, "civ", "civ", (seed | 0) + out.length * 149 + 17); Object.assign(c, { civ: true, kind, x, y, ordHdg: c.hdg, ordSpd: c.spd, land: !!land }); out.push(c); return c; };
     for (let tries = 0; rigs.length < TRAFFIC.RIGS && tries < 2000; tries++) {
       const d = Math.sqrt(rand(r)) * TRAFFIC.AREA, th = rand(r) * 2 * Math.PI, x = cx + Math.sin(th) * d, y = cy + Math.cos(th) * d;
       if (!wet(x, y) || ships.some(u => Math.hypot(u.x - x, u.y - y) < TRAFFIC.CLEAR) || rigs.some(u => Math.hypot(u.x - x, u.y - y) < 8)) continue;
       rigs.push(add("rig", x, y, { rcs: TRAFFIC.RIG_RCS }));
     }
-    for (let i = 0; rigs.length && i < TRAFFIC.HELIS; i++) {
-      const rig = rigs[i % rigs.length], a = rand(r) * 2 * Math.PI, edge = [cx + Math.sin(a) * TRAFFIC.HELI_EDGE, cy + Math.cos(a) * TRAFFIC.HELI_EDGE], k = 0.2 + 0.6 * rand(r), x = edge[0] + (rig.x - edge[0]) * k, y = edge[1] + (rig.y - edge[1]) * k;
-      const cruise = Math.round(TRAFFIC.HELI_KT[0] + rand(r) * (TRAFFIC.HELI_KT[1] - TRAFFIC.HELI_KT[0])), hdg = norm(Math.atan2(rig.x - x, rig.y - y) * 180 / Math.PI);
-      Object.assign(add("heli", x, y, { course: hdg, speed: cruise, rcs: TRAFFIC.HELI_RCS }), { fly: true, cruise, home: [cx, cy], rigs: rigs.map(u => [u.x, u.y]), dest: [rig.x, rig.y], atRig: true, hover: 0 });
+    for (let i = 0; rigs.length && i < TRAFFIC.HUNITS; i++) {
+      const rig = rigs[i % rigs.length], a = rand(r) * 2 * Math.PI, edge = [cx + Math.sin(a) * TRAFFIC.HUNIT_EDGE, cy + Math.cos(a) * TRAFFIC.HUNIT_EDGE], k = 0.2 + 0.6 * rand(r), x = edge[0] + (rig.x - edge[0]) * k, y = edge[1] + (rig.y - edge[1]) * k;
+      const cruise = Math.round(TRAFFIC.HUNIT_KT[0] + rand(r) * (TRAFFIC.HUNIT_KT[1] - TRAFFIC.HUNIT_KT[0])), hdg = norm(Math.atan2(rig.x - x, rig.y - y) * 180 / Math.PI);
+      Object.assign(add("hunit", x, y, { course: hdg, speed: cruise, rcs: TRAFFIC.HUNIT_RCS }), { fly: true, cruise, home: [cx, cy], rigs: rigs.map(u => [u.x, u.y]), dest: [rig.x, rig.y], atRig: true, hover: 0 });
     }
     return out;
   }
-  function heliStep(u, dt) { // SCALED dt
+  function hunitStep(u, dt) { // SCALED dt
     if (u.hover > 0) { u.hover -= dt; u.spd = 0; if (u.hover > 0) return;
-      const a = rand(u.rng) * 2 * Math.PI; u.dest = [u.home[0] + Math.sin(a) * TRAFFIC.HELI_EDGE, u.home[1] + Math.cos(a) * TRAFFIC.HELI_EDGE]; u.atRig = false; u.hdg = norm(Math.atan2(u.dest[0] - u.x, u.dest[1] - u.y) * 180 / Math.PI); }
+      const a = rand(u.rng) * 2 * Math.PI; u.dest = [u.home[0] + Math.sin(a) * TRAFFIC.HUNIT_EDGE, u.home[1] + Math.cos(a) * TRAFFIC.HUNIT_EDGE]; u.atRig = false; u.hdg = norm(Math.atan2(u.dest[0] - u.x, u.dest[1] - u.y) * 180 / Math.PI); }
     let d = Math.hypot(u.dest[0] - u.x, u.dest[1] - u.y);
     if (d < 0.8) {
       if (u.atRig) { [u.x, u.y] = u.dest; u.spd = 0; u.hover = TRAFFIC.HOVER[0] + rand(u.rng) * (TRAFFIC.HOVER[1] - TRAFFIC.HOVER[0]); return; }
       u.dest = u.rigs[Math.floor(rand(u.rng) * u.rigs.length)].slice(); u.atRig = true; d = Math.hypot(u.dest[0] - u.x, u.dest[1] - u.y); }
-    const want = norm(Math.atan2(u.dest[0] - u.x, u.dest[1] - u.y) * 180 / Math.PI), dh = diff(want, u.hdg), mt = TRAFFIC.HELI_TURN * dt;
-    u.hdg = norm(Math.abs(dh) <= mt ? want : u.hdg + Math.sign(dh) * mt); u.spd = Math.min(u.cruise, u.spd + TRAFFIC.HELI_ACCEL * dt); advance(u, dt);
+    const want = norm(Math.atan2(u.dest[0] - u.x, u.dest[1] - u.y) * 180 / Math.PI), dh = diff(want, u.hdg), mt = TRAFFIC.HUNIT_TURN * dt;
+    u.hdg = norm(Math.abs(dh) <= mt ? want : u.hdg + Math.sign(dh) * mt); u.spd = Math.min(u.cruise, u.spd + TRAFFIC.HUNIT_ACCEL * dt); advance(u, dt);
   }
   function civStep(u, dt) { // SCALED dt
-    if (u.kind === "heli") return heliStep(u, dt);
+    if (u.kind === "hunit") return hunitStep(u, dt);
     if (u.kind === "rig") return;
     if (u.wreck) return;
     if (u.sunk) { drift(u, dt); advance(u, dt); return; }
@@ -916,7 +916,7 @@
   function teamLinkStep(W, rdt) {
     const U = W.units, F = CFG.FIX; W.fixes = W.fixes || {};
     for (const team of new Set(U.map(u => u.team))) {
-      const M = U.filter(u => u.team === team && linkOn(u)), allFoes = U.filter(f => f.team !== team).concat(U.filter(f => f.team !== team && !f.civ).flatMap(f => (f.helis || []).filter(h => (h.state === "air" || h.state === "returning") && h.hp > 0))), foes = allFoes.filter(f => !f.sunk), fixes = W.fixes[team] = W.fixes[team] || [];
+      const M = U.filter(u => u.team === team && linkOn(u)), allFoes = U.filter(f => f.team !== team).concat(U.filter(f => f.team !== team && !f.civ).flatMap(f => (f.hunits || []).filter(h => (h.state === "air" || h.state === "returning") && h.hp > 0))), foes = allFoes.filter(f => !f.sunk), fixes = W.fixes[team] = W.fixes[team] || [];
       for (const m of M) for (const f of allFoes) { const t = peekTrk(m, f); if (t && !t.tracked) t.lk = false; } // a shared track that was dropped is gone (lk = copied from a partner, never re-shared)
       for (const a of M) for (const b of M) { if (a === b) continue;
         for (const f of foes) { const s = peekTrk(a, f); if (!s || !s.tracked || s.lk) continue; const d = trkOf(b, f); if (d.tracked && !d.lk) continue; // the receiver already holds its own track
@@ -954,13 +954,13 @@
   function goalView(W, v, spec) { if (!W.goal) return null; const key = W.units.find(u => u.isKey), know = spec || v.team === W.goal.def;
     return { left: Math.ceil(W.goal.left), defend: v.team === W.goal.def, def: W.goal.def, key: know ? keyOf(key) : null, mine: !spec && key === v }; }
   // Two clock modes. SPLIT (default, multiplayer): rdt = real time for sensors / AI / defense rolls / reload timers / goal clock, sdt = game time for motion, with missiles capped at CFG.MSL_WARP and turning at CFG.TURN_WARP. UNIFORM (W.uniform, single player): one game clock, dt = rdt * W.speed (pause = speed 0); every timer, sensor, AI step and motion runs on it, no caps, in sub-steps of at most 0.5 s.
-  function motionStep(W, h, mf, tf, rest) { const U = W.units, M = W.missiles, ref = W.ref; for (const u of U) if (u.civ) civStep(u, h); else stepUnit(u, h, ref, h * tf); stepMissiles(M, rest, h * mf, ref, null, []); for (const u of U) if (u.def) stepDefense(u, M, h * mf, airHelis(U, u)); }
+  function motionStep(W, h, mf, tf, rest) { const U = W.units, M = W.missiles, ref = W.ref; for (const u of U) if (u.civ) civStep(u, h); else stepUnit(u, h, ref, h * tf); stepMissiles(M, rest, h * mf, ref, null, []); for (const u of U) if (u.def) stepDefense(u, M, h * mf, airHUnits(U, u)); }
   function logicStep(W, rdt, rest) {
     const U = W.units, M = W.missiles, ref = W.ref, foesOfU = u => U.filter(f => f !== u && f.team !== u.team);
     for (const u of U) if (!u.civ) sonarStep(u, U, M, rdt);
-    for (const u of U) { if (u.civ) continue; repairStep(u, rdt); rotorStep(u, rdt); if (u.helis && u.helis.length) heliRadarStep(u, foesOfU(u).concat(airHelis(U, u)), rdt); if (u.ai) { aiRepairStep(u); aiStep(u, ref, rdt, null, rest, M); aiFireStep(u, ref, M, rdt, null, rest); aiDefStep(u, M, rdt, airHelis(U, u)); continue; }
+    for (const u of U) { if (u.civ) continue; repairStep(u, rdt); rotorStep(u, rdt); if (u.hunits && u.hunits.length) hunitRadarStep(u, foesOfU(u).concat(airHUnits(U, u)), rdt); if (u.ai) { aiRepairStep(u); aiStep(u, ref, rdt, null, rest, M); aiFireStep(u, ref, M, rdt, null, rest); aiDefStep(u, M, rdt, airHUnits(U, u)); continue; }
       const foes = foesOfU(u); if (u.dead[1]) u.radar.on = false;
-      radarSweep(u, u.radar, foes.concat(airHelis(U, u)), rdt); if (!u.dead[1]) esmSweep(u, u.esmS, foes, rdt, "esm"); identifySweep(u, foes, rdt, u.radar.on); mslIdStep(u, M, rdt); ghostIdStep(u, rdt);
+      radarSweep(u, u.radar, foes.concat(airHUnits(U, u)), rdt); if (!u.dead[1]) esmSweep(u, u.esmS, foes, rdt, "esm"); identifySweep(u, foes, rdt, u.radar.on); mslIdStep(u, M, rdt); ghostIdStep(u, rdt);
       fireStep(u, foes.concat(u.fixes || []), M, rdt, ref); reloadStep(u, rdt); ecmStep(u, M, rdt); ciwsStep(u, M, rdt, m => !m.state && hostileTo(u, m), true); }
     teamLinkStep(W, rdt); reap(M, rdt);
     if (W.goal) W.goal.left = Math.max(0, W.goal.left - rdt); // match clock (split: real seconds; uniform: game seconds)
@@ -977,7 +977,7 @@
     while (sdt > 0) { const h = Math.min(0.5, sdt); motionStep(W, h, mf, tf, rest); sdt -= h; }
     logicStep(W, rdt, rest);
   }
-  const allySamMove = aiSamMove;
+  const allyCounterMove = aiCounterMove;
   // ---- enemy AI (first stage): patrol, duty-cycled radar, ESM; same sensor rules as the player, no weapons yet. Real-time dt ----
   const PRIM = { tracks: "tracked", q: "q", known: "known", idp: "idProg", lx: "px", ly: "py" }; // legacy AI names -> fields of the primary foe's record in a.trk (key "_" while no foe is bound yet)
   const prRec = a => a.trk[a.pid === null ? "_" : a.pid] || (a.trk[a.pid === null ? "_" : a.pid] = newTrk());
@@ -1120,7 +1120,7 @@
   // ---- command layer: every action a controller (the human UI now; a network client or the AI later) takes on a unit goes through command(unit, cmd, ctx) -> {ok, msg}.
   // cmd = {type, ...args}. ctx = {radar, contacts (incl. FIX markers), missiles}. The same validator for everyone: the owning station must be alive and, if the unit has `holds` (crew), held by the issuer.
   const AI_RADAR = { on: true }; // AI units are never in player EMCON for jamming/LINK rules (their radar duty cycle is separate)
-  const CMD_STN = { set_course: 0, set_speed: 0, emcon: 1, radar: 1, link: 1, identify: 1, cancel_identify: 1, tag: 1, fire: 2, cancel_fire: 2, ecm: 3, deploy_chaff: 3, deploy_noise: 3, launch_sam: 3, ciws: 3, mark: 1, unmark: 1, sonar: 1, sonar_identify: 1, sonar_cancel: 1, sonar_track: 1 }; // index into dead[] / STN
+  const CMD_STN = { set_course: 0, set_speed: 0, emcon: 1, radar: 1, link: 1, identify: 1, cancel_identify: 1, tag: 1, fire: 2, cancel_fire: 2, ecm: 3, deploy_chaff: 3, deploy_noise: 3, launch_counter: 3, ciws: 3, mark: 1, unmark: 1, sonar: 1, sonar_identify: 1, sonar_cancel: 1, sonar_track: 1 }; // index into dead[] / STN
   const STN_LONG = ["BRIDGE", "SENSORS", "WEAPONS", "DEFENSE"];
   function command(u, cmd, ctx) {
     const R = (ok, msg) => ({ ok, msg: msg || "" }), st = cmd && CMD_STN[cmd.type];
@@ -1133,7 +1133,7 @@
       const h = u.holds || (u.holds = [true, true, true, true]);
       if (cmd.type === "take_station") { if (u.dead[i]) return R(false, STN_LONG[i] + " destroyed."); h[i] = true; } else h[i] = false;
       return R(true); }
-    if (cmd && (cmd.type === "send_heli" || cmd.type === "cancel_heli" || cmd.type === "heli_goto" || cmd.type === "heli_land" || cmd.type === "heli_cancel_land" || cmd.type === "heli_speed" || cmd.type === "heli_course" || cmd.type === "heli_alt")) return heliCmd(u, cmd, ctx, R);
+    if (cmd && (cmd.type === "send_hunit" || cmd.type === "cancel_hunit" || cmd.type === "hunit_goto" || cmd.type === "hunit_land" || cmd.type === "hunit_cancel_land" || cmd.type === "hunit_speed" || cmd.type === "hunit_course" || cmd.type === "hunit_alt")) return hunitCmd(u, cmd, ctx, R);
     if (cmd && cmd.type === "repair") { // captain: send one DC team to one section (human and AI the same)
       const i = +cmd.stn, J = u.dcJobs || (u.dcJobs = []);
       if (u.sunk) return R(false, "Ship sunk."); if (!(i >= 0 && i < 4)) return R(false, "Bad section.");
@@ -1174,7 +1174,7 @@
       case "ecm": { if (cmd.on !== undefined && !!u.def.ecm === !!cmd.on) return R(true); const m = toggleEcm(u, emcon); return R(!/unavailable/.test(m), m); } // on: true/false = set instead of toggle
       case "deploy_chaff": { const m = deployChaff(u, ctx.missiles, ctx.mine); return R(/^Chaff deployed/.test(m), m); }
       case "deploy_noise": { const m = deployNoise(u, ctx.missiles, ctx.mine); return R(/^Noisemaker deployed/.test(m), m); }
-      case "launch_sam": { const m = launchSam(u, ctx.missiles, cmd.uid, ctx.mine, !!cmd.lr, ctx.helis); return R(/ launched\.$/.test(m), m); }
+      case "launch_counter": { const m = launchCounter(u, ctx.missiles, cmd.uid, ctx.mine, !!cmd.lr, ctx.hunits); return R(/ launched\.$/.test(m), m); }
       case "ciws": setCiws(u, cmd.uid == null ? null : cmd.uid); return R(true);
     }
   }
@@ -1198,16 +1198,16 @@
   const visibleTo = (units, v) => units.filter(u => u !== v && !(u.sub && u.depth > 0) && Math.hypot(u.x - v.x, u.y - v.y) <= VIS_NM).map(u => ({ id: keyOf(u), kind: u.civ ? u.kind : "ship", type: u.civ ? null : u.type || null, x: Math.round(u.x * 1000) / 1000, y: Math.round(u.y * 1000) / 1000, hdg: Math.round(u.hdg || 0), spd: u.sunk || u.wreck ? 0 : Math.round((u.spd || 0) * 10) / 10, sunk: !!u.sunk, mine: !u.civ && u.team === v.team }));
   function viewFor(units, missiles, v, pid, spec) { // spec = spectator: the view of unit v, but no station is held (view only)
     const r1 = n => Math.round(n * 100) / 100, me = keyOf(v), T = v.ai ? v.ai.trk : (v.trk || {}), byKey = {};
-    for (const u of units) { byKey[keyOf(u)] = u; if (u !== v && u.team !== v.team) for (const h of u.helis || []) if (h.state === "air" || h.state === "returning") byKey[h.id] = h; }
+    for (const u of units) { byKey[keyOf(u)] = u; if (u !== v && u.team !== v.team) for (const h of u.hunits || []) if (h.state === "air" || h.state === "returning") byKey[h.id] = h; }
     const tracks = [], fr = v.link && !(v.dead && v.dead[1]) ? units.find(u => u !== v && u.team === v.team && u.esmS && !(u.dead && u.dead[1])) : null, FT = fr ? (fr.ai ? fr.ai.trk : fr.trk) : null, frs = v.link && !(v.dead && v.dead[1]) ? units.filter(u => u !== v && u.team === v.team && u.esmS && !u.sunk && !(u.dead && u.dead[1])) : []; // fr = the first friend whose ESM bearings LINK shares; frs = all of them
     const mates = linkOn(v) ? units.filter(f => f !== v && f.team === v.team && linkOn(f)) : [], marked = (k, r) => !!(v.ai || r.mk || !r.no && mates.some(f => f.ai ? !!(f.ai.trk[k] || {}).tracked : ((f.trk || {})[k] || {}).mk)); // an AI friend's track counts as marked. AI units (spectated) see all
     for (const k of Object.keys(T)) { const r = T[k], f = byKey[k]; if (k === "_" || !(r.seen || r.esm) || !f || (f.sunk && !isShip(f) && !r.seen)) continue;
       if (!(r.seen && marked(k, r))) { if (r.esm) tracks.push({ id: k, seen: false, esmNo: r.esmNo, tracked: false, q: 0, brg: 0, rng: 0, px: 0, py: 0, cls: "unk", identified: false, idActive: false, idProg: 0, idNote: "", esm: { brg: r1(r.esm.brg), t: r.esm.t }, sunk: false, lastHit: -1e9, hdg: null, emit: f.emit ? f.emit.name : null, idT: 0, esmA: null,
           esmF: frs.map(f => { const q = (f.ai ? f.ai.trk : f.trk || {})[k]; return q && q.esm ? { id: keyOf(f), brg: r1(q.esm.brg), t: r1(q.esm.t) } : null; }).filter(Boolean) }); continue; } // heard but not marked: a bearing only, no position
-      if (f.fly && (r.identified || r.spd > CFG.AIR_KT)) r.heli = true; // a radar track faster than any ship is flying
+      if (f.fly && (r.identified || r.spd > CFG.AIR_KT)) r.hunit = true; // a radar track faster than any ship is flying
       const dx = r.px - v.x, dy = r.py - v.y; // from the last DETECTED position
       tracks.push({ id: k, spd: r.seen && r.spd !== undefined && !(r.mkT !== undefined && ((v.radar && v.radar.t) || 0) - r.mkT < CFG.RADAR.PERIOD) ? r1(r.spd) : null, seen: !!r.seen, esmNo: r.esmNo, tracked: r.tracked, q: r1(r.q), brg: r1(norm(Math.atan2(dx, dy) * 180 / Math.PI)), rng: r1(Math.hypot(dx, dy)), px: r1(r.px), py: r1(r.py), cls: r.cls, identified: r.identified, idActive: r.idActive, idProg: r1(r.idProg), idNote: r.idNote, esm: r.esm ? { brg: r1(r.esm.brg), t: r.esm.t } : null,
-        sunk: !!f.sunk, heli: !!r.heli, lastHit: r1(r.lastHit), hdg: r.identified ? r1(f.hdg || 0) : null, emit: f.emit ? f.emit.name : null, idT: r.seen ? r1(identTime(v, f)) : 0, esmA: FT && FT[k] && FT[k].esm ? { brg: r1(FT[k].esm.brg), t: r1(FT[k].esm.t) } : null,
+        sunk: !!f.sunk, hunit: !!r.hunit, lastHit: r1(r.lastHit), hdg: r.identified ? r1(f.hdg || 0) : null, emit: f.emit ? f.emit.name : null, idT: r.seen ? r1(identTime(v, f)) : 0, esmA: FT && FT[k] && FT[k].esm ? { brg: r1(FT[k].esm.brg), t: r1(FT[k].esm.t) } : null,
         esmF: frs.map(f => { const q = (f.ai ? f.ai.trk : f.trk || {})[k]; return q && q.esm ? { id: keyOf(f), brg: r1(q.esm.brg), t: r1(q.esm.t) } : null; }).filter(Boolean) }); } // hdg only once identified (the scope draws that line); esmA = the friend's bearing (white line)
     const now = (v.radar && v.radar.t) || 0;
     for (const g of v.ghosts || []) if (now - g.t < GHOST_T) { const on = !!(v.radar && v.radar.on) && !(v.dead && v.dead[1]); tracks.push({ id: g.id, seen: true, esmNo: 0, tracked: on, q: on ? 0.5 : 0, brg: r1(norm(Math.atan2(g.x - v.x, g.y - v.y) * 180 / Math.PI)), rng: r1(Math.hypot(g.x - v.x, g.y - v.y)), px: r1(g.x), py: r1(g.y), cls: g.cls || "unk", identified: false, idActive: g.idp !== undefined, idProg: r1(g.idp || 0), idNote: g.done ? "novessel" : "", spd: now - g.t0 >= CFG.RADAR.PERIOD ? 0 : null, esm: null, sunk: false, lastHit: on ? v.radar.t : -1e9, hdg: null, emit: null, idT: r1(ghostIdTime(v, g)), esmA: null, esmF: [] }); }
@@ -1218,18 +1218,18 @@
     for (const m of missiles) { const atMe = m.tid === me, mine = m.team ? m.team === v.team : (m.side === "enemy") === (v.team === "red"); // m.team = the shooter's team (m.side stays relative to the local ship for the host UI)
       if (!(mine || (v.ai ? seesMissile(v, m) : playerSees(v, m) || mates.some(f => playerSees(f, m))))) continue; // own team's always; others only if this ship (or a LINK partner) detects them
       ms.push({ uid: m.uid, n: m.n, lbl: m.lbl || null, side: m.from === undefined ? m.side : m.from === me ? "own" : mine ? "ally" : "enemy", w: m.w, x: r1(m.x), y: r1(m.y), hdg: r1(m.hdg), spd: m.spd, state: m.state || null, atMe, ax: mine && m.ax !== undefined ? r1(m.ax) : null, lost: mine && m.lost ? 1 : 0, tid: mine ? m.tid : null, tx: mine && m.tx !== undefined ? r1(m.tx) : null, ty: mine && m.ty !== undefined ? r1(m.ty) : null }); }
-    const friends = [], sams = [];
+    const friends = [], counters = [];
     for (const u of units) { if (u === v) continue; const mine = u.team === v.team;
       if (mine) friends.push({ id: keyOf(u), x: r1(u.x), y: r1(u.y), hdg: r1(u.hdg), spd: r1(u.spd || 0), sunk: !!u.sunk, wreck: !!u.wreck, et: r1(u.esmS ? u.esmS.t : 0), sensDead: !!(u.dead && u.dead[1]) });
-      for (const q of (u.def && u.def.sams) || []) { if (!mine && Math.hypot(q.x - v.x, q.y - v.y) > CFG.RADAR.HORIZON) continue; sams.push({ x: r1(q.x), y: r1(q.y), hdg: r1(q.hdg || 0), mine, miss: q.miss ? 1 : 0, wait: q.t > 0 ? 1 : 0 }); } }
-    for (const q of v.def.sams || []) sams.push({ x: r1(q.x), y: r1(q.y), hdg: r1(q.hdg || 0), mine: true, own: true, uid: q.uid, lr: !!q.lr, miss: q.miss ? 1 : 0, wait: q.t > 0 ? 1 : 0 });
+      for (const q of (u.def && u.def.counters) || []) { if (!mine && Math.hypot(q.x - v.x, q.y - v.y) > CFG.RADAR.HORIZON) continue; counters.push({ x: r1(q.x), y: r1(q.y), hdg: r1(q.hdg || 0), mine, miss: q.miss ? 1 : 0, wait: q.t > 0 ? 1 : 0 }); } }
+    for (const q of v.def.counters || []) counters.push({ x: r1(q.x), y: r1(q.y), hdg: r1(q.hdg || 0), mine: true, own: true, uid: q.uid, lr: !!q.lr, miss: q.miss ? 1 : 0, wait: q.t > 0 ? 1 : 0 });
     for (const t of tracks) if (t.seen) { const g = t.id >= 9000 && t.id < AIR_ID ? ghostOf(v, t.id) : null; t.no = trackNo(v, g ? "g" + g.x + "," + g.y : String(t.id)); }
     const so = v.sonar, sonar = { t: r1(so ? so.t : 0), on: !!(so && so.active), next: r1(so ? so.ping : 0), con: so ? Object.keys(so.con).map(k => { const c = so.con[k], r = T[k] || {}, tor = k[0] === "m" && !byKey[k];
       return { id: k, n: so.num[k] || 0, brg: r1(c.brg), t: r1(c.t), lv: r1(c.lv || 0.5), ping: c.ping !== undefined && so.t - c.ping < 1, tor, identified: !!r.identified, cls: r.identified ? r.cls : "unk", idp: so.id && so.id.k === k ? r1(so.id.p) : null, note: so.note && so.note.k === k ? so.note.why : "", trk: so.trk[k] || r.seen && marked(k, r) ? trackNo(v, String(k)) : 0, // same number as radar's for the same object
         ...(c.at === undefined ? {} : { at: r1(c.at), x: r1(c.x), y: r1(c.y), spd: c.spd === undefined ? null : r1(c.spd) }) }; }) : [] };
     const foe = ms.some(m => m.side === "enemy") || tracks.some(t => t.seen && !t.sunk && t.cls === "host"); // general quarters: a hostile on this screen, or a detected incoming missile
-    return { vis: visibleTo(units, v), sonar, foe, heat: heatView(units, missiles, v), echo: echoView(units, missiles, v), id: me, team: v.team, land: !!v.land, spec: !!spec, hull: v.type || null, st: { civ: (v.st && v.st.civ) || 0, kills: v.st ? v.st.kills : 0, ids: v.st ? v.st.ids : 0, icpt: v.st ? v.st.icpt : 0 }, friends, sams, own: { pq: classOf(v).pq, tq: classOf(v).tq, rr: radarOf(v), vmax: vmax(v), x: v.x, y: v.y, hdg: r1(v.hdg), spd: r1(v.spd), ordHdg: r1(v.ordHdg || 0), ordSpd: v.ordSpd || 0, dead: v.dead.slice(), cap: v.cap == null || pid == null || v.cap === pid, dc: { teams: dcTeamsOf(v), busy: (v.dcJobs || []).map(j => j.stn), left: (v.dcJobs || []).map(j => Math.ceil(j.left)) }, fixed: (v.fixed || [false, false, false, false]).slice(), hp: (v.hp || [100, 100, 100, 100]).map((h, i) => Math.round(100 * h / (v.hpMax ? v.hpMax[i] : 100))), sunk: v.sunk, wreck: v.wreck, holds: spec ? [false, false, false, false] : pid != null ? seatsOf(v, pid) : (v.holds ? v.holds.slice() : [true, true, true, true]), helis: (v.helis || []).map(h => ({ id: h.id, type: h.type, state: h.state, alt: Math.round(h.alt), goalAlt: Math.round(h.goalAlt === undefined ? CFG.HELI.ALT_DEFAULT : h.goalAlt), hold: !!h.hold, x: Math.round(h.x * 1e4) / 1e4, y: Math.round(h.y * 1e4) / 1e4, hdg: Math.round(h.hdg * 10) / 10, spd: r1(h.spd), ordHdg: Math.round(h.ordHdg), ordSpd: Math.round(h.ordSpd), left: h.state === "starting" ? Math.ceil(h.t) : 0, prog: h.state === "starting" ? Math.round(100 * (1 - h.t / h.total)) / 100 : h.state === "air" ? 1 : 0, hp: Math.round(100 * h.hp / h.hpMax) })), radarOn: !!(v.radar && v.radar.on), ecm: !!v.def.ecm, link: !!v.link,
-      loadout: v.loadout.map(l => ({ w: l.w, ammo: l.ammo })), def: { chaff: v.def.chaff, noise: v.def.noise, sam: v.def.sam, lrsam: v.def.lrsam || 0, lrCd: r1(v.def.lrCd || 0), chaffCd: r1(v.def.chaffCd || 0), noiseCd: r1(v.def.noiseCd || 0), samCd: r1(v.def.samCd), ciws: v.def.ciws, ciwsOn: v.def.ciwsOn }, fire: v.fire ? { slot: v.fire.slot, tid: v.fire.tid, t: r1(v.fire.t), n: v.fire.n || 0, i: v.fire.i || 0 } : null, fireMsg: v.fireMsg || "", hitMsg: v.hitMsg || "", hitSeq: v.hitSeq || 0, strikeMsg: v.strikeMsg || "", strikeSeq: v.strikeSeq || 0,
+    return { vis: visibleTo(units, v), sonar, foe, heat: heatView(units, missiles, v), echo: echoView(units, missiles, v), id: me, team: v.team, land: !!v.land, spec: !!spec, hull: v.type || null, st: { civ: (v.st && v.st.civ) || 0, kills: v.st ? v.st.kills : 0, ids: v.st ? v.st.ids : 0, icpt: v.st ? v.st.icpt : 0 }, friends, counters, own: { pq: classOf(v).pq, tq: classOf(v).tq, rr: radarOf(v), vmax: vmax(v), x: v.x, y: v.y, hdg: r1(v.hdg), spd: r1(v.spd), ordHdg: r1(v.ordHdg || 0), ordSpd: v.ordSpd || 0, dead: v.dead.slice(), cap: v.cap == null || pid == null || v.cap === pid, dc: { teams: dcTeamsOf(v), busy: (v.dcJobs || []).map(j => j.stn), left: (v.dcJobs || []).map(j => Math.ceil(j.left)) }, fixed: (v.fixed || [false, false, false, false]).slice(), hp: (v.hp || [100, 100, 100, 100]).map((h, i) => Math.round(100 * h / (v.hpMax ? v.hpMax[i] : 100))), sunk: v.sunk, wreck: v.wreck, holds: spec ? [false, false, false, false] : pid != null ? seatsOf(v, pid) : (v.holds ? v.holds.slice() : [true, true, true, true]), hunits: (v.hunits || []).map(h => ({ id: h.id, type: h.type, state: h.state, alt: Math.round(h.alt), goalAlt: Math.round(h.goalAlt === undefined ? CFG.HUNIT.ALT_DEFAULT : h.goalAlt), hold: !!h.hold, x: Math.round(h.x * 1e4) / 1e4, y: Math.round(h.y * 1e4) / 1e4, hdg: Math.round(h.hdg * 10) / 10, spd: r1(h.spd), ordHdg: Math.round(h.ordHdg), ordSpd: Math.round(h.ordSpd), left: h.state === "starting" ? Math.ceil(h.t) : 0, prog: h.state === "starting" ? Math.round(100 * (1 - h.t / h.total)) / 100 : h.state === "air" ? 1 : 0, hp: Math.round(100 * h.hp / h.hpMax) })), radarOn: !!(v.radar && v.radar.on), ecm: !!v.def.ecm, link: !!v.link,
+      loadout: v.loadout.map(l => ({ w: l.w, ammo: l.ammo })), def: { chaff: v.def.chaff, noise: v.def.noise, counter: v.def.counter, lrcounter: v.def.lrcounter || 0, lrCd: r1(v.def.lrCd || 0), chaffCd: r1(v.def.chaffCd || 0), noiseCd: r1(v.def.noiseCd || 0), counterCd: r1(v.def.counterCd), ciws: v.def.ciws, ciwsOn: v.def.ciwsOn }, fire: v.fire ? { slot: v.fire.slot, tid: v.fire.tid, t: r1(v.fire.t), n: v.fire.n || 0, i: v.fire.i || 0 } : null, fireMsg: v.fireMsg || "", hitMsg: v.hitMsg || "", hitSeq: v.hitSeq || 0, strikeMsg: v.strikeMsg || "", strikeSeq: v.strikeSeq || 0,
       radar: { ang: r1((v.radar && v.radar.ang) || 0), t: r1((v.radar && v.radar.t) || 0) }, esmT: r1(v.esmS ? v.esmS.t : 0), allyEsmT: fr ? r1(fr.esmS.t) : 0 },
       tracks, missiles: ms };
   }
@@ -1247,10 +1247,10 @@
       const u = unitOf(pid); if (!u) { bad("No unit."); continue; }
       if (typeof msg.type !== "string") { bad("Bad command message."); continue; }
       const r = command(u, Object.assign({}, msg.args && typeof msg.args === "object" ? msg.args : {}, { type: msg.type }), Object.assign({}, typeof ctx === "function" ? ctx(u) : ctx, { pid }));
-      out.push({ pid, reply: r.ok ? (r.msg ? { t: "ack", seq, msg: r.msg } : { t: "ack", seq }) : { t: "err", seq, msg: r.msg || "Refused." } }); } // ack may carry the command's message (e.g. LINK / SAM / chaff result)
+      out.push({ pid, reply: r.ok ? (r.msg ? { t: "ack", seq, msg: r.msg } : { t: "ack", seq }) : { t: "err", seq, msg: r.msg || "Refused." } }); } // ack may carry the command's message (e.g. LINK / COUNTER / chaff result)
     return out;
   }
   const unitOf = (W, pid) => W.units.find(u => u.pids && u.pids.includes(pid)) || null; // the unit a connected player crews (null = spectator / unknown)
-  const api = { peekTrk, rotorStep, heliClimb, heliRadarStep, airHelis, heliFly, HELI_TYPES, HELI_STATES, heliCap, newHeli, initHelis, rotorSync, timerK, salvoMax, rangeOf, SONAR, newSonar, sonarStep, sonarSpec, passiveRange, activeRange, TRAFFIC, SHIPS, vmax, defaultLoad, classOf, applyLoad, newLoadout, ECHO, echoView, THERM, heatView, aiThermal, markAt, seesMissile, DETECT, CLUTTER, COAST, nearCoast, LAND, MAP_ORIGIN, onLand, masked, matchStatus, goalView, teamLinkStep, newWorld, stepWorld, repairStep, aiRepairStep, buildMatch, offlineScenario, newInbox, enqueue, drain, unitOf, dropPlayer, seatsOf, viewFor, linkShare, command, trkOf, reloadStep, newTrk, toggleLink, newAlly, resetAlly, allyStep, stepUnit, launchMissile, rays, fixStep, aiFixStep, initEnemy, resetEnemy, aiDefStep, aiSamMove, allyDefStep, allySamMove, resetAi, aiIdTime, aiFireStep, newAi, aiStep, ciwsStep, ecmStep, toggleEcm, deployChaff, deployNoise, launchSam, setCiws, stepDefense, reap, defCheck, CFG, norm, diff, newShip, step, newRadar, newContact, pDetect, radarStep, setTag, stepContact, newEsm, pEsm, esmStep, startIdentify, cancelIdentify, identifyStep, identifyTime, fireCheck, startFire, cancelFire, fireStep, stepMissiles, hitShip, debugMissile, resetShip, STN };
+  const api = { peekTrk, rotorStep, hunitClimb, hunitRadarStep, airHUnits, hunitFly, HUNIT_TYPES, HUNIT_STATES, hunitCap, newHUnit, initHUnits, rotorSync, timerK, salvoMax, rangeOf, SONAR, newSonar, sonarStep, sonarSpec, passiveRange, activeRange, TRAFFIC, SHIPS, vmax, defaultLoad, classOf, applyLoad, newLoadout, ECHO, echoView, THERM, heatView, aiThermal, markAt, seesMissile, DETECT, CLUTTER, COAST, nearCoast, LAND, MAP_ORIGIN, onLand, masked, matchStatus, goalView, teamLinkStep, newWorld, stepWorld, repairStep, aiRepairStep, buildMatch, offlineScenario, newInbox, enqueue, drain, unitOf, dropPlayer, seatsOf, viewFor, linkShare, command, trkOf, reloadStep, newTrk, toggleLink, newAlly, resetAlly, allyStep, stepUnit, launchMissile, rays, fixStep, aiFixStep, initEnemy, resetEnemy, aiDefStep, aiCounterMove, allyDefStep, allyCounterMove, resetAi, aiIdTime, aiFireStep, newAi, aiStep, ciwsStep, ecmStep, toggleEcm, deployChaff, deployNoise, launchCounter, setCiws, stepDefense, reap, defCheck, CFG, norm, diff, newShip, step, newRadar, newContact, pDetect, radarStep, setTag, stepContact, newEsm, pEsm, esmStep, startIdentify, cancelIdentify, identifyStep, identifyTime, fireCheck, startFire, cancelFire, fireStep, stepMissiles, hitShip, debugMissile, resetShip, STN };
   if (typeof module !== "undefined" && module.exports) module.exports = api; else root.Sim = api;
 })(typeof self !== "undefined" ? self : this);
