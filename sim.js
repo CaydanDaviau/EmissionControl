@@ -30,6 +30,8 @@
     DAMAGE: { P_HIT: 0.9, DRIFT_DECEL: 1, DEBUG_DIST: 20 },
     // Repair (game seconds, scaled by the match speed like every timer; in a 5x room the duration is divided by the unit's tk when it starts). GAIN = % of hpMax per repair; a section at 0 takes ZERO_X times as long.
     REPAIR: { TIME: 300, ZERO_X: 1.5, GAIN: 35 },
+    // Degraded state: stays for the rest of the game once a section that was at 0 is repaired (fixed[i]). BRIDGE = acceleration and top speed lost; SENSORS = radar range lost; AMMO = share of every weapon slot lost, once; RELOAD_X = SAM, LR SAM, chaff and noisemaker reload multiplier.
+    DEGRADED: { BRIDGE: 0.15, SENSORS: 0.25, AMMO: 0.5, RELOAD_X: 2 },
     // Defense (game data, tunable). Chaff: missiles only. Noisemaker: torpedoes only. Each rolls P once per target inside its range per use, then a reload timer runs (CD). A hit item sends the target off on a straight course. CIWS: fixed chance per second on ONE missile inside its range.
     // SAM: long range, highest kill chance, limited ammo; resolves after flight time. Dead missiles stay as a white X for X_TIME real seconds.
     DEFENSE: { ECM: { RANGE: 20, P: 0.04, EMIT: 40 }, CHAFF: { P: 0.8, AMMO: 20, CD: 120, RANGE: 4 }, NOISE: { P: 0.8, AMMO: 10, CD: 300, RANGE: 2 }, CIWS: { RANGE: 1, P: 0.4 }, SAM: { RANGE: 25, P: 0.5, AMMO: 16, SPEED: 2000, RELOAD: 22 }, X_TIME: 10, SAM_DELAY: 1, STRAY: 60, DECOY_SLOTS: 30, MISS_TIME: 10,
@@ -184,7 +186,9 @@
       rcs: 7000, samReload: 5.5, lrReload: 9.5, } };
   for (const k in SHIPS) Object.assign(SHIPS[k], NAMES[k] || {}); // display names live in shipnames.js
   const classOf = u => SHIPS[u && u.type] || SHIPS.ddg51;
-  const vmax = u => (SHIPS[u && u.type] || {}).kt || CFG.FLANK;
+  const dgd = (u, i) => !!(u && u.fixed && u.fixed[i]);
+  const vmax = u => ((SHIPS[u && u.type] || {}).kt || CFG.FLANK) * (dgd(u, 0) ? 1 - CFG.DEGRADED.BRIDGE : 1);
+  const radK = u => dgd(u, 1) ? 1 - CFG.DEGRADED.SENSORS : 1, radarOf = u => classOf(u).radar * radK(u), relK = u => dgd(u, 3) ? CFG.DEGRADED.RELOAD_X : 1;
   const defaultLoad = type => { const h = SHIPS[type] || SHIPS.ddg51, [ssm, asm, sam, lrsam] = h.ld; // slots hold missiles only; torpedoes (one per tube), chaff and noisemakers are fixed
     return Object.assign({ ssm, asm, sam, lrsam, tor: h.tubes, rt: h.rt ? CFG.WEAPON.RT.AMMO : 0, chaff: CFG.DEFENSE.CHAFF.AMMO, noise: CFG.DEFENSE.NOISE.AMMO }, h.def); }; // h.def = hand-set where a missile takes more than 1 slot
   const THERM = { RANGE: 24, MSL: 16, FLASH: 30, FLASH_NM: 1.5, JIT: 0.012 }; // ranges are horizon-limited (earth curvature): hulls, missile exhaust, launch flash (seen higher, so farther)
@@ -198,7 +202,7 @@
   const DETECT = { ssm: 18, asm: 35, rt: 35, NEAR: 3 }; // rt in the air is a high flyer; once it splashes it is a torpedo (sonar only)
   const thermK = u => 0.55 + 0.45 * classOf(u).tq, mslD = (u, m) => Math.hypot(m.x - u.x, m.y - u.y), eyes = u => !u.sunk && !(u.dead && u.dead[1]);
   const seesThermal = (u, m) => m.w !== "tor" && eyes(u) && mslD(u, m) <= (flashing(m) ? THERM.FLASH : THERM.MSL) * thermK(u) && !masked(u, m);
-  const seesRadar = (u, m) => m.w !== "tor" && eyes(u) && !!(u.radar && u.radar.on) && mslD(u, m) <= DETECT[m.w] * classOf(u).radar / 70 && !masked(u, m);
+  const seesRadar = (u, m) => m.w !== "tor" && eyes(u) && !!(u.radar && u.radar.on) && mslD(u, m) <= DETECT[m.w] * radarOf(u) / 70 && !masked(u, m);
   const seesClose = (u, m) => m.w !== "tor" && eyes(u) && !!(u.radar && u.radar.on) && mslD(u, m) <= classOf(u).md && !masked(u, m); // guaranteed: the crew always catches a missile this close
   const seesMissile = (u, m) => mslD(u, m) <= DETECT.NEAR || seesClose(u, m) || seesRadar(u, m) || seesThermal(u, m);
   function heatView(units, missiles, v) {
@@ -215,7 +219,7 @@
   const moving = f => Math.abs(f.spd || 0) >= CFG.STILL_KT;
   function echoView(units, missiles, v) {
     if ((v.radar && !v.radar.on) || v.dead[1]) return [];
-    const tick = Math.floor(((v.radar && v.radar.t) || 0) / 4), out = [], reach = Math.min(classOf(v).radar, CFG.RADAR.HORIZON);
+    const tick = Math.floor(((v.radar && v.radar.t) || 0) / 4), out = [], reach = Math.min(radarOf(v), CFG.RADAR.HORIZON);
     const add = (b, n, i, s, mv) => { const d = Math.hypot(b.x - v.x, b.y - v.y); if (d > reach || d < 0.01 || masked(v, b)) return; const j = d * ECHO.JIT;
       out.push({ x: Math.round((b.x + (hash(n, tick) - 0.5) * j) * 100) / 100, y: Math.round((b.y + (hash(n + 0.5, tick) - 0.5) * j) * 100) / 100, i: Math.round(Math.max(0.2, i * (1 - 0.3 * d / reach) * (0.85 + 0.3 * hash(n, tick + 3))) * 100) / 100, s: Math.round(s * 100) / 100, q: Math.floor(hash(n, 5) * 1000), mv: mv ? 1 : 0 }); }; // mv = it moves (yellow); 0 = stationary (green)
     units.forEach((f, n) => { if (f !== v) add(f, n + 1, f.sunk ? 0.4 : 0.7 + 0.3 * hash(n, 11), 0.8 + 0.6 * hash(n, 9), moving(f)); });
@@ -246,7 +250,7 @@
   function markAt(u, x, y, tol, foes, missiles) { // the tap, in world nm: the nearest thing that echoes there gets a track
     if (u.radar && !u.radar.on) return "Radar is off.";
     tol = Math.max(0.3, Math.min(6, +tol || 1));
-    let best = null, bd = tol; const near = (o, kind) => { const d = Math.hypot(o.x - x, o.y - y); if (d <= bd && !masked(u, o) && Math.hypot(o.x - u.x, o.y - u.y) <= Math.min(classOf(u).radar, CFG.RADAR.HORIZON)) { bd = d; best = { o, kind }; } };
+    let best = null, bd = tol; const near = (o, kind) => { const d = Math.hypot(o.x - x, o.y - y); if (d <= bd && !masked(u, o) && Math.hypot(o.x - u.x, o.y - u.y) <= Math.min(radarOf(u), CFG.RADAR.HORIZON)) { bd = d; best = { o, kind }; } };
     for (const f of foes) near(f, "ship");
     for (const m of missiles) if (!m.state && m.team !== u.team && seesRadar(u, m)) near(m, "msl");
     CLUTTER.forEach(c => near(c, "rock"));
@@ -271,8 +275,8 @@
   }
   function step(s, dt, turnDt) { // turnDt = sim-time the rudder gets (default dt)
     if (s.wreck) return;
-    const bo = !s.sunk && s.dead && s.dead[0]; if (bo) { s.ordSpd = 0; s.ordHdg = s.hdg; } // bridge out of action: slows to a stop, heading frozen
-    const ds = s.ordSpd - s.spd, ma = (s.sunk || bo ? CFG.DAMAGE.DRIFT_DECEL : CFG.ACCEL) * dt;
+    const bo = !s.sunk && s.dead && s.dead[0]; if (bo) { s.ordSpd = 0; s.ordHdg = s.hdg; } else if (dgd(s, 0) && s.ordSpd > vmax(s)) s.ordSpd = vmax(s); // bridge out of action: slows to a stop, heading frozen
+    const ds = s.ordSpd - s.spd, ma = (s.sunk || bo ? CFG.DAMAGE.DRIFT_DECEL : CFG.ACCEL * (dgd(s, 0) ? 1 - CFG.DEGRADED.BRIDGE : 1)) * dt;
     s.spd = Math.abs(ds) <= ma ? s.ordSpd : s.spd + Math.sign(ds) * ma;
     const f = Math.max(CFG.TURN_MIN, Math.min(1, Math.abs(s.spd) / CFG.TURN_FULL_AT));
     const dh = diff(s.ordHdg, s.hdg), mt = CFG.TURN * f * (turnDt === undefined ? dt : turnDt);
@@ -310,7 +314,7 @@
   const rcsOf = f => f.rcs || (SHIPS[f.type] || {}).rcs || CFG.AI.SHIP_RCS; // radar cross section: per hull (game values); untyped units use the default
   function pDetectU(u, f, d) { // chance that unit u's radar detects f at distance d on one pass of the beam: flat horizon cap, then RCS and range
     const R = CFG.RADAR; if (d > R.HORIZON) return 0;
-    const rd = (u && u.emit ? u.emit.range : u ? classOf(u).radar : R.RANGE) * Math.pow(rcsOf(f) / R.RCS_REF, 0.25);
+    const rd = (u && u.emit ? u.emit.range * radK(u) : u ? radarOf(u) : R.RANGE) * Math.pow(rcsOf(f) / R.RCS_REF, 0.25);
     return 1 / (1 + Math.exp(-(rd - d) / (0.15 * rd)));
   }
   function pDetect(d, c) { return pDetectU(null, c, d); }
@@ -500,7 +504,7 @@
   function sink(ship) { ship.sunk = true; ship.dead = [true, true, true, true]; ship.hp = [0, 0, 0, 0]; ship.dcJobs = []; ship.ordSpd = 0; ship.ordHdg = ship.hdg; ship.fire = null; }
   function repairStep(u, dt) { const J = u.dcJobs; if (!J || !J.length) return; if (u.sunk) { J.length = 0; return; } // one running repair per DC team; dt in the timer clock (0 while paused)
     for (let k = J.length - 1; k >= 0; k--) { const j = J[k]; j.left -= dt; if (j.left > 0) continue; J.splice(k, 1);
-      const i = j.stn; if (u.hp[i] === 0) u.fixed[i] = true; u.hp[i] = Math.min(u.hpMax[i], u.hp[i] + Math.round(u.hpMax[i] * CFG.REPAIR.GAIN / 100)); u.dead[i] = u.hp[i] === 0; } }
+      const i = j.stn; if (u.hp[i] === 0) { if (i === 2 && !u.fixed[2]) for (const l of u.loadout) l.ammo = Math.floor(l.ammo * (1 - CFG.DEGRADED.AMMO)); u.fixed[i] = true; } u.hp[i] = Math.min(u.hpMax[i], u.hp[i] + Math.round(u.hpMax[i] * CFG.REPAIR.GAIN / 100)); u.dead[i] = u.hp[i] === 0; } }
   function splitDmg(ship, n) { // n points over the 4 sections, in whole points, uniform over all splits (3 distinct cut positions out of n + 3), ship's own rng
     const c = []; while (c.length < 3) { const k = 1 + Math.floor(rand(ship.rng) * (n + 3)); if (!c.includes(k)) c.push(k); }
     c.sort((a, b) => a - b); return [c[0] - 1, c[1] - c[0] - 1, c[2] - c[1] - 1, n + 3 - c[2]];
@@ -512,7 +516,7 @@
     if (ship.civ) { res.lost = [0, 1, 2, 3]; sink(ship); res.sunk = res.civ = true; res.rig = ship.kind === "rig"; return res; } // a neutral does not survive a hit
     if (!ship.hp) fullHp(ship);
     const cut = splitDmg(ship, (CFG.WEAPONS[w] && CFG.WEAPONS[w].hp) || 100);
-    for (let i = 0; i < 4; i++) { const t = Math.min(cut[i], ship.hp[i]); if (!t) continue; ship.hp[i] -= t; res.dmg[i] = Math.round(100 * t / ship.hpMax[i]); if (!ship.hp[i]) { res.lost.push(i); ship.dead[i] = true; } }
+    for (let i = 0; i < 4; i++) { const t = Math.min(cut[i], ship.hp[i]); if (!t) continue; ship.hp[i] -= t; res.dmg[i] = Math.round(100 * t / ship.hpMax[i]); if (!ship.hp[i]) { res.lost.push(i); ship.dead[i] = true; const j = (ship.dcJobs || []).find(q => q.stn === i); if (j) j.left = j.total = CFG.REPAIR.TIME * CFG.REPAIR.ZERO_X / (ship.tk || 1); } } // a section being repaired that drops to 0: the repair starts over at the 0% time
     if (ship.dead.filter(Boolean).length >= 3) { sink(ship); res.sunk = true; }
     return res;
   }
@@ -599,7 +603,7 @@
     if (why) return why; if (df[key] <= 0) return chaff ? "No chaff left." : "No noisemakers left."; if (df[cdKey] > 0) return nm + " reloading: " + Math.ceil(df[cdKey]) + " s.";
     const inRange = missiles.filter(m => hit(m) && mdist(ship, m) <= D.RANGE), mineOk = inRange.filter(kindOk);
     if (inRange.length && !mineOk.length) return "Invalid target"; // only the other kind is inside the range: nothing is used
-    df[key]--; df[cdKey] = D.CD / (ship.tk || 1); let n = 0;
+    df[key]--; df[cdKey] = D.CD * relK(ship) / (ship.tk || 1); let n = 0;
     for (const m of mineOk) if (rand(ship.rng) < D.P) { seduce(ship, m, key); n++; }
     return n ? nm + " deployed: " + n + " " + noun + "(s) diverted." : mineOk.length ? nm + " deployed: no effect." : nm + " deployed: no " + noun + " within " + D.RANGE + " NM.";
   }
@@ -608,7 +612,7 @@
     const S = lr ? CFG.DEFENSE.LRSAM : CFG.DEFENSE.SAM, nm = (lr ? classOf(ship).lrsam : classOf(ship).sam) || "SAM", m = missiles.find(k => k.uid === uid), why = defCheck(ship), ok = mine || (k => !k.state && hostileTo(ship, k));
     if (why) return why; if (!m || !ok(m)) return "Select a live incoming missile."; if (m.w === "tor") return "A SAM cannot engage a torpedo."; if ((lr ? ship.def.lrsam : ship.def.sam) <= 0) return "No " + nm + " ammo."; if (((lr ? ship.def.lrCd : ship.def.samCd) || 0) > 0) return nm + " reloading: " + Math.ceil(lr ? ship.def.lrCd : ship.def.samCd) + " s.";
     const d = mdist(ship, m); if (d > S.RANGE) return "Out of " + nm + " range: " + d.toFixed(1) + " / " + S.RANGE + " NM.";
-    if (lr) { ship.def.lrsam--; ship.def.lrCd = (classOf(ship).lrReload || S.RELOAD) / (ship.tk || 1); } else { ship.def.sam--; ship.def.samCd = (classOf(ship).samReload || S.RELOAD) / (ship.tk || 1); } ship.def.sams.push({ uid, lr: !!lr, t: CFG.DEFENSE.SAM_DELAY, x: ship.x, y: ship.y, hdg: norm(Math.atan2(m.x - ship.x, m.y - ship.y) * 180 / Math.PI) }); return nm + " launched.";
+    if (lr) { ship.def.lrsam--; ship.def.lrCd = (classOf(ship).lrReload || S.RELOAD) * relK(ship) / (ship.tk || 1); } else { ship.def.sam--; ship.def.samCd = (classOf(ship).samReload || S.RELOAD) * relK(ship) / (ship.tk || 1); } ship.def.sams.push({ uid, lr: !!lr, t: CFG.DEFENSE.SAM_DELAY, x: ship.x, y: ship.y, hdg: norm(Math.atan2(m.x - ship.x, m.y - ship.y) * 180 / Math.PI) }); return nm + " launched.";
   }
   function setCiws(ship, uid) { ship.def.ciws = uid == null ? null : uid; } // manual target (even out of range) disables auto
   function stepDefense(ship, missiles, dt) { // SCALED dt: only SAM flight speed (time button affects speeds only). A round with q.miss failed its roll: it flies straight until reloadStep removes it
@@ -1157,7 +1161,7 @@
       return { id: k, n: so.num[k] || 0, brg: r1(c.brg), t: r1(c.t), lv: r1(c.lv || 0.5), ping: c.ping !== undefined && so.t - c.ping < 1, tor, identified: !!r.identified, cls: r.identified ? r.cls : "unk", idp: so.id && so.id.k === k ? r1(so.id.p) : null, note: so.note && so.note.k === k ? so.note.why : "", trk: so.trk[k] || r.seen && marked(k, r) ? trackNo(v, String(k)) : 0, // same number as radar's for the same object
         ...(c.at === undefined ? {} : { at: r1(c.at), x: r1(c.x), y: r1(c.y), spd: c.spd === undefined ? null : r1(c.spd) }) }; }) : [] };
     const foe = ms.some(m => m.side === "enemy") || tracks.some(t => t.seen && !t.sunk && t.cls === "host"); // general quarters: a hostile on this screen, or a detected incoming missile
-    return { vis: visibleTo(units, v), sonar, foe, heat: heatView(units, missiles, v), echo: echoView(units, missiles, v), id: me, team: v.team, land: !!v.land, spec: !!spec, hull: v.type || null, st: { civ: (v.st && v.st.civ) || 0, kills: v.st ? v.st.kills : 0, ids: v.st ? v.st.ids : 0, icpt: v.st ? v.st.icpt : 0 }, friends, sams, own: { pq: classOf(v).pq, tq: classOf(v).tq, rr: classOf(v).radar, vmax: vmax(v), x: v.x, y: v.y, hdg: r1(v.hdg), spd: r1(v.spd), ordHdg: r1(v.ordHdg || 0), ordSpd: v.ordSpd || 0, dead: v.dead.slice(), cap: v.cap == null || pid == null || v.cap === pid, dc: { teams: dcTeamsOf(v), busy: (v.dcJobs || []).map(j => j.stn), left: (v.dcJobs || []).map(j => Math.ceil(j.left)) }, fixed: (v.fixed || [false, false, false, false]).slice(), hp: (v.hp || [100, 100, 100, 100]).map((h, i) => Math.round(100 * h / (v.hpMax ? v.hpMax[i] : 100))), sunk: v.sunk, wreck: v.wreck, holds: spec ? [false, false, false, false] : pid != null ? seatsOf(v, pid) : (v.holds ? v.holds.slice() : [true, true, true, true]), radarOn: !!(v.radar && v.radar.on), ecm: !!v.def.ecm, link: !!v.link,
+    return { vis: visibleTo(units, v), sonar, foe, heat: heatView(units, missiles, v), echo: echoView(units, missiles, v), id: me, team: v.team, land: !!v.land, spec: !!spec, hull: v.type || null, st: { civ: (v.st && v.st.civ) || 0, kills: v.st ? v.st.kills : 0, ids: v.st ? v.st.ids : 0, icpt: v.st ? v.st.icpt : 0 }, friends, sams, own: { pq: classOf(v).pq, tq: classOf(v).tq, rr: radarOf(v), vmax: vmax(v), x: v.x, y: v.y, hdg: r1(v.hdg), spd: r1(v.spd), ordHdg: r1(v.ordHdg || 0), ordSpd: v.ordSpd || 0, dead: v.dead.slice(), cap: v.cap == null || pid == null || v.cap === pid, dc: { teams: dcTeamsOf(v), busy: (v.dcJobs || []).map(j => j.stn), left: (v.dcJobs || []).map(j => Math.ceil(j.left)) }, fixed: (v.fixed || [false, false, false, false]).slice(), hp: (v.hp || [100, 100, 100, 100]).map((h, i) => Math.round(100 * h / (v.hpMax ? v.hpMax[i] : 100))), sunk: v.sunk, wreck: v.wreck, holds: spec ? [false, false, false, false] : pid != null ? seatsOf(v, pid) : (v.holds ? v.holds.slice() : [true, true, true, true]), radarOn: !!(v.radar && v.radar.on), ecm: !!v.def.ecm, link: !!v.link,
       loadout: v.loadout.map(l => ({ w: l.w, ammo: l.ammo })), def: { chaff: v.def.chaff, noise: v.def.noise, sam: v.def.sam, lrsam: v.def.lrsam || 0, lrCd: r1(v.def.lrCd || 0), chaffCd: r1(v.def.chaffCd || 0), noiseCd: r1(v.def.noiseCd || 0), samCd: r1(v.def.samCd), ciws: v.def.ciws, ciwsOn: v.def.ciwsOn }, fire: v.fire ? { slot: v.fire.slot, tid: v.fire.tid, t: r1(v.fire.t), n: v.fire.n || 0, i: v.fire.i || 0 } : null, fireMsg: v.fireMsg || "", hitMsg: v.hitMsg || "", hitSeq: v.hitSeq || 0, strikeMsg: v.strikeMsg || "", strikeSeq: v.strikeSeq || 0,
       radar: { ang: r1((v.radar && v.radar.ang) || 0), t: r1((v.radar && v.radar.t) || 0) }, esmT: r1(v.esmS ? v.esmS.t : 0), allyEsmT: fr ? r1(fr.esmS.t) : 0 },
       tracks, missiles: ms };
