@@ -480,16 +480,16 @@ function stepWp(s,q){ const w=q&&q.state==="air"&&q.wp; if(!w){ if(wpm) wpm.visi
 function stepHelis(dt,s){ const live=new Set(); ship.updateMatrixWorld();
   for(const q of s.helis||[]){ if(q.state==="lost"||q.state==="hangar") continue; live.add(q.id); let g=helis.get(q.id); if(!g){ g=makeHeli(); helis.set(q.id,g); }
     const free=(q.state==="air"||q.state==="returning")&&!q.hold&&q.x!==undefined, d0=g.userData;
+    const y2=((q.alt||0)+(q.vs||0)*.1)*FT; d0.ay=d0.ay===undefined?y2:d0.ay+(y2-d0.ay)*Math.min(1,dt*8); // height: the sim sends it at 10 Hz, so it is led by the vertical speed and eased, not drawn in steps
     if(free){ // free flight: runs on locally between sim updates (extrapolated, then eased to the sim's value), like the ship
       if(!d0.sm){ d0.sm={x:px+g.position.x,z:pz+g.position.z,h:(d0.hd===undefined?q.hdg:d0.hd)}; }
       const m=d0.sm, tx2=q.x*1852, tz2=-q.y*1852; if(Math.hypot(tx2-m.x,tz2-m.z)>600){ m.x=tx2; m.z=tz2; m.h=q.hdg; }
       const r2=m.h*Math.PI/180, v2=(q.spd||0)*.514444*s.rate*dt; m.x+=Math.sin(r2)*v2; m.z-=Math.cos(r2)*v2; const e2=Math.min(1,dt*.5); m.x+=(tx2-m.x)*e2; m.z+=(tz2-m.z)*e2;
       m.h+=(((q.hdg-m.h)%360+540)%360-180)*Math.min(1,dt*4); d0.hd=m.h;
-      const y2=(q.alt||0)*FT; d0.ay=d0.ay===undefined?y2:d0.ay+(y2-d0.ay)*Math.min(1,dt*3);
-      g.position.set(m.x-px,d0.ay,m.z-pz); g.rotation.y=(90-m.h)*Math.PI/180; }
-    else { const p=ship.localToWorld(new THREE.Vector3(HELI_DECK[0],HELI_DECK[1],HELI_DECK[2])); p.y+=(q.alt||0)*FT; if(d0.sm) d0.off={x:g.position.x-p.x,z:g.position.z-p.z}; // coming in over the deck: the offset from free flight fades out, no jump
+            g.position.set(m.x-px,d0.ay,m.z-pz); g.rotation.y=(90-m.h)*Math.PI/180; }
+    else { const p=ship.localToWorld(new THREE.Vector3(HELI_DECK[0],HELI_DECK[1],HELI_DECK[2])); p.y+=d0.ay; if(d0.sm) d0.off={x:g.position.x-p.x,z:g.position.z-p.z}; // coming in over the deck: the offset from free flight fades out, no jump
       if(d0.off){ const f=Math.exp(-dt*1.2); d0.off.x*=f; d0.off.z*=f; p.x+=d0.off.x; p.z+=d0.off.z; if(Math.hypot(d0.off.x,d0.off.z)<.3) d0.off=null; }
-      d0.sm=null; d0.hd=undefined; d0.ay=undefined; g.position.copy(p); g.rotation.y=yaw; }
+      d0.sm=null; d0.hd=undefined; g.position.copy(p); g.rotation.y=yaw; }
     const w=q.state==="starting"?Math.pow(q.prog||0,2)*32:(q.state==="air"||q.state==="returning")?32:0, d=g.userData; d.ang+=dt*w; d.rot.rotation.y=d.ang; d.tr.rotation.z=d.ang*3; g.visible=true; }
   for(const [id,g] of helis) if(!live.has(id)){ scene.remove(g); helis.delete(id); } }
 let sunkT=0, T=0, px=null, pz=0, hd=0, sp0=0, heel=0;
