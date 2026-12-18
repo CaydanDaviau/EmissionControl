@@ -18,7 +18,7 @@ function dom(){
   '<canvas></canvas><svg><polyline fill="none" stroke="#2f6fe0" stroke-width="2"/><polyline fill="none" stroke="#ffa51f" stroke-width="2"/></svg>'+
   '<div class="tag t1" hidden></div><div class="tag t2" hidden>RADAR ON</div><div class="err" hidden></div>'+
   '<div class="v3look"><button class="prev" aria-label="Previous contact">&#9664;</button><button class="who">Own ship</button><button class="next" aria-label="Next contact">&#9654;</button></div>'+
-  '<div class="v3bar"><button data-v="q">Quarter</button><button data-v="s">Side</button><button data-v="t">Top</button><button data-v="b">Bow</button><button class="cam"></button><button class="px"></button></div>'+
+  '<div class="v3bar"><button data-v="q">Quarter</button><button data-v="s">Side</button><button data-v="t">Top</button><button data-v="b">Bow</button><button class="hc" hidden></button><button class="cam"></button><button class="px"></button></div>'+
   '<button class="x" aria-label="Close">&#10005;</button>';
   document.body.appendChild(el);
   el.querySelector(".x").onclick=close;
@@ -230,7 +230,7 @@ const cam=new THREE.PerspectiveCamera(32,1,2,70000);
 const V={q:[.72,.2,280],s:[Math.PI/2,.07,300],t:[Math.PI/2,1.25,420],b:[.12,.1,270]};
 let [az,ev,dist]=V.q, yaw=0, follow=false, preset=V.q;
 try{ follow=localStorage.getItem("emcon.cam3d")==="follow"; }catch(e){}
-const aim=new THREE.Vector3(0,11,0);
+const aim=new THREE.Vector3(0,11,0); let hm=false; // hm: camera follows the helicopter being flown
 function place(){ const u=look!==null&&others.get(look);
   if(look!==null&&(!u||!u.g.visible)) look=null;
   const fov=look!==null?32/zoom:32; if(cam.fov!==fov){ cam.fov=fov; cam.updateProjectionMatrix(); }
@@ -473,8 +473,8 @@ function makeHeli(){ const g=new THREE.Group(), add=(geo,m,x,y,z,par)=>{ const o
   const tr=new THREE.Group(); tr.position.set(-10.3,3.4,.35); g.add(tr); add(new THREE.BoxGeometry(.12,2,.12),heliBladeM,0,0,0,tr); add(new THREE.BoxGeometry(.12,.12,2),heliBladeM,0,0,0,tr);
   g.userData={rot,tr,ang:0}; scene.add(g); return g; }
 function stepHelis(dt,s){ const live=new Set(); ship.updateMatrixWorld();
-  for(const q of s.helis||[]){ if(q.state==="lost") continue; live.add(q.id); let g=helis.get(q.id); if(!g){ g=makeHeli(); helis.set(q.id,g); }
-    const p=ship.localToWorld(new THREE.Vector3(HELI_DECK[0],HELI_DECK[1],HELI_DECK[2])); p.y+=(q.alt||0)*FT; g.position.copy(p); g.rotation.y=yaw;
+  for(const q of s.helis||[]){ if(q.state==="lost"||q.state==="hangar") continue; live.add(q.id); let g=helis.get(q.id); if(!g){ g=makeHeli(); helis.set(q.id,g); }
+    const free=q.state==="air"&&!q.hold&&q.x!==undefined, p=free?new THREE.Vector3((q.x-s.x)*1852,0,-(q.y-s.y)*1852):ship.localToWorld(new THREE.Vector3(HELI_DECK[0],HELI_DECK[1],HELI_DECK[2])); p.y+=(q.alt||0)*FT; g.position.copy(p); g.rotation.y=free?(90-q.hdg)*Math.PI/180:yaw;
     const w=q.state==="starting"?Math.pow(q.prog||0,2)*32:q.state==="air"?32:0, d=g.userData; d.ang+=dt*w; d.rot.rotation.y=d.ang; d.tr.rotation.z=d.ang*3; g.visible=true; }
   for(const [id,g] of helis) if(!live.has(id)){ scene.remove(g); helis.delete(id); } }
 let sunkT=0, T=0, px=null, pz=0, hd=0, sp0=0, heel=0;
@@ -497,7 +497,9 @@ function draw(dt,s){
   stepFx(gdt,dt,s); stepLand(s); stepUnits(dt,s);
   sunkT=s.sunk?Math.min(40,sunkT+gdt):0; ship.position.y=-sunkT*1.25; // 50 m down: the mastheads go under too
   if(s.sunk) ship.rotation.set(0,yaw,0); ship.updateMatrixWorld();
-  place(); ship.updateMatrixWorld(); stepHelis(dt,s);
+  stepHelis(dt,s); { const hg=s.heliCam&&helis.get(s.heliCam)||null; if(!!hg!==hm){ hm=!!hg; dist=hm?70:280; preset=null; } if(hg) aim.set(hg.position.x,hg.position.y+2,hg.position.z); else aim.set(0,11,0);
+    const hb=$(".hc"), t=s.heliAir?(hm?"Ship":"Helicopter"):""; hb.hidden=!t; if(t&&hb.textContent!==t) hb.textContent=t; }
+  place(); ship.updateMatrixWorld();
   const U=back.uniforms, wrap=x=>((x%20000)+20000)%20000;
   U.t.value=T%3600; U.off.value.set(wrap(px),wrap(pz)); U.rot.value.set(Math.cos(yaw),Math.sin(yaw));
   U.run.value=Math.min(1,Math.abs(s.spd)/30);
@@ -509,7 +511,7 @@ function draw(dt,s){
   tag(t1,lines2[0],sp?[25.1,38.5,0]:kind==="ddg51"?[16,43,0]:kind==="cg47"?[22.5,35,0]:[12,33,0],-70,-30,!s.sunk&&look===null); tag($(".t2"),lines2[1],sp?[-4.6,39.5,0]:kind==="ddg51"?[17,32,0]:kind==="cg47"?[-5,47,0]:[-10,19,0],170,-30,s.radar&&!s.sunk&&look===null);
 }
 const P=new Map(); let gap=0;
-const clampD=d=>Math.max(150,Math.min(3000,d));
+const clampD=d=>Math.max(hm?25:150,Math.min(hm?800:3000,d));
 cv.onpointerdown=e=>{ cv.setPointerCapture(e.pointerId); P.set(e.pointerId,[e.clientX,e.clientY]); gap=0; };
 cv.onpointermove=e=>{ const o=P.get(e.pointerId); if(!o) return; const dx=e.clientX-o[0], dy=e.clientY-o[1]; P.set(e.pointerId,[e.clientX,e.clientY]);
   if(look!==null){ if(P.size===2){ const [a,b]=[...P.values()], g=Math.hypot(a[0]-b[0],a[1]-b[1]); if(gap&&g) zoom=Math.max(1,Math.min(40,zoom*g/gap)); gap=g; } return; }
@@ -517,8 +519,9 @@ cv.onpointermove=e=>{ const o=P.get(e.pointerId); if(!o) return; const dx=e.clie
   else { const [a,b]=[...P.values()], g=Math.hypot(a[0]-b[0],a[1]-b[1]); if(gap&&g) dist=clampD(dist*gap/g); gap=g; } };
 cv.onpointerup=cv.onpointercancel=e=>{ P.delete(e.pointerId); gap=0; };
 cv.onwheel=e=>{ e.preventDefault(); if(look!==null) zoom=Math.max(1,Math.min(40,zoom/(1+e.deltaY*.001))); else dist=clampD(dist*(1+e.deltaY*.001)); };
-el.querySelectorAll("[data-v]").forEach(b=>b.onclick=()=>{ look=null; preset=V[b.dataset.v]; [az,ev,dist]=preset; if(!follow) az-=yaw; });
+el.querySelectorAll("[data-v]").forEach(b=>b.onclick=()=>{ look=null; preset=V[b.dataset.v]; [az,ev,dist]=preset; if(hm) dist*=.2; if(!follow) az-=yaw; });
 const camUi=()=>{ $(".cam").textContent="Cam: "+(follow?"follow":"free"); };
+$(".hc").onclick=()=>{ if(window.View3d.onHeli) window.View3d.onHeli(); };
 $(".cam").onclick=()=>{ az+=follow?-yaw:yaw; follow=!follow; try{ localStorage.setItem("emcon.cam3d",follow?"follow":"free"); }catch(e){} camUi(); }; camUi();
 $(".prev").onclick=()=>cycleLook(-1); $(".next").onclick=()=>cycleLook(1); $(".who").onclick=()=>{ look=null; };
 $(".px").onclick=()=>{ lv=(lv+1)%3; size(); };

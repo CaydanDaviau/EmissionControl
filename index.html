@@ -431,6 +431,7 @@ body.full #sensPage #scopeWrap,body.full #wpnPage #scopeWrap,body.full #defPage 
     <div class="hide-s"><b>UTC</b> <span id="utc"></span></div>
     <div><b>CRS</b> <span id="crs">000°</span></div>
     <div><b>SPD</b> <span id="spdT">0.0</span> KT</div>
+    <div id="altT" style="display:none"><b>ALT</b> <span id="altV">0</span> FT</div>
   </div>
   <div id="main">
     <div id="pages">
@@ -477,6 +478,11 @@ body.full #sensPage #scopeWrap,body.full #wpnPage #scopeWrap,body.full #defPage 
               <div class="row"><span class="lbl">On deck</span><span class="rd" id="heliN">0/0</span></div>
               <div class="row"><select id="heliSel" style="display:none;flex:1"></select><button id="heliSend" style="flex:1">SEND HELI</button><button id="heliCan" style="flex:1">CANCEL</button></div>
               <div id="heliSt" style="font-size:12px;color:#9aa;line-height:1.5"></div>
+              <div class="row"><button id="heliCtl" style="flex:1;display:none">HELICOPTER</button></div>
+              <div id="heliFly" style="display:none">
+                <div class="row"><select id="heliPick" style="display:none;flex:1"></select><span class="lbl">ALT</span><span class="rd"><span id="altA">0</span> ft &rarr; <span id="altO">500</span></span></div>
+                <div class="row"><input id="altS" type="range" min="50" max="3000" step="10" value="500" style="flex:1"><input id="altIn" type="text" inputmode="numeric" maxlength="4" value="500" autocomplete="off" style="width:60px"></div>
+              </div>
             </div>
 
             <div class="sec">
@@ -638,11 +644,11 @@ THR.forEach(([,n],i)=>{ const l=document.createElement("span"); l.className="lb"
   el.onpointercancel=()=>{ thrDrag=null; }; }
 { const el=$("knob"), ang=e=>{ const r=el.getBoundingClientRect(); return Math.atan2(e.clientX-r.left-r.width/2,r.top+r.height/2-e.clientY)*180/Math.PI; };
   const send=()=>{ setOrdHdg(Sim.norm(Math.round(knobDrag.v))); knobDrag.t=performance.now(); };
-  el.onpointerdown=e=>{ el.setPointerCapture(e.pointerId); knobDrag={a:ang(e),v:ship.ordHdg,t:0}; Sfx.knobEnd(); Sfx.knob(knobDrag.v); };
+  el.onpointerdown=e=>{ el.setPointerCapture(e.pointerId); knobDrag={a:ang(e),v:oH(),t:0}; Sfx.knobEnd(); Sfx.knob(knobDrag.v); };
   el.onpointermove=e=>{ if(!knobDrag) return; const a=ang(e); knobDrag.v+=((a-knobDrag.a+540)%360)-180; knobDrag.a=a; Sfx.knob(knobDrag.v); if(performance.now()-knobDrag.t>120) send(); };
   el.onpointerup=()=>{ if(!knobDrag) return; send(); knobDrag=null; };
   el.onpointercancel=()=>{ knobDrag=null; }; }
-const bugHdg=()=>Sim.norm(Math.round(knobDrag?knobDrag.v:ship.ordHdg));
+const bugHdg=()=>Sim.norm(Math.round(knobDrag?knobDrag.v:oH()));
 function ctlUi(){ let k=THR.findIndex(([id])=>$(id).classList.contains("on")); const y=thrDrag!==null?thrDrag:k;
   $("thrH").style.display=y<0?"none":""; $("thrH").style.top=thrY(y)+"%"; $("thr").querySelectorAll(".lb").forEach((l,i)=>l.classList.toggle("on",i===k));
   const h=bugHdg(); $("knob").style.transform="rotate("+h+"deg)"; $("hdgWin").textContent=pad3(h); }
@@ -701,14 +707,19 @@ new ResizeObserver(resize).observe($("scopeWrap"));
 
 function niceStep(range){ const t=range/4, p=Math.pow(10,Math.floor(Math.log10(t))), m=t/p;
   return (m<1.5?1:m<3.5?2:m<7.5?5:10)*p; }
-const rng=c=>Math.hypot(TK(c).px-ship.x,TK(c).py-ship.y);
-const brg=c=>Sim.norm(Math.atan2(TK(c).px-ship.x,TK(c).py-ship.y)*180/Math.PI);
+// helicopter flight (stage H2): while flying the helicopter, the navigation scope and track table are centred on it
+let heliOn=false, heliId=null;
+const heliAirList=()=>(ship.helis||[]).filter(q=>q.state==="air");
+function flown(){ if(!heliOn||spectating) return null; const l=heliAirList(), h=l.find(q=>q.id===heliId)||l[0]; if(!h){ heliOn=false; return null; } heliId=h.id; return h; } // the helicopter being flown (any station: the 3D camera follows it)
+const flying=()=>stIdx===0?flown():null; // ...and on the navigation page its controls and scope are the active ones
+const rng=c=>{ const o=flying()||ship; return Math.hypot(TK(c).px-o.x,TK(c).py-o.y); };
+const brg=c=>{ const o=flying()||ship; return Sim.norm(Math.atan2(TK(c).px-o.x,TK(c).py-o.y)*180/Math.PI); };
 function scopeGeom(){ const full=stIdx===2||stIdx===3||(document.body.classList.contains("full")&&stIdx<2), // WEAPONS and DEFENSE are always a rectangle
      R=Math.min(W,H)/2-(full?10:26); // full screen: no circle, the picture reaches the corners
   const p=canPan()&&R>0, pan=pans[stIdx], ox=p?Math.max(-W,Math.min(W,pan.x*R)):0, oy=p?Math.max(-H,Math.min(H,pan.y*R)):0; // the ship can go at most one screen off centre
   return {cx:W/2+ox,cy:H/2+oy,R,full,V:full?Math.hypot(W/2+Math.abs(ox),H/2+Math.abs(oy))+4:R}; } // R = px of the picked range, V = how far out things are drawn
 function proj(c,G,px,rot){ // contact -> screen
-  const dx=TK(c).px-ship.x, dy=TK(c).py-ship.y, r=Math.hypot(dx,dy), b=Math.atan2(dx,dy)-rot*Math.PI/180;
+  const o=flying()||ship, dx=TK(c).px-o.x, dy=TK(c).py-o.y, r=Math.hypot(dx,dy), b=Math.atan2(dx,dy)-rot*Math.PI/180;
   return {x:G.cx+Math.sin(b)*r*px, y:G.cy-Math.cos(b)*r*px};
 }
 
@@ -1034,12 +1045,12 @@ function draw(){
   if(!altView()){ thKey=""; fxSet(null,0); }
   g.setTransform(dpr,0,0,dpr,0,0); if(!altView()) g.clearRect(0,0,W,H);
   const G=scopeGeom(), cx=G.cx, cy=G.cy, R=G.R, V=G.V; if(R<40) return;
-  const range=RANGES[S.ri], px=R/range, vis=V/px, rot=S.hup?ship.hdg:0;
+  const range=RANGES[S.ri], HF=flying(), C=HF||ship, px=R/range, vis=V/px, rot=S.hup?C.hdg:0;
   const A=b=>(b-rot-90)*Math.PI/180; // true bearing -> canvas angle
   if(altView()===3){ fxSet(null,0); thKey=""; drawEsm(); return; }
   if(altView()===4){ fxSet(null,0); thKey=""; if(sonMode) drawActive(); else drawSonar(); return; }
   if(altView()){ drawThermal(G,range,px,rot); return; }
-  drawRadarRaw(G,range,px,rot);
+  if(!HF) drawRadarRaw(G,range,px,rot); // the ship radar picture is not the helicopter's
 
   if(!G.full){
   g.strokeStyle="#fff"; g.lineWidth=1; g.beginPath(); g.arc(cx,cy,R,0,Math.PI*2); g.stroke();
@@ -1055,14 +1066,14 @@ function draw(){
     for(let r=st;r<vis-st*0.05;r+=st) g.fillText(r%1?r.toFixed(1):r,cx+4,cy-r*px-6);
   }
   // heading arrow on the ring
-  if(!G.full){ const a=A(ship.hdg), ux=Math.cos(a), uy=Math.sin(a), tx=-uy, ty=ux;
+  if(!G.full){ const a=A(C.hdg), ux=Math.cos(a), uy=Math.sin(a), tx=-uy, ty=ux;
     g.fillStyle="#fff"; g.beginPath();
     g.moveTo(cx+ux*(R+5),cy+uy*(R+5));
     g.lineTo(cx+ux*(R-9)+tx*6,cy+uy*(R-9)+ty*6);
     g.lineTo(cx+ux*(R-9)-tx*6,cy+uy*(R-9)-ty*6);
     g.closePath(); g.fill(); }
   // ordered heading marker (grey, points inward)
-  if(!G.full){ const a=A(ship.ordHdg), ux=Math.cos(a), uy=Math.sin(a), tx=-uy, ty=ux;
+  if(!G.full){ const a=A(C.ordHdg), ux=Math.cos(a), uy=Math.sin(a), tx=-uy, ty=ux;
     g.fillStyle="#6b7378"; g.beginPath();
     g.moveTo(cx+ux*(R-8),cy+uy*(R-8));
     g.lineTo(cx+ux*(R+5)+tx*5,cy+uy*(R+5)+ty*5);
@@ -1089,7 +1100,7 @@ function draw(){
     if(S.labels&&!c.sunk){ g.globalAlpha=Math.max(al,0.3); g.fillStyle=COL[TK(c).cls]; g.textAlign="left"; g.textBaseline="middle"; g.fillText(tn(c),14,0); }
     g.restore();
   }
-  for(const ally of drawAllies()){ const dx=ally.x-ship.x, dy=ally.y-ship.y, r=Math.hypot(dx,dy); if(r<=vis){ const b=Math.atan2(dx,dy)-rot*Math.PI/180, sx=cx+Math.sin(b)*r*px, sy=cy-Math.cos(b)*r*px; // allies A1..: blue circle
+  for(const ally of drawAllies()){ const dx=ally.x-C.x, dy=ally.y-C.y, r=Math.hypot(dx,dy); if(r<=vis){ const b=Math.atan2(dx,dy)-rot*Math.PI/180, sx=cx+Math.sin(b)*r*px, sy=cy-Math.cos(b)*r*px; // allies A1..: blue circle
     g.save(); const dd=ally.sunk; g.strokeStyle=dd?"#ff4a4a":COL.ally; g.fillStyle=g.strokeStyle; g.lineWidth=1.6; g.beginPath();
     if(ally.wreck){ g.moveTo(sx-7,sy-7); g.lineTo(sx+7,sy+7); g.moveTo(sx+7,sy-7); g.lineTo(sx-7,sy+7); g.stroke(); } else allyMark(sx,sy,ally.sunk?null:A(ally.hdg)); // destroyed: red circle while drifting, red X as a wreck
     if(S.labels){ g.textAlign="left"; g.textBaseline="middle"; g.fillText(ally.wreck?String(ally.id).toUpperCase()+" WRECK":String(ally.id||"A1").toUpperCase()+(goalKey===ally.id?" \u2605":""),sx+14,sy); } g.restore(); } }
@@ -1097,14 +1108,14 @@ function draw(){
   if(stIdx===3&&!ship.dead[3]) for(const [k,col,n] of [["chaff","#ffd83a","CHAFF"],["noise","#b388ff","NOISEMAKER"]]){ if(!(ship.def[k]>0)||ship.def[k+"Cd"]>0) continue; // ring only while the item is ready
     const r=Sim.CFG.DEFENSE[k.toUpperCase()].RANGE*px; g.save(); g.strokeStyle=g.fillStyle=col; g.lineWidth=1; g.globalAlpha=0.7; g.setLineDash([5,5]); g.beginPath(); g.arc(cx,cy,r,0,6.283); g.stroke(); g.font="9px monospace"; g.textAlign="center"; g.textBaseline="bottom"; if(r>24) g.fillText(n,cx,cy-r-2); g.restore(); }
   // missiles and interceptors: upright chevron, a line from its centre gives the direction, number in the middle
-  const air=(o,col,label,size)=>{ const dx=o.x-ship.x, dy=o.y-ship.y, r=Math.hypot(dx,dy); if(r>vis) return;
+  const air=(o,col,label,size)=>{ const dx=o.x-C.x, dy=o.y-C.y, r=Math.hypot(dx,dy); if(r>vis) return;
     const b=Math.atan2(dx,dy)-rot*Math.PI/180, a=A(o.hdg||0), from=label?7:0; g.save(); g.translate(cx+Math.sin(b)*r*px,cy-Math.cos(b)*r*px);
     g.strokeStyle=g.fillStyle=col; g.lineWidth=1.8;
     g.beginPath(); g.moveTo(-size,1); g.lineTo(0,1-size); g.lineTo(size,1); g.stroke();
     g.beginPath(); g.moveTo(Math.cos(a)*from,Math.sin(a)*from); g.lineTo(Math.cos(a)*(size*2+4),Math.sin(a)*(size*2+4)); g.stroke();
     if(label){ g.font="bold 8px monospace"; g.textAlign="center"; g.textBaseline="middle"; g.fillText(label,0,1); }
     g.restore(); };
-  for(const m of missiles){ const dx=m.x-ship.x, dy=m.y-ship.y, r=Math.hypot(dx,dy); if(r>vis) continue;
+  for(const m of missiles){ const dx=m.x-C.x, dy=m.y-C.y, r=Math.hypot(dx,dy); if(r>vis) continue;
     const b=Math.atan2(dx,dy)-rot*Math.PI/180, sx=cx+Math.sin(b)*r*px, sy=cy-Math.cos(b)*r*px;
     if(stIdx===3&&m.uid===msel){ g.strokeStyle="#fff"; g.lineWidth=1; g.strokeRect(sx-12,sy-12,24,24); }
     if(m.state==="dead"){ g.save(); g.translate(sx,sy); g.strokeStyle="#fff"; g.lineWidth=1.5; g.beginPath(); g.moveTo(-4,-4); g.lineTo(4,4); g.moveTo(4,-4); g.lineTo(-4,4); g.stroke(); g.restore(); continue; } // destroyed: small white X
@@ -1120,6 +1131,9 @@ function draw(){
   if(S.lock){ g.save(); g.strokeStyle=blink?"#fff":"#ff3b3b"; g.lineWidth=3; g.beginPath(); if(G.full) g.rect(2,2,W-4,H-4); else g.arc(cx,cy,R+24,0,Math.PI*2); g.stroke(); g.restore(); }
   // own ship: white square + short heading line (red while sinking), permanent red X once the wreck has stopped
   if(ship.wreck){ g.strokeStyle="#ff4a4a"; g.lineWidth=2.5; g.beginPath(); g.moveTo(cx-9,cy-9); g.lineTo(cx+9,cy+9); g.moveTo(cx+9,cy-9); g.lineTo(cx-9,cy+9); g.stroke(); }
+  else if(HF){ const dx=ship.x-C.x, dy=ship.y-C.y, r=Math.hypot(dx,dy); g.strokeStyle="#fff"; g.lineWidth=1.6; // flying the helicopter: it is at the centre, the ship is a square at its true place
+    if(r<=vis){ const b=Math.atan2(dx,dy)-rot*Math.PI/180, sx=cx+Math.sin(b)*r*px, sy=cy-Math.cos(b)*r*px, a=A(ship.hdg); g.strokeStyle=ship.sunk?"#ff4a4a":"#fff"; g.strokeRect(sx-7,sy-7,14,14); g.beginPath(); g.moveTo(sx,sy); g.lineTo(sx+Math.cos(a)*24,sy+Math.sin(a)*24); g.stroke(); g.strokeStyle="#fff"; }
+    const a=A(C.hdg); g.save(); g.translate(cx,cy); heliMark(); g.restore(); g.beginPath(); g.moveTo(cx,cy); g.lineTo(cx+Math.cos(a)*24,cy+Math.sin(a)*24); g.stroke(); }
   else { const a=A(ship.hdg); g.strokeStyle=ship.sunk?"#ff4a4a":"#fff"; g.lineWidth=1.6;
     g.strokeRect(cx-7,cy-7,14,14);
     g.beginPath(); g.moveTo(cx,cy); g.lineTo(cx+Math.cos(a)*24,cy+Math.sin(a)*24); g.stroke(); }
@@ -1132,16 +1146,18 @@ function draw(){
 function fmtPos(deg,p,n,w){ const a=Math.abs(deg), d=Math.floor(a), m=(a-d)*60;
   return String(d).padStart(w,"0")+"°"+m.toFixed(3).padStart(6,"0")+"'"+(deg>=0?p:n); }
 function hud(){
-  const lat=LAT0+ship.y/60, lon=LON0+ship.x/(60*Math.cos(lat*Math.PI/180));
+  const HF=flying(), o=HF||ship, lat=LAT0+o.y/60, lon=LON0+o.x/(60*Math.cos(lat*Math.PI/180)), CH=Sim.CFG.HELI;
   $("pos").textContent=fmtPos(lat,"N","S",2)+" "+fmtPos(lon,"E","W",3);
   $("utc").textContent=new Date().toISOString().slice(11,19);
-  $("crs").textContent=pad3(ship.hdg)+"°";
-  $("spdT").textContent=ship.spd.toFixed(1);
-  $("spdA").textContent=ship.spd.toFixed(1); $("spdO").textContent=ship.ordSpd;
-  $("hdgA").textContent=pad3(ship.hdg); $("hdgO").textContent=pad3(ship.ordHdg);
-  for(const [id,v] of [["sRev",Sim.CFG.REVERSE],["sStop",0],["sCru",Sim.CFG.CRUISE],["sFlk",flank()]])
-    $(id).classList.toggle("on",ship.ordSpd===v);
-  $("sFlk").textContent="FLANK "+flank();
+  $("crs").textContent=pad3(o.hdg)+"°";
+  $("spdT").textContent=o.spd.toFixed(1); $("altT").style.display=HF?"":"none"; if(HF) $("altV").textContent=Math.round(HF.alt);
+  $("spdA").textContent=o.spd.toFixed(1); $("spdO").textContent=HF?Math.round(HF.ordSpd):ship.ordSpd;
+  $("hdgA").textContent=pad3(o.hdg); $("hdgO").textContent=pad3(o.ordHdg);
+  for(const [id,v] of HF?[["sRev",-CH.BACK_KT],["sStop",0],["sCru",CH.KT_MAX*CH.HALF_K],["sFlk",CH.KT_MAX]]:[["sRev",Sim.CFG.REVERSE],["sStop",0],["sCru",Sim.CFG.CRUISE],["sFlk",flank()]])
+    $(id).classList.toggle("on",(HF?HF.ordSpd:ship.ordSpd)===v);
+  const nm=HF?["BACK","HOVER","1/2","MAX"]:["REVERSE","STOP","CRUISE "+Sim.CFG.CRUISE,"FLANK "+flank()];
+  ["sRev","sStop","sCru","sFlk"].forEach((id,k)=>{ if($(id).textContent!==nm[k]) $(id).textContent=nm[k]; });
+  const lb=[...$("thr").querySelectorAll(".lb")], ln=HF?["MAX","1/2","HOVER","BACK"]:["FLANK","CRUISE","STOP","REV"]; lb.forEach((l,k)=>{ if(l.textContent!==ln[k]) l.textContent=ln[k]; });
 }
 function flank(){ return ship.vmax||Sim.CFG.FLANK; }
 function ui(){
@@ -1304,22 +1320,24 @@ $("noiseB").onclick=()=>{ defMsg=cmdr({type:"deploy_noise"}).msg; defList(); def
 // ---- controls ----
 $("tHead").onclick=()=>{ $("tList").classList.toggle("open"); fillTable(); };
 const setSpd=v=>{ cmdr({type:"set_speed",kt:v}); }; // destroyed NAVIGATION: the command layer refuses
-$("sRev").onclick=()=>setSpd(Sim.CFG.REVERSE);
-$("sStop").onclick=()=>setSpd(0);
-$("sCru").onclick=()=>setSpd(Sim.CFG.CRUISE);
-$("sFlk").onclick=()=>setSpd(flank());
+const hThr=t=>{ const h=flying(); if(!h) return false; cmdr({type:"heli_speed",thr:t,id:h.id}); return true; }; // the same four keys fly the helicopter: BACK, HOVER, 1/2, MAX
+$("sRev").onclick=()=>hThr("back")||setSpd(Sim.CFG.REVERSE);
+$("sStop").onclick=()=>hThr("hover")||setSpd(0);
+$("sCru").onclick=()=>hThr("half")||setSpd(Sim.CFG.CRUISE);
+$("sFlk").onclick=()=>hThr("max")||setSpd(flank());
 
-function setOrdHdg(v){ cmdr({type:"set_course",hdg:v}); $("hdgIn").value=pad3(ship.ordHdg); }
+const oH=()=>(flying()||ship).ordHdg;
+function setOrdHdg(v){ const h=flying(); cmdr(h?{type:"heli_course",hdg:v,id:h.id}:{type:"set_course",hdg:v}); $("hdgIn").value=pad3(oH()); }
 function holdBtn(el,fn){
   let t=0,i=0; const stop=()=>{clearTimeout(t);clearInterval(i);};
   el.addEventListener("pointerdown",e=>{ e.preventDefault(); stop(); fn(); t=setTimeout(()=>{i=setInterval(fn,60);},400); });
   ["pointerup","pointercancel","pointerleave"].forEach(ev=>el.addEventListener(ev,stop));
   el.addEventListener("contextmenu",e=>e.preventDefault());
 }
-holdBtn($("hL"),()=>setOrdHdg(ship.ordHdg-1));
-holdBtn($("hR"),()=>setOrdHdg(ship.ordHdg+1));
+holdBtn($("hL"),()=>setOrdHdg(oH()-1));
+holdBtn($("hR"),()=>setOrdHdg(oH()+1));
 const hin=$("hdgIn");
-function commitHdg(){ const v=parseInt(hin.value,10); if(!isNaN(v)) cmdr({type:"set_course",hdg:v}); hin.value=pad3(ship.ordHdg); }
+function commitHdg(){ const v=parseInt(hin.value,10), h=flying(); if(!isNaN(v)) cmdr(h?{type:"heli_course",hdg:v,id:h.id}:{type:"set_course",hdg:v}); hin.value=pad3(oH()); }
 hin.addEventListener("focus",()=>hin.select());
 hin.addEventListener("input",()=>{ hin.value=hin.value.replace(/\D/g,""); if(hin.value.length===3){ commitHdg(); hin.blur(); } });
 hin.addEventListener("keydown",e=>{ if(e.key==="Enter"){ commitHdg(); hin.blur(); } });
@@ -1412,7 +1430,7 @@ function applyView(v){
   contacts.length=0; for(const c of [...gC.values()].sort((a,b)=>String(a.id).localeCompare(String(b.id),undefined,{numeric:true}))) contacts.push(c);
   const ms=new Set(); missiles.length=0; for(const m of v.missiles){ ms.add(m.uid); let g=gM.get(m.uid); if(!g){ g={uid:m.uid}; gM.set(m.uid,g); } gSet(g,m.x,m.y,m.hdg,m.state==='dead'?0:m.spd); Object.assign(g,{n:m.n,lbl:m.lbl,side:m.side,w:m.w,state:m.state||undefined,ax:m.ax===null?undefined:m.ax,lost:m.lost,tid:m.atMe?"own":m.tid,tx:m.tx===null?undefined:m.tx,ty:m.ty===null?undefined:m.ty}); missiles.push(g); } for(const u of [...gM.keys()]) if(!ms.has(u)) gM.delete(u);
   if(pend){ const c=contacts.find(k=>{ const t=TK(k); return t.seen&&!k.sunk&&Math.hypot(t.px-pend.x,t.py-pend.y)<1; }); if(c){ S.sel=c.id; pend=null; fillTable(); } else if(performance.now()>pend.until) pend=null; }
-  if(document.activeElement!==$("hdgIn")) $("hdgIn").value=pad3(ship.ordHdg);
+  if(document.activeElement!==$("hdgIn")) $("hdgIn").value=pad3(oH());
   if(switched){ seenHit=ship.hitSeq; seenStrike=ship.strikeSeq||0; applyDmg(); sensUi(); }
   goalShow(v);
   endCheck(v);
@@ -1659,7 +1677,8 @@ $("dayB").onclick=()=>{ dayMode=dayMode==="set"?"real":"set"; dayRun=0; daySave(
 $("dayIn").onchange=()=>{ const h=parseTime($("dayIn").value); if(h!==null){ const n=Math.round(h*60); dayStart=String(Math.floor(n/60)).padStart(2,"0")+":"+String(n%60).padStart(2,"0"); dayRun=0; daySave(); } dayUi(); };
 dayUi();
 // ---- external 3D view (view3d.js), opened with ^ ----
-View3d.init(()=>({helis:(ship.helis||[]).map(h=>Object.assign({},h,{prog:heliProg(h)})),land:!!ship.land,units:gVis.map(q=>q.mine?Object.assign({},q,{name:shipName(q.type)}):q),type:ship.type||SPO.ship,name:shipName(ship.type||SPO.ship),x:ship.x,y:ship.y,hdg:ship.hdg,spd:ship.sunk?0:ship.spd||0,rate:remote?gTs:S.paused?0:speed,radar:radar.on&&!ship.dead[1],sway:swayOn,
+View3d.onHeli=()=>toggleHeli();
+View3d.init(()=>({heliCam:(flown()||{}).id||null,heliAir:heliAirList().length>0,helis:(ship.helis||[]).map(h=>Object.assign({},h,{prog:heliProg(h)})),land:!!ship.land,units:gVis.map(q=>q.mine?Object.assign({},q,{name:shipName(q.type)}):q),type:ship.type||SPO.ship,name:shipName(ship.type||SPO.ship),x:ship.x,y:ship.y,hdg:ship.hdg,spd:ship.sunk?0:ship.spd||0,rate:remote?gTs:S.paused?0:speed,radar:radar.on&&!ship.dead[1],sway:swayOn,
   close:document.body.classList.contains("pre")||!!document.querySelector(".ov.show"),
   // events drawn in the view (only what this player's screen already receives)
   missiles,sams:ship.def.sams.concat(allies.flatMap(a=>a.def.sams),gFoeSams),allies,hitSeq:ship.hitSeq||0,hitMsg:ship.hitMsg||"",strikeSeq:ship.strikeSeq||0,strikeMsg:ship.strikeMsg||"",
@@ -1695,13 +1714,26 @@ $("dcB").onclick=()=>{ dcKey=""; $("dcOv").classList.add("show"); dcUi(); };
 // ---- helicopter section (stage H1): count on deck, SEND HELI / CANCEL, status with countdown ----
 let heliKey="";
 const heliLeft=h=>h.left!==undefined?h.left:Math.ceil(h.t||0), heliProg=h=>h.prog!==undefined?h.prog:h.state==="starting"?1-(h.t||0)/(h.total||1):h.state==="air"?1:0;
-function heliUi(){ const hs=ship.helis||[], sec=$("secHeli"), show=hs.length>0&&!spectating&&!document.body.classList.contains("pre"); sec.style.display=show?"":"none"; if(!show) return;
-  const deck=hs.filter(h=>h.state==="deck"), start=hs.find(h=>h.state==="starting");
+function toggleHeli(){ if(heliOn) heliOn=false; else if(heliAirList().length){ heliOn=true; if(!heliAirList().some(q=>q.id===heliId)) heliId=heliAirList()[0].id; } const p=pans[0]; if(p) p.x=p.y=0; heliKey=""; if(stIdx===0&&heliOn===false) $("hdgIn").value=pad3(ship.ordHdg); }
+$("heliCtl").onclick=toggleHeli;
+function heliFlyUi(){ const air=heliAirList(), HF=flying(), CH=Sim.CFG.HELI;
+  $("heliCtl").style.display=air.length&&stIdx===0?"":"none"; $("heliCtl").textContent=HF?"BACK TO SHIP":"HELICOPTER"; $("heliFly").style.display=HF?"":"none"; if(!HF) return;
+  const pk=$("heliPick"), ids=air.map(q=>q.id).join(); if(pk.dataset.k!==ids){ pk.dataset.k=ids; pk.innerHTML=""; air.forEach(q=>{ const o=document.createElement("option"); o.value=q.id; o.textContent=q.id.split(".").pop().toUpperCase(); pk.appendChild(o); }); } pk.value=HF.id; pk.style.display=air.length>1?"":"none";
+  $("altA").textContent=Math.round(HF.alt); $("altO").textContent=HF.goalAlt;
+  if(document.activeElement!==$("altS")) $("altS").value=HF.goalAlt; if(document.activeElement!==$("altIn")) $("altIn").value=HF.goalAlt;
+  if(document.activeElement!==$("hdgIn")) $("hdgIn").value=pad3(HF.ordHdg); }
+$("heliPick").onchange=()=>{ heliId=$("heliPick").value; };
+const setAlt=v=>{ const h=flying(); if(h&&isFinite(v)) cmdr({type:"heli_alt",alt:v,id:h.id}); };
+$("altS").oninput=()=>{ $("altIn").value=$("altS").value; }; $("altS").onchange=()=>setAlt(+$("altS").value);
+{ const ai=$("altIn"), go=()=>{ const v=parseInt(ai.value,10); if(!isNaN(v)) setAlt(v); ai.blur(); };
+  ai.addEventListener("focus",()=>ai.select()); ai.addEventListener("input",()=>{ ai.value=ai.value.replace(/\D/g,""); }); ai.addEventListener("keydown",e=>{ if(e.key==="Enter") go(); }); ai.addEventListener("blur",()=>{ const v=parseInt(ai.value,10); if(!isNaN(v)&&flying()&&v!==flying().goalAlt) setAlt(v); }); }
+function heliUi(){ const hs=ship.helis||[], sec=$("secHeli"), show=hs.length>0&&!spectating&&!document.body.classList.contains("pre"); sec.style.display=show?"":"none"; if(!show) return; heliFlyUi();
+  const deck=hs.filter(h=>h.state==="deck"), hang=hs.filter(h=>h.state==="hangar"), start=hs.find(h=>h.state==="starting"), canSend=deck.length>0||(!start&&hang.length>0);
   const key=hs.map(h=>h.state+(h.state==="starting"?heliLeft(h):"")+(h.state==="air"?Math.round(h.alt/10):"")).join()+"|"+ship.sunk+ship.cap+"|"+$("heliSel").value; if(key===heliKey) return; heliKey=key;
   $("heliN").textContent=deck.length+"/"+hs.length; const sel=$("heliSel"), cur=sel.value; sel.innerHTML=""; deck.forEach(h=>{ const o=document.createElement("option"); o.value=h.id; o.textContent=h.id.split(".").pop().toUpperCase(); sel.appendChild(o); }); if(deck.some(h=>h.id===cur)) sel.value=cur; sel.style.display=deck.length>1?"":"none";
-  const why=ship.sunk?"Ship sunk.":!ship.cap?"Captain only.":start?"Launch in progress.":!deck.length?"No helicopter on deck.":"";
+  const why=ship.sunk?"Ship sunk.":!ship.cap?"Captain only.":start?"Launch in progress.":!canSend?"No helicopter on deck.":"";
   $("heliSend").disabled=!!why; $("heliSend").title=why; $("heliCan").disabled=!start||!ship.cap||ship.sunk;
-  const nm=h=>h.id.split(".").pop().toUpperCase()+" ", st=h=>h.state==="deck"?"ON DECK":h.state==="starting"?"STARTING ENGINE "+heliLeft(h)+" s":h.state==="air"?"AIRBORNE "+Math.round(h.alt)+" ft":h.state==="returning"?"RETURNING":"LOST";
+  const nm=h=>h.id.split(".").pop().toUpperCase()+" ", st=h=>h.state==="deck"?"ON DECK":h.state==="hangar"?"IN HANGAR":h.state==="starting"?"STARTING ENGINE "+heliLeft(h)+" s":h.state==="air"?"AIRBORNE "+Math.round(h.alt)+" ft":h.state==="returning"?"RETURNING":"LOST";
   $("heliSt").textContent=""; hs.forEach(h=>{ const d=document.createElement("div"); d.textContent=nm(h)+st(h); if(h.state==="lost") d.style.color="#d9534f"; $("heliSt").appendChild(d); }); if(why&&why!=="No helicopter on deck."&&why!=="Launch in progress.") $("heliSt").appendChild(Object.assign(document.createElement("div"),{textContent:why})); }
 $("heliSend").onclick=()=>{ const v=$("heliSel").style.display==="none"?undefined:$("heliSel").value; cmdr(v?{type:"send_heli",id:v}:{type:"send_heli"}); heliKey=""; };
 $("heliCan").onclick=()=>{ cmdr({type:"cancel_heli"}); heliKey=""; };

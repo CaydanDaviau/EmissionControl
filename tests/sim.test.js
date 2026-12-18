@@ -1553,9 +1553,9 @@ test("a helicopter starts on deck with full hp and its own stock, and rides with
 });
 test("a helicopter at 0 hp, or on a ship that went down, is out of play; reset brings the full set back", () => {
   const s = Sim.newShip(); s.type = "ddg51"; Sim.resetShip(s); s.helis[0].hp = 0; Sim.stepUnit(s, 0.1, s, 0.1);
-  assert.equal(s.helis[0].state, "lost"); assert.equal(s.helis[1].state, "deck");
+  assert.equal(s.helis[0].state, "lost"); assert.equal(s.helis[1].state, "hangar");
   s.sunk = true; Sim.stepUnit(s, 0.1, s, 0.1); assert.ok(s.helis.every(h => h.state === "lost"));
-  Sim.resetShip(s); assert.ok(s.helis.length === 2 && s.helis.every(h => h.state === "deck" && h.hp === Sim.CFG.HELI.HP));
+  Sim.resetShip(s); assert.ok(s.helis.length === 2 && s.helis.every(h => h.hp === Sim.CFG.HELI.HP) && s.helis.filter(h => h.state === "deck").length === 1 && s.helis[1].state === "hangar", "one on deck, the rest in the hangar");
 });
 test("human, AI and ally units carry helicopters the same way, and an AI takeover keeps them", () => {
   const ally = Sim.newAlly(0, 5), me = Sim.newShip();
@@ -1570,7 +1570,7 @@ test("human, AI and ally units carry helicopters the same way, and an AI takeove
 test("the own-ship view lists the helicopters", () => {
   const s = Sim.newShip(); s.type = "t055"; Sim.resetShip(s); s.helis[0].state = "air"; s.helis[0].alt = 499.6; s.helis[1].hp = 40;
   const v = Sim.viewFor([s], [], s, null, false).own.helis;
-  assert.deepEqual(v.map(h => [h.state, h.alt, h.hp]), [["air", 500, 100], ["deck", 0, 40]]);
+  assert.deepEqual(v.map(h => [h.state, h.alt, h.hp]), [["air", 500, 100], ["hangar", 0, 40]]);
 });
 
 // ---- helicopters, stage H1 (launch) ----
@@ -1610,4 +1610,36 @@ test("a helicopter in the air holds over the moving ship; the view shows progres
 test("a helicopter on a ship that goes down mid-start is lost; AI and human use the same command", () => {
   const s = heliShip(); cmd(s, { type: "send_heli" }); s.sunk = true; Sim.rotorSync(s); assert.equal(s.helis[0].state, "lost");
   const a = Sim.newAlly(0, 0); assert.equal(cmd(a, { type: "send_heli" }).ok, true); assert.equal(a.helis[0].state, "starting");
+});
+
+// ---- helicopters, stage H2 (one deck spot, flight controls) ----
+test("only one helicopter on deck at a time; the next one is brought out only when the deck is free", () => {
+  const s = heliShip(); assert.deepEqual(s.helis.map(h => h.state), ["deck", "hangar"]);
+  assert.equal(cmd(s, { type: "send_heli", id: s.helis[1].id }).ok, false, "deck occupied by H1"); assert.equal(s.helis[1].state, "hangar");
+  assert.equal(cmd(s, { type: "send_heli" }).ok, true); assert.equal(s.helis[0].state, "starting");
+  assert.equal(cmd(s, { type: "send_heli" }).ok, false, "launch in progress"); assert.equal(s.helis[1].state, "hangar");
+  run(dt => Sim.rotorStep(s, dt), 31); assert.equal(s.helis[0].state, "air"); assert.equal(s.helis.filter(h => h.state === "deck" || h.state === "starting").length, 0);
+  assert.equal(cmd(s, { type: "send_heli" }).ok, true); assert.equal(s.helis[1].state, "starting"); assert.equal(s.helis.filter(h => h.state === "deck" || h.state === "starting").length, 1);
+  cmd(s, { type: "cancel_heli" }); assert.equal(s.helis[1].state, "deck");
+});
+const airHeli = () => { const s = heliShip(); cmd(s, { type: "send_heli" }); run(dt => Sim.rotorStep(s, dt), 31); run(dt => Sim.rotorStep(s, dt), 25); return s; };
+test("throttle, heading and altitude orders: speed and turn rates, limits, hover", () => {
+  const s = airHeli(), h = s.helis[0], H = Sim.CFG.HELI; assert.equal(h.hold, true);
+  assert.equal(cmd(s, { type: "heli_speed", thr: "max" }).ok, true); assert.equal(h.hold, false); assert.equal(h.ordSpd, H.KT_MAX);
+  const x0 = h.x, y0 = h.y; run(dt => Sim.heliFly(s, dt), 10); assert.ok(Math.abs(h.spd - H.ACCEL * 10) < 0.01, "accelerates at ACCEL");
+  run(dt => Sim.heliFly(s, dt), 30); assert.equal(h.spd, H.KT_MAX); assert.ok(Math.hypot(h.x - x0, h.y - y0) > 0.5, "moved");
+  cmd(s, { type: "heli_course", hdg: 90 }); run(dt => Sim.heliFly(s, dt), 5); assert.ok(Math.abs(Sim.diff(h.hdg, 0) - H.TURN * 5) < 0.01, "turn rate"); run(dt => Sim.heliFly(s, dt), 20); assert.equal(h.hdg, 90);
+  cmd(s, { type: "heli_speed", thr: "half" }); assert.equal(h.ordSpd, H.KT_MAX * H.HALF_K); cmd(s, { type: "heli_speed", thr: "hover" }); run(dt => Sim.heliFly(s, dt), 60); assert.equal(h.spd, 0); const px = h.x; run(dt => Sim.heliFly(s, dt), 10); assert.equal(h.x, px, "hover stays put");
+  cmd(s, { type: "heli_speed", thr: "back" }); run(dt => Sim.heliFly(s, dt), 30); assert.equal(h.spd, -H.BACK_KT); assert.ok(h.x < px, "backing away (heading 90)");
+  assert.equal(cmd(s, { type: "heli_speed", kt: 999 }).ok, true); assert.equal(h.ordSpd, H.KT_MAX); assert.equal(cmd(s, { type: "heli_speed", thr: "zzz" }).ok, false);
+  cmd(s, { type: "heli_alt", alt: 1500 }); assert.equal(h.goalAlt, 1500); run(dt => Sim.rotorStep(s, dt), 10); assert.ok(h.alt > 500 && h.alt < 1500); run(dt => Sim.rotorStep(s, dt), 60); assert.equal(h.alt, 1500);
+  cmd(s, { type: "heli_alt", alt: 99999 }); assert.equal(h.goalAlt, H.ALT_MAX); cmd(s, { type: "heli_alt", alt: 1 }); assert.equal(h.goalAlt, H.ALT_MIN);
+  assert.equal(cmd(s, { type: "heli_alt", alt: "x" }).ok, false);
+});
+test("flight orders need a helicopter in the air; hold follows the ship until the first order; same for AI units", () => {
+  const s = heliShip(); assert.equal(cmd(s, { type: "heli_speed", thr: "max" }).ok, false); assert.equal(cmd(s, { type: "heli_alt", alt: 800 }).ok, false);
+  const t = airHeli(), h = t.helis[0]; t.x = 5; t.y = 7; Sim.rotorStep(t, 0.1); assert.equal(h.x, 5); assert.equal(h.y, 7);
+  cmd(t, { type: "heli_course", hdg: 45 }); assert.equal(h.hold, false); t.x = 9; Sim.rotorStep(t, 0.1); assert.equal(h.x, 5, "left behind once flying");
+  const a = Sim.newAlly(0, 0); cmd(a, { type: "send_heli" }); run(dt => Sim.rotorStep(a, dt), 31); assert.equal(cmd(a, { type: "heli_speed", thr: "half" }).ok, true); run(dt => Sim.stepUnit(a, dt, a, dt), 20); assert.ok(a.helis[0].spd > 0);
+  const v = Sim.viewFor([t], [], t, null, false).own.helis[0]; assert.equal(v.ordHdg, 45); assert.ok("x" in v && "y" in v && "spd" in v && "goalAlt" in v);
 });

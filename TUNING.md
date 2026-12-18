@@ -205,9 +205,10 @@ Each hull lists its helicopter type id and count (`SHIPS[hull].heli = { type, co
 | Key | Value | Meaning |
 |---|---|---|
 | `START` | 30 s | Send to lift-off (game time, scales with match speed) |
-| `ALT_DEFAULT` / `ALT_MAX` | 500 / 3000 ft | height after lift-off / ceiling |
+| `ALT_DEFAULT` / `ALT_MAX` / `ALT_MIN` | 500 / 3000 / 50 ft | height after lift-off / ceiling / lowest ordered height |
 | `CLIMB` | 25 ft/s | climb and descent rate |
 | `KT_MAX` / `ACCEL` / `TURN` | 130 kt / 5 kt/s / 6 deg/s | speed limit, acceleration, turn rate |
+| `HALF_K` / `BACK_KT` | 0.5 / 20 kt | 1/2 throttle = `KT_MAX` x K; BACK speed (flies backwards) |
 | `HP` | 100 | helicopter hit points (out of play at 0) |
 | `RADAR_RANGE` / `RCS` | 40 nm / 3000 | own radar range, detectable size |
 | `LOW_ALT` / `LOW_DETECT_K` | 300 ft / 0.25 | at or below this height the detection range is multiplied by K |
@@ -216,3 +217,5 @@ Each hull lists its helicopter type id and count (`SHIPS[hull].heli = { type, co
 | `SONOBUOYS` / `SONOBUOY_BATTERY` | 3 / 300 s | count per helicopter, base battery |
 
 Launch (H1): `START` is divided by the unit's timer factor `tk` like repairs, and does not run while the game is paused. Send is a captain command (`send_heli`, `cancel_heli`), the same for human and AI units.
+
+One deck spot (H2): only one helicopter is on deck (`deck` / `starting`) at a time; the others wait in the hangar and are brought out by Send when the deck is free ("Deck occupied." otherwise). Flight (H2): commands `heli_speed` (`thr`: max / half / hover / back, or `kt`), `heli_course`, `heli_alt`, same for human and AI. The first speed or course order ends the hold over the ship; after that the helicopter flies on its own (hover stays where it is). Flight runs on the motion clock (`stepUnit`), climb on the timer clock.
