@@ -1582,7 +1582,8 @@ test("send starts a 30 s timer on deck, then lift-off and climb to the default h
   run(dt => Sim.rotorStep(s, dt), 29); assert.equal(h.state, "starting"); assert.equal(h.alt, 0);
   run(dt => Sim.rotorStep(s, dt), 1.2); assert.equal(h.state, "air");
   run(dt => Sim.rotorStep(s, dt), 5); assert.ok(h.alt > 0 && h.alt < H.ALT_DEFAULT, "climbing");
-  run(dt => Sim.rotorStep(s, dt), H.ALT_DEFAULT / H.CLIMB); assert.equal(h.alt, H.ALT_DEFAULT);
+  { const t = Sim.CFG.HELI, g = { alt: 0, vs: 0, goalAlt: 400 }; let prev = 0, ok = true; for (let i = 0; i < 6000; i++) { Sim.heliClimb(g, 0.1); if (g.alt === 400) break; if (Math.abs(g.vs - prev) > t.CLIMB_ACCEL * 0.1 + 1e-9) ok = false; prev = g.vs; } assert.ok(ok, "vertical speed changes smoothly"); assert.equal(g.alt, 400); }
+  run(dt => Sim.rotorStep(s, dt), H.ALT_DEFAULT / H.CLIMB + 2 * H.CLIMB / H.CLIMB_ACCEL); assert.equal(h.alt, H.ALT_DEFAULT); assert.equal(h.vs, 0);
 });
 test("one launch at a time; the second goes after the first has left the deck", () => {
   const s = heliShip(); assert.equal(cmd(s, { type: "send_heli" }).ok, true);
