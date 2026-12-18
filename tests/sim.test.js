@@ -1453,3 +1453,10 @@ test("DC1: fixed[] starts false, resets, survives takeover; view carries hp and 
   const w = Sim.newShip(); w.hp = [80, 100, 50, 0]; w.hpMax = [100, 100, 100, 100]; w.fixed[2] = true;
   const v = Sim.viewFor([w], [], w); assert.deepEqual(v.own.hp, [80, 100, 50, 0]); assert.deepEqual(v.own.fixed, [false, false, true, false]);
 });
+
+test("DC2: view carries captain flag and DC teams (2 default)", () => {
+  const w = Sim.newShip(); w.cap = "p1";
+  assert.equal(Sim.viewFor([w], [], w, "p1").own.cap, true); assert.equal(Sim.viewFor([w], [], w, "p2").own.cap, false);
+  const s = Sim.newShip(); assert.equal(Sim.viewFor([s], [], s).own.cap, true, "solo / no captain set: allowed");
+  assert.deepEqual(Sim.viewFor([s], [], s).own.dc, { teams: 2, busy: [] });
+});
