@@ -1572,3 +1572,42 @@ test("the own-ship view lists the helicopters", () => {
   const v = Sim.viewFor([s], [], s, null, false).own.helis;
   assert.deepEqual(v.map(h => [h.state, h.alt, h.hp]), [["air", 500, 100], ["deck", 0, 40]]);
 });
+
+// ---- helicopters, stage H1 (launch) ----
+const heliShip = () => { const s = Sim.newShip(); s.type = "ddg51"; Sim.resetShip(s); return s; };
+const cmd = (s, o) => Sim.command(s, o, { contacts: [], missiles: [] });
+test("send starts a 30 s timer on deck, then lift-off and climb to the default height", () => {
+  const s = heliShip(), h = s.helis[0], H = Sim.CFG.HELI;
+  assert.equal(cmd(s, { type: "send_heli" }).ok, true); assert.equal(h.state, "starting"); assert.equal(h.t, H.START);
+  run(dt => Sim.rotorStep(s, dt), 29); assert.equal(h.state, "starting"); assert.equal(h.alt, 0);
+  run(dt => Sim.rotorStep(s, dt), 1.2); assert.equal(h.state, "air");
+  run(dt => Sim.rotorStep(s, dt), 5); assert.ok(h.alt > 0 && h.alt < H.ALT_DEFAULT, "climbing");
+  run(dt => Sim.rotorStep(s, dt), H.ALT_DEFAULT / H.CLIMB); assert.equal(h.alt, H.ALT_DEFAULT);
+});
+test("one launch at a time; the second goes after the first has left the deck", () => {
+  const s = heliShip(); assert.equal(cmd(s, { type: "send_heli" }).ok, true);
+  const r = cmd(s, { type: "send_heli" }); assert.equal(r.ok, false); assert.equal(r.msg || r.err || r.reason, "Launch in progress.");
+  run(dt => Sim.rotorStep(s, dt), 31); assert.equal(cmd(s, { type: "send_heli" }).ok, true); assert.equal(s.helis[1].state, "starting");
+  run(dt => Sim.rotorStep(s, dt), 31); assert.equal(cmd(s, { type: "send_heli" }).ok, false, "none left on deck");
+});
+test("cancel before lift-off puts the helicopter back on deck; nothing to cancel otherwise", () => {
+  const s = heliShip(); assert.equal(cmd(s, { type: "cancel_heli" }).ok, false);
+  cmd(s, { type: "send_heli" }); run(dt => Sim.rotorStep(s, dt), 10); assert.equal(cmd(s, { type: "cancel_heli" }).ok, true);
+  assert.equal(s.helis[0].state, "deck"); run(dt => Sim.rotorStep(s, dt), 40); assert.equal(s.helis[0].state, "deck");
+  cmd(s, { type: "send_heli" }); run(dt => Sim.rotorStep(s, dt), 31); assert.equal(cmd(s, { type: "cancel_heli" }).ok, false, "already airborne");
+});
+test("launch time scales with the match speed (tk) and is frozen at zero time", () => {
+  const s = heliShip(); s.tk = 2; cmd(s, { type: "send_heli" }); assert.equal(s.helis[0].t, Sim.CFG.HELI.START / 2);
+  run(dt => Sim.rotorStep(s, 0), 60); assert.equal(s.helis[0].state, "starting", "paused");
+  run(dt => Sim.rotorStep(s, dt), 14); assert.equal(s.helis[0].state, "starting"); run(dt => Sim.rotorStep(s, dt), 1.2); assert.equal(s.helis[0].state, "air");
+});
+test("a helicopter in the air holds over the moving ship; the view shows progress and countdown", () => {
+  const s = heliShip(); cmd(s, { type: "send_heli" }); run(dt => Sim.rotorStep(s, dt), 15);
+  const v = Sim.viewFor([s], [], s, null, false).own.helis[0]; assert.equal(v.state, "starting"); assert.equal(v.left, 15); assert.ok(Math.abs(v.prog - 0.5) < 0.02);
+  run(dt => Sim.rotorStep(s, dt), 16); s.x = 3; s.y = 4; s.hdg = 90; Sim.rotorStep(s, 0.1); assert.equal(s.helis[0].x, 3); assert.equal(s.helis[0].y, 4);
+  s.sunk = true; cmd(s, { type: "send_heli" }); assert.equal(cmd(s, { type: "send_heli" }).ok, false);
+});
+test("a helicopter on a ship that goes down mid-start is lost; AI and human use the same command", () => {
+  const s = heliShip(); cmd(s, { type: "send_heli" }); s.sunk = true; Sim.rotorSync(s); assert.equal(s.helis[0].state, "lost");
+  const a = Sim.newAlly(0, 0); assert.equal(cmd(a, { type: "send_heli" }).ok, true); assert.equal(a.helis[0].state, "starting");
+});

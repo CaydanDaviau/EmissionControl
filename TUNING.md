@@ -214,3 +214,5 @@ Each hull lists its helicopter type id and count (`SHIPS[hull].heli = { type, co
 | `ECM_RANGE` / `ECM_MIN_ALT` | 20 nm / 500 ft | ECM reach, lowest height where it works |
 | `FLARES` | 30 | flare count per helicopter |
 | `SONOBUOYS` / `SONOBUOY_BATTERY` | 3 / 300 s | count per helicopter, base battery |
+
+Launch (H1): `START` is divided by the unit's timer factor `tk` like repairs, and does not run while the game is paused. Send is a captain command (`send_heli`, `cancel_heli`), the same for human and AI units.

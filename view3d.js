@@ -464,6 +464,19 @@ function tag(e,line,pt,dx,dy,on){ e.hidden=!on; line.style.display=on?"":"none";
   const w=e.offsetWidth, h=e.offsetHeight, lx=Math.max(8,Math.min(W-w-64,x+dx-w)), ly=Math.max(8,Math.min(H-h-60,y+dy));
   e.style.left=lx+"px"; e.style.top=ly+"px"; const left=x<lx+w/2, ex=left?lx:lx+w; line.setAttribute("points",ex+","+(ly+h/2)+" "+(ex+(left?-12:12))+","+(ly+h/2)+" "+x+","+y); }
 const still=matchMedia("(prefers-reduced-motion: reduce)").matches;
+// ---- ship helicopters (stage H1): a simple model, on deck at the stern, rotors spin up slowly while the engine starts, then it lifts off and holds over the ship ----
+const heliM=M(0x4d565c), heliBladeM=M(0x1b1f23), helis=new Map(), HELI_DECK=[-58,6.5,0], FT=.3048;
+function makeHeli(){ const g=new THREE.Group(), add=(geo,m,x,y,z,par)=>{ const o=new THREE.Mesh(geo,m); o.position.set(x,y,z); (par||g).add(o); return o; };
+  add(new THREE.BoxGeometry(7.5,2.6,2.4),heliM,0,1.9,0); add(new THREE.BoxGeometry(7.5,.7,.7),heliM,-6.8,2.4,0); add(new THREE.BoxGeometry(.5,2,.3),heliM,-10.3,3,0);
+  add(new THREE.BoxGeometry(.4,.5,2.4),heliBladeM,-.5,.45,0); add(new THREE.BoxGeometry(.3,.4,3.6),heliBladeM,-1.8,.4,0); // skids
+  const rot=new THREE.Group(); rot.position.set(.4,3.5,0); g.add(rot); for(let i=0;i<4;i++){ const b=add(new THREE.BoxGeometry(.5,.06,7.4),heliBladeM,0,0,0,rot); b.position.set(0,0,0); const pv=new THREE.Group(); rot.add(pv); pv.rotation.y=i*Math.PI/2; pv.add(b); b.position.z=3.7; }
+  const tr=new THREE.Group(); tr.position.set(-10.3,3.4,.35); g.add(tr); add(new THREE.BoxGeometry(.12,2,.12),heliBladeM,0,0,0,tr); add(new THREE.BoxGeometry(.12,.12,2),heliBladeM,0,0,0,tr);
+  g.userData={rot,tr,ang:0}; scene.add(g); return g; }
+function stepHelis(dt,s){ const live=new Set(); ship.updateMatrixWorld();
+  for(const q of s.helis||[]){ if(q.state==="lost") continue; live.add(q.id); let g=helis.get(q.id); if(!g){ g=makeHeli(); helis.set(q.id,g); }
+    const p=ship.localToWorld(new THREE.Vector3(HELI_DECK[0],HELI_DECK[1],HELI_DECK[2])); p.y+=(q.alt||0)*FT; g.position.copy(p); g.rotation.y=yaw;
+    const w=q.state==="starting"?Math.pow(q.prog||0,2)*32:q.state==="air"?32:0, d=g.userData; d.ang+=dt*w; d.rot.rotation.y=d.ang; d.tr.rotation.z=d.ang*3; g.visible=true; }
+  for(const [id,g] of helis) if(!live.has(id)){ scene.remove(g); helis.delete(id); } }
 let sunkT=0, T=0, px=null, pz=0, hd=0, sp0=0, heel=0;
 function draw(dt,s){
   const kind=use(s.type); if(!still) T+=dt;
@@ -484,7 +497,7 @@ function draw(dt,s){
   stepFx(gdt,dt,s); stepLand(s); stepUnits(dt,s);
   sunkT=s.sunk?Math.min(40,sunkT+gdt):0; ship.position.y=-sunkT*1.25; // 50 m down: the mastheads go under too
   if(s.sunk) ship.rotation.set(0,yaw,0); ship.updateMatrixWorld();
-  place(); ship.updateMatrixWorld();
+  place(); ship.updateMatrixWorld(); stepHelis(dt,s);
   const U=back.uniforms, wrap=x=>((x%20000)+20000)%20000;
   U.t.value=T%3600; U.off.value.set(wrap(px),wrap(pz)); U.rot.value.set(Math.cos(yaw),Math.sin(yaw));
   U.run.value=Math.min(1,Math.abs(s.spd)/30);

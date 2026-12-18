@@ -472,6 +472,13 @@ body.full #sensPage #scopeWrap,body.full #wpnPage #scopeWrap,body.full #defPage 
               <div class="row"><button id="orient" style="flex:1">NORTH UP</button></div>
             </div>
 
+            <div class="sec" id="secHeli" style="display:none">
+              <h5>HELICOPTER</h5>
+              <div class="row"><span class="lbl">On deck</span><span class="rd" id="heliN">0/0</span></div>
+              <div class="row"><select id="heliSel" style="display:none;flex:1"></select><button id="heliSend" style="flex:1">SEND HELI</button><button id="heliCan" style="flex:1">CANCEL</button></div>
+              <div id="heliSt" style="font-size:12px;color:#9aa;line-height:1.5"></div>
+            </div>
+
             <div class="sec">
               <h5>DISPLAY</h5>
               <div class="row">
@@ -1386,7 +1393,7 @@ function applyView(v){
   if(remote&&typeof v.day==="number") hostDay=v.day; // everyone in a room sees the host's time of day
   const switched=specCheck(v); if(switched){ ship.trk={}; gC.clear(); esmHist.clear(); sonHist.clear(); actHist.clear(); gA.clear(); gM.clear(); S.sel=null; aim=null; msel=null; bannerT=0; defMsg=""; ship.linkMsg=""; }
   const o=v.own, oh=ship.ordHdg, os=ship.ordSpd, now=performance.now();
-  gVis=v.vis||[]; spectating=!!v.spec; gFoe=!!v.foe; if(v.hull) ship.type=v.hull; gSet(ship,o.x,o.y,o.hdg,o.spd); ship.pq=o.pq; ship.tq=o.tq; ship.rr=o.rr; ship.vmax=o.vmax; Object.assign(ship,{hp:o.hp,fixed:o.fixed,cap:o.cap,dc:o.dc,ordHdg:o.ordHdg,ordSpd:o.ordSpd,dead:o.dead,sunk:!!o.sunk,wreck:!!o.wreck,holds:o.holds,link:o.link,loadout:o.loadout,fire:o.fire,fireMsg:o.fireMsg,hitMsg:o.hitMsg,hitSeq:o.hitSeq,strikeMsg:o.strikeMsg,strikeSeq:o.strikeSeq});
+  gVis=v.vis||[]; spectating=!!v.spec; gFoe=!!v.foe; if(v.hull) ship.type=v.hull; gSet(ship,o.x,o.y,o.hdg,o.spd); ship.pq=o.pq; ship.tq=o.tq; ship.rr=o.rr; ship.vmax=o.vmax; Object.assign(ship,{helis:o.helis,hp:o.hp,fixed:o.fixed,cap:o.cap,dc:o.dc,ordHdg:o.ordHdg,ordSpd:o.ordSpd,dead:o.dead,sunk:!!o.sunk,wreck:!!o.wreck,holds:o.holds,link:o.link,loadout:o.loadout,fire:o.fire,fireMsg:o.fireMsg,hitMsg:o.hitMsg,hitSeq:o.hitSeq,strikeMsg:o.strikeMsg,strikeSeq:o.strikeSeq});
   if(now<gHold.hdg) ship.ordHdg=oh; if(now<gHold.spd) ship.ordSpd=os; // an order just sent stays shown until the host's view catches up
   Object.assign(ship.def,{chaff:o.def.chaff,noise:o.def.noise,sam:o.def.sam,lrsam:o.def.lrsam,lrCd:o.def.lrCd,chaffCd:o.def.chaffCd,noiseCd:o.def.noiseCd,samCd:o.def.samCd,ciws:o.def.ciws,ciwsOn:o.def.ciwsOn,ecm:o.ecm});
   sonRecord(v.sonar); radar.on=o.radarOn; ship.land=v.land; heat=v.heat||[]; echo=v.echo||[]; // clocks: blend toward the host's value instead of snapping (the local clock drifts a little between views, a snap made the sweep jump back and forth)
@@ -1652,7 +1659,7 @@ $("dayB").onclick=()=>{ dayMode=dayMode==="set"?"real":"set"; dayRun=0; daySave(
 $("dayIn").onchange=()=>{ const h=parseTime($("dayIn").value); if(h!==null){ const n=Math.round(h*60); dayStart=String(Math.floor(n/60)).padStart(2,"0")+":"+String(n%60).padStart(2,"0"); dayRun=0; daySave(); } dayUi(); };
 dayUi();
 // ---- external 3D view (view3d.js), opened with ^ ----
-View3d.init(()=>({land:!!ship.land,units:gVis.map(q=>q.mine?Object.assign({},q,{name:shipName(q.type)}):q),type:ship.type||SPO.ship,name:shipName(ship.type||SPO.ship),x:ship.x,y:ship.y,hdg:ship.hdg,spd:ship.sunk?0:ship.spd||0,rate:remote?gTs:S.paused?0:speed,radar:radar.on&&!ship.dead[1],sway:swayOn,
+View3d.init(()=>({helis:(ship.helis||[]).map(h=>Object.assign({},h,{prog:heliProg(h)})),land:!!ship.land,units:gVis.map(q=>q.mine?Object.assign({},q,{name:shipName(q.type)}):q),type:ship.type||SPO.ship,name:shipName(ship.type||SPO.ship),x:ship.x,y:ship.y,hdg:ship.hdg,spd:ship.sunk?0:ship.spd||0,rate:remote?gTs:S.paused?0:speed,radar:radar.on&&!ship.dead[1],sway:swayOn,
   close:document.body.classList.contains("pre")||!!document.querySelector(".ov.show"),
   // events drawn in the view (only what this player's screen already receives)
   missiles,sams:ship.def.sams.concat(allies.flatMap(a=>a.def.sams),gFoeSams),allies,hitSeq:ship.hitSeq||0,hitMsg:ship.hitMsg||"",strikeSeq:ship.strikeSeq||0,strikeMsg:ship.strikeMsg||"",
@@ -1685,6 +1692,19 @@ function dcUi(){ const show=!spectating&&!!ship.cap&&!document.body.classList.co
   else act.appendChild(mk("div","note","Tap a section."));
   const c=mk("button","","CLOSE"); c.style.marginLeft="auto"; c.onclick=()=>{ ov.classList.remove("show"); }; act.appendChild(c); box.appendChild(act); }
 $("dcB").onclick=()=>{ dcKey=""; $("dcOv").classList.add("show"); dcUi(); };
+// ---- helicopter section (stage H1): count on deck, SEND HELI / CANCEL, status with countdown ----
+let heliKey="";
+const heliLeft=h=>h.left!==undefined?h.left:Math.ceil(h.t||0), heliProg=h=>h.prog!==undefined?h.prog:h.state==="starting"?1-(h.t||0)/(h.total||1):h.state==="air"?1:0;
+function heliUi(){ const hs=ship.helis||[], sec=$("secHeli"), show=hs.length>0&&!spectating&&!document.body.classList.contains("pre"); sec.style.display=show?"":"none"; if(!show) return;
+  const deck=hs.filter(h=>h.state==="deck"), start=hs.find(h=>h.state==="starting");
+  const key=hs.map(h=>h.state+(h.state==="starting"?heliLeft(h):"")+(h.state==="air"?Math.round(h.alt/10):"")).join()+"|"+ship.sunk+ship.cap+"|"+$("heliSel").value; if(key===heliKey) return; heliKey=key;
+  $("heliN").textContent=deck.length+"/"+hs.length; const sel=$("heliSel"), cur=sel.value; sel.innerHTML=""; deck.forEach(h=>{ const o=document.createElement("option"); o.value=h.id; o.textContent=h.id.split(".").pop().toUpperCase(); sel.appendChild(o); }); if(deck.some(h=>h.id===cur)) sel.value=cur; sel.style.display=deck.length>1?"":"none";
+  const why=ship.sunk?"Ship sunk.":!ship.cap?"Captain only.":start?"Launch in progress.":!deck.length?"No helicopter on deck.":"";
+  $("heliSend").disabled=!!why; $("heliSend").title=why; $("heliCan").disabled=!start||!ship.cap||ship.sunk;
+  const nm=h=>h.id.split(".").pop().toUpperCase()+" ", st=h=>h.state==="deck"?"ON DECK":h.state==="starting"?"STARTING ENGINE "+heliLeft(h)+" s":h.state==="air"?"AIRBORNE "+Math.round(h.alt)+" ft":h.state==="returning"?"RETURNING":"LOST";
+  $("heliSt").textContent=""; hs.forEach(h=>{ const d=document.createElement("div"); d.textContent=nm(h)+st(h); if(h.state==="lost") d.style.color="#d9534f"; $("heliSt").appendChild(d); }); if(why&&why!=="No helicopter on deck."&&why!=="Launch in progress.") $("heliSt").appendChild(Object.assign(document.createElement("div"),{textContent:why})); }
+$("heliSend").onclick=()=>{ const v=$("heliSel").style.display==="none"?undefined:$("heliSel").value; cmdr(v?{type:"send_heli",id:v}:{type:"send_heli"}); heliKey=""; };
+$("heliCan").onclick=()=>{ cmdr({type:"cancel_heli"}); heliKey=""; };
 function deadUi(){ const on=!document.body.classList.contains("pre")&&!spectating&&!!(ship.sunk||ship.dead[stIdx]), key=on?(ship.sunk?"SHIP":STATIONS[stIdx]):""; if(key===deadKey) return; deadKey=key; document.body.classList.toggle("hit",on); $("deadStn").textContent=key; }
 $("deadMenu").onclick=()=>showMenu(true);
 // ---- loop ----
@@ -1711,7 +1731,7 @@ function frame(t){
   if(ship.hitSeq!==seenHit){ seenHit=ship.hitSeq; $("banner").style.color="#ff4a4a"; $("banner").textContent=ship.hitMsg; bannerT=8; applyDmg(); }
   if((ship.strikeSeq||0)!==seenStrike){ seenStrike=ship.strikeSeq; $("banner").style.color="#3fbf8a"; $("banner").textContent=ship.strikeMsg; bannerT=8; } // our missile result on an enemy (green)
   if(bannerT>0) bannerT-=rdt; $("banner").style.display=bannerT>0?"block":"none";
-  esmRecord(); hud(); ctlUi(); sound(); deadUi(); dcUi(); if(!View3d.isOpen()) draw(); if(stIdx===1) identPanel(); if(stIdx===2) wpnPanel(); if(stIdx===3) defPanel(); requestAnimationFrame(frame);
+  esmRecord(); hud(); ctlUi(); sound(); deadUi(); dcUi(); heliUi(); if(!View3d.isOpen()) draw(); if(stIdx===1) identPanel(); if(stIdx===2) wpnPanel(); if(stIdx===3) defPanel(); requestAnimationFrame(frame);
 }
 setInterval(()=>{ for(const f of [fillTable,sensUi,wpnList,defList,applyDmg,spdUi]) try{ f(); }catch(e){} },500); // one failing refresh must not stop the others
 pumpView(); resize(); ui(); sensUi(); identPanel(); wpnList(); wpnPanel(); defList(); defPanel(); requestAnimationFrame(frame);
