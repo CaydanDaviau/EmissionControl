@@ -1,5 +1,5 @@
 const test = require("node:test"), assert = require("node:assert/strict"), Sim = require("../sim.js");
-Sim.CFG.DEFENSE.SAM_DELAY = 0; // existing tests step SAM flight directly; the launcher delay has its own test
+Sim.CFG.DEFENSE.COUNTER_DELAY = 0; // existing tests step COUNTER flight directly; the launcher delay has its own test
 Sim.CFG.AI.SALVO_P = 0; // existing AI tests expect single shots; the salvo test switches it on and restores it
 const run = (fn, secs, dt = 0.1) => { for (let i = 0; i < secs / dt; i++) fn(dt); };
 const mk = (b, r, o) => Sim.newContact(1, b, r, o);
@@ -259,7 +259,7 @@ test("AI radar: always 20/60 duty, except ON while identifying a held track; bac
 const mkEn = (range, o) => { const c = mkAi(range, 70); Sim.initEnemy(c, 11); return c; };
 const own = (c, w, x, y, o) => Object.assign({ uid: 900 + Math.floor(Math.abs(x * 7 + y)), n: 1, side: "own", w, tid: c.id, x, y, hdg: 0, spd: 480, fuel: 100 }, o);
 test("SAM ammo doubled (16) for player and enemy", () => {
-  assert.equal(Sim.newShip().def.sam, 16); assert.equal(mkEn(50).def.sam, 16);
+  assert.equal(Sim.newShip().def.counter, 16); assert.equal(mkEn(50).def.counter, 16);
 });
 test("our missile at the last known position hits the enemy (stations lost) or misses if it is not there", () => {
   const s = Sim.newShip(), c = mkEn(30); c.px = c.x; c.py = c.y; Sim.CFG.DAMAGE.P_HIT = 1; // always hit when it connects
@@ -282,15 +282,15 @@ test("launching at an unknown enemy makes it hostile and engage", () => {
 });
 test("enemy defenses: SAM at ASM after the reaction delay; chaff/ECM/CIWS act on ASM too", () => {
   const c = mkEn(0), cfg = Sim.CFG;
-  const asm = own(c, "asm", 0, 10, { uid: 1 }), ms = [asm]; run(dt => Sim.aiDefStep(c, ms, dt), 1); assert.equal(c.def.sam, 16, "still reacting");
-  run(dt => Sim.aiDefStep(c, ms, dt), 6); assert.equal(c.def.sam, 15); assert.equal(c.def.sams.length, 1); assert.equal(c.def.chaff, 20, "ASM still beyond chaff range");
+  const asm = own(c, "asm", 0, 10, { uid: 1 }), ms = [asm]; run(dt => Sim.aiDefStep(c, ms, dt), 1); assert.equal(c.def.counter, 16, "still reacting");
+  run(dt => Sim.aiDefStep(c, ms, dt), 6); assert.equal(c.def.counter, 15); assert.equal(c.def.counters.length, 1); assert.equal(c.def.chaff, 20, "ASM still beyond chaff range");
   const c2 = mkEn(0), ssm = own(c2, "ssm", 0, 3.5, { uid: 2 }), m2 = [ssm];
-  const cp0 = cfg.DEFENSE.CHAFF.P; cfg.DEFENSE.CHAFF.P = 0; run(dt => Sim.aiDefStep(c2, m2, dt), 7); cfg.DEFENSE.CHAFF.P = cp0; assert.equal(c2.def.sam, 15, "SSM also gets a SAM"); assert.equal(c2.def.chaff < 20, true, "chaff deployed vs SSM inside 4 nm"); assert.equal(c2.ecm, true);
-  const c5 = mkEn(0), s5 = own(c5, "ssm", 0, 8, { uid: 5, aiT: 0 }); c5.def.sam = 0; run(dt => Sim.aiDefStep(c5, [s5], dt), 2); assert.equal(c5.def.chaff, 20, "no chaff beyond 4 nm");
-  const c3 = mkEn(0), a3 = own(c3, "asm", 0, 0.5, { uid: 3, aiT: 0 }); c3.def.sam = 0; Sim.CFG.DEFENSE.CIWS.P = 1; run(dt => Sim.aiDefStep(c3, [a3], dt), 200); Sim.CFG.DEFENSE.CIWS.P = 0.4; assert.ok(a3.state, "ASM at 0.5 nm: defenses act on it"); assert.ok(c3.def.chaff < 20, "chaff vs ASM");
-  const c4 = mkEn(0), s4 = own(c4, "ssm", 0, 0.5, { uid: 4, aiT: 0 }); c4.def.sam = 0; c4.def.chaff = 0; Sim.CFG.DEFENSE.CIWS.P = Sim.CFG.DEFENSE.ECM.P = 1; run(dt => Sim.aiDefStep(c4, [s4], dt), 200); Sim.CFG.DEFENSE.CIWS.P = 0.4; Sim.CFG.DEFENSE.ECM.P = 0.04; assert.ok(s4.state, "SSM at 0.5 nm: CIWS/ECM get it (forced to 100% here)");
-  // SAM flight resolves the kill
-  Sim.CFG.DEFENSE.SAM.P = 1; run(dt => Sim.aiSamMove(c, ms, dt), 30); assert.equal(asm.state, "dead"); Sim.CFG.DEFENSE.SAM.P = 0.5;
+  const cp0 = cfg.DEFENSE.CHAFF.P; cfg.DEFENSE.CHAFF.P = 0; run(dt => Sim.aiDefStep(c2, m2, dt), 7); cfg.DEFENSE.CHAFF.P = cp0; assert.equal(c2.def.counter, 15, "SSM also gets a SAM"); assert.equal(c2.def.chaff < 20, true, "chaff deployed vs SSM inside 4 nm"); assert.equal(c2.ecm, true);
+  const c5 = mkEn(0), s5 = own(c5, "ssm", 0, 8, { uid: 5, aiT: 0 }); c5.def.counter = 0; run(dt => Sim.aiDefStep(c5, [s5], dt), 2); assert.equal(c5.def.chaff, 20, "no chaff beyond 4 nm");
+  const c3 = mkEn(0), a3 = own(c3, "asm", 0, 0.5, { uid: 3, aiT: 0 }); c3.def.counter = 0; Sim.CFG.DEFENSE.CIWS.P = 1; run(dt => Sim.aiDefStep(c3, [a3], dt), 200); Sim.CFG.DEFENSE.CIWS.P = 0.4; assert.ok(a3.state, "ASM at 0.5 nm: defenses act on it"); assert.ok(c3.def.chaff < 20, "chaff vs ASM");
+  const c4 = mkEn(0), s4 = own(c4, "ssm", 0, 0.5, { uid: 4, aiT: 0 }); c4.def.counter = 0; c4.def.chaff = 0; Sim.CFG.DEFENSE.CIWS.P = Sim.CFG.DEFENSE.ECM.P = 1; run(dt => Sim.aiDefStep(c4, [s4], dt), 200); Sim.CFG.DEFENSE.CIWS.P = 0.4; Sim.CFG.DEFENSE.ECM.P = 0.04; assert.ok(s4.state, "SSM at 0.5 nm: CIWS/ECM get it (forced to 100% here)");
+  // COUNTER flight resolves the kill
+  Sim.CFG.DEFENSE.COUNTER.P = 1; run(dt => Sim.aiCounterMove(c, ms, dt), 30); assert.equal(asm.state, "dead"); Sim.CFG.DEFENSE.COUNTER.P = 0.5;
 });
 
 test("horizon cap: radar and ESM detect nothing beyond it (radar 32 nm, ESM x1.3); both work inside", () => {
@@ -323,7 +323,7 @@ test("AI ESM investigation: hears us without a track -> heads along the bearing;
 });
 
 // ---- LINK, ally, ESM fixes ----
-test("defense chances: SAM 50%, long-range SAM 70%; default SAM reload 20 s; ASM seeker 10 nm", () => { const C = Sim.CFG, D = C.DEFENSE; assert.equal(D.SAM.P, 0.5); assert.equal(D.LRSAM.P, 0.7); assert.ok(D.LRSAM.RELOAD > D.SAM.RELOAD); assert.equal(D.SAM.RELOAD, 22); assert.equal(C.WEAPONS.asm.seeker, 10); assert.equal(C.WEAPONS.ssm.seeker, 5); });
+test("defense chances: SAM 50%, long-range SAM 70%; default SAM reload 20 s; ASM seeker 10 nm", () => { const C = Sim.CFG, D = C.DEFENSE; assert.equal(D.COUNTER.P, 0.5); assert.equal(D.LRCOUNTER.P, 0.7); assert.ok(D.LRCOUNTER.RELOAD > D.COUNTER.RELOAD); assert.equal(D.COUNTER.RELOAD, 22); assert.equal(C.WEAPONS.asm.seeker, 10); assert.equal(C.WEAPONS.ssm.seeker, 5); });
 test("rays: crossing point, rejects parallel / behind / too far", () => {
   const p = Sim.rays(0, 0, 45, 10, 0, 315); assert.ok(Math.abs(p.x - 5) < 1e-6 && Math.abs(p.y - 5) < 1e-6);
   assert.equal(Sim.rays(0, 0, 0, 5, 0, 0), null, "parallel"); assert.equal(Sim.rays(0, 0, 45, 10, 0, 135), null, "crossing behind");
@@ -401,15 +401,15 @@ test("enemy tracks the ally with its radar and fires at it when engaged; not at 
 
 // ---- ally defends itself ----
 test("ally SAMs an ASM aimed at it, uses chaff on an SSM only inside range; destroyed DEFENSE disables it", () => {
-  const S = Sim.CFG.DEFENSE, P = S.SAM.P; S.SAM.P = 1;
+  const S = Sim.CFG.DEFENSE, P = S.COUNTER.P; S.COUNTER.P = 1;
   const al = Sim.newAlly(0, 0), s = Sim.newShip();
   const ms = [{ uid: 1, n: 1, side: "enemy", w: "asm", tid: "A1", x: 0, y: 20, hdg: 180, spd: 500, fuel: 100 }];
-  run(dt => { Sim.allyDefStep(al, ms, dt); Sim.allySamMove(al, ms, dt); }, 60, 0.1);
-  S.SAM.P = P; assert.equal(al.def.sam, S.SAM.AMMO - 1, "one SAM used"); assert.equal(ms[0].state, "dead");
+  run(dt => { Sim.allyDefStep(al, ms, dt); Sim.allyCounterMove(al, ms, dt); }, 60, 0.1);
+  S.COUNTER.P = P; assert.equal(al.def.counter, S.COUNTER.AMMO - 1, "one SAM used"); assert.equal(ms[0].state, "dead");
   const al2 = Sim.newAlly(0, 0), m2 = [{ uid: 2, n: 2, side: "enemy", w: "ssm", tid: "A1", x: 0, y: 3, hdg: 180, spd: 480, fuel: 100 }];
   Sim.allyDefStep(al2, m2, 0.1); assert.equal(al2.def.chaff, S.CHAFF.AMMO, "no chaff beyond 4 nm");
   const al3 = Sim.newAlly(0, 0); al3.dead[3] = true; const m3 = [{ uid: 3, n: 3, side: "enemy", w: "asm", tid: "A1", x: 0, y: 20, hdg: 180, spd: 500, fuel: 100 }];
-  run(dt => Sim.allyDefStep(al3, m3, dt), 10, 0.1); assert.equal(al3.def.sam, S.SAM.AMMO, "dead DEFENSE: no SAM");
+  run(dt => Sim.allyDefStep(al3, m3, dt), 10, 0.1); assert.equal(al3.def.counter, S.COUNTER.AMMO, "dead DEFENSE: no SAM");
 });
 
 // ---- team-agnostic AI: the ally runs the same AI against the enemy team ----
@@ -425,8 +425,8 @@ test("ally AI tracks an enemy, identifies it, fires, and the missile damages it"
 });
 test("enemy defenses engage the ally's missiles; enemy ESM hears the ally's radar; no friendly fire", () => {
   const al = Sim.newAlly(0, 0), c = mkEn(20), s = Sim.newShip(); c.x = 0; c.y = 20; c.ai.t = 0;
-  const m = { uid: 9, n: 1, lbl: "A1", side: "ally", w: "asm", tid: c.id, x: 0, y: 5, hdg: 0, spd: 500, fuel: 100 }, SP = Sim.CFG.DEFENSE.SAM.P; Sim.CFG.DEFENSE.SAM.P = 1;
-  run(dt => { Sim.aiDefStep(c, [m], dt); Sim.aiSamMove(c, [m], dt); }, 90, 0.1); Sim.CFG.DEFENSE.SAM.P = SP;
+  const m = { uid: 9, n: 1, lbl: "A1", side: "ally", w: "asm", tid: c.id, x: 0, y: 5, hdg: 0, spd: 500, fuel: 100 }, SP = Sim.CFG.DEFENSE.COUNTER.P; Sim.CFG.DEFENSE.COUNTER.P = 1;
+  run(dt => { Sim.aiDefStep(c, [m], dt); Sim.aiCounterMove(c, [m], dt); }, 90, 0.1); Sim.CFG.DEFENSE.COUNTER.P = SP;
   assert.equal(m.state, "dead", "enemy SAM kills the ally's ASM");
   al.ai.t = 0; run(dt => { Sim.aiStep(al, s, dt, al, [c]); Sim.aiStep(c, s, dt, al, [c]); }, 120); // ship radar silent: only the ally emits
   assert.ok(c.ai.nHear > 0, "enemy hears the ally's radar");
@@ -451,9 +451,9 @@ test("ally AI switches to the enemy it actually tracks (primary foe out of reach
 
 test("player SAM reload: second launch refused until the hull reload ends", () => {
   const ship = Sim.newShip(), ms = [{ uid: 1, n: 1, side: "enemy", w: "ssm", tid: "own", x: 0, y: 10, hdg: 180, spd: 480, fuel: 100 }, { uid: 2, n: 2, side: "enemy", w: "ssm", tid: "own", x: 0, y: 12, hdg: 180, spd: 480, fuel: 100 }];
-  assert.equal(Sim.launchSam(ship, ms, 1), Sim.classOf(ship).sam + " launched.");
-  assert.match(Sim.launchSam(ship, ms, 2), /reloading/);
-  Sim.ciwsStep(ship, [], 20); assert.equal(Sim.launchSam(ship, ms, 2), Sim.classOf(ship).sam + " launched.");
+  assert.equal(Sim.launchCounter(ship, ms, 1), Sim.classOf(ship).counter + " launched.");
+  assert.match(Sim.launchCounter(ship, ms, 2), /reloading/);
+  Sim.ciwsStep(ship, [], 20); assert.equal(Sim.launchCounter(ship, ms, 2), Sim.classOf(ship).counter + " launched.");
 });
 
 test("stepUnit: one movement entry point for human ship, ally and enemy", () => {
@@ -513,14 +513,14 @@ test("command layer: identify, tag, fire, defense commands reach the same sim co
   assert.equal(cmd({ type: "cancel_identify", id: 7 }).ok, true); assert.equal(c.idActive, false);
   assert.match(cmd({ type: "fire", slot: null, id: 7 }).msg, /Select a weapon/);
   assert.equal(cmd({ type: "fire", slot: 0, id: 7 }).ok, true); assert.ok(ship.fire); assert.equal(cmd({ type: "cancel_fire" }).ok, true); assert.equal(ship.fire, null);
-  assert.equal(cmd({ type: "launch_sam", uid: 99 }).ok, false); assert.equal(cmd({ type: "ciws", uid: 5 }).ok, true); assert.equal(ship.def.ciws, 5);
+  assert.equal(cmd({ type: "launch_counter", uid: 99 }).ok, false); assert.equal(cmd({ type: "ciws", uid: 5 }).ok, true); assert.equal(ship.def.ciws, 5);
   assert.equal(cmd({ type: "deploy_chaff" }).ok, true, "chaff deployed even with nothing near"); assert.equal(ship.def.chaff, Sim.CFG.DEFENSE.CHAFF.AMMO - 1);
   ship.dead[2] = true; assert.match(cmd({ type: "fire", slot: 0, id: 7 }).msg, /WEAPONS destroyed/);
 });
 
 test("AI defense goes through command(): a unit that does not hold DEFENSE cannot launch SAMs", () => {
-  const go = holds => { const c = mkEn(20); c.holds = holds; const ms = [own(c, "asm", c.x, c.y - 10, { hdg: 0 })]; run(dt => Sim.aiDefStep(c, ms, dt), 10, 0.5); return c.def.sam; };
-  const full = Sim.CFG.DEFENSE.SAM.AMMO;
+  const go = holds => { const c = mkEn(20); c.holds = holds; const ms = [own(c, "asm", c.x, c.y - 10, { hdg: 0 })]; run(dt => Sim.aiDefStep(c, ms, dt), 10, 0.5); return c.def.counter; };
+  const full = Sim.CFG.DEFENSE.COUNTER.AMMO;
   assert.ok(go(null) < full, "normal AI launches at an incoming ASM"); assert.equal(go([true, true, true, false]), full, "validator refuses without the station");
 });
 
@@ -687,13 +687,13 @@ test("inbox: seats still enforced through the queue", () => {
 test("viewFor: ESM-only record appears (seen=false), friends and SAMs filtered by team/horizon", () => {
   const ship = Sim.newShip(), c = mkEn(20), al = Sim.newAlly(15, 0); c.id = 7; c.x = 20; c.y = 0;
   const T = Sim.trkOf(ship, c); T.esm = { brg: 90, t: 1 }; T.esmNo = 1; // heard, never seen by radar
-  c.def.sams.push({ x: 20, y: 0, hdg: 0 }); const far = mkEn(90); far.id = 8; far.def.sams.push({ x: 90, y: 0, hdg: 0 });
-  al.def.sams.push({ x: 15, y: 1, hdg: 0 }); ship.def.sams.push({ x: 0, y: 1, hdg: 0 });
+  c.def.counters.push({ x: 20, y: 0, hdg: 0 }); const far = mkEn(90); far.id = 8; far.def.counters.push({ x: 90, y: 0, hdg: 0 });
+  al.def.counters.push({ x: 15, y: 1, hdg: 0 }); ship.def.counters.push({ x: 0, y: 1, hdg: 0 });
   const v = Sim.viewFor([ship, al, c, far], [], ship, null);
   assert.equal(v.tracks.length, 1); assert.equal(v.tracks[0].seen, false); assert.equal(v.tracks[0].esm.brg, 90);
   assert.equal(v.friends.length, 1); assert.equal(v.friends[0].id, "A1");
-  assert.equal(v.sams.length, 3, "own, ally, enemy inside horizon; far enemy hidden");
-  assert.equal(v.sams.filter(s => s.mine).length, 2);
+  assert.equal(v.counters.length, 3, "own, ally, enemy inside horizon; far enemy hidden");
+  assert.equal(v.counters.filter(s => s.mine).length, 2);
 });
 test("viewFor: scope fields (identified heading, emit name, LINK friend bearing, beam clock, own SAM flag)", () => {
   const ship = Sim.newShip(), al = Sim.newAlly(15, 0), c = mkEn(20); c.id = 7; c.hdg = 123;
@@ -704,9 +704,9 @@ test("viewFor: scope fields (identified heading, emit name, LINK friend bearing,
   v = Sim.viewFor([ship, al, c], [], ship, null); t = v.tracks[0];
   assert.equal(t.hdg, 123); assert.deepEqual(t.esmA, { brg: 40, t: 2 });
   assert.ok("ang" in v.own.radar && "t" in v.own.radar && "esmT" in v.own && "strikeSeq" in v.own);
-  ship.def.sams.push({ uid: 1, x: 1, y: 2, hdg: 3 }); al.def.sams.push({ uid: 2, x: 5, y: 6, hdg: 7 });
+  ship.def.counters.push({ uid: 1, x: 1, y: 2, hdg: 3 }); al.def.counters.push({ uid: 2, x: 5, y: 6, hdg: 7 });
   v = Sim.viewFor([ship, al, c], [], ship, null);
-  assert.equal(v.sams.filter(s => s.own).length, 1); assert.equal(v.sams.filter(s => s.mine && !s.own).length, 1);
+  assert.equal(v.counters.filter(s => s.own).length, 1); assert.equal(v.counters.filter(s => s.mine && !s.own).length, 1);
   assert.deepEqual(JSON.parse(JSON.stringify(v)), v, "still plain JSON");
 });
 test("command: the local holds (host/solo) do not block a seated network player", () => {
@@ -719,9 +719,9 @@ test("command: the local holds (host/solo) do not block a seated network player"
 });
 test("viewFor: identify time and own SAM ids; drain acks carry the command message", () => {
   const ship = Sim.newShip(), c = mkEn(20); c.id = 7; const T = Sim.trkOf(ship, c); T.seen = true; T.mk = true; T.px = 3; T.py = 4;
-  ship.def.sams.push({ uid: 5, x: 1, y: 2, hdg: 0 });
+  ship.def.counters.push({ uid: 5, x: 1, y: 2, hdg: 0 });
   const v = Sim.viewFor([ship, c], [], ship, null);
-  assert.ok(v.tracks[0].idT > 0, "identify time sent"); assert.equal(v.sams.find(s => s.own).uid, 5);
+  assert.ok(v.tracks[0].idT > 0, "identify time sent"); assert.equal(v.counters.find(s => s.own).uid, 5);
   const ib = Sim.newInbox(); Sim.enqueue(ib, "g", { t: "cmd", seq: 1, type: "link", args: {} });
   const r = Sim.drain(ib, () => ship, { contacts: [], missiles: [] }); assert.equal(r[0].reply.t, "ack"); assert.ok(typeof r[0].reply.msg === "string" && r[0].reply.msg.length > 0, "link result text in the ack");
 });
@@ -902,9 +902,9 @@ test("spectator view: no station held, even on an AI unit", () => {
 test("SAM default target rule is team-based (red ship vs missile whose side is host-relative)", () => {
   const red = Sim.newShip(); red.team = "red";
   const m = { uid: 7, n: 1, side: "own", team: "blue", from: "a1", w: "ssm", tid: "b1", x: 0, y: 10, hdg: 180, spd: 480, fuel: 100 };
-  assert.equal(Sim.launchSam(red, [m], 7), Sim.classOf(red).sam + " launched.");
+  assert.equal(Sim.launchCounter(red, [m], 7), Sim.classOf(red).counter + " launched.");
   const blue = Sim.newShip(); blue.team = "blue";
-  assert.match(Sim.launchSam(blue, [Object.assign({}, m, { uid: 8 })], 8), /Select a live/, "own-team missile is not a valid SAM target");
+  assert.match(Sim.launchCounter(blue, [Object.assign({}, m, { uid: 8 })], 8), /Select a live/, "own-team missile is not a valid SAM target");
 });
 
 test("match end: world freezes once a team has no ship afloat; draw if both go down; one-team worlds never end", () => {
@@ -1002,20 +1002,20 @@ test("loadout: budget, host/captain rules, applied to the unit (counts, torpedo 
   assert.equal(L.loadCost(L.loadOf(r.players[0])), 98); // default hull (Burke) carries 98
   assert.equal(L.act(r, "g1", { a: "load", id: "host", item: "ssm", n: 1 }).ok, false, "not your ship");
   assert.equal(L.act(r, "g1", { a: "load", id: "g1", item: "asm", n: 17 }).ok, false, "over budget");
-  for (const [item, n] of [["ssm", 4], ["asm", 4], ["lrsam", 2]]) assert.ok(L.act(r, "g1", { a: "load", id: "g1", item, n }).ok, item);
+  for (const [item, n] of [["ssm", 4], ["asm", 4], ["lrcounter", 2]]) assert.ok(L.act(r, "g1", { a: "load", id: "g1", item, n }).ok, item);
   const W = Sim.newWorld(Sim.buildMatch(r, 3), []), u = W.units.find(x => x.pids.includes("g1")), a = W.units.find(x => x.pids.includes("host"));
-  assert.deepEqual(u.loadout.map(l => [l.w, l.ammo]), [["ssm", 4], ["asm", 4], ["tor", 6], ["rt", 8]]); assert.equal(u.def.lrsam, 2); assert.equal(u.def.sam, 58); assert.equal(u.def.chaff, 20); assert.equal(u.def.noise, 10); assert.equal(a.loadout.length, 4);
+  assert.deepEqual(u.loadout.map(l => [l.w, l.ammo]), [["ssm", 4], ["asm", 4], ["tor", 6], ["rt", 8]]); assert.equal(u.def.lrcounter, 2); assert.equal(u.def.counter, 58); assert.equal(u.def.chaff, 20); assert.equal(u.def.noise, 10); assert.equal(a.loadout.length, 4);
   u.loadout[0].ammo = 0; Sim.resetShip(u); assert.equal(u.loadout[0].ammo, 4, "reset keeps the pick");
 });
 
 test("long-range SAM: own reload, own ammo; torpedoes: no SAM/CIWS/ECM", () => {
-  const D = Sim.CFG.DEFENSE, s = Sim.newShip(); s.def.lrsam = 2; const mkm = (w, uid) => ({ uid, n: uid, w, side: "enemy", team: "red", tid: "own", x: 0, y: 20, hdg: 180, spd: 400, fuel: 50 });
+  const D = Sim.CFG.DEFENSE, s = Sim.newShip(); s.def.lrcounter = 2; const mkm = (w, uid) => ({ uid, n: uid, w, side: "enemy", team: "red", tid: "own", x: 0, y: 20, hdg: 180, spd: 400, fuel: 50 });
   const m = mkm("asm", 1), t = mkm("tor", 2), ms = [m, t];
-  assert.equal(Sim.launchSam(s, ms, 1, null, true), Sim.classOf(s).lrsam + " launched."); assert.equal(s.def.lrsam, 1); assert.equal(s.def.lrCd, Sim.classOf(s).lrReload); assert.ok(s.def.sams[0].lr);
-  assert.equal(Sim.launchSam(s, ms, 1, null, false), Sim.classOf(s).sam + " launched.", "normal SAM has its own reload"); assert.ok(/reloading/.test(Sim.launchSam(s, ms, 1, null, true)));
-  assert.ok(/torpedo/.test(Sim.launchSam(s, ms, 2, null, false)));
+  assert.equal(Sim.launchCounter(s, ms, 1, null, true), Sim.classOf(s).lrcounter + " launched."); assert.equal(s.def.lrcounter, 1); assert.equal(s.def.lrCd, Sim.classOf(s).lrReload); assert.ok(s.def.counters[0].lr);
+  assert.equal(Sim.launchCounter(s, ms, 1, null, false), Sim.classOf(s).counter + " launched.", "normal SAM has its own reload"); assert.ok(/reloading/.test(Sim.launchCounter(s, ms, 1, null, true)));
+  assert.ok(/torpedo/.test(Sim.launchCounter(s, ms, 2, null, false)));
   t.x = 0; t.y = 0.5; s.def.ecm = true; run(dt => { Sim.ciwsStep(s, ms, dt); Sim.ecmStep(s, ms, dt); }, 60, 0.5); assert.ok(!t.state, "CIWS and ECM ignore torpedoes");
-  let hits = 0; const P = D.LRSAM.P; for (let i = 0; i < 400; i++) { const sh = Sim.newShip(); sh.rng = { seed: i + 1 }; sh.def.lrsam = 1; const mm = mkm("asm", 1); mm.y = 1; Sim.launchSam(sh, [mm], 1, null, true); run(dt => Sim.stepDefense(sh, [mm], dt), 5, 0.5); if (mm.state === "dead") hits++; }
+  let hits = 0; const P = D.LRCOUNTER.P; for (let i = 0; i < 400; i++) { const sh = Sim.newShip(); sh.rng = { seed: i + 1 }; sh.def.lrcounter = 1; const mm = mkm("asm", 1); mm.y = 1; Sim.launchCounter(sh, [mm], 1, null, true); run(dt => Sim.stepDefense(sh, [mm], dt), 5, 0.5); if (mm.state === "dead") hits++; }
   assert.ok(Math.abs(hits / 400 - P) < 0.08, "near LRSAM.P: " + hits);
 });
 
@@ -1034,11 +1034,11 @@ test("match stats for points: a sinking hit credits the shooter once; SAM, CIWS 
   const ms = [own(c, "asm", c.x, c.y - 0.2)]; Sim.stepMissiles(ms, [c], 0.1, s); assert.ok(c.sunk && s.st.kills === 1, "sunk: one kill");
   Sim.stepMissiles([own(c, "ssm", c.x, c.y - 0.2)], [c], 0.1, s); assert.equal(s.st.kills, 1, "a wreck is not sunk twice"); D.P_HIT = 0.9;
   const X = Sim.CFG.DEFENSE, d = Sim.newShip(), mkm = (uid, y) => ({ uid, n: uid, w: "ssm", side: "enemy", team: "red", tid: "own", x: 0, y, hdg: 180, spd: 400, fuel: 50 });
-  const sp = X.SAM.P, dp = X.CHAFF.P, cp = X.CIWS.P; X.SAM.P = X.CHAFF.P = X.CIWS.P = 1;
-  const m1 = mkm(1, 3); Sim.launchSam(d, [m1], 1); run(dt => Sim.stepDefense(d, [m1], dt), 5, 0.5); assert.equal(m1.state, "dead"); assert.equal(d.st.icpt, 1, "SAM kill");
+  const sp = X.COUNTER.P, dp = X.CHAFF.P, cp = X.CIWS.P; X.COUNTER.P = X.CHAFF.P = X.CIWS.P = 1;
+  const m1 = mkm(1, 3); Sim.launchCounter(d, [m1], 1); run(dt => Sim.stepDefense(d, [m1], dt), 5, 0.5); assert.equal(m1.state, "dead"); assert.equal(d.st.icpt, 1, "SAM kill");
   const m2 = mkm(2, 2); Sim.deployChaff(d, [m2]); assert.equal(m2.state, "chaff"); assert.equal(d.st.icpt, 2, "chaff");
   const m3 = mkm(3, 0.5); Sim.ciwsStep(d, [m3], 0.1); assert.equal(m3.state, "dead"); assert.equal(d.st.icpt, 3, "CIWS"); Sim.ciwsStep(d, [m3], 0.1); assert.equal(d.st.icpt, 3, "a dead missile is not counted again");
-  X.SAM.P = sp; X.CHAFF.P = dp; X.CIWS.P = cp;
+  X.COUNTER.P = sp; X.CHAFF.P = dp; X.CIWS.P = cp;
   const radar = Sim.newRadar(5), h = mk(0, 8, { side: "enemy" }), n = mk(0, 8), a = Object.assign(mk(90, 8, { side: "ally" }), { id: 2 }); n.id = 3; const ship = Sim.newShip();
   run(dt => Sim.radarStep(radar, ship, [h, n, a], dt), 60); for (const x of [h, n, a]) Sim.startIdentify(x);
   run(dt => { Sim.radarStep(radar, ship, [h, n, a], dt); Sim.identifyStep([h, n, a], dt, radar.on, ship); }, 40);
@@ -1052,8 +1052,8 @@ test("views carry the hull and the stats (the end screen pays points from them)"
 
 test("Slava: own SAM reloads, heavy ASM carries a sink chance, per-hull RCS", () => {
   const u = Sim.newShip(); u.type = "pr1164"; Sim.applyLoad(u);
-  for (const [lr, key, t] of [[false, "samCd", 6.5], [true, "lrCd", 11]]) {
-    Sim.launchSam(u, [{ uid: 1, side: "enemy", w: "asm", x: 0, y: 5 }], 1, () => true, lr); assert.equal(u.def[key], t);
+  for (const [lr, key, t] of [[false, "counterCd", 6.5], [true, "lrCd", 11]]) {
+    Sim.launchCounter(u, [{ uid: 1, side: "enemy", w: "asm", x: 0, y: 5 }], 1, () => true, lr); assert.equal(u.def[key], t);
   }
   for (const s of Object.values(Sim.SHIPS)) assert.ok(s.rcs > 0 && s.rad && s.ecm);
 });
@@ -1113,8 +1113,8 @@ test("AI: identifies a radar-only missile for 5 s, then uses the long-range SAM,
   for (const w of ["asm", "ssm"]) {
     const c = Sim.newContact(1, 0, 40); Sim.initEnemy(c, 1); c.type = "cg47"; Sim.applyLoad(c); c.radar = Sim.newRadar(1);
     const m = { uid: 1, n: 1, side: "own", w, tid: 1, x: c.x, y: c.y - 17, hdg: 0, spd: 480, fuel: 50 };
-    run(dt => Sim.aiDefStep(c, [m], dt), 4.5); assert.equal(c.def.sams.length, 0, "still identifying");
-    run(dt => Sim.aiDefStep(c, [m], dt), 1); assert.equal(c.def.sams.length, 1); assert.ok(c.def.sams[0].lr);
+    run(dt => Sim.aiDefStep(c, [m], dt), 4.5); assert.equal(c.def.counters.length, 0, "still identifying");
+    run(dt => Sim.aiDefStep(c, [m], dt), 1); assert.equal(c.def.counters.length, 1); assert.ok(c.def.counters[0].lr);
   }
 });
 test("AI radar lights up when an enemy missile is detected, outside its normal on time", () => {
@@ -1171,15 +1171,15 @@ test("rigs stay put, helicopters shuttle and hover, show as air once fast, and a
   const Lobby = require("../lobby.js");
   const room = Lobby.newRoom({ name: "t", mode: "solo", max: 10 }, "me", "P"); Lobby.move(room, "me", "A"); room.counts = { A: 1, B: 1 }; room.land = true;
   const W = Sim.newWorld(Sim.offlineScenario(Sim.buildMatch(room, 5)), []), me = W.ref;
-  const rigs = W.units.filter(u => u.kind === "rig"), helis = W.units.filter(u => u.kind === "heli"), h = helis[0];
-  assert.equal(rigs.length, 2); assert.equal(helis.length, 2); for (const g of rigs) assert.ok(!Sim.onLand(g.x, g.y));
+  const rigs = W.units.filter(u => u.kind === "rig"), hunits = W.units.filter(u => u.kind === "hunit"), h = hunits[0];
+  assert.equal(rigs.length, 2); assert.equal(hunits.length, 2); for (const g of rigs) assert.ok(!Sim.onLand(g.x, g.y));
   const at = rigs.map(g => [g.x, g.y]); let hovered = 0, fast = 0;
   for (let i = 0; i < 4000; i++) { Sim.stepWorld(W, 0, 1); if (h.spd === 0) hovered++; if (h.spd >= 80) fast++; assert.ok(h.spd <= 140 && Math.hypot(h.x, h.y) < 160); }
   assert.ok(hovered > 60 && fast > 1000); assert.deepEqual(rigs.map(g => [g.x, g.y]), at);
   const t = Sim.trkOf(me, h); Object.assign(t, { seen: true, tracked: true, q: 1, mk: true, px: me.x, py: me.y + 10, spd: 0 });
   const view = () => Sim.viewFor(W.units, [], me, null).tracks.find(k => k.id === String(h.id));
-  assert.equal(view().heli, false, "hovering and unidentified: looks like anything else"); t.spd = 120; assert.equal(view().heli, true); t.spd = 0; assert.equal(view().heli, true);
-  assert.equal(Sim.fireCheck(me, 0, { tracked: true, heli: true, px: me.x, py: me.y + 10 }), "Invalid target");
+  assert.equal(view().hunit, false, "hovering and unidentified: looks like anything else"); t.spd = 120; assert.equal(view().hunit, true); t.spd = 0; assert.equal(view().hunit, true);
+  assert.equal(Sim.fireCheck(me, 0, { tracked: true, hunit: true, px: me.x, py: me.y + 10 }), "Invalid target");
 });
 
 test("sonar: ranges follow speed and hull; active is a sector with range; pings are heard farther; land, damage and aircraft", () => {
@@ -1265,7 +1265,7 @@ test("rocket torpedo (rt): fitted hulls, per-hull range, splashes short of the a
   Sim.stepMissiles(ms, [], 1, s); assert.equal(m.w, "rt", "still in the air"); assert.ok(m.y > 0);
   for (let i = 0; i < 200 && m.w === "rt" && ms.length; i++) Sim.stepMissiles(ms, [], 1, s);
   assert.equal(m.w, "tor"); assert.ok(Math.abs(m.y - 7) < 0.3, "splash about 3 nm short: " + m.y); assert.equal(m.spd, Sim.CFG.WEAPONS.tor.speed); assert.ok(Math.abs(m.fuel - Sim.CFG.WEAPONS.tor.range) < 0.1, "fresh torpedo fuel");
-  s.def.sam = 5; assert.match(Sim.launchSam(s, ms, 1, () => true), /cannot engage a torpedo/, "in the water: no defense can take it");
+  s.def.counter = 5; assert.match(Sim.launchCounter(s, ms, 1, () => true), /cannot engage a torpedo/, "in the water: no defense can take it");
 });
 
 test("stage 6 AI: salvo on a solid track, rocket torpedo use, radar rule", () => {
@@ -1322,7 +1322,7 @@ test("a diverted torpedo flies straight on and is removed when its fuel runs out
 });
 
 test("AI uses chaff once per reload, not every second", () => {
-  const C = Sim.CFG.DEFENSE.CHAFF, c = mkEn(0), ssm = own(c, "ssm", 0, 3, { uid: 5, aiT: 0, spd: 0 }); C.P = 0; c.def.sam = 0;
+  const C = Sim.CFG.DEFENSE.CHAFF, c = mkEn(0), ssm = own(c, "ssm", 0, 3, { uid: 5, aiT: 0, spd: 0 }); C.P = 0; c.def.counter = 0;
   run(dt => Sim.aiDefStep(c, [ssm], dt), 30, 0.5); assert.equal(c.def.chaff, C.AMMO - 1, "one use in 30 s"); assert.ok(c.def.chaffCd > 0); C.P = 0.8;
 });
 
@@ -1341,16 +1341,16 @@ test("decoy slots: one pool of 30 for chaff and noisemakers, apart from missile 
 
 test("SAM reload per hull: every cruiser is quicker than every destroyer", () => {
   const all = Object.keys(Sim.SHIPS), cru = ["cg47", "pr1164", "t055"];
-  for (const k of ["samReload", "lrReload"]) assert.ok(Math.max(...cru.map(h => Sim.SHIPS[h][k])) < Math.min(...all.filter(h => !cru.includes(h)).map(h => Sim.SHIPS[h][k])), k);
+  for (const k of ["counterReload", "lrReload"]) assert.ok(Math.max(...cru.map(h => Sim.SHIPS[h][k])) < Math.min(...all.filter(h => !cru.includes(h)).map(h => Sim.SHIPS[h][k])), k);
 });
 
 test("failed SAM round flies straight for 10 s, then is removed", () => {
-  const D = Sim.CFG.DEFENSE, P = D.SAM.P; D.SAM.P = 0;
+  const D = Sim.CFG.DEFENSE, P = D.COUNTER.P; D.COUNTER.P = 0;
   const s = Sim.newShip(), m = { uid: 1, side: "enemy", w: "ssm", x: s.x, y: s.y + 1, hdg: 180 };
-  Sim.launchSam(s, [m], 1, () => true); run(dt => Sim.stepDefense(s, [m], dt), 2, 0.5); D.SAM.P = P;
-  const q = s.def.sams[0]; assert.equal(q.miss, D.MISS_TIME); assert.ok(!m.state);
+  Sim.launchCounter(s, [m], 1, () => true); run(dt => Sim.stepDefense(s, [m], dt), 2, 0.5); D.COUNTER.P = P;
+  const q = s.def.counters[0]; assert.equal(q.miss, D.MISS_TIME); assert.ok(!m.state);
   const y = q.y; m.x += 5; Sim.stepDefense(s, [], 1); assert.ok(q.y > y && q.hdg === 0, "keeps its heading");
-  Sim.ciwsStep(s, [], 9.5); assert.equal(s.def.sams.length, 1); Sim.ciwsStep(s, [], 1); assert.equal(s.def.sams.length, 0);
+  Sim.ciwsStep(s, [], 9.5); assert.equal(s.def.counters.length, 1); Sim.ciwsStep(s, [], 1); assert.equal(s.def.counters.length, 0);
 });
 
 test("a destroyed missile stops where it is and never hits", () => {
@@ -1371,12 +1371,12 @@ test("AI and ally use a noisemaker on an incoming torpedo through the player's c
 
 test("a SAM stays on the launcher until its delay is over, then flies", () => {
   const s = Sim.newShip ? Sim.newShip() : null, u = s || { x: 0, y: 0 };
-  u.x = 0; u.y = 0; u.dead = [false, false, false, false]; u.def = { sams: [{ uid: 1, t: 1, x: 0, y: 0, hdg: 0 }], ciwsOn: null };
+  u.x = 0; u.y = 0; u.dead = [false, false, false, false]; u.def = { counters: [{ uid: 1, t: 1, x: 0, y: 0, hdg: 0 }], ciwsOn: null };
   const ms = [{ uid: 1, x: 20, y: 0 }];
   Sim.stepDefense(u, ms, 0.5);
-  assert.equal(u.def.sams[0].x, 0); assert.equal(Math.round(u.def.sams[0].hdg), 90);
-  u.def.sams[0].t = 0; Sim.stepDefense(u, ms, 0.5);
-  assert.ok(u.def.sams[0].x > 0);
+  assert.equal(u.def.counters[0].x, 0); assert.equal(Math.round(u.def.counters[0].hdg), 90);
+  u.def.counters[0].t = 0; Sim.stepDefense(u, ms, 0.5);
+  assert.ok(u.def.counters[0].x > 0);
 });
 
 test("grounding stops the leading end of the hull at the coast, ahead and astern", () => {
@@ -1538,157 +1538,157 @@ test("DC5b: AI uses all teams but keeps one free for a section at 0", () => {
   const d = mk([100, 50, 50, 50]); d.type = "ddg51"; d.dcJobs = []; const cv = Sim.SHIPS.ddg51; const old = cv.dcTeams; cv.dcTeams = 3; Sim.aiRepairStep(d); cv.dcTeams = old; assert.equal(d.dcJobs.length, 2, "3 teams: 2 normal, 1 kept free");
 });
 
-// ---- ship helicopters, stage H0 (data and unit) ----
+// ---- ship hunits, stage H0 (data and unit) ----
 test("helicopter capacity comes from the hull data; a hull without data carries none", () => {
-  for (const k in Sim.SHIPS) { const s = Sim.newShip(); s.type = k; Sim.resetShip(s); assert.equal(s.helis.length, Sim.SHIPS[k].heli.count, k); assert.equal(Sim.heliCap(s), s.helis.length); for (const h of s.helis) { assert.equal(h.type, Sim.SHIPS[k].heli.type); assert.ok(Sim.HELI_TYPES[h.type]); } }
-  const saved = Sim.SHIPS.ddg51.heli; delete Sim.SHIPS.ddg51.heli;
-  try { const s = Sim.newShip(); s.type = "ddg51"; Sim.resetShip(s); assert.equal(s.helis.length, 0); assert.equal(Sim.viewFor([s], [], s, null, false).own.helis.length, 0); } finally { Sim.SHIPS.ddg51.heli = saved; }
+  for (const k in Sim.SHIPS) { const s = Sim.newShip(); s.type = k; Sim.resetShip(s); assert.equal(s.hunits.length, Sim.SHIPS[k].hunit.count, k); assert.equal(Sim.hunitCap(s), s.hunits.length); for (const h of s.hunits) { assert.equal(h.type, Sim.SHIPS[k].hunit.type); assert.ok(Sim.HUNIT_TYPES[h.type]); } }
+  const saved = Sim.SHIPS.ddg51.hunit; delete Sim.SHIPS.ddg51.hunit;
+  try { const s = Sim.newShip(); s.type = "ddg51"; Sim.resetShip(s); assert.equal(s.hunits.length, 0); assert.equal(Sim.viewFor([s], [], s, null, false).own.hunits.length, 0); } finally { Sim.SHIPS.ddg51.hunit = saved; }
 });
 test("a helicopter starts on deck with full hp and its own stock, and rides with the ship", () => {
-  const s = Sim.newShip(); s.type = "cg47"; Sim.resetShip(s); const h = s.helis[0], H = Sim.CFG.HELI;
-  assert.equal(h.state, "deck"); assert.ok(Sim.HELI_STATES.includes(h.state)); assert.equal(h.parent, s); assert.equal(h.hp, H.HP); assert.equal(h.alt, 0);
-  assert.equal(h.flares, H.FLARES); assert.equal(h.sonobuoys, H.SONOBUOYS); assert.doesNotThrow(() => JSON.stringify(s.helis), "parent link is hidden from serialization");
+  const s = Sim.newShip(); s.type = "cg47"; Sim.resetShip(s); const h = s.hunits[0], H = Sim.CFG.HUNIT;
+  assert.equal(h.state, "deck"); assert.ok(Sim.HUNIT_STATES.includes(h.state)); assert.equal(h.parent, s); assert.equal(h.hp, H.HP); assert.equal(h.alt, 0);
+  assert.equal(h.flares, H.FLARES); assert.equal(h.sonobuoys, H.SONOBUOYS); assert.doesNotThrow(() => JSON.stringify(s.hunits), "parent link is hidden from serialization");
   s.ordSpd = 15; s.ordHdg = 90; run(dt => Sim.stepUnit(s, dt, s, dt), 60);
   assert.ok(s.x > 0.1); assert.equal(h.x, s.x); assert.equal(h.y, s.y); assert.equal(h.hdg, s.hdg); assert.equal(h.spd, s.spd);
 });
 test("a helicopter at 0 hp, or on a ship that went down, is out of play; reset brings the full set back", () => {
-  const s = Sim.newShip(); s.type = "ddg51"; Sim.resetShip(s); s.helis[0].hp = 0; Sim.stepUnit(s, 0.1, s, 0.1);
-  assert.equal(s.helis[0].state, "lost"); assert.equal(s.helis[1].state, "hangar");
-  s.sunk = true; Sim.stepUnit(s, 0.1, s, 0.1); assert.ok(s.helis.every(h => h.state === "lost"));
-  Sim.resetShip(s); assert.ok(s.helis.length === 2 && s.helis.every(h => h.hp === Sim.CFG.HELI.HP) && s.helis.filter(h => h.state === "deck").length === 1 && s.helis[1].state === "hangar", "one on deck, the rest in the hangar");
+  const s = Sim.newShip(); s.type = "ddg51"; Sim.resetShip(s); s.hunits[0].hp = 0; Sim.stepUnit(s, 0.1, s, 0.1);
+  assert.equal(s.hunits[0].state, "lost"); assert.equal(s.hunits[1].state, "hangar");
+  s.sunk = true; Sim.stepUnit(s, 0.1, s, 0.1); assert.ok(s.hunits.every(h => h.state === "lost"));
+  Sim.resetShip(s); assert.ok(s.hunits.length === 2 && s.hunits.every(h => h.hp === Sim.CFG.HUNIT.HP) && s.hunits.filter(h => h.state === "deck").length === 1 && s.hunits[1].state === "hangar", "one on deck, the rest in the hangar");
 });
 test("human, AI and ally units carry helicopters the same way, and an AI takeover keeps them", () => {
   const ally = Sim.newAlly(0, 5), me = Sim.newShip();
-  assert.equal(ally.helis.length, Sim.heliCap(ally)); assert.equal(me.helis.length, Sim.heliCap(me));
+  assert.equal(ally.hunits.length, Sim.hunitCap(ally)); assert.equal(me.hunits.length, Sim.hunitCap(me));
   const L = require("../lobby.js"), r = L.newRoom({ name: "R", mode: "crew", max: 8 }, "host", "H"); r.traffic = false; L.add(r, "g1", "A");
   L.act(r, "host", { a: "ships", team: "A", n: 2 }); L.act(r, "host", { a: "ships", team: "B", n: 2 }); L.act(r, "host", { a: "assign", id: "host", team: "A", ship: 0 }); L.act(r, "host", { a: "assign", id: "g1", team: "B", ship: 0 }); L.autoRoles(r, () => 0.3);
   const ships = Sim.buildMatch(r, 5).ships;
-  for (const o of ships) assert.equal(o.unit.helis.length, Sim.SHIPS[o.type].heli.count, o.type + " " + o.unit.ctl);
-  const h = ships.find(o => o.pids.length).unit, was = h.helis; h.helis[0].state = "air"; h.helis[0].alt = 400;
-  Sim.dropPlayer(h, h.pids[0]); assert.equal(h.ctl, "ai"); assert.equal(h.helis, was, "same objects"); assert.equal(h.helis[0].state, "air");
+  for (const o of ships) assert.equal(o.unit.hunits.length, Sim.SHIPS[o.type].hunit.count, o.type + " " + o.unit.ctl);
+  const h = ships.find(o => o.pids.length).unit, was = h.hunits; h.hunits[0].state = "air"; h.hunits[0].alt = 400;
+  Sim.dropPlayer(h, h.pids[0]); assert.equal(h.ctl, "ai"); assert.equal(h.hunits, was, "same objects"); assert.equal(h.hunits[0].state, "air");
 });
 test("the own-ship view lists the helicopters", () => {
-  const s = Sim.newShip(); s.type = "t055"; Sim.resetShip(s); s.helis[0].state = "air"; s.helis[0].alt = 499.6; s.helis[1].hp = 40;
-  const v = Sim.viewFor([s], [], s, null, false).own.helis;
+  const s = Sim.newShip(); s.type = "t055"; Sim.resetShip(s); s.hunits[0].state = "air"; s.hunits[0].alt = 499.6; s.hunits[1].hp = 40;
+  const v = Sim.viewFor([s], [], s, null, false).own.hunits;
   assert.deepEqual(v.map(h => [h.state, h.alt, h.hp]), [["air", 500, 100], ["hangar", 0, 40]]);
 });
 
-// ---- helicopters, stage H1 (launch) ----
-const heliShip = () => { const s = Sim.newShip(); s.type = "ddg51"; Sim.resetShip(s); return s; };
+// ---- hunits, stage H1 (launch) ----
+const hunitShip = () => { const s = Sim.newShip(); s.type = "ddg51"; Sim.resetShip(s); return s; };
 const cmd = (s, o) => Sim.command(s, o, { contacts: [], missiles: [] });
 test("send starts a 30 s timer on deck, then lift-off and climb to the default height", () => {
-  const s = heliShip(), h = s.helis[0], H = Sim.CFG.HELI;
-  assert.equal(cmd(s, { type: "send_heli" }).ok, true); assert.equal(h.state, "starting"); assert.equal(h.t, H.START);
+  const s = hunitShip(), h = s.hunits[0], H = Sim.CFG.HUNIT;
+  assert.equal(cmd(s, { type: "send_hunit" }).ok, true); assert.equal(h.state, "starting"); assert.equal(h.t, H.START);
   run(dt => Sim.rotorStep(s, dt), 29); assert.equal(h.state, "starting"); assert.equal(h.alt, 0);
   run(dt => Sim.rotorStep(s, dt), 1.2); assert.equal(h.state, "air");
   run(dt => Sim.rotorStep(s, dt), 5); assert.ok(h.alt > 0 && h.alt < H.ALT_DEFAULT, "climbing");
-  { const t = Sim.CFG.HELI, g = { alt: 0, vs: 0, goalAlt: 400 }; let prev = 0, ok = true; for (let i = 0; i < 6000; i++) { Sim.heliClimb(g, 0.1); if (g.alt === 400) break; if (Math.abs(g.vs - prev) > t.CLIMB_ACCEL * 0.1 + 1e-9) ok = false; prev = g.vs; } assert.ok(ok, "vertical speed changes smoothly"); assert.equal(g.alt, 400); }
+  { const t = Sim.CFG.HUNIT, g = { alt: 0, vs: 0, goalAlt: 400 }; let prev = 0, ok = true; for (let i = 0; i < 6000; i++) { Sim.hunitClimb(g, 0.1); if (g.alt === 400) break; if (Math.abs(g.vs - prev) > t.CLIMB_ACCEL * 0.1 + 1e-9) ok = false; prev = g.vs; } assert.ok(ok, "vertical speed changes smoothly"); assert.equal(g.alt, 400); }
   run(dt => Sim.rotorStep(s, dt), H.ALT_DEFAULT / H.CLIMB + 2 * H.CLIMB / H.CLIMB_ACCEL); assert.equal(h.alt, H.ALT_DEFAULT); assert.equal(h.vs, 0);
 });
 test("one launch at a time; the second goes after the first has left the deck", () => {
-  const s = heliShip(); assert.equal(cmd(s, { type: "send_heli" }).ok, true);
-  const r = cmd(s, { type: "send_heli" }); assert.equal(r.ok, false); assert.equal(r.msg || r.err || r.reason, "Launch in progress.");
-  run(dt => Sim.rotorStep(s, dt), 31); assert.equal(cmd(s, { type: "send_heli" }).ok, true); assert.equal(s.helis[1].state, "starting");
-  run(dt => Sim.rotorStep(s, dt), 31); assert.equal(cmd(s, { type: "send_heli" }).ok, false, "none left on deck");
+  const s = hunitShip(); assert.equal(cmd(s, { type: "send_hunit" }).ok, true);
+  const r = cmd(s, { type: "send_hunit" }); assert.equal(r.ok, false); assert.equal(r.msg || r.err || r.reason, "Launch in progress.");
+  run(dt => Sim.rotorStep(s, dt), 31); assert.equal(cmd(s, { type: "send_hunit" }).ok, true); assert.equal(s.hunits[1].state, "starting");
+  run(dt => Sim.rotorStep(s, dt), 31); assert.equal(cmd(s, { type: "send_hunit" }).ok, false, "none left on deck");
 });
 test("cancel before lift-off puts the helicopter back on deck; nothing to cancel otherwise", () => {
-  const s = heliShip(); assert.equal(cmd(s, { type: "cancel_heli" }).ok, false);
-  cmd(s, { type: "send_heli" }); run(dt => Sim.rotorStep(s, dt), 10); assert.equal(cmd(s, { type: "cancel_heli" }).ok, true);
-  assert.equal(s.helis[0].state, "deck"); run(dt => Sim.rotorStep(s, dt), 40); assert.equal(s.helis[0].state, "deck");
-  cmd(s, { type: "send_heli" }); run(dt => Sim.rotorStep(s, dt), 31); assert.equal(cmd(s, { type: "cancel_heli" }).ok, false, "already airborne");
+  const s = hunitShip(); assert.equal(cmd(s, { type: "cancel_hunit" }).ok, false);
+  cmd(s, { type: "send_hunit" }); run(dt => Sim.rotorStep(s, dt), 10); assert.equal(cmd(s, { type: "cancel_hunit" }).ok, true);
+  assert.equal(s.hunits[0].state, "deck"); run(dt => Sim.rotorStep(s, dt), 40); assert.equal(s.hunits[0].state, "deck");
+  cmd(s, { type: "send_hunit" }); run(dt => Sim.rotorStep(s, dt), 31); assert.equal(cmd(s, { type: "cancel_hunit" }).ok, false, "already airborne");
 });
 test("launch time scales with the match speed (tk) and is frozen at zero time", () => {
-  const s = heliShip(); s.tk = 2; cmd(s, { type: "send_heli" }); assert.equal(s.helis[0].t, Sim.CFG.HELI.START / 2);
-  run(dt => Sim.rotorStep(s, 0), 60); assert.equal(s.helis[0].state, "starting", "paused");
-  run(dt => Sim.rotorStep(s, dt), 14); assert.equal(s.helis[0].state, "starting"); run(dt => Sim.rotorStep(s, dt), 1.2); assert.equal(s.helis[0].state, "air");
+  const s = hunitShip(); s.tk = 2; cmd(s, { type: "send_hunit" }); assert.equal(s.hunits[0].t, Sim.CFG.HUNIT.START / 2);
+  run(dt => Sim.rotorStep(s, 0), 60); assert.equal(s.hunits[0].state, "starting", "paused");
+  run(dt => Sim.rotorStep(s, dt), 14); assert.equal(s.hunits[0].state, "starting"); run(dt => Sim.rotorStep(s, dt), 1.2); assert.equal(s.hunits[0].state, "air");
 });
 test("a helicopter in the air holds over the moving ship; the view shows progress and countdown", () => {
-  const s = heliShip(); cmd(s, { type: "send_heli" }); run(dt => Sim.rotorStep(s, dt), 15);
-  const v = Sim.viewFor([s], [], s, null, false).own.helis[0]; assert.equal(v.state, "starting"); assert.equal(v.left, 15); assert.ok(Math.abs(v.prog - 0.5) < 0.02);
-  run(dt => Sim.rotorStep(s, dt), 16); s.x = 3; s.y = 4; s.hdg = 90; Sim.rotorStep(s, 0.1); assert.equal(s.helis[0].x, 3); assert.equal(s.helis[0].y, 4);
-  s.sunk = true; cmd(s, { type: "send_heli" }); assert.equal(cmd(s, { type: "send_heli" }).ok, false);
+  const s = hunitShip(); cmd(s, { type: "send_hunit" }); run(dt => Sim.rotorStep(s, dt), 15);
+  const v = Sim.viewFor([s], [], s, null, false).own.hunits[0]; assert.equal(v.state, "starting"); assert.equal(v.left, 15); assert.ok(Math.abs(v.prog - 0.5) < 0.02);
+  run(dt => Sim.rotorStep(s, dt), 16); s.x = 3; s.y = 4; s.hdg = 90; Sim.rotorStep(s, 0.1); assert.equal(s.hunits[0].x, 3); assert.equal(s.hunits[0].y, 4);
+  s.sunk = true; cmd(s, { type: "send_hunit" }); assert.equal(cmd(s, { type: "send_hunit" }).ok, false);
 });
 test("a helicopter on a ship that goes down mid-start is lost; AI and human use the same command", () => {
-  const s = heliShip(); cmd(s, { type: "send_heli" }); s.sunk = true; Sim.rotorSync(s); assert.equal(s.helis[0].state, "lost");
-  const a = Sim.newAlly(0, 0); assert.equal(cmd(a, { type: "send_heli" }).ok, true); assert.equal(a.helis[0].state, "starting");
+  const s = hunitShip(); cmd(s, { type: "send_hunit" }); s.sunk = true; Sim.rotorSync(s); assert.equal(s.hunits[0].state, "lost");
+  const a = Sim.newAlly(0, 0); assert.equal(cmd(a, { type: "send_hunit" }).ok, true); assert.equal(a.hunits[0].state, "starting");
 });
 
-// ---- helicopters, stage H2 (one deck spot, flight controls) ----
+// ---- hunits, stage H2 (one deck spot, flight controls) ----
 test("only one helicopter on deck at a time; the next one is brought out only when the deck is free", () => {
-  const s = heliShip(); assert.deepEqual(s.helis.map(h => h.state), ["deck", "hangar"]);
-  assert.equal(cmd(s, { type: "send_heli", id: s.helis[1].id }).ok, false, "deck occupied by H1"); assert.equal(s.helis[1].state, "hangar");
-  assert.equal(cmd(s, { type: "send_heli" }).ok, true); assert.equal(s.helis[0].state, "starting");
-  assert.equal(cmd(s, { type: "send_heli" }).ok, false, "launch in progress"); assert.equal(s.helis[1].state, "hangar");
-  run(dt => Sim.rotorStep(s, dt), 31); assert.equal(s.helis[0].state, "air"); assert.equal(s.helis.filter(h => h.state === "deck" || h.state === "starting").length, 0);
-  assert.equal(cmd(s, { type: "send_heli" }).ok, true); assert.equal(s.helis[1].state, "starting"); assert.equal(s.helis.filter(h => h.state === "deck" || h.state === "starting").length, 1);
-  cmd(s, { type: "cancel_heli" }); assert.equal(s.helis[1].state, "deck");
+  const s = hunitShip(); assert.deepEqual(s.hunits.map(h => h.state), ["deck", "hangar"]);
+  assert.equal(cmd(s, { type: "send_hunit", id: s.hunits[1].id }).ok, false, "deck occupied by H1"); assert.equal(s.hunits[1].state, "hangar");
+  assert.equal(cmd(s, { type: "send_hunit" }).ok, true); assert.equal(s.hunits[0].state, "starting");
+  assert.equal(cmd(s, { type: "send_hunit" }).ok, false, "launch in progress"); assert.equal(s.hunits[1].state, "hangar");
+  run(dt => Sim.rotorStep(s, dt), 31); assert.equal(s.hunits[0].state, "air"); assert.equal(s.hunits.filter(h => h.state === "deck" || h.state === "starting").length, 0);
+  assert.equal(cmd(s, { type: "send_hunit" }).ok, true); assert.equal(s.hunits[1].state, "starting"); assert.equal(s.hunits.filter(h => h.state === "deck" || h.state === "starting").length, 1);
+  cmd(s, { type: "cancel_hunit" }); assert.equal(s.hunits[1].state, "deck");
 });
-const airHeli = () => { const s = heliShip(); cmd(s, { type: "send_heli" }); run(dt => Sim.rotorStep(s, dt), 31); run(dt => Sim.rotorStep(s, dt), 25); return s; };
+const airHUnit = () => { const s = hunitShip(); cmd(s, { type: "send_hunit" }); run(dt => Sim.rotorStep(s, dt), 31); run(dt => Sim.rotorStep(s, dt), 25); return s; };
 test("throttle, heading and altitude orders: speed and turn rates, limits, hover", () => {
-  const s = airHeli(), h = s.helis[0], H = Sim.CFG.HELI; assert.equal(h.hold, true);
-  assert.equal(cmd(s, { type: "heli_speed", thr: "max" }).ok, true); assert.equal(h.hold, false); assert.equal(h.ordSpd, H.KT_MAX);
-  const x0 = h.x, y0 = h.y; run(dt => Sim.heliFly(s, dt), 10); assert.ok(Math.abs(h.spd - H.ACCEL * 10) < 0.01, "accelerates at ACCEL");
-  run(dt => Sim.heliFly(s, dt), 30); assert.equal(h.spd, H.KT_MAX); assert.ok(Math.hypot(h.x - x0, h.y - y0) > 0.5, "moved");
-  cmd(s, { type: "heli_course", hdg: 90 }); run(dt => Sim.heliFly(s, dt), 5); assert.ok(Math.abs(Sim.diff(h.hdg, 0) - H.TURN * 5) < 0.01, "turn rate"); run(dt => Sim.heliFly(s, dt), 20); assert.equal(h.hdg, 90);
-  cmd(s, { type: "heli_speed", thr: "half" }); assert.equal(h.ordSpd, H.KT_MAX * H.HALF_K); cmd(s, { type: "heli_speed", thr: "hover" }); run(dt => Sim.heliFly(s, dt), 60); assert.equal(h.spd, 0); const px = h.x; run(dt => Sim.heliFly(s, dt), 10); assert.equal(h.x, px, "hover stays put");
-  cmd(s, { type: "heli_speed", thr: "back" }); run(dt => Sim.heliFly(s, dt), 30); assert.equal(h.spd, -H.BACK_KT); assert.ok(h.x < px, "backing away (heading 90)");
-  assert.equal(cmd(s, { type: "heli_speed", kt: 999 }).ok, true); assert.equal(h.ordSpd, H.KT_MAX); assert.equal(cmd(s, { type: "heli_speed", thr: "zzz" }).ok, false);
-  cmd(s, { type: "heli_alt", alt: 1500 }); assert.equal(h.goalAlt, 1500); run(dt => Sim.rotorStep(s, dt), 10); assert.ok(h.alt > 500 && h.alt < 1500); run(dt => Sim.rotorStep(s, dt), 60); assert.equal(h.alt, 1500);
-  cmd(s, { type: "heli_alt", alt: 99999 }); assert.equal(h.goalAlt, H.ALT_MAX); cmd(s, { type: "heli_alt", alt: 1 }); assert.equal(h.goalAlt, H.ALT_MIN);
-  assert.equal(cmd(s, { type: "heli_alt", alt: "x" }).ok, false);
+  const s = airHUnit(), h = s.hunits[0], H = Sim.CFG.HUNIT; assert.equal(h.hold, true);
+  assert.equal(cmd(s, { type: "hunit_speed", thr: "max" }).ok, true); assert.equal(h.hold, false); assert.equal(h.ordSpd, H.KT_MAX);
+  const x0 = h.x, y0 = h.y; run(dt => Sim.hunitFly(s, dt), 10); assert.ok(Math.abs(h.spd - H.ACCEL * 10) < 0.01, "accelerates at ACCEL");
+  run(dt => Sim.hunitFly(s, dt), 30); assert.equal(h.spd, H.KT_MAX); assert.ok(Math.hypot(h.x - x0, h.y - y0) > 0.5, "moved");
+  cmd(s, { type: "hunit_course", hdg: 90 }); run(dt => Sim.hunitFly(s, dt), 5); assert.ok(Math.abs(Sim.diff(h.hdg, 0) - H.TURN * 5) < 0.01, "turn rate"); run(dt => Sim.hunitFly(s, dt), 20); assert.equal(h.hdg, 90);
+  cmd(s, { type: "hunit_speed", thr: "half" }); assert.equal(h.ordSpd, H.KT_MAX * H.HALF_K); cmd(s, { type: "hunit_speed", thr: "hover" }); run(dt => Sim.hunitFly(s, dt), 60); assert.equal(h.spd, 0); const px = h.x; run(dt => Sim.hunitFly(s, dt), 10); assert.equal(h.x, px, "hover stays put");
+  cmd(s, { type: "hunit_speed", thr: "back" }); run(dt => Sim.hunitFly(s, dt), 30); assert.equal(h.spd, -H.BACK_KT); assert.ok(h.x < px, "backing away (heading 90)");
+  assert.equal(cmd(s, { type: "hunit_speed", kt: 999 }).ok, true); assert.equal(h.ordSpd, H.KT_MAX); assert.equal(cmd(s, { type: "hunit_speed", thr: "zzz" }).ok, false);
+  cmd(s, { type: "hunit_alt", alt: 1500 }); assert.equal(h.goalAlt, 1500); run(dt => Sim.rotorStep(s, dt), 10); assert.ok(h.alt > 500 && h.alt < 1500); run(dt => Sim.rotorStep(s, dt), 60); assert.equal(h.alt, 1500);
+  cmd(s, { type: "hunit_alt", alt: 99999 }); assert.equal(h.goalAlt, H.ALT_MAX); cmd(s, { type: "hunit_alt", alt: 1 }); assert.equal(h.goalAlt, H.ALT_MIN);
+  assert.equal(cmd(s, { type: "hunit_alt", alt: "x" }).ok, false);
 });
 test("helicopter radar: far contact feeds the ship's tracks; link ON shares it, OFF does not", () => {
-  const s = airHeli(), h = s.helis[0], H = Sim.CFG.HELI; s.x = 0; s.y = 0; s.team = "a"; h.x = 0; h.y = 60; h.hold = false;
-  const E = Sim.newShip(); E.team = "b"; E.x = 0; E.y = 90; const fh = { id: "e1.h1", kind: "rotor", state: "air", hp: 100, x: 0, y: 90, hdg: 0, spd: 0, alt: 2000, rcs: 10000 }; E.helis = [fh];
+  const s = airHUnit(), h = s.hunits[0], H = Sim.CFG.HUNIT; s.x = 0; s.y = 0; s.team = "a"; h.x = 0; h.y = 60; h.hold = false;
+  const E = Sim.newShip(); E.team = "b"; E.x = 0; E.y = 90; const fh = { id: "e1.h1", kind: "rotor", state: "air", hp: 100, x: 0, y: 90, hdg: 0, spd: 0, alt: 2000, rcs: 10000 }; E.hunits = [fh];
   assert.ok(Math.hypot(fh.x - s.x, fh.y - s.y) > Sim.CFG.RADAR.HORIZON, "beyond the ship's own reach");
-  run(dt => Sim.heliRadarStep(s, Sim.airHelis([s, E], s), dt), 90); const t = Sim.trkOf(s, fh); assert.equal(t.tracked, true); assert.equal(t.lk, false); assert.equal(t.mk, true); assert.equal(h.emit.range, H.RADAR_RANGE);
+  run(dt => Sim.hunitRadarStep(s, Sim.airHUnits([s, E], s), dt), 90); const t = Sim.trkOf(s, fh); assert.equal(t.tracked, true); assert.equal(t.lk, false); assert.equal(t.mk, true); assert.equal(h.emit.range, H.RADAR_RANGE);
   const mate = Sim.newShip(); mate.team = "a"; mate.link = true; s.link = true; Sim.teamLinkStep({ units: [s, mate, E], missiles: [], fixes: {} }, 0.1); assert.equal(Sim.trkOf(mate, fh).tracked, true, "link ON: the team gets it");
   const m2 = Sim.newShip(); m2.team = "a"; s.link = false; Sim.teamLinkStep({ units: [s, m2, E], missiles: [], fixes: {} }, 0.1); const q = Sim.peekTrk(m2, fh); assert.ok(!q || !q.tracked, "link OFF: nothing is shared");
 });
 test("low flight cuts the range a helicopter is detected at", () => {
-  const rate = alt => { const f = { id: "x", kind: "rotor", alt, x: 20, y: 0, hdg: 0, spd: 0, rcs: Sim.CFG.HELI.RCS }; return Sim.pDetect(20, f); };
-  const lo = rate(Sim.CFG.HELI.LOW_ALT), hi = rate(Sim.CFG.HELI.LOW_ALT + 200); assert.ok(hi > 0.3 && lo < hi / 5, "low pass is far harder to detect");
+  const rate = alt => { const f = { id: "x", kind: "rotor", alt, x: 20, y: 0, hdg: 0, spd: 0, rcs: Sim.CFG.HUNIT.RCS }; return Sim.pDetect(20, f); };
+  const lo = rate(Sim.CFG.HUNIT.LOW_ALT), hi = rate(Sim.CFG.HUNIT.LOW_ALT + 200); assert.ok(hi > 0.3 && lo < hi / 5, "low pass is far harder to detect");
 });
 test("world: an enemy ship detects an airborne helicopter, high and not low; stepWorld stays finite", () => {
   const L = require("../lobby.js"), r = L.newRoom({ name: "R", mode: "solo", max: 4 }, "host", "H"); L.add(r, "g1", "G"); L.move(r, "host", "A"); L.move(r, "g1", "B");
   const W = Sim.newWorld(Sim.buildMatch(r, 11)), A = W.units.find(u => u.id === "a1"), B = W.units.find(u => u.id === "b1"); A.x = 0; A.y = -20; B.x = 0; B.y = 20;
-  const h = A.helis[0]; h.state = "air"; h.hold = false; h.x = 0; h.y = -4; h.alt = 1500; h.goalAlt = 1500; h.ordSpd = 0; B.radar.on = true;
+  const h = A.hunits[0]; h.state = "air"; h.hold = false; h.x = 0; h.y = -4; h.alt = 1500; h.goalAlt = 1500; h.ordSpd = 0; B.radar.on = true;
   for (let t = 0; t < 900; t++) Sim.stepWorld(W, 0.1, 0.1); const hit = Sim.peekTrk(B, h); assert.ok(hit && hit.tracked, "high helicopter is tracked by the enemy ship");
   const v = Sim.viewFor(W.units, W.missiles, B, "g1"); assert.ok(v.tracks.some(t => t.id === h.id && t.seen), "and shows on the enemy's scope view");
   h.alt = 100; h.goalAlt = 100; h.x = 0; h.y = 8; B.trk[h.id].tracked = false; B.trk[h.id].q = 0; for (let t = 0; t < 300; t++) Sim.stepWorld(W, 0.1, 0.1); // 28 nm away, low: out of reach
   assert.ok(W.units.every(u => Number.isFinite(u.x)));
 });
-const both = (s, secs) => run(dt => { Sim.heliFly(s, dt); Sim.rotorStep(s, dt); s.x += Math.sin(s.hdg * Math.PI / 180) * s.spd / 3600 * dt; s.y += Math.cos(s.hdg * Math.PI / 180) * s.spd / 3600 * dt; }, secs);
+const both = (s, secs) => run(dt => { Sim.hunitFly(s, dt); Sim.rotorStep(s, dt); s.x += Math.sin(s.hdg * Math.PI / 180) * s.spd / 3600 * dt; s.y += Math.cos(s.hdg * Math.PI / 180) * s.spd / 3600 * dt; }, secs);
 test("waypoint: flies there, arrives, hovers; manual order cancels it", () => {
-  const s = airHeli(), h = s.helis[0], H = Sim.CFG.HELI, x0 = h.x, y0 = h.y;
-  assert.equal(cmd(s, { type: "heli_goto", x: x0 + 6, y: y0 + 8 }).ok, true); assert.equal(h.hold, false); assert.equal(cmd(s, { type: "heli_goto", x: "a", y: 1 }).ok, false);
+  const s = airHUnit(), h = s.hunits[0], H = Sim.CFG.HUNIT, x0 = h.x, y0 = h.y;
+  assert.equal(cmd(s, { type: "hunit_goto", x: x0 + 6, y: y0 + 8 }).ok, true); assert.equal(h.hold, false); assert.equal(cmd(s, { type: "hunit_goto", x: "a", y: 1 }).ok, false);
   both(s, 600); assert.equal(h.wp, null, "arrived"); assert.ok(Math.hypot(h.x - (x0 + 6), h.y - (y0 + 8)) < H.ARRIVE + 1e-9); assert.equal(h.spd, 0); const px = h.x; both(s, 20); assert.equal(h.x, px, "hovers");
-  cmd(s, { type: "heli_goto", x: h.x + 5, y: h.y }); assert.ok(h.wp); cmd(s, { type: "heli_speed", thr: "hover" }); assert.equal(h.wp, null);
+  cmd(s, { type: "hunit_goto", x: h.x + 5, y: h.y }); assert.ok(h.wp); cmd(s, { type: "hunit_speed", thr: "hover" }); assert.equal(h.wp, null);
 });
 test("land: returns to a moving ship, descends, refills; deck must be free; cancel holds", () => {
-  const s = airHeli(), h = s.helis[0], H = Sim.CFG.HELI; s.ordSpd = s.spd = 15; h.flares = 3; h.sonobuoys = 0;
-  cmd(s, { type: "heli_speed", thr: "max" }); both(s, 30); assert.ok(Math.hypot(h.x - s.x, h.y - s.y) > 0.3, "away from the ship");
-  assert.equal(cmd(s, { type: "heli_land" }).ok, true); assert.equal(h.state, "returning"); assert.equal(cmd(s, { type: "heli_alt", alt: 900 }).ok, false);
-  both(s, 30); assert.equal(cmd(s, { type: "heli_cancel_land" }).ok, true); assert.equal(h.state, "air"); assert.equal(h.ordSpd, 0); const a = h.alt;
+  const s = airHUnit(), h = s.hunits[0], H = Sim.CFG.HUNIT; s.ordSpd = s.spd = 15; h.flares = 3; h.sonobuoys = 0;
+  cmd(s, { type: "hunit_speed", thr: "max" }); both(s, 30); assert.ok(Math.hypot(h.x - s.x, h.y - s.y) > 0.3, "away from the ship");
+  assert.equal(cmd(s, { type: "hunit_land" }).ok, true); assert.equal(h.state, "returning"); assert.equal(cmd(s, { type: "hunit_alt", alt: 900 }).ok, false);
+  both(s, 30); assert.equal(cmd(s, { type: "hunit_cancel_land" }).ok, true); assert.equal(h.state, "air"); assert.equal(h.ordSpd, 0); const a = h.alt;
   assert.ok(h.alt >= 400 || h.alt === a); both(s, 30); assert.equal(h.spd, 0, "hovering where it is");
-  cmd(s, { type: "heli_land" }); both(s, 400); assert.equal(h.state, "deck"); assert.equal(h.alt, 0); assert.equal(h.flares, H.FLARES); assert.equal(h.sonobuoys, H.SONOBUOYS);
-  cmd(s, { type: "send_heli" }); run(dt => Sim.rotorStep(s, dt), 31); assert.equal(h.state, "air"); const h2 = s.helis[1]; cmd(s, { type: "send_heli" }); assert.equal(h2.state, "starting");
-  assert.equal(cmd(s, { type: "heli_land", id: h.id }).ok, false, "deck occupied");
+  cmd(s, { type: "hunit_land" }); both(s, 400); assert.equal(h.state, "deck"); assert.equal(h.alt, 0); assert.equal(h.flares, H.FLARES); assert.equal(h.sonobuoys, H.SONOBUOYS);
+  cmd(s, { type: "send_hunit" }); run(dt => Sim.rotorStep(s, dt), 31); assert.equal(h.state, "air"); const h2 = s.hunits[1]; cmd(s, { type: "send_hunit" }); assert.equal(h2.state, "starting");
+  assert.equal(cmd(s, { type: "hunit_land", id: h.id }).ok, false, "deck occupied");
 });
 test("flight orders need a helicopter in the air; hold follows the ship until the first order; same for AI units", () => {
-  const s = heliShip(); assert.equal(cmd(s, { type: "heli_speed", thr: "max" }).ok, false); assert.equal(cmd(s, { type: "heli_alt", alt: 800 }).ok, false);
-  const t = airHeli(), h = t.helis[0]; t.x = 5; t.y = 7; Sim.rotorStep(t, 0.1); assert.equal(h.x, 5); assert.equal(h.y, 7);
-  cmd(t, { type: "heli_course", hdg: 45 }); assert.equal(h.hold, false); t.x = 9; Sim.rotorStep(t, 0.1); assert.equal(h.x, 5, "left behind once flying");
-  const a = Sim.newAlly(0, 0); cmd(a, { type: "send_heli" }); run(dt => Sim.rotorStep(a, dt), 31); assert.equal(cmd(a, { type: "heli_speed", thr: "half" }).ok, true); run(dt => Sim.stepUnit(a, dt, a, dt), 20); assert.ok(a.helis[0].spd > 0);
-  const v = Sim.viewFor([t], [], t, null, false).own.helis[0]; assert.equal(v.ordHdg, 45); assert.ok("x" in v && "y" in v && "spd" in v && "goalAlt" in v);
+  const s = hunitShip(); assert.equal(cmd(s, { type: "hunit_speed", thr: "max" }).ok, false); assert.equal(cmd(s, { type: "hunit_alt", alt: 800 }).ok, false);
+  const t = airHUnit(), h = t.hunits[0]; t.x = 5; t.y = 7; Sim.rotorStep(t, 0.1); assert.equal(h.x, 5); assert.equal(h.y, 7);
+  cmd(t, { type: "hunit_course", hdg: 45 }); assert.equal(h.hold, false); t.x = 9; Sim.rotorStep(t, 0.1); assert.equal(h.x, 5, "left behind once flying");
+  const a = Sim.newAlly(0, 0); cmd(a, { type: "send_hunit" }); run(dt => Sim.rotorStep(a, dt), 31); assert.equal(cmd(a, { type: "hunit_speed", thr: "half" }).ok, true); run(dt => Sim.stepUnit(a, dt, a, dt), 20); assert.ok(a.hunits[0].spd > 0);
+  const v = Sim.viewFor([t], [], t, null, false).own.hunits[0]; assert.equal(v.ordHdg, 45); assert.ok("x" in v && "y" in v && "spd" in v && "goalAlt" in v);
 });
 
 test("H4: an enemy airborne helicopter is a valid SAM target (id string); a hit takes it out of play", () => {
   const ship = Sim.newShip(), h = { id: "en.h1", kind: "rotor", state: "air", hp: 100, x: 0, y: 6, hdg: 0 };
-  assert.match(Sim.launchSam(ship, [], "en.h1", null, false, []), /Select an airborne helicopter/);
-  h.state = "hangar"; assert.match(Sim.launchSam(ship, [], "en.h1", null, false, [h]), /Select an airborne helicopter/); h.state = "air";
-  assert.equal(Sim.launchSam(ship, [], "en.h1", null, false, [h]), Sim.classOf(ship).sam + " launched.");
-  const P = Sim.CFG.DEFENSE.SAM.P; Sim.CFG.DEFENSE.SAM.P = 2; ship.def.sams[0].t = 0; // hit roll always succeeds
-  run(dt => Sim.stepDefense(ship, [], dt, [h]), 120); Sim.CFG.DEFENSE.SAM.P = P;
-  assert.equal(h.state, "lost"); assert.equal(h.hp, 0); assert.equal(ship.def.sams.length, 0);
+  assert.match(Sim.launchCounter(ship, [], "en.h1", null, false, []), /Select an airborne helicopter/);
+  h.state = "hangar"; assert.match(Sim.launchCounter(ship, [], "en.h1", null, false, [h]), /Select an airborne helicopter/); h.state = "air";
+  assert.equal(Sim.launchCounter(ship, [], "en.h1", null, false, [h]), Sim.classOf(ship).counter + " launched.");
+  const P = Sim.CFG.DEFENSE.COUNTER.P; Sim.CFG.DEFENSE.COUNTER.P = 2; ship.def.counters[0].t = 0; // hit roll always succeeds
+  run(dt => Sim.stepDefense(ship, [], dt, [h]), 120); Sim.CFG.DEFENSE.COUNTER.P = P;
+  assert.equal(h.state, "lost"); assert.equal(h.hp, 0); assert.equal(ship.def.counters.length, 0);
 });

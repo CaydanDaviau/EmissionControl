@@ -41,7 +41,7 @@ test("slots = the hull's missile count; torpedoes, chaff and noisemakers are fix
   const r = Lobby.newRoom({ name: "x", mode: "solo", max: 4 }, "host", "H"), act = m => Lobby.act(r, "host", m);
   act({ a: "ptype", id: "host", type: "pr956" });
   assert.equal(act({ a: "load", id: "host", item: "ssm", n: 9 }).ok, false, "over budget");
-  assert.equal(act({ a: "load", id: "host", item: "sam", n: 30 }).ok, true); assert.equal(act({ a: "load", id: "host", item: "ssm", n: 16 }).ok, true);
+  assert.equal(act({ a: "load", id: "host", item: "counter", n: 30 }).ok, true); assert.equal(act({ a: "load", id: "host", item: "ssm", n: 16 }).ok, true);
   assert.equal(act({ a: "load", id: "host", item: "tor", n: 1 }).ok, false, "torpedoes are not a slot item"); assert.equal(Lobby.loadOf(r.players[0]).tor, 4, "one per tube"); assert.equal(Lobby.loadOf(r.players[0]).chaff, 20); assert.equal(Lobby.loadOf(r.players[0]).noise, 10);
-  act({ a: "ptype", id: "host", type: "t055" }); assert.equal(Lobby.loadOf(r.players[0]).sam, 24, "new hull, its own default loadout");
+  act({ a: "ptype", id: "host", type: "t055" }); assert.equal(Lobby.loadOf(r.players[0]).counter, 24, "new hull, its own default loadout");
 });
