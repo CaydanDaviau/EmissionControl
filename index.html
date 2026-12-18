@@ -506,7 +506,7 @@ body.full #sensPage #scopeWrap,body.full #wpnPage #scopeWrap,body.full #defPage 
           <div class="sec">
             <h5>VIEW</h5>
             <div class="row"><button id="v0" class="on" style="flex:1">RADAR</button><button id="v2" style="flex:1">THERMAL</button><button id="v3" style="flex:1">ESM</button><button id="v4" style="flex:1">SONAR</button></div>
-            <div id="sonRow" style="display:none"><div class="row"><button id="sm0" class="on" style="flex:1">PASSIVE</button><button id="sm1" style="flex:1">ACTIVE</button></div><div class="row"><button id="pingB" style="flex:1"></button></div></div>
+            <div id="sonRow" style="display:none"><div class="row"><button id="sm0" class="on" style="flex:1">PASSIVE</button><button id="sm1" style="flex:1">ACTIVE</button><button id="sm2" style="flex:1">BUOYS</button></div><div class="row"><button id="pingB" style="flex:1"></button></div></div>
             <div class="row"><span style="flex:1">Range</span><button id="srm">-</button><span id="srv" style="min-width:64px;text-align:center"></span><button id="srp">+</button></div>
             <div class="row"><button id="radB" style="flex:1"></button></div>
                         <div class="row"><button id="linkB" style="flex:1"></button></div>
@@ -729,7 +729,7 @@ let pend=null; // where the last echo was tapped: its track gets selected when i
 let heat=[], echo=[], view=0; const altView=()=>stIdx===1?view:0; // 0 radar, 2 thermal, 3 ESM traces, 4 passive sonar: SENSORS page only, only this player's screen
 [0,2,3,4].forEach(n=>$("v"+n).onclick=()=>{ view=n; [0,2,3,4].forEach(k=>$("v"+k).classList.toggle("on",k===n)); identList(); identPanel(); $("sonRow").style.display=n===4?"":"none"; $("srm").parentNode.style.display=n===4?"none":""; // sonar has its own fixed scale
   });
-let sonMode=0; [0,1].forEach(n=>$("sm"+n).onclick=()=>{ sonMode=n; [0,1].forEach(k=>$("sm"+k).classList.toggle("on",k===n)); });
+let sonMode=0; [0,1,2].forEach(n=>$("sm"+n).onclick=()=>{ sonMode=n; [0,1,2].forEach(k=>$("sm"+k).classList.toggle("on",k===n)); identList(); });
 $("pingB").onclick=()=>{ cmdr({type:"sonar",on:!son.on}); identPanel(); };
 const noise=(a,b)=>{ const v=Math.sin(a*12.9898+b*78.233)*43758.5453; return v-Math.floor(v); };
 const thC=document.createElement("canvas"), thG=thC.getContext("2d"); let thKey="";
@@ -909,7 +909,15 @@ function fanTap(mx,my){ const G=fanGeom(); let best=null, bd=26;
 function sonTap(mx,my){ const {x0,x1,y0,y1}=sonGeom(); let best=null, bd=24;
   for(const e of son.con) for(const q of sonHist.get(e.id)||[]){ const age=son.t-q.t, x=x0+Sim.norm(q.brg)/360*(x1-x0), y=y0+Math.max(0,age)/SSPAN*(y1-y0), d=Math.hypot(x-mx,y-my); if(d<bd){ bd=d; best=e.id; } }
   sonSel=best; identList(); identPanel(); }
-function sonRows(){ return [...son.con].sort((a,b)=>a.n-b.n).map(e=>`<div class="idr ${e.cls}${sonSel===e.id?" sel":""}" data-son="${e.id}"><span>S${e.n}</span><span>${e.tor?"TORP":e.identified?TAGN[e.cls]:"UNK"}</span><span>${pad3(e.brg)}\u00b0</span><span>${e.trk?"TRK "+String(e.trk).padStart(4,"0"):""}</span><span class="s">${e.identified?"IDENTIFIED":e.idp!==null?Math.round(100*e.idp)+"%":""}</span></div>`).join("")||'<div class="note" style="padding:6px">Nothing heard.</div>'; }
+function drawBuoys(){ const W=cv.width/dpr, H=cv.height/dpr, bs=ship.buoys||[]; g.fillStyle="#04080e"; g.fillRect(0,0,W,H); g.font="12px monospace"; g.textAlign="center"; g.textBaseline="middle";
+  if(!bs.length){ g.fillStyle="#8ab"; g.fillText("No active sonobuoys.",W/2,H/2); return; }
+  const n=bs.length, cw=W/n; bs.forEach((b,i)=>{ const cx=cw*(i+0.5), cy=H*0.5, R=Math.min(cw*0.4,H*0.36); g.save();
+    g.strokeStyle="rgba(77,163,255,0.45)"; g.lineWidth=1.2; g.setLineDash([4,4]); g.beginPath(); g.arc(cx,cy,R,0,Math.PI*2); g.stroke(); g.setLineDash([]);
+    g.fillStyle="#4da3ff"; g.beginPath(); g.arc(cx,cy,4,0,Math.PI*2); g.fill();
+    g.fillStyle="#fff"; g.fillText(b.id.split(".").pop().toUpperCase()+"  "+b.bat+"s",cx,cy-R-14);
+    for(const c of (b.con||[])){ const a=(c.brg-90)*Math.PI/180, rr=R*Math.min(1,c.rng/b.range), px=cx+Math.cos(a)*rr, py=cy+Math.sin(a)*rr; g.fillStyle="#ffd83a"; g.beginPath(); g.arc(px,py,4,0,Math.PI*2); g.fill(); g.fillText(pad3(c.brg)+"\u00b0 "+c.rng+"nm",px,py-12); }
+    g.restore(); }); }
+function sonRows(){ if(sonMode===2){ const bs=ship.buoys||[]; return bs.map(b=>`<div class="idr"><span>${b.id.split(".").pop().toUpperCase()}</span><span>${b.bat}s</span><span>${b.range}nm</span><span>${(b.con||[]).length} ctc</span><span class="s">${(b.con||[]).map(c=>pad3(c.brg)+"\u00b0/"+c.rng+"nm").join(" ")||"clear"}</span></div>`).join("")||'<div class="note" style="padding:6px">No active sonobuoys.</div>'; } return [...son.con].sort((a,b)=>a.n-b.n).map(e=>`<div class="idr ${e.cls}${sonSel===e.id?" sel":""}" data-son="${e.id}"><span>S${e.n}</span><span>${e.tor?"TORP":e.identified?TAGN[e.cls]:"UNK"}</span><span>${pad3(e.brg)}\u00b0</span><span>${e.trk?"TRK "+String(e.trk).padStart(4,"0"):""}</span><span class="s">${e.identified?"IDENTIFIED":e.idp!==null?Math.round(100*e.idp)+"%":""}</span></div>`).join("")||'<div class="note" style="padding:6px">Nothing heard.</div>'; }
 function sonPanel(){ const e=son.con.find(c=>c.id===sonSel), b=$("idB"), pb=$("pingB"), label="Active sonar  "+(son.on?"ON":"OFF");
   if(pb.__l!==label){ pb.__l=label; pb.textContent=label; } pb.disabled=!!ship.dead[1]; pb.classList.toggle("on",!!son.on);
   const [wb,wr,wv,wk,wt]=I18n.lang==="pt"?["MARC","DIST","VEL","NÓS","CTT"]:["BRG","RNG","SPD","KT","TRK"]; // composed here: the line has too many optional parts for the text rules
@@ -1073,7 +1081,7 @@ function draw(){
   const range=RANGES[S.ri], HF=flying(), C=HF||ship, px=R/range, vis=V/px, rot=S.hup?C.hdg:0;
   const A=b=>(b-rot-90)*Math.PI/180; // true bearing -> canvas angle
   if(altView()===3){ fxSet(null,0); thKey=""; drawEsm(); return; }
-  if(altView()===4){ fxSet(null,0); thKey=""; if(sonMode) drawActive(); else drawSonar(); return; }
+  if(altView()===4){ fxSet(null,0); thKey=""; if(sonMode===2) drawBuoys(); else if(sonMode) drawActive(); else drawSonar(); return; }
   if(altView()){ drawThermal(G,range,px,rot); return; }
   // if(HF&&stIdx===0){ drawHUnitScope(HF); return; } // hunit now uses the regular ship radar scope
   drawRadarRaw(G,range,px,rot);
@@ -1163,7 +1171,8 @@ function draw(){
   else { const a=A(ship.hdg); g.strokeStyle=ship.sunk?"#ff4a4a":"#fff"; g.lineWidth=1.6;
     g.strokeRect(cx-7,cy-7,14,14);
     g.beginPath(); g.moveTo(cx,cy); g.lineTo(cx+Math.cos(a)*24,cy+Math.sin(a)*24); g.stroke();
-    for(const h of hunitAirList()){ const dx=h.x-C.x, dy=h.y-C.y, r=Math.hypot(dx,dy); if(r>vis) continue; const b=Math.atan2(dx,dy)-rot*Math.PI/180, sx=cx+Math.sin(b)*r*px, sy=cy-Math.cos(b)*r*px, ha=A(h.hdg||0); g.save(); g.translate(sx,sy); g.strokeStyle=COL.own; g.lineWidth=1.6; hunitMark(); g.beginPath(); g.moveTo(0,0); g.lineTo(Math.cos(ha)*18,Math.sin(ha)*18); g.stroke(); if(S.labels){ g.fillStyle=COL.own; g.textAlign="left"; g.textBaseline="middle"; g.fillText(h.id.split(".").pop().toUpperCase(),12,0); } g.restore(); } }
+    for(const h of hunitAirList()){ const dx=h.x-C.x, dy=h.y-C.y, r=Math.hypot(dx,dy); if(r>vis) continue; const b=Math.atan2(dx,dy)-rot*Math.PI/180, sx=cx+Math.sin(b)*r*px, sy=cy-Math.cos(b)*r*px, ha=A(h.hdg||0); g.save(); g.translate(sx,sy); g.strokeStyle=COL.own; g.lineWidth=1.6; hunitMark(); g.beginPath(); g.moveTo(0,0); g.lineTo(Math.cos(ha)*18,Math.sin(ha)*18); g.stroke(); if(S.labels){ g.fillStyle=COL.own; g.textAlign="left"; g.textBaseline="middle"; g.fillText(h.id.split(".").pop().toUpperCase(),12,0); } g.restore(); }
+    for(const u of (ship.buoys||[])){ const dx=u.x-C.x, dy=u.y-C.y, r=Math.hypot(dx,dy); if(r>vis+u.range) continue; const b=Math.atan2(dx,dy)-rot*Math.PI/180, sx=cx+Math.sin(b)*r*px, sy=cy-Math.cos(b)*r*px; g.save(); g.translate(sx,sy); g.strokeStyle="rgba(77,163,255,0.45)"; g.lineWidth=1; g.setLineDash([4,4]); g.beginPath(); g.arc(0,0,u.range*px,0,Math.PI*2); g.stroke(); g.setLineDash([]); g.fillStyle="#4da3ff"; g.beginPath(); g.arc(0,0,3,0,Math.PI*2); g.fill(); if(S.labels){ g.textAlign="left"; g.textBaseline="middle"; g.fillText(u.id.split(".").pop().toUpperCase()+" "+u.bat+"s",7,0); } g.restore(); } }
   { const HF2=stIdx===0&&flying(); if(HF2){ const mk=(p,col,fill)=>{ const q=proj({marker:true,px:p.x,py:p.y},G,px,rot); g.strokeStyle=g.fillStyle=col; g.lineWidth=1.6; g.beginPath(); g.moveTo(q.x,q.y-9); g.lineTo(q.x+9,q.y); g.lineTo(q.x,q.y+9); g.lineTo(q.x-9,q.y); g.closePath(); if(fill) g.fill(); else g.stroke(); return q; };
       if(HF2.wp){ const q=mk(HF2.wp,"#ffb02e",true); g.setLineDash([4,5]); g.beginPath(); g.moveTo(cx,cy); g.lineTo(q.x,q.y); g.stroke(); g.setLineDash([]); }
       if(wpPend) mk(wpPend,"#4cf",false); } }
@@ -1395,7 +1404,7 @@ function tapScope(e){
     let bh=null,hd=bd; for(const c of all()){ if(!c.hunit||c.sunk||!TK(c).seen||rng(c)>vis||(TK(c).cls!=="unk"&&TK(c).cls!=="host")) continue; const p=proj(c,G,px,rot), d=Math.hypot(p.x-mx,p.y-my); if(d<hd){ hd=d; bh=c; } }
     if(bh){ msel=msel===bh.id?null:bh.id; defList(); defPanel(); } return; } // the view holds only what is detected, so only that can be picked
   if(altView()===3) return; // ESM screen: nothing to aim at
-  if(altView()===4){ if(sonMode) fanTap(mx,my); else sonTap(mx,my); return; }
+  if(altView()===4){ if(sonMode===2) return; if(sonMode) fanTap(mx,my); else sonTap(mx,my); return; }
   for(const c of altView()?[]:all()){ if(!TK(c).seen||c.sunk||rng(c)>vis) continue; const p=proj(c,G,px,rot), d=Math.hypot(p.x-mx,p.y-my); if(d<bd){bd=d;best=c;} }
   const sx=mx-G.cx, sy=G.cy-my;
   { const HF=stIdx===0&&flying(); if(HF&&!best&&Math.hypot(sx,sy)<=G.V){ const b=Math.atan2(sx,sy)+rot*Math.PI/180, d=Math.hypot(sx,sy)/px; wpPend={x:HF.x+Math.sin(b)*d,y:HF.y+Math.cos(b)*d}; return; } }
