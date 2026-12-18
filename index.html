@@ -267,7 +267,7 @@ body:has(:is(#shipSel,#loadSel,#shipInfo,#mapSel).show) .ov:not(#shipSel,#loadSe
 #keys{margin-bottom:52px}
 @media (orientation:landscape){#keys{margin-bottom:46px}#navL{left:auto;right:calc(env(safe-area-inset-right) + 91px)}.nav{width:75px}}
 /* full screen scope (bridge, sensors) */
-#hunitBar{position:absolute;left:6px;bottom:6px;z-index:13;display:none;gap:6px}#hunitBar button{min-width:0;height:32px;padding:0 12px;background:#000c;border-radius:4px}#hunitBar button:disabled{opacity:.4}
+#hunitBar{position:absolute;left:6px;right:6px;bottom:46px;z-index:13;display:none;gap:4px;flex-wrap:nowrap;justify-content:center}#hunitBar button{min-width:0;height:30px;padding:0 8px;font-size:11px;white-space:nowrap;background:#000c;border-radius:4px}#hunitBar button:disabled{opacity:.4}
 #fullB{position:absolute;right:6px;bottom:6px;z-index:13;width:32px;min-width:0;height:32px;padding:7px;background:#000c;border-radius:4px;display:none}
 #fullB svg{display:block;width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:1.8}
 #pg0 #fullB,#pg1 #fullB,#pg2 #fullB,#pg3 #fullB{display:block}
