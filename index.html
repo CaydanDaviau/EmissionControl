@@ -438,7 +438,7 @@ body.full #sensPage #scopeWrap,body.full #wpnPage #scopeWrap,body.full #defPage 
     <div id="pages">
       <div class="page active" id="pg0">
         <div id="navPage" style="display:flex;flex:1;min-width:0;min-height:0">
-          <div id="scopeWrap"><canvas id="cv"></canvas><div id="banner"></div><div id="goalBar"></div><div id="hunitBar"><button id="hunitGo">GO</button><button id="hunitLand">LAND</button></div><div id="specBar"><button id="specPrev">&#9664;</button><span id="specT"></span><button id="specNext">&#9654;</button></div><button id="fullB" aria-label="Full screen scope"><svg viewBox="0 0 16 16"><path d="M1 6V1h5M10 1h5v5M15 10v5h-5M6 15H1v-5"/></svg></button><button id="ctrB" aria-label="Re-centre scope"><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="4"/><path d="M8 0v4M8 12v4M0 8h4M12 8h4"/></svg></button><div id="fullR"><button id="frm">-</button><span id="frv"></span><button id="frp">+</button></div></div>
+          <div id="scopeWrap"><canvas id="cv"></canvas><div id="banner"></div><div id="goalBar"></div><div id="hunitBar"><button id="hunitGo">GO</button><button id="hunitEcm">ECM</button><button id="hunitLand">LAND</button></div><div id="specBar"><button id="specPrev">&#9664;</button><span id="specT"></span><button id="specNext">&#9654;</button></div><button id="fullB" aria-label="Full screen scope"><svg viewBox="0 0 16 16"><path d="M1 6V1h5M10 1h5v5M15 10v5h-5M6 15H1v-5"/></svg></button><button id="ctrB" aria-label="Re-centre scope"><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="4"/><path d="M8 0v4M8 12v4M0 8h4M12 8h4"/></svg></button><div id="fullR"><button id="frm">-</button><span id="frv"></span><button id="frp">+</button></div></div>
           <div id="side">
             <div class="stRow"><button class="stb" data-d="-1">&lsaquo;</button><button id="tHead">TRACKS: <span id="tcount">0</span> ▾</button><button class="stb" data-d="1">&rsaquo;</button></div>
             <div id="tList"><table>
@@ -1757,8 +1757,9 @@ $("hunitCtl").onclick=toggleHUnit;
 function hunitLandToggle(){ const h=flown(); if(h) cmdr({type:h.state==="returning"?"hunit_cancel_land":"hunit_land",id:h.id}); }
 $("hunitGo").onclick=()=>{ const h=flown(); if(h&&wpPend){ cmdr({type:"hunit_goto",x:wpPend.x,y:wpPend.y,id:h.id}); wpPend=null; } };
 $("hunitLand").onclick=hunitLandToggle;
+$("hunitEcm").onclick=()=>{ const h=flown(); if(h) cmdr({type:"hunit_ecm",id:h.id}); };
 function hunitFlyUi(){ const air=hunitAirList(), HF=flying(), CH=Sim.CFG.HUNIT;
-  $("hunitBar").style.display=HF?"flex":"none"; if(!HF) wpPend=null; else { $("hunitGo").disabled=!wpPend||HF.state==="returning"; $("hunitLand").textContent=HF.state==="returning"?"CANCEL LAND":"LAND"; }
+  $("hunitBar").style.display=HF?"flex":"none"; if(!HF) wpPend=null; else { $("hunitGo").disabled=!wpPend||HF.state==="returning"; $("hunitLand").textContent=HF.state==="returning"?"CANCEL LAND":"LAND"; const eb=$("hunitEcm"), eOn=HF.ecm&&HF.alt>=CH.ECM_MIN_ALT; eb.textContent=HF.ecm?(eOn?"ECM ON":"ECM LOW"):"ECM"; eb.style.color=eOn?"#ffd83a":HF.ecm?"#aaa":""; eb.style.borderColor=eOn?"#ffd83a":""; }
   $("hunitCtl").style.display=air.length&&stIdx===0?"":"none"; $("hunitCtl").textContent=HF?"BACK TO SHIP":"{{huU}}"; $("hunitFly").style.display=HF?"":"none"; if(!HF) return;
   const pk=$("hunitPick"), ids=air.map(q=>q.id).join(); if(pk.dataset.k!==ids){ pk.dataset.k=ids; pk.innerHTML=""; air.forEach(q=>{ const o=document.createElement("option"); o.value=q.id; o.textContent=q.id.split(".").pop().toUpperCase(); pk.appendChild(o); }); } pk.value=HF.id; pk.style.display=air.length>1?"":"none";
   $("altA").textContent=Math.round(HF.alt); $("altO").textContent=HF.goalAlt;
