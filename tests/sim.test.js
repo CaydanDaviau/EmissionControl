@@ -1484,3 +1484,33 @@ test("DC3: repair time scales with the match speed (uniform clock, 5x and 25x)",
   for (const sp of [1, 5, 25]) { const me = Sim.newShip(); me.hp = [50, 100, 100, 100]; const W = Sim.newWorld({ units: [me] }, []); W.uniform = true; W.speed = sp; rep(me, 0);
     let t = 0; while (me.hp[0] === 50 && t < 400) { Sim.stepWorld(W, 0.1, 0.1 * sp); t += 0.1; } assert.ok(Math.abs(t - 300 / sp) < 1, sp + "x: " + t); assert.equal(me.hp[0], 85); }
 });
+
+test("DC3: a section being repaired that is hit down to 0 restarts its repair at 450 s", () => {
+  const s = Sim.newShip(); s.hp = [10, 100, 100, 100]; rep(s, 0); Sim.repairStep(s, 200); assert.equal(s.dcJobs[0].left, 100);
+  s.hp = [10, 0, 0, 0]; s.dead = [false, true, true, true]; s.rng.seed = 2; let n = 0;
+  while (s.hp[0] > 0 && !s.sunk && n++ < 100) Sim.hitShip(s, "asm");
+  if (!s.sunk) { assert.equal(s.hp[0], 0); assert.equal(s.dcJobs[0].left, 450); assert.equal(s.dcJobs[0].total, 450); }
+  const a = Sim.newShip(); a.hp = [80, 100, 100, 100]; rep(a, 0); Sim.repairStep(a, 100); a.hp[0] = 5; assert.equal(a.dcJobs[0].left, 200, "hit but above 0: unchanged");
+});
+
+test("DC4: a section hit to 0 while repaired starts over at 450 s", () => {
+  let seen = 0;
+  for (let k = 0; k < 300 && !seen; k++) { const s = Sim.newShip(); s.rng.seed = k; s.hp = [100, 5, 100, 100]; rep(s, 1); Sim.repairStep(s, 100);
+    const r = Sim.hitShip(s, "asm"); if (r.hit && r.lost.includes(1) && !s.sunk) { seen = 1; assert.equal(s.dcJobs[0].left, 450); assert.equal(s.dcJobs[0].total, 450); } }
+  assert.ok(seen);
+  for (let k = 0; k < 300; k++) { const s = Sim.newShip(); s.rng.seed = k; s.hp = [100, 90, 100, 100]; rep(s, 1); Sim.repairStep(s, 100); const r = Sim.hitShip(s, "ssm"); if (r.hit && !r.lost.includes(1) && s.dcJobs.length) { assert.equal(s.dcJobs[0].left, 200); break; } }
+});
+test("DC4: degraded bridge: acceleration and top speed -15%", () => {
+  const a = Sim.newShip(), b = Sim.newShip(); b.fixed[0] = true; assert.ok(Math.abs(Sim.vmax(b) - Sim.vmax(a) * 0.85) < 1e-9);
+  a.ordSpd = b.ordSpd = 20; Sim.step(a, 1); Sim.step(b, 1); assert.ok(Math.abs(b.spd - a.spd * 0.85) < 1e-9);
+});
+test("DC4: degraded sensors: radar range -25% (own range in the view)", () => {
+  const a = Sim.newShip(), b = Sim.newShip(); b.fixed[1] = true; const ra = Sim.viewFor([a], [], a).own.rr, rb = Sim.viewFor([b], [], b).own.rr; assert.ok(Math.abs(rb - ra * 0.75) < 1e-9);
+});
+test("DC4: weapons return with half the ammo (rounded down), once; defense reloads doubled; never-0 sections not degraded", () => {
+  const s = Sim.newShip(); s.loadout[0].ammo = 7; const full = s.loadout.map(l => l.ammo); s.hp[2] = 0; s.dead[2] = true; rep(s, 2); Sim.repairStep(s, 451);
+  assert.ok(s.fixed[2] && !s.dead[2]); assert.equal(s.loadout[0].ammo, 3); s.loadout.slice(1).forEach((l, i) => assert.equal(l.ammo, Math.floor(full[i + 1] / 2)));
+  s.hp[2] = 0; s.dead[2] = true; const before = s.loadout.map(l => l.ammo); rep(s, 2); Sim.repairStep(s, 451); assert.deepEqual(s.loadout.map(l => l.ammo), before, "not again");
+  const a = Sim.newShip(), d = Sim.newShip(); d.fixed[3] = true; Sim.deployChaff(a, []); Sim.deployChaff(d, []); assert.ok(a.def.chaffCd > 0 && Math.abs(d.def.chaffCd - a.def.chaffCd * 2) < 1e-9);
+  const p = Sim.newShip(); p.hp[0] = 60; rep(p, 0); Sim.repairStep(p, 301); assert.deepEqual(p.fixed, [false, false, false, false]);
+});
