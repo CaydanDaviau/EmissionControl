@@ -1122,7 +1122,7 @@ function draw(){
     g.setLineDash([]); g.globalAlpha=1;
     if(TK(c).identified&&!c.sunk&&TK(c).cls!=="ally"){ const a=A(c.hdg); g.globalAlpha=al; g.strokeStyle=COL[TK(c).cls]; g.lineWidth=1.6; g.beginPath(); g.moveTo(0,0); g.lineTo(Math.cos(a)*24,Math.sin(a)*24); g.stroke(); g.globalAlpha=1; } // identified: heading line like ours
     if(c.sunk){ g.strokeStyle="#ff4a4a"; g.lineWidth=2; g.beginPath(); g.moveTo(-10,-10); g.lineTo(10,10); g.moveTo(10,-10); g.lineTo(-10,10); g.stroke(); g.lineWidth=1.6; } // destroyed enemy: red X
-    if(S.sel===c.id){ g.strokeStyle="#fff"; g.lineWidth=1; g.strokeRect(-12,-12,24,24); g.lineWidth=1.6; }
+    if(S.sel===c.id||(stIdx===3&&msel===c.id)){ g.strokeStyle="#fff"; g.lineWidth=1; g.strokeRect(-12,-12,24,24); g.lineWidth=1.6; }
     if(S.labels&&!c.sunk){ g.globalAlpha=Math.max(al,0.3); g.fillStyle=COL[TK(c).cls]; g.textAlign="left"; g.textBaseline="middle"; g.fillText(tn(c),14,0); }
     g.restore();
   }
@@ -1312,23 +1312,28 @@ const dh={m:""};
 const mlbl=m=>m.lbl||"M"+m.n;
 function defList(){
   const L=m0s.filter(m=>m.side==="enemy"), df=ship.def;
-  if(msel!=null&&!L.some(m=>m.uid===msel)) msel=null;
-  const t=L.map(m=>{ const d=Math.hypot(m.x-ship.x,m.y-ship.y), cls=m.state==="dead"?"dx":m.state?"gry":m.tid==="own"?"inc":"ally2";
+  const H=all().filter(c=>c.hunit&&!c.sunk&&TK(c).seen&&(TK(c).cls==="unk"||TK(c).cls==="host"));
+  if(msel!=null&&!L.some(m=>m.uid===msel)&&!H.some(c=>c.id===msel)) msel=null;
+  const mt=L.map(m=>{ const d=Math.hypot(m.x-ship.x,m.y-ship.y), cls=m.state==="dead"?"dx":m.state?"gry":m.tid==="own"?"inc":"ally2";
     const st=m.state==="dead"?"X DESTROYED":m.state==="chaff"||m.state==="noise"?"DIVERTED":m.state==="jam"?"JAMMED":df.c1On===m.uid?"{{c1}}":df.c1===m.uid?"{{c1}} SET":ship.def.counters.some(q=>q.uid===m.uid&&!q.miss)?Sim.classOf(ship)[ship.def.counters.find(q=>q.uid===m.uid&&!q.miss).lr?"lrcounter":"counter"]:"";
-    return `<div class="idr ${cls}${msel===m.uid?" sel":""}" data-u="${m.uid}"><span>${mlbl(m)}</span><span>${m.tid==="own"?"YOU":"ALLY"}</span><span>${d.toFixed(1)} NM</span><span class="s">${st}</span></div>`; }).join("")
-    ||'<div class="note" style="padding:6px">No incoming {{m0}}s.</div>';
+    return `<div class="idr ${cls}${msel===m.uid?" sel":""}" data-u="${m.uid}"><span>${mlbl(m)}</span><span>${m.tid==="own"?"YOU":"ALLY"}</span><span>${d.toFixed(1)} NM</span><span class="s">${st}</span></div>`; }).join("");
+  const ht=H.map(c=>{ const tk=TK(c), d=rng(c), cls=tk.cls==="host"?"inc":"", cq=ship.def.counters.find(q=>q.uid===c.id&&!q.miss);
+    const st=cq?Sim.classOf(ship)[cq.lr?"lrcounter":"counter"]:tk.cls==="host"?"ENEMY":"UNK";
+    return `<div class="idr ${cls}${msel===c.id?" sel":""}" data-h="${c.id}"><span>${tn(c)}</span><span>{{huU}}</span><span>${d.toFixed(1)} NM</span><span class="s">${st}</span></div>`; }).join("");
+  const t=mt+ht||'<div class="note" style="padding:6px">No incoming {{m0}}s.</div>';
   if(t!==dh.m){ dh.m=t; $("dmList").innerHTML=t; }
 }
 let counterLr=false, counterRows=""; // picked COUNTER type
 function defPanel(){
   const df=ship.def, D=Sim.CFG.DEFENSE, m=m0s.find(k=>k.uid===msel&&k.side==="enemy"), live=m&&!m.state, dead=ship.dead[3];
-  $("dmInfo").textContent=m?mlbl(m)+"  "+(m.tid==="own"?"TARGETING YOU":"TARGETING ALLY")+"  RNG "+Math.hypot(m.x-ship.x,m.y-ship.y).toFixed(1)+"  "+Sim.CFG.WEAPONS[m.w].name:"No {{m0}} selected";
+  const hc=typeof msel==="string"?all().find(c=>c.id===msel&&c.hunit&&!c.sunk&&TK(c).seen&&(TK(c).cls==="unk"||TK(c).cls==="host")):null;
+  $("dmInfo").textContent=m?mlbl(m)+"  "+(m.tid==="own"?"TARGETING YOU":"TARGETING ALLY")+"  RNG "+Math.hypot(m.x-ship.x,m.y-ship.y).toFixed(1)+"  "+Sim.CFG.WEAPONS[m.w].name:hc?tn(hc)+"  "+(TK(hc).cls==="host"?"ENEMY":"UNKNOWN")+"  RNG "+rng(hc).toFixed(1)+"  {{huU}}":"No target selected";
   const hasLr=df.lrcounter>0||df.counters.some(q=>q.lr); if(!hasLr) counterLr=false; else if(df.counter<=0) counterLr=true;
   const rows=[[false,Sim.classOf(ship).counter,D.COUNTER.RANGE,df.counter,df.counterCd]].concat(hasLr?[[true,Sim.classOf(ship).lrcounter||"{{lrcounter}}",D.LRCOUNTER.RANGE,df.lrcounter,df.lrCd]]:[])
     .map(([lr,n,r,ammo,cd])=>`<div class="wr${counterLr===lr?" sel":""}" data-lr="${lr?1:0}"><span>${n}</span><span>${r} NM</span><span class="s">${cd>0?Math.ceil(cd)+" s":""}</span><span class="am">${ammo}</span></div>`).join("");
   if(rows!==counterRows) $("counterList").innerHTML=counterRows=rows; // only on change, so a tap is not lost to a redraw
   $("counterB").textContent="LAUNCH "+(Sim.classOf(ship)[counterLr?"lrcounterS":"counterS"]||"{{counter}}"); // short name: the button is small
-  $("counterB").disabled=dead||!live||(counterLr?df.lrcounter:df.counter)<=0||m.w==="tor"; const fly=df.counters.filter(q=>!q.miss).length; $("counterNote").textContent=fly?fly+" in flight":""; 
+  $("counterB").disabled=dead||(!live&&!hc)||(counterLr?df.lrcounter:df.counter)<=0||(m&&m.w==="tor"); const fly=df.counters.filter(q=>!q.miss).length; $("counterNote").textContent=fly?fly+" in flight":""; 
   const cm=df.c1!=null?m0s.find(k=>k.uid===df.c1):null;
   $("c1Note").textContent=(cm?"MANUAL "+mlbl(cm):"AUTO")+" · "+(df.c1On!=null?"ENGAGING "+mlbl(m0s.find(k=>k.uid===df.c1On)||{n:"?"}):"idle");
   $("c1B").disabled=dead||!live; $("c1A").disabled=dead||df.c1==null; $("c1A").classList.toggle("on",df.c1==null);
@@ -1337,7 +1342,7 @@ function defPanel(){
   $("noiseB").disabled=dead||df.noise<=0||df.noiseCd>0; $("noiseB").textContent=df.noiseCd>0?"RELOADING "+Math.ceil(df.noiseCd):"DEPLOY NOISEMAKER";
   $("chaffNote").textContent="Chaff "+df.chaff+" \u00b7 {{m0}}s \u00b7 range "+D.CHAFF.RANGE+" NM"; $("noiseNote").textContent="Noisemakers "+df.noise+" \u00b7 torpedoes \u00b7 range "+D.NOISE.RANGE+" NM"; $("defMsg").textContent=defMsg;
 }
-$("dmList").addEventListener("pointerdown",e=>{ const r=e.target.closest(".idr"); if(!r) return; const u=+r.dataset.u; msel=msel===u?null:u; defList(); defPanel(); });
+$("dmList").addEventListener("pointerdown",e=>{ const r=e.target.closest(".idr"); if(!r) return; const u=r.dataset.h!=null?r.dataset.h:+r.dataset.u; msel=msel===u?null:u; defList(); defPanel(); });
 $("counterList").onclick=e=>{ const r=e.target.closest("[data-lr]"); if(r){ counterLr=r.dataset.lr==="1"; defPanel(); } };
 $("counterB").onclick=()=>{ cmdr({type:"launch_counter",uid:msel,lr:counterLr}); defMsg=""; defList(); defPanel(); };
 $("c1B").onclick=()=>{ cmdr({type:"c1",uid:msel}); defList(); defPanel(); };
@@ -1389,7 +1394,9 @@ function tapScope(e){
       const sx=mx-Q.ax, sy=Q.ay-my, rel=Math.atan2(sx,sy); if(Math.abs(rel)<=Q.A&&Math.hypot(sx,sy)<=Q.len){ const d=Math.hypot(sx,sy)/Q.ppn, b=HF.hdg*Math.PI/180+rel; wpPend={x:HF.x+Math.sin(b)*d,y:HF.y+Math.cos(b)*d}; } return; } }
   let best=null,bd=22;
   if(stIdx===3){ let bm=null,md=bd; for(const m of m0s){ if(m.side!=="enemy"||m.state||Math.hypot(m.x-ship.x,m.y-ship.y)>vis) continue; const p=proj({px:m.x,py:m.y,id:"m"},G,px,rot), d=Math.hypot(p.x-mx,p.y-my); if(d<md){ md=d; bm=m; } }
-    if(bm){ msel=msel===bm.uid?null:bm.uid; defList(); defPanel(); } return; } // the view holds only what is detected, so only that can be picked
+    if(bm){ msel=msel===bm.uid?null:bm.uid; defList(); defPanel(); return; }
+    let bh=null,hd=bd; for(const c of all()){ if(!c.hunit||c.sunk||!TK(c).seen||rng(c)>vis||(TK(c).cls!=="unk"&&TK(c).cls!=="host")) continue; const p=proj(c,G,px,rot), d=Math.hypot(p.x-mx,p.y-my); if(d<hd){ hd=d; bh=c; } }
+    if(bh){ msel=msel===bh.id?null:bh.id; defList(); defPanel(); } return; } // the view holds only what is detected, so only that can be picked
   if(altView()===3) return; // ESM screen: nothing to aim at
   if(altView()===4){ if(sonMode) fanTap(mx,my); else sonTap(mx,my); return; }
   for(const c of altView()?[]:all()){ if(!TK(c).seen||c.sunk||rng(c)>vis) continue; const p=proj(c,G,px,rot), d=Math.hypot(p.x-mx,p.y-my); if(d<bd){bd=d;best=c;} }
