@@ -682,7 +682,7 @@
     if (!h.radar) h.radar = newRadar(0x9e37 ^ (i + 1) * 7919); if (!h.emit) h.emit = { name: H.RADAR_NAME, range: H.RADAR_RANGE };
     radarSweep(h, h.radar, foes, dt);
     for (const f of foes) { const t = peekTrk(h, f); if (!t || !t.tracked || t.lastHit !== h.radar.t) continue; const s = trkOf(ship, f), first = !s.tracked;
-      s.q += (1 - s.q) * CFG.RADAR.Q_HIT; s.lastHit = ship.radar ? ship.radar.t : h.radar.t; s.px = t.px; s.py = t.py; s.spd = t.spd; s.seen = true; s.lk = false; if (f.kind === "rotor") { s.mk = true; s.no = false; }
+      s.q += (1 - s.q) * CFG.RADAR.Q_HIT; s.lastHit = ship.radar ? ship.radar.t : h.radar.t; s.px = t.px; s.py = t.py; s.spd = t.spd; s.seen = true; s.lk = false; s.mk = true; s.no = false;
       if (first) { s.tracked = true; if (ship.ctl === "human" && !s.identified) s.cls = f.side === "ally" ? "ally" : "unk"; } } }); }
   // H2: flight (SCALED dt, from stepUnit). Free flight only after the first order (hold = follow the ship). Turn rate, acceleration and top speed in CFG.HUNIT; speed below 0 = backing.
   function hunitFly(ship, dt) { const H = CFG.HUNIT; for (const h of ship.hunits || []) { if ((h.state !== "air" && h.state !== "returning") || h.hold) continue;
