@@ -474,7 +474,15 @@ function makeHeli(){ const g=new THREE.Group(), add=(geo,m,x,y,z,par)=>{ const o
   g.userData={rot,tr,ang:0}; scene.add(g); return g; }
 function stepHelis(dt,s){ const live=new Set(); ship.updateMatrixWorld();
   for(const q of s.helis||[]){ if(q.state==="lost"||q.state==="hangar") continue; live.add(q.id); let g=helis.get(q.id); if(!g){ g=makeHeli(); helis.set(q.id,g); }
-    const free=q.state==="air"&&!q.hold&&q.x!==undefined, p=free?new THREE.Vector3((q.x-s.x)*1852,0,-(q.y-s.y)*1852):ship.localToWorld(new THREE.Vector3(HELI_DECK[0],HELI_DECK[1],HELI_DECK[2])); p.y+=(q.alt||0)*FT; g.position.copy(p); g.rotation.y=free?(90-q.hdg)*Math.PI/180:yaw;
+    const free=q.state==="air"&&!q.hold&&q.x!==undefined, d0=g.userData;
+    if(free){ // free flight: runs on locally between sim updates (extrapolated, then eased to the sim's value), like the ship
+      if(!d0.sm){ d0.sm={x:px+g.position.x,z:pz+g.position.z,h:(d0.hd===undefined?q.hdg:d0.hd)}; }
+      const m=d0.sm, tx2=q.x*1852, tz2=-q.y*1852; if(Math.hypot(tx2-m.x,tz2-m.z)>600){ m.x=tx2; m.z=tz2; m.h=q.hdg; }
+      const r2=m.h*Math.PI/180, v2=(q.spd||0)*.514444*s.rate*dt; m.x+=Math.sin(r2)*v2; m.z-=Math.cos(r2)*v2; const e2=Math.min(1,dt*.5); m.x+=(tx2-m.x)*e2; m.z+=(tz2-m.z)*e2;
+      m.h+=(((q.hdg-m.h)%360+540)%360-180)*Math.min(1,dt*4); d0.hd=m.h;
+      const y2=(q.alt||0)*FT; d0.ay=d0.ay===undefined?y2:d0.ay+(y2-d0.ay)*Math.min(1,dt*3);
+      g.position.set(m.x-px,d0.ay,m.z-pz); g.rotation.y=(90-m.h)*Math.PI/180; }
+    else { d0.sm=null; d0.hd=undefined; d0.ay=undefined; const p=ship.localToWorld(new THREE.Vector3(HELI_DECK[0],HELI_DECK[1],HELI_DECK[2])); p.y+=(q.alt||0)*FT; g.position.copy(p); g.rotation.y=yaw; }
     const w=q.state==="starting"?Math.pow(q.prog||0,2)*32:q.state==="air"?32:0, d=g.userData; d.ang+=dt*w; d.rot.rotation.y=d.ang; d.tr.rotation.z=d.ang*3; g.visible=true; }
   for(const [id,g] of helis) if(!live.has(id)){ scene.remove(g); helis.delete(id); } }
 let sunkT=0, T=0, px=null, pz=0, hd=0, sp0=0, heel=0;
@@ -508,7 +516,7 @@ function draw(dt,s){
   R.setRenderTarget(null); R.clear(); R.render(bg,flat); R.render(sea2,cam); R.render(top,flat);
   { const u=look!==null&&others.get(look), t=u?(u.q.mine&&u.q.name?u.q.name+" \u00b7 ":"")+"BRG "+String(Math.round(brgOf(u))%360).padStart(3,"0")+" \u00b7 "+Math.round(zoom)+"\u00d7":"Own ship", e=$(".who"); if(e.textContent!==t) e.textContent=t; }
   const sp=kind==="dd963", t1=$(".t1"); if(t1.textContent!==s.name) t1.textContent=s.name;
-  tag(t1,lines2[0],sp?[25.1,38.5,0]:kind==="ddg51"?[16,43,0]:kind==="cg47"?[22.5,35,0]:[12,33,0],-70,-30,!s.sunk&&look===null); tag($(".t2"),lines2[1],sp?[-4.6,39.5,0]:kind==="ddg51"?[17,32,0]:kind==="cg47"?[-5,47,0]:[-10,19,0],170,-30,s.radar&&!s.sunk&&look===null);
+  tag(t1,lines2[0],sp?[25.1,38.5,0]:kind==="ddg51"?[16,43,0]:kind==="cg47"?[22.5,35,0]:[12,33,0],-70,-30,!s.sunk&&look===null&&!hm); tag($(".t2"),lines2[1],sp?[-4.6,39.5,0]:kind==="ddg51"?[17,32,0]:kind==="cg47"?[-5,47,0]:[-10,19,0],170,-30,s.radar&&!s.sunk&&look===null&&!hm);
 }
 const P=new Map(); let gap=0;
 const clampD=d=>Math.max(hm?25:150,Math.min(hm?800:3000,d));
