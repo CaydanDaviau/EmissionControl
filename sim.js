@@ -31,7 +31,7 @@
     // Repair (game seconds, scaled by the match speed like every timer; in a 5x room the duration is divided by the unit's tk when it starts). GAIN = % of hpMax per repair; a section at 0 takes TIME_ZERO seconds instead of TIME.
     REPAIR: { TIME: 180, TIME_ZERO: 300, GAIN: 35 },
     // Ship helicopters (game data, tunable; one set for every type, per-type overrides later). START = game seconds from Send to lift-off (scaled by the match speed). Altitudes in ft, speeds in kt, rates in ft/s.
-    HELI: { START: 30, ALT_DEFAULT: 500, ALT_MAX: 3000, ALT_MIN: 50, BACK_KT: 20, HALF_K: 0.5, CLIMB: 25, CLIMB_ACCEL: 8, KT_MAX: 130, ACCEL: 5, TURN: 6, HP: 100, RADAR_RANGE: 40, RCS: 3000, LOW_ALT: 300, LOW_DETECT_K: 0.25, ECM_RANGE: 20, ECM_MIN_ALT: 500, FLARES: 30, SONOBUOYS: 3, SONOBUOY_BATTERY: 300 },
+    HELI: { START: 30, ALT_DEFAULT: 500, ALT_MAX: 3000, ALT_MIN: 50, BACK_KT: 20, HALF_K: 0.5, CLIMB: 25, CLIMB_ACCEL: 8, LAND_R: 0.15, ARRIVE: 0.03, KT_MAX: 130, ACCEL: 5, TURN: 6, HP: 100, RADAR_RANGE: 40, RCS: 3000, LOW_ALT: 300, LOW_DETECT_K: 0.25, ECM_RANGE: 20, ECM_MIN_ALT: 500, FLARES: 30, SONOBUOYS: 3, SONOBUOY_BATTERY: 300 },
     // Degraded state: stays for the rest of the game once a section that was at 0 is repaired (fixed[i]). BRIDGE = acceleration and top speed lost; SENSORS = radar range lost; AMMO = share of every weapon slot lost, once; RELOAD_X = SAM, LR SAM, chaff and noisemaker reload multiplier.
     DEGRADED: { BRIDGE: 0.15, SENSORS: 0.25, AMMO: 0.5, RELOAD_X: 2 },
     // Defense (game data, tunable). Chaff: missiles only. Noisemaker: torpedoes only. Each rolls P once per target inside its range per use, then a reload timer runs (CD). A hit item sends the target off on a straight course. CIWS: fixed chance per second on ONE missile inside its range.
@@ -670,13 +670,19 @@
   // H1: launch. Send starts a START-second timer on deck (timer clock, divided by the unit's tk like repairs: scales with match speed, frozen on pause); at the end the helicopter lifts off, climbs to ALT_DEFAULT and holds over the ship.
   function rotorStep(ship, dt) { const H = CFG.HELI; for (const h of ship.helis || []) {
     if (h.state === "starting") { h.t = Math.max(0, h.t - dt); if (h.t === 0) { h.state = "air"; h.t = 0; h.hold = true; h.goalAlt = H.ALT_DEFAULT; } }
-    if (h.state === "air") { if (h.hold) { h.x = ship.x; h.y = ship.y; h.hdg = ship.hdg; h.spd = ship.spd; h.ordHdg = h.hdg; h.ordSpd = 0; } heliClimb(h, dt); } } }
+    if (h.state === "air" || h.state === "returning") { if (h.hold) { h.x = ship.x; h.y = ship.y; h.hdg = ship.hdg; h.spd = ship.spd; h.ordHdg = h.hdg; h.ordSpd = 0; } heliClimb(h, dt);
+      if (h.state === "returning" && h.hold && h.alt === 0 && !(ship.helis || []).some(q => q !== h && (q.state === "deck" || q.state === "starting"))) { h.state = "deck"; h.hold = false; h.land = false; h.vs = 0; h.spd = ship.spd; h.ordSpd = 0; h.flares = H.FLARES; h.sonobuoys = H.SONOBUOYS; } } } }
   // Smooth vertical motion: vertical speed ramps with CLIMB_ACCEL and eases out so it stops on the goal altitude.
   function heliClimb(h, dt) { const H = CFG.HELI, g = h.goalAlt === undefined ? H.ALT_DEFAULT : h.goalAlt, d = g - h.alt; let vs = h.vs || 0;
     const vt = Math.sign(d) * Math.min(H.CLIMB, Math.sqrt(2 * H.CLIMB_ACCEL * Math.abs(d))), dv = H.CLIMB_ACCEL * dt; vs += Math.max(-dv, Math.min(dv, vt - vs));
     const a = h.alt + vs * dt; if ((g - a) * d <= 0 || (Math.abs(g - a) < 0.5 && Math.abs(vs) < 1)) { h.alt = g; h.vs = 0; } else { h.alt = a; h.vs = vs; } }
   // H2: flight (SCALED dt, from stepUnit). Free flight only after the first order (hold = follow the ship). Turn rate, acceleration and top speed in CFG.HELI; speed below 0 = backing.
-  function heliFly(ship, dt) { const H = CFG.HELI; for (const h of ship.helis || []) { if (h.state !== "air" || h.hold) continue;
+  function heliFly(ship, dt) { const H = CFG.HELI; for (const h of ship.helis || []) { if ((h.state !== "air" && h.state !== "returning") || h.hold) continue;
+    if (h.state === "returning" && ship.sunk) { h.state = "air"; h.land = false; h.ordSpd = 0; } // no ship to land on: hold position
+    const tg = h.state === "returning" ? ship : h.wp; if (tg) { const dx = tg.x - h.x, dy = tg.y - h.y, d = Math.hypot(dx, dy), land = h.state === "returning";
+      if (land && d < H.LAND_R) { h.hold = true; h.goalAlt = 0; continue; } // over the deck: follows the ship and descends
+      if (!land && d < H.ARRIVE) { h.x = tg.x; h.y = tg.y; h.spd = 0; h.ordSpd = 0; h.wp = null; continue; } // arrived: hover
+      h.ordHdg = norm(Math.atan2(dx, dy) * 180 / Math.PI); const sp = Math.min(H.KT_MAX, (land ? ship.spd : 0) + 0.8 * Math.sqrt(2 * H.ACCEL * 3600 * d)); h.ordSpd = Math.abs(diff(h.ordHdg, h.hdg)) > 45 ? Math.min(sp, 40) : sp; }
     const dh = diff(h.ordHdg, h.hdg), mt = H.TURN * dt; h.hdg = norm(Math.abs(dh) <= mt ? h.ordHdg : h.hdg + Math.sign(dh) * mt);
     const ds = h.ordSpd - h.spd, ma = H.ACCEL * dt; h.spd += Math.abs(ds) <= ma ? ds : Math.sign(ds) * ma; advance(h, dt); } }
   const heliThrKt = t => t === "max" ? CFG.HELI.KT_MAX : t === "half" ? CFG.HELI.KT_MAX * CFG.HELI.HALF_K : t === "hover" ? 0 : t === "back" ? -CFG.HELI.BACK_KT : NaN;
@@ -684,8 +690,12 @@
     if (u.sunk) return R(false, "Ship sunk."); if (ctx && ctx.pid != null && u.cap != null && u.cap !== ctx.pid) return R(false, "Captain only.");
     const pick = f => cmd.id !== undefined ? hs.find(h => h.id === cmd.id || h === hs[+cmd.id]) : hs.find(f);
     if (cmd.type === "send_heli") { if (!hs.length) return R(false, "No helicopter."); if (hs.some(h => h.state === "starting")) return R(false, "Launch in progress.");
-      const free = !hs.some(q => q.state === "deck" || q.state === "starting"), h = pick(q => q.state === "deck") || (free ? hs.find(q => q.state === "hangar") : null); if (!h || (h.state !== "deck" && !(h.state === "hangar" && free))) return R(false, h && h.state === "hangar" ? "Deck occupied." : "No helicopter on deck."); h.state = "starting"; h.total = h.t = CFG.HELI.START / (u.tk || 1); return R(true); }
-    if (cmd.type === "heli_speed" || cmd.type === "heli_course" || cmd.type === "heli_alt") { const f = pick(q => q.state === "air"); if (!f || f.state !== "air") return R(false, "No helicopter in the air.");
+      const free = !hs.some(q => q.state === "deck" || q.state === "starting" || q.state === "returning"), h = pick(q => q.state === "deck") || (free ? hs.find(q => q.state === "hangar") : null); if (!h || (h.state !== "deck" && !(h.state === "hangar" && free))) return R(false, h && h.state === "hangar" ? "Deck occupied." : "No helicopter on deck."); h.state = "starting"; h.total = h.t = CFG.HELI.START / (u.tk || 1); return R(true); }
+    if (cmd.type === "heli_cancel_land") { const f = pick(q => q.state === "returning"); if (!f || f.state !== "returning") return R(false, "Not landing."); f.state = "air"; f.land = false; f.hold = false; f.wp = null; f.ordSpd = 0; f.ordHdg = f.hdg; f.goalAlt = Math.max(CFG.HELI.ALT_MIN, f.alt); return R(true); }
+    if (cmd.type === "heli_land") { const f = pick(q => q.state === "air"); if (!f || f.state !== "air") return R(false, "No helicopter in the air."); if (hs.some(q => q.state === "deck" || q.state === "starting" || q.state === "returning")) return R(false, "Deck occupied."); f.state = "returning"; f.land = true; f.wp = null; if (f.hold) f.goalAlt = 0; return R(true); }
+    if (cmd.type === "heli_goto") { const f = pick(q => q.state === "air" || q.state === "returning"); if (!f) return R(false, "No helicopter in the air."); const x = +cmd.x, y = +cmd.y; if (!isFinite(x) || !isFinite(y) || cmd.x === null || cmd.y === null) return R(false, "Bad position."); f.state = "air"; f.land = false; f.hold = false; f.wp = { x, y }; return R(true); }
+    if (cmd.type === "heli_speed" || cmd.type === "heli_course" || cmd.type === "heli_alt") { const f = pick(q => q.state === "air" || q.state === "returning"); if (!f) return R(false, "No helicopter in the air."); if (f.state === "returning" && cmd.type === "heli_alt") return R(false, "Landing.");
+      if (cmd.type !== "heli_alt") { f.wp = null; if (f.state === "returning") { f.state = "air"; f.land = false; f.goalAlt = Math.max(CFG.HELI.ALT_MIN, f.alt); } }
       if (cmd.type === "heli_speed") { const v = cmd.thr !== undefined ? heliThrKt(cmd.thr) : +cmd.kt; if (!isFinite(v)) return R(false, "Bad speed."); f.ordSpd = Math.max(-CFG.HELI.BACK_KT, Math.min(CFG.HELI.KT_MAX, v)); f.hold = false; }
       else if (cmd.type === "heli_course") { const v = +cmd.hdg; if (!isFinite(v)) return R(false, "Bad heading."); f.ordHdg = norm(v); f.hold = false; }
       else { const v = +cmd.alt; if (!isFinite(v)) return R(false, "Bad altitude."); f.goalAlt = Math.max(CFG.HELI.ALT_MIN, Math.min(CFG.HELI.ALT_MAX, v)); }
@@ -1113,7 +1123,7 @@
       const h = u.holds || (u.holds = [true, true, true, true]);
       if (cmd.type === "take_station") { if (u.dead[i]) return R(false, STN_LONG[i] + " destroyed."); h[i] = true; } else h[i] = false;
       return R(true); }
-    if (cmd && (cmd.type === "send_heli" || cmd.type === "cancel_heli" || cmd.type === "heli_speed" || cmd.type === "heli_course" || cmd.type === "heli_alt")) return heliCmd(u, cmd, ctx, R);
+    if (cmd && (cmd.type === "send_heli" || cmd.type === "cancel_heli" || cmd.type === "heli_goto" || cmd.type === "heli_land" || cmd.type === "heli_cancel_land" || cmd.type === "heli_speed" || cmd.type === "heli_course" || cmd.type === "heli_alt")) return heliCmd(u, cmd, ctx, R);
     if (cmd && cmd.type === "repair") { // captain: send one DC team to one section (human and AI the same)
       const i = +cmd.stn, J = u.dcJobs || (u.dcJobs = []);
       if (u.sunk) return R(false, "Ship sunk."); if (!(i >= 0 && i < 4)) return R(false, "Bad section.");

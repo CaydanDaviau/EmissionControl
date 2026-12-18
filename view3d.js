@@ -18,7 +18,7 @@ function dom(){
   '<canvas></canvas><svg><polyline fill="none" stroke="#2f6fe0" stroke-width="2"/><polyline fill="none" stroke="#ffa51f" stroke-width="2"/></svg>'+
   '<div class="tag t1" hidden></div><div class="tag t2" hidden>RADAR ON</div><div class="err" hidden></div>'+
   '<div class="v3look"><button class="prev" aria-label="Previous contact">&#9664;</button><button class="who">Own ship</button><button class="next" aria-label="Next contact">&#9654;</button></div>'+
-  '<div class="v3bar"><button data-v="q">Quarter</button><button data-v="s">Side</button><button data-v="t">Top</button><button data-v="b">Bow</button><button class="hc" hidden></button><button class="cam"></button><button class="px"></button></div>'+
+  '<div class="v3bar"><button data-v="q">Quarter</button><button data-v="s">Side</button><button data-v="t">Top</button><button data-v="b">Bow</button><button class="hc" hidden></button><button class="ld" hidden></button><button class="cam"></button><button class="px"></button></div>'+
   '<button class="x" aria-label="Close">&#10005;</button>';
   document.body.appendChild(el);
   el.querySelector(".x").onclick=close;
@@ -472,9 +472,14 @@ function makeHeli(){ const g=new THREE.Group(), add=(geo,m,x,y,z,par)=>{ const o
   const rot=new THREE.Group(); rot.position.set(.4,3.5,0); g.add(rot); for(let i=0;i<4;i++){ const b=add(new THREE.BoxGeometry(.5,.06,7.4),heliBladeM,0,0,0,rot); b.position.set(0,0,0); const pv=new THREE.Group(); rot.add(pv); pv.rotation.y=i*Math.PI/2; pv.add(b); b.position.z=3.7; }
   const tr=new THREE.Group(); tr.position.set(-10.3,3.4,.35); g.add(tr); add(new THREE.BoxGeometry(.12,2,.12),heliBladeM,0,0,0,tr); add(new THREE.BoxGeometry(.12,.12,2),heliBladeM,0,0,0,tr);
   g.userData={rot,tr,ang:0}; scene.add(g); return g; }
+// waypoint of the helicopter being flown: an orange beam and ring at its place, until reached or replaced
+let wpm=null;
+function stepWp(s,q){ const w=q&&q.state==="air"&&q.wp; if(!w){ if(wpm) wpm.visible=false; return; }
+  if(!wpm){ const mat=new THREE.MeshBasicMaterial({color:0xffb02e}); wpm=new THREE.Group(); const beam=new THREE.Mesh(new THREE.CylinderGeometry(6,6,500,6),mat); beam.position.y=250; const ring=new THREE.Mesh(new THREE.TorusGeometry(40,5,4,16),mat); ring.rotation.x=Math.PI/2; ring.position.y=3; wpm.add(beam,ring); scene.add(wpm); }
+  wpm.visible=true; wpm.position.set(w.x*1852-px,0,-w.y*1852-pz); }
 function stepHelis(dt,s){ const live=new Set(); ship.updateMatrixWorld();
   for(const q of s.helis||[]){ if(q.state==="lost"||q.state==="hangar") continue; live.add(q.id); let g=helis.get(q.id); if(!g){ g=makeHeli(); helis.set(q.id,g); }
-    const free=q.state==="air"&&!q.hold&&q.x!==undefined, d0=g.userData;
+    const free=(q.state==="air"||q.state==="returning")&&!q.hold&&q.x!==undefined, d0=g.userData;
     if(free){ // free flight: runs on locally between sim updates (extrapolated, then eased to the sim's value), like the ship
       if(!d0.sm){ d0.sm={x:px+g.position.x,z:pz+g.position.z,h:(d0.hd===undefined?q.hdg:d0.hd)}; }
       const m=d0.sm, tx2=q.x*1852, tz2=-q.y*1852; if(Math.hypot(tx2-m.x,tz2-m.z)>600){ m.x=tx2; m.z=tz2; m.h=q.hdg; }
@@ -482,8 +487,10 @@ function stepHelis(dt,s){ const live=new Set(); ship.updateMatrixWorld();
       m.h+=(((q.hdg-m.h)%360+540)%360-180)*Math.min(1,dt*4); d0.hd=m.h;
       const y2=(q.alt||0)*FT; d0.ay=d0.ay===undefined?y2:d0.ay+(y2-d0.ay)*Math.min(1,dt*3);
       g.position.set(m.x-px,d0.ay,m.z-pz); g.rotation.y=(90-m.h)*Math.PI/180; }
-    else { d0.sm=null; d0.hd=undefined; d0.ay=undefined; const p=ship.localToWorld(new THREE.Vector3(HELI_DECK[0],HELI_DECK[1],HELI_DECK[2])); p.y+=(q.alt||0)*FT; g.position.copy(p); g.rotation.y=yaw; }
-    const w=q.state==="starting"?Math.pow(q.prog||0,2)*32:q.state==="air"?32:0, d=g.userData; d.ang+=dt*w; d.rot.rotation.y=d.ang; d.tr.rotation.z=d.ang*3; g.visible=true; }
+    else { const p=ship.localToWorld(new THREE.Vector3(HELI_DECK[0],HELI_DECK[1],HELI_DECK[2])); p.y+=(q.alt||0)*FT; if(d0.sm) d0.off={x:g.position.x-p.x,z:g.position.z-p.z}; // coming in over the deck: the offset from free flight fades out, no jump
+      if(d0.off){ const f=Math.exp(-dt*1.2); d0.off.x*=f; d0.off.z*=f; p.x+=d0.off.x; p.z+=d0.off.z; if(Math.hypot(d0.off.x,d0.off.z)<.3) d0.off=null; }
+      d0.sm=null; d0.hd=undefined; d0.ay=undefined; g.position.copy(p); g.rotation.y=yaw; }
+    const w=q.state==="starting"?Math.pow(q.prog||0,2)*32:(q.state==="air"||q.state==="returning")?32:0, d=g.userData; d.ang+=dt*w; d.rot.rotation.y=d.ang; d.tr.rotation.z=d.ang*3; g.visible=true; }
   for(const [id,g] of helis) if(!live.has(id)){ scene.remove(g); helis.delete(id); } }
 let sunkT=0, T=0, px=null, pz=0, hd=0, sp0=0, heel=0;
 function draw(dt,s){
@@ -506,7 +513,8 @@ function draw(dt,s){
   sunkT=s.sunk?Math.min(40,sunkT+gdt):0; ship.position.y=-sunkT*1.25; // 50 m down: the mastheads go under too
   if(s.sunk) ship.rotation.set(0,yaw,0); ship.updateMatrixWorld();
   stepHelis(dt,s); { const hg=s.heliCam&&helis.get(s.heliCam)||null; if(!!hg!==hm){ hm=!!hg; dist=hm?70:280; preset=null; } if(hg) aim.set(hg.position.x,hg.position.y+2,hg.position.z); else aim.set(0,11,0);
-    const hb=$(".hc"), t=s.heliAir?(hm?"Ship":"Helicopter"):""; hb.hidden=!t; if(t&&hb.textContent!==t) hb.textContent=t; }
+    const hb=$(".hc"), t=s.heliAir?(hm?"Ship":"Helicopter"):""; hb.hidden=!t; if(t&&hb.textContent!==t) hb.textContent=t;
+    const fq=hm&&(s.helis||[]).find(q=>q.id===s.heliCam), lb=$(".ld"), lt=fq?(fq.state==="returning"?"Cancel land":"Land"):""; lb.hidden=!lt; if(lt&&lb.textContent!==lt) lb.textContent=lt; stepWp(s,fq); }
   place(); ship.updateMatrixWorld();
   const U=back.uniforms, wrap=x=>((x%20000)+20000)%20000;
   U.t.value=T%3600; U.off.value.set(wrap(px),wrap(pz)); U.rot.value.set(Math.cos(yaw),Math.sin(yaw));
@@ -529,6 +537,7 @@ cv.onpointerup=cv.onpointercancel=e=>{ P.delete(e.pointerId); gap=0; };
 cv.onwheel=e=>{ e.preventDefault(); if(look!==null) zoom=Math.max(1,Math.min(40,zoom/(1+e.deltaY*.001))); else dist=clampD(dist*(1+e.deltaY*.001)); };
 el.querySelectorAll("[data-v]").forEach(b=>b.onclick=()=>{ look=null; preset=V[b.dataset.v]; [az,ev,dist]=preset; if(hm) dist*=.2; if(!follow) az-=yaw; });
 const camUi=()=>{ $(".cam").textContent="Cam: "+(follow?"follow":"free"); };
+$(".ld").onclick=()=>{ if(window.View3d.onLand) window.View3d.onLand(); };
 $(".hc").onclick=()=>{ if(window.View3d.onHeli) window.View3d.onHeli(); };
 $(".cam").onclick=()=>{ az+=follow?-yaw:yaw; follow=!follow; try{ localStorage.setItem("emcon.cam3d",follow?"follow":"free"); }catch(e){} camUi(); }; camUi();
 $(".prev").onclick=()=>cycleLook(-1); $(".next").onclick=()=>cycleLook(1); $(".who").onclick=()=>{ look=null; };

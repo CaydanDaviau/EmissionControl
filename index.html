@@ -267,12 +267,13 @@ body:has(:is(#shipSel,#loadSel,#shipInfo,#mapSel).show) .ov:not(#shipSel,#loadSe
 #keys{margin-bottom:52px}
 @media (orientation:landscape){#keys{margin-bottom:46px}#navL{left:auto;right:calc(env(safe-area-inset-right) + 91px)}.nav{width:75px}}
 /* full screen scope (bridge, sensors) */
+#heliBar{position:absolute;left:6px;bottom:6px;z-index:13;display:none;gap:6px}#heliBar button{min-width:0;height:32px;padding:0 12px;background:#000c;border-radius:4px}#heliBar button:disabled{opacity:.4}
 #fullB{position:absolute;right:6px;bottom:6px;z-index:13;width:32px;min-width:0;height:32px;padding:7px;background:#000c;border-radius:4px;display:none}
 #fullB svg{display:block;width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:1.8}
 #pg0 #fullB,#pg1 #fullB,#pg2 #fullB,#pg3 #fullB{display:block}
 #ctrB{position:absolute;right:44px;bottom:6px;z-index:13;width:32px;min-width:0;height:32px;padding:7px;background:#000c;border-radius:4px;display:none}
 #ctrB svg{display:block;width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:1.6}
-#wpnPage #cv,#defPage #cv,body.full #sensPage #cv{touch-action:none}
+#wpnPage #cv,#defPage #cv,body.full #sensPage #cv,body.full #navPage #cv{touch-action:none}
 #fullR{display:none;position:absolute;left:6px;bottom:6px;z-index:13;align-items:center;gap:8px;font-size:12px;text-shadow:0 0 4px #000}
 #fullR button{width:40px;height:36px;padding:0;font-size:20px;background:#000c;border-radius:4px}
 body.full #pg0 #fullR,body.full #pg1 #fullR,body.full #pg2 #fullR,body.full #pg3 #fullR{display:flex}
@@ -437,7 +438,7 @@ body.full #sensPage #scopeWrap,body.full #wpnPage #scopeWrap,body.full #defPage 
     <div id="pages">
       <div class="page active" id="pg0">
         <div id="navPage" style="display:flex;flex:1;min-width:0;min-height:0">
-          <div id="scopeWrap"><canvas id="cv"></canvas><div id="banner"></div><div id="goalBar"></div><div id="specBar"><button id="specPrev">&#9664;</button><span id="specT"></span><button id="specNext">&#9654;</button></div><button id="fullB" aria-label="Full screen scope"><svg viewBox="0 0 16 16"><path d="M1 6V1h5M10 1h5v5M15 10v5h-5M6 15H1v-5"/></svg></button><button id="ctrB" aria-label="Re-centre scope"><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="4"/><path d="M8 0v4M8 12v4M0 8h4M12 8h4"/></svg></button><div id="fullR"><button id="frm">-</button><span id="frv"></span><button id="frp">+</button></div></div>
+          <div id="scopeWrap"><canvas id="cv"></canvas><div id="banner"></div><div id="goalBar"></div><div id="heliBar"><button id="heliGo">GO</button><button id="heliLand">LAND</button></div><div id="specBar"><button id="specPrev">&#9664;</button><span id="specT"></span><button id="specNext">&#9654;</button></div><button id="fullB" aria-label="Full screen scope"><svg viewBox="0 0 16 16"><path d="M1 6V1h5M10 1h5v5M15 10v5h-5M6 15H1v-5"/></svg></button><button id="ctrB" aria-label="Re-centre scope"><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="4"/><path d="M8 0v4M8 12v4M0 8h4M12 8h4"/></svg></button><div id="fullR"><button id="frm">-</button><span id="frv"></span><button id="frp">+</button></div></div>
           <div id="side">
             <div class="stRow"><button class="stb" data-d="-1">&lsaquo;</button><button id="tHead">TRACKS: <span id="tcount">0</span> ▾</button><button class="stb" data-d="1">&rsaquo;</button></div>
             <div id="tList"><table>
@@ -625,9 +626,9 @@ function placeScope(){ // one scope: sensors, weapons and defense borrow it
   resize();
 }
 $("viewB").setAttribute("aria-label","External view"); $("viewB").onclick=()=>View3d.open();
-const pans=[null,{x:0,y:0},{x:0,y:0},{x:0,y:0}]; let drag=null; // WEAPONS and DEFENSE scopes and expanded SENSORS scope can be dragged; pan is kept in units of R, so it holds through range changes
-const canPan=()=>stIdx===2||stIdx===3||(stIdx===1&&document.body.classList.contains("full"));
-$("fullB").onclick=()=>{ document.body.classList.toggle("full"); pans[1].x=pans[1].y=0; resize(); };
+const pans=[{x:0,y:0},{x:0,y:0},{x:0,y:0},{x:0,y:0}]; let drag=null; // WEAPONS and DEFENSE scopes and expanded SENSORS scope can be dragged; pan is kept in units of R, so it holds through range changes
+const canPan=()=>stIdx===2||stIdx===3||((stIdx===1||(stIdx===0&&!!flying()))&&document.body.classList.contains("full"));
+$("fullB").onclick=()=>{ document.body.classList.toggle("full"); pans[0].x=pans[0].y=pans[1].x=pans[1].y=0; resize(); };
 $("ctrB").onclick=()=>{ const p=pans[stIdx]; if(p) p.x=p.y=0; };
 // combat controls are physical keys outside the screen: moved there once, ids and handlers unchanged
 { const put=(k,ids)=>ids.forEach(id=>{ const el=$(id), row=el.parentNode; $("act"+k).appendChild(el); if(!row.children.length) row.remove(); });
@@ -708,8 +709,8 @@ new ResizeObserver(resize).observe($("scopeWrap"));
 function niceStep(range){ const t=range/4, p=Math.pow(10,Math.floor(Math.log10(t))), m=t/p;
   return (m<1.5?1:m<3.5?2:m<7.5?5:10)*p; }
 // helicopter flight (stage H2): while flying the helicopter, the navigation scope and track table are centred on it
-let heliOn=false, heliId=null;
-const heliAirList=()=>(ship.helis||[]).filter(q=>q.state==="air");
+let heliOn=false, heliId=null, wpPend=null; // wpPend: place picked on the scope, not yet sent
+const heliAirList=()=>(ship.helis||[]).filter(q=>q.state==="air"||q.state==="returning");
 function flown(){ if(!heliOn||spectating) return null; const l=heliAirList(), h=l.find(q=>q.id===heliId)||l[0]; if(!h){ heliOn=false; return null; } heliId=h.id; return h; } // the helicopter being flown (any station: the 3D camera follows it)
 const flying=()=>stIdx===0?flown():null; // ...and on the navigation page its controls and scope are the active ones
 const rng=c=>{ const o=flying()||ship; return Math.hypot(TK(c).px-o.x,TK(c).py-o.y); };
@@ -1137,6 +1138,9 @@ function draw(){
   else { const a=A(ship.hdg); g.strokeStyle=ship.sunk?"#ff4a4a":"#fff"; g.lineWidth=1.6;
     g.strokeRect(cx-7,cy-7,14,14);
     g.beginPath(); g.moveTo(cx,cy); g.lineTo(cx+Math.cos(a)*24,cy+Math.sin(a)*24); g.stroke(); }
+  { const HF2=stIdx===0&&flying(); if(HF2){ const mk=(p,col,fill)=>{ const q=proj({marker:true,px:p.x,py:p.y},G,px,rot); g.strokeStyle=g.fillStyle=col; g.lineWidth=1.6; g.beginPath(); g.moveTo(q.x,q.y-9); g.lineTo(q.x+9,q.y); g.lineTo(q.x,q.y+9); g.lineTo(q.x-9,q.y); g.closePath(); if(fill) g.fill(); else g.stroke(); return q; };
+      if(HF2.wp){ const q=mk(HF2.wp,"#ffb02e",true); g.setLineDash([4,5]); g.beginPath(); g.moveTo(cx,cy); g.lineTo(q.x,q.y); g.stroke(); g.setLineDash([]); }
+      if(wpPend) mk(wpPend,"#4cf",false); } }
   if(stIdx===0&&!ship.wreck){ const a=A(bugHdg()); g.save(); g.translate(cx,cy); g.rotate(a); g.strokeStyle=g.fillStyle="#ffb02e"; g.lineWidth=1; g.setLineDash([3,6]); g.beginPath(); g.moveTo(26,0); g.lineTo(R-10,0); g.stroke();
     g.beginPath(); g.moveTo(R-7,-10); g.lineTo(R+5,-10); g.lineTo(R+5,10); g.lineTo(R-7,10); g.lineTo(R-7,5); g.lineTo(R+1,0); g.lineTo(R-7,-5); g.closePath(); g.fill(); g.restore(); }
   if(ship.sunk){ g.fillStyle="#ff4a4a"; g.font="bold 12px monospace"; g.textAlign="center"; g.textBaseline="middle"; g.fillText(ship.wreck?"WRECK":"SHIP DESTROYED",cx,cy-24); }
@@ -1354,6 +1358,7 @@ $("gridB").onclick=()=>{S.grid=!S.grid;ui();};
 function tapScope(e){
   const r=cv.getBoundingClientRect(), mx=e.clientX-r.left, my=e.clientY-r.top;
   const G=scopeGeom(), range=RANGES[S.ri], px=G.R/range, vis=G.V/px, rot=S.hup?ship.hdg:0;
+  { const HF=stIdx===0&&flying(); if(HF){ const b=Math.atan2(mx-G.cx,G.cy-my)+(S.hup?HF.hdg:0)*Math.PI/180, d=Math.hypot(mx-G.cx,G.cy-my)/px; wpPend={x:HF.x+Math.sin(b)*d,y:HF.y+Math.cos(b)*d}; return; } } // flying the helicopter: a tap picks a place to fly to (GO sends it)
   let best=null,bd=22;
   if(stIdx===3){ let bm=null,md=bd; for(const m of missiles){ if(m.side!=="enemy"||m.state||Math.hypot(m.x-ship.x,m.y-ship.y)>vis) continue; const p=proj({px:m.x,py:m.y,id:"m"},G,px,rot), d=Math.hypot(p.x-mx,p.y-my); if(d<md){ md=d; bm=m; } }
     if(bm){ msel=msel===bm.uid?null:bm.uid; defList(); defPanel(); } return; } // the view holds only what is detected, so only that can be picked
@@ -1677,7 +1682,7 @@ $("dayB").onclick=()=>{ dayMode=dayMode==="set"?"real":"set"; dayRun=0; daySave(
 $("dayIn").onchange=()=>{ const h=parseTime($("dayIn").value); if(h!==null){ const n=Math.round(h*60); dayStart=String(Math.floor(n/60)).padStart(2,"0")+":"+String(n%60).padStart(2,"0"); dayRun=0; daySave(); } dayUi(); };
 dayUi();
 // ---- external 3D view (view3d.js), opened with ^ ----
-View3d.onHeli=()=>toggleHeli();
+View3d.onHeli=()=>toggleHeli(); View3d.onLand=()=>heliLandToggle();
 View3d.init(()=>({heliCam:(flown()||{}).id||null,heliAir:heliAirList().length>0,helis:(ship.helis||[]).map(h=>Object.assign({},h,{prog:heliProg(h)})),land:!!ship.land,units:gVis.map(q=>q.mine?Object.assign({},q,{name:shipName(q.type)}):q),type:ship.type||SPO.ship,name:shipName(ship.type||SPO.ship),x:ship.x,y:ship.y,hdg:ship.hdg,spd:ship.sunk?0:ship.spd||0,rate:remote?gTs:S.paused?0:speed,radar:radar.on&&!ship.dead[1],sway:swayOn,
   close:document.body.classList.contains("pre")||!!document.querySelector(".ov.show"),
   // events drawn in the view (only what this player's screen already receives)
@@ -1716,7 +1721,11 @@ let heliKey="";
 const heliLeft=h=>h.left!==undefined?h.left:Math.ceil(h.t||0), heliProg=h=>h.prog!==undefined?h.prog:h.state==="starting"?1-(h.t||0)/(h.total||1):h.state==="air"?1:0;
 function toggleHeli(){ if(heliOn) heliOn=false; else if(heliAirList().length){ heliOn=true; if(!heliAirList().some(q=>q.id===heliId)) heliId=heliAirList()[0].id; } const p=pans[0]; if(p) p.x=p.y=0; heliKey=""; if(stIdx===0&&heliOn===false) $("hdgIn").value=pad3(ship.ordHdg); }
 $("heliCtl").onclick=toggleHeli;
+function heliLandToggle(){ const h=flown(); if(h) cmdr({type:h.state==="returning"?"heli_cancel_land":"heli_land",id:h.id}); }
+$("heliGo").onclick=()=>{ const h=flown(); if(h&&wpPend){ cmdr({type:"heli_goto",x:wpPend.x,y:wpPend.y,id:h.id}); wpPend=null; } };
+$("heliLand").onclick=heliLandToggle;
 function heliFlyUi(){ const air=heliAirList(), HF=flying(), CH=Sim.CFG.HELI;
+  $("heliBar").style.display=HF?"flex":"none"; if(!HF) wpPend=null; else { $("heliGo").disabled=!wpPend||HF.state==="returning"; $("heliLand").textContent=HF.state==="returning"?"CANCEL LAND":"LAND"; }
   $("heliCtl").style.display=air.length&&stIdx===0?"":"none"; $("heliCtl").textContent=HF?"BACK TO SHIP":"HELICOPTER"; $("heliFly").style.display=HF?"":"none"; if(!HF) return;
   const pk=$("heliPick"), ids=air.map(q=>q.id).join(); if(pk.dataset.k!==ids){ pk.dataset.k=ids; pk.innerHTML=""; air.forEach(q=>{ const o=document.createElement("option"); o.value=q.id; o.textContent=q.id.split(".").pop().toUpperCase(); pk.appendChild(o); }); } pk.value=HF.id; pk.style.display=air.length>1?"":"none";
   $("altA").textContent=Math.round(HF.alt); $("altO").textContent=HF.goalAlt;

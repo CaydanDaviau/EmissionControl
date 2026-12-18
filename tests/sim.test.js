@@ -1637,6 +1637,23 @@ test("throttle, heading and altitude orders: speed and turn rates, limits, hover
   cmd(s, { type: "heli_alt", alt: 99999 }); assert.equal(h.goalAlt, H.ALT_MAX); cmd(s, { type: "heli_alt", alt: 1 }); assert.equal(h.goalAlt, H.ALT_MIN);
   assert.equal(cmd(s, { type: "heli_alt", alt: "x" }).ok, false);
 });
+const both = (s, secs) => run(dt => { Sim.heliFly(s, dt); Sim.rotorStep(s, dt); s.x += Math.sin(s.hdg * Math.PI / 180) * s.spd / 3600 * dt; s.y += Math.cos(s.hdg * Math.PI / 180) * s.spd / 3600 * dt; }, secs);
+test("waypoint: flies there, arrives, hovers; manual order cancels it", () => {
+  const s = airHeli(), h = s.helis[0], H = Sim.CFG.HELI, x0 = h.x, y0 = h.y;
+  assert.equal(cmd(s, { type: "heli_goto", x: x0 + 6, y: y0 + 8 }).ok, true); assert.equal(h.hold, false); assert.equal(cmd(s, { type: "heli_goto", x: "a", y: 1 }).ok, false);
+  both(s, 600); assert.equal(h.wp, null, "arrived"); assert.ok(Math.hypot(h.x - (x0 + 6), h.y - (y0 + 8)) < H.ARRIVE + 1e-9); assert.equal(h.spd, 0); const px = h.x; both(s, 20); assert.equal(h.x, px, "hovers");
+  cmd(s, { type: "heli_goto", x: h.x + 5, y: h.y }); assert.ok(h.wp); cmd(s, { type: "heli_speed", thr: "hover" }); assert.equal(h.wp, null);
+});
+test("land: returns to a moving ship, descends, refills; deck must be free; cancel holds", () => {
+  const s = airHeli(), h = s.helis[0], H = Sim.CFG.HELI; s.ordSpd = s.spd = 15; h.flares = 3; h.sonobuoys = 0;
+  cmd(s, { type: "heli_speed", thr: "max" }); both(s, 30); assert.ok(Math.hypot(h.x - s.x, h.y - s.y) > 0.3, "away from the ship");
+  assert.equal(cmd(s, { type: "heli_land" }).ok, true); assert.equal(h.state, "returning"); assert.equal(cmd(s, { type: "heli_alt", alt: 900 }).ok, false);
+  both(s, 30); assert.equal(cmd(s, { type: "heli_cancel_land" }).ok, true); assert.equal(h.state, "air"); assert.equal(h.ordSpd, 0); const a = h.alt;
+  assert.ok(h.alt >= 400 || h.alt === a); both(s, 30); assert.equal(h.spd, 0, "hovering where it is");
+  cmd(s, { type: "heli_land" }); both(s, 400); assert.equal(h.state, "deck"); assert.equal(h.alt, 0); assert.equal(h.flares, H.FLARES); assert.equal(h.sonobuoys, H.SONOBUOYS);
+  cmd(s, { type: "send_heli" }); run(dt => Sim.rotorStep(s, dt), 31); assert.equal(h.state, "air"); const h2 = s.helis[1]; cmd(s, { type: "send_heli" }); assert.equal(h2.state, "starting");
+  assert.equal(cmd(s, { type: "heli_land", id: h.id }).ok, false, "deck occupied");
+});
 test("flight orders need a helicopter in the air; hold follows the ship until the first order; same for AI units", () => {
   const s = heliShip(); assert.equal(cmd(s, { type: "heli_speed", thr: "max" }).ok, false); assert.equal(cmd(s, { type: "heli_alt", alt: 800 }).ok, false);
   const t = airHeli(), h = t.helis[0]; t.x = 5; t.y = 7; Sim.rotorStep(t, 0.1); assert.equal(h.x, 5); assert.equal(h.y, 7);
