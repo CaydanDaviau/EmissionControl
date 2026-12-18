@@ -9,5 +9,5 @@
   };
   const TX = s => (typeof s === "string" && s.indexOf("{{") >= 0) ? s.replace(/\{\{(\w+)\}\}/g, (a, k) => TXT.hasOwnProperty(k) ? TXT[k] : a) : s;
   const api = { TXT, TX };
-  if (typeof module !== "undefined" && module.exports) module.exports = api; else root.Text = api;
+  if (typeof module !== "undefined" && module.exports) module.exports = api; else root.GameText = api;
 })(typeof self !== "undefined" ? self : this);
