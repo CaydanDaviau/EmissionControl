@@ -1471,34 +1471,34 @@ test("DC3: repair rules: one team per section, 2 teams, 100% and sunk refused, c
   const c = Sim.newShip(); c.hp = [50, 100, 100, 100]; c.cap = "p1"; assert.ok(!rep(c, 0, { pid: "p2", contacts: [], missiles: [] }).ok); assert.ok(rep(c, 0, { pid: "p1", contacts: [], missiles: [] }).ok);
   const d = Sim.newShip(); d.hp = [50, 100, 100, 100]; d.sunk = true; assert.ok(!rep(d, 0).ok);
 });
-test("DC3: 300 s, +35% capped at 100, 450 s and fixed[] from 0%, 5x room halves, pause freezes, sinking cancels", () => {
+test("DC3: 180 s, +35% capped at 100, 300 s and fixed[] from 0%, 5x room halves, pause freezes, sinking cancels", () => {
   const s = Sim.newShip(); s.hp = [70, 0, 100, 100]; s.dead[1] = true; rep(s, 0); rep(s, 1);
-  Sim.repairStep(s, 0); Sim.repairStep(s, 0); assert.equal(s.dcJobs[0].left, 300, "paused: frozen");
-  Sim.repairStep(s, 299); assert.equal(s.hp[0], 70); Sim.repairStep(s, 1.5); assert.equal(s.hp[0], 100, "70+35 capped"); assert.ok(!s.fixed[0]);
-  assert.equal(s.hp[1], 0); Sim.repairStep(s, 150); assert.equal(s.hp[1], 35, "0% repair takes 450 s"); assert.ok(s.fixed[1] && !s.dead[1]);
+  Sim.repairStep(s, 0); Sim.repairStep(s, 0); assert.equal(s.dcJobs[0].left, 180, "paused: frozen");
+  Sim.repairStep(s, 179); assert.equal(s.hp[0], 70); Sim.repairStep(s, 1.5); assert.equal(s.hp[0], 100, "70+35 capped"); assert.ok(!s.fixed[0]);
+  assert.equal(s.hp[1], 0); Sim.repairStep(s, 120); assert.equal(s.hp[1], 35, "0% repair takes 300 s"); assert.ok(s.fixed[1] && !s.dead[1]);
   assert.equal(s.dcJobs.length, 0);
-  const f = Sim.newShip(); f.hp = [50, 100, 100, 100]; f.tk = 2; rep(f, 0); assert.equal(f.dcJobs[0].left, 150);
+  const f = Sim.newShip(); f.hp = [50, 100, 100, 100]; f.tk = 2; rep(f, 0); assert.equal(f.dcJobs[0].left, 90);
   const k = Sim.newShip(); k.hp = [50, 100, 100, 100]; rep(k, 0); k.sunk = true; Sim.repairStep(k, 1); assert.equal(k.dcJobs.length, 0);
 });
 test("DC3: repair time scales with the match speed (uniform clock, 5x and 25x)", () => {
   for (const sp of [1, 5, 25]) { const me = Sim.newShip(); me.hp = [50, 100, 100, 100]; const W = Sim.newWorld({ units: [me] }, []); W.uniform = true; W.speed = sp; rep(me, 0);
-    let t = 0; while (me.hp[0] === 50 && t < 400) { Sim.stepWorld(W, 0.1, 0.1 * sp); t += 0.1; } assert.ok(Math.abs(t - 300 / sp) < 1, sp + "x: " + t); assert.equal(me.hp[0], 85); }
+    let t = 0; while (me.hp[0] === 50 && t < 400) { Sim.stepWorld(W, 0.1, 0.1 * sp); t += 0.1; } assert.ok(Math.abs(t - 180 / sp) < 1, sp + "x: " + t); assert.equal(me.hp[0], 85); }
 });
 
-test("DC3: a section being repaired that is hit down to 0 restarts its repair at 450 s", () => {
-  const s = Sim.newShip(); s.hp = [10, 100, 100, 100]; rep(s, 0); Sim.repairStep(s, 200); assert.equal(s.dcJobs[0].left, 100);
+test("DC3: a section being repaired that is hit down to 0 restarts its repair at 300 s", () => {
+  const s = Sim.newShip(); s.hp = [10, 100, 100, 100]; rep(s, 0); Sim.repairStep(s, 100); assert.equal(s.dcJobs[0].left, 80);
   s.hp = [10, 0, 0, 0]; s.dead = [false, true, true, true]; s.rng.seed = 2; let n = 0;
   while (s.hp[0] > 0 && !s.sunk && n++ < 100) Sim.hitShip(s, "asm");
-  if (!s.sunk) { assert.equal(s.hp[0], 0); assert.equal(s.dcJobs[0].left, 450); assert.equal(s.dcJobs[0].total, 450); }
-  const a = Sim.newShip(); a.hp = [80, 100, 100, 100]; rep(a, 0); Sim.repairStep(a, 100); a.hp[0] = 5; assert.equal(a.dcJobs[0].left, 200, "hit but above 0: unchanged");
+  if (!s.sunk) { assert.equal(s.hp[0], 0); assert.equal(s.dcJobs[0].left, 300); assert.equal(s.dcJobs[0].total, 300); }
+  const a = Sim.newShip(); a.hp = [80, 100, 100, 100]; rep(a, 0); Sim.repairStep(a, 100); a.hp[0] = 5; assert.equal(a.dcJobs[0].left, 80, "hit but above 0: unchanged");
 });
 
-test("DC4: a section hit to 0 while repaired starts over at 450 s", () => {
+test("DC4: a section hit to 0 while repaired starts over at 300 s", () => {
   let seen = 0;
   for (let k = 0; k < 300 && !seen; k++) { const s = Sim.newShip(); s.rng.seed = k; s.hp = [100, 5, 100, 100]; rep(s, 1); Sim.repairStep(s, 100);
-    const r = Sim.hitShip(s, "asm"); if (r.hit && r.lost.includes(1) && !s.sunk) { seen = 1; assert.equal(s.dcJobs[0].left, 450); assert.equal(s.dcJobs[0].total, 450); } }
+    const r = Sim.hitShip(s, "asm"); if (r.hit && r.lost.includes(1) && !s.sunk) { seen = 1; assert.equal(s.dcJobs[0].left, 300); assert.equal(s.dcJobs[0].total, 300); } }
   assert.ok(seen);
-  for (let k = 0; k < 300; k++) { const s = Sim.newShip(); s.rng.seed = k; s.hp = [100, 90, 100, 100]; rep(s, 1); Sim.repairStep(s, 100); const r = Sim.hitShip(s, "ssm"); if (r.hit && !r.lost.includes(1) && s.dcJobs.length) { assert.equal(s.dcJobs[0].left, 200); break; } }
+  for (let k = 0; k < 300; k++) { const s = Sim.newShip(); s.rng.seed = k; s.hp = [100, 90, 100, 100]; rep(s, 1); Sim.repairStep(s, 100); const r = Sim.hitShip(s, "ssm"); if (r.hit && !r.lost.includes(1) && s.dcJobs.length) { assert.equal(s.dcJobs[0].left, 80); break; } }
 });
 test("DC4: degraded bridge: acceleration and top speed -15%", () => {
   const a = Sim.newShip(), b = Sim.newShip(); b.fixed[0] = true; assert.ok(Math.abs(Sim.vmax(b) - Sim.vmax(a) * 0.85) < 1e-9);
@@ -1513,4 +1513,27 @@ test("DC4: weapons return with half the ammo (rounded down), once; defense reloa
   s.hp[2] = 0; s.dead[2] = true; const before = s.loadout.map(l => l.ammo); rep(s, 2); Sim.repairStep(s, 451); assert.deepEqual(s.loadout.map(l => l.ammo), before, "not again");
   const a = Sim.newShip(), d = Sim.newShip(); d.fixed[3] = true; Sim.deployChaff(a, []); Sim.deployChaff(d, []); assert.ok(a.def.chaffCd > 0 && Math.abs(d.def.chaffCd - a.def.chaffCd * 2) < 1e-9);
   const p = Sim.newShip(); p.hp[0] = 60; rep(p, 0); Sim.repairStep(p, 301); assert.deepEqual(p.fixed, [false, false, false, false]);
+});
+
+test("DC5: AI repair order SENSORS > DEFENSE > WEAPONS > BRIDGE, one per section per cycle, one at a time, skips 100%, stops when done", () => {
+  const e = Sim.newShip(); e.ai = Sim.newAi(1, [[0, 0], [1, 1]]); e.hp = [50, 50, 50, 50]; const order = [];
+  for (let n = 0; n < 40; n++) { Sim.aiRepairStep(e); if (e.dcJobs.length) { assert.equal(e.dcJobs.length, 1, "never two at once"); order.push(e.dcJobs[0].stn); Sim.aiRepairStep(e); assert.equal(e.dcJobs.length, 1); Sim.repairStep(e, 181); } }
+  assert.deepEqual(order, [1, 3, 2, 0, 1, 3, 2, 0], "two cycles: 50 + 35 + 35 reaches 100");
+  assert.ok(e.hp.every(h => h === 100)); Sim.aiRepairStep(e); assert.equal(e.dcJobs.length, 0, "all 100%: nothing started");
+  const f = Sim.newShip(); f.ai = Sim.newAi(2, [[0, 0], [1, 1]]); f.hp = [100, 100, 60, 100]; Sim.aiRepairStep(f); assert.equal(f.dcJobs[0].stn, 2, "skips sections at 100%");
+  const g = Sim.newShip(); g.ai = Sim.newAi(3, [[0, 0], [1, 1]]); g.hp = [0, 100, 100, 100]; g.dead[0] = true; Sim.aiRepairStep(g); assert.equal(g.dcJobs[0].stn, 0); assert.equal(g.dcJobs[0].total, 300, "same time as a player");
+});
+test("DC5: a world AI unit repairs on its own (same clock as a player)", () => {
+  const e = Sim.newShip(); Sim.initEnemy(e, 5); e.ai = Sim.newAi(5, [[0, 0], [1, 1]]); e.hp = [100, 60, 100, 100]; const W = Sim.newWorld({ units: [e] }, []); W.uniform = true; W.speed = 5;
+  for (let i = 0; i < 400 && e.hp[1] < 95; i++) Sim.stepWorld(W, 0.1, 0.5); assert.equal(e.hp[1], 95);
+});
+
+test("DC5b: AI uses all teams but keeps one free for a section at 0", () => {
+  const mk = hp => { const e = Sim.newShip(); e.ai = Sim.newAi(7, [[0, 0], [1, 1]]); e.hp = hp; hp.forEach((h, i) => { e.dead[i] = h === 0; }); return e; };
+  const a = mk([100, 50, 50, 100]); Sim.aiRepairStep(a); assert.equal(a.dcJobs.length, 1, "normal repairs leave one team free");
+  a.hp[0] = 0; a.dead[0] = true; Sim.aiRepairStep(a); assert.deepEqual(a.dcJobs.map(j => j.stn).sort(), [0, 1], "a section at 0 takes the free team");
+  a.hp[2] = 0; a.dead[2] = true; Sim.aiRepairStep(a); assert.equal(a.dcJobs.length, 2, "no third team");
+  const b = mk([0, 50, 100, 100]); Sim.aiRepairStep(b); assert.deepEqual(b.dcJobs.map(j => j.stn), [0], "the section at 0 goes first, the last team stays free");
+  const c = mk([0, 0, 100, 100]); Sim.aiRepairStep(c); assert.deepEqual(c.dcJobs.map(j => j.stn), [1, 0], "two sections at 0: both teams, sensors first");
+  const d = mk([100, 50, 50, 50]); d.type = "ddg51"; d.dcJobs = []; const cv = Sim.SHIPS.ddg51; const old = cv.dcTeams; cv.dcTeams = 3; Sim.aiRepairStep(d); cv.dcTeams = old; assert.equal(d.dcJobs.length, 2, "3 teams: 2 normal, 1 kept free");
 });
