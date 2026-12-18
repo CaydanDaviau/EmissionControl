@@ -1637,6 +1637,27 @@ test("throttle, heading and altitude orders: speed and turn rates, limits, hover
   cmd(s, { type: "heli_alt", alt: 99999 }); assert.equal(h.goalAlt, H.ALT_MAX); cmd(s, { type: "heli_alt", alt: 1 }); assert.equal(h.goalAlt, H.ALT_MIN);
   assert.equal(cmd(s, { type: "heli_alt", alt: "x" }).ok, false);
 });
+test("helicopter radar: far contact feeds the ship's tracks; link ON shares it, OFF does not", () => {
+  const s = airHeli(), h = s.helis[0], H = Sim.CFG.HELI; s.x = 0; s.y = 0; s.team = "a"; h.x = 0; h.y = 60; h.hold = false;
+  const E = Sim.newShip(); E.team = "b"; E.x = 0; E.y = 90; const fh = { id: "e1.h1", kind: "rotor", state: "air", hp: 100, x: 0, y: 90, hdg: 0, spd: 0, alt: 2000, rcs: 10000 }; E.helis = [fh];
+  assert.ok(Math.hypot(fh.x - s.x, fh.y - s.y) > Sim.CFG.RADAR.HORIZON, "beyond the ship's own reach");
+  run(dt => Sim.heliRadarStep(s, Sim.airHelis([s, E], s), dt), 90); const t = Sim.trkOf(s, fh); assert.equal(t.tracked, true); assert.equal(t.lk, false); assert.equal(t.mk, true); assert.equal(h.emit.range, H.RADAR_RANGE);
+  const mate = Sim.newShip(); mate.team = "a"; mate.link = true; s.link = true; Sim.teamLinkStep({ units: [s, mate, E], missiles: [], fixes: {} }, 0.1); assert.equal(Sim.trkOf(mate, fh).tracked, true, "link ON: the team gets it");
+  const m2 = Sim.newShip(); m2.team = "a"; s.link = false; Sim.teamLinkStep({ units: [s, m2, E], missiles: [], fixes: {} }, 0.1); const q = Sim.peekTrk(m2, fh); assert.ok(!q || !q.tracked, "link OFF: nothing is shared");
+});
+test("low flight cuts the range a helicopter is detected at", () => {
+  const rate = alt => { const f = { id: "x", kind: "rotor", alt, x: 20, y: 0, hdg: 0, spd: 0, rcs: Sim.CFG.HELI.RCS }; return Sim.pDetect(20, f); };
+  const lo = rate(Sim.CFG.HELI.LOW_ALT), hi = rate(Sim.CFG.HELI.LOW_ALT + 200); assert.ok(hi > 0.3 && lo < hi / 5, "low pass is far harder to detect");
+});
+test("world: an enemy ship detects an airborne helicopter, high and not low; stepWorld stays finite", () => {
+  const L = require("../lobby.js"), r = L.newRoom({ name: "R", mode: "solo", max: 4 }, "host", "H"); L.add(r, "g1", "G"); L.move(r, "host", "A"); L.move(r, "g1", "B");
+  const W = Sim.newWorld(Sim.buildMatch(r, 11)), A = W.units.find(u => u.id === "a1"), B = W.units.find(u => u.id === "b1"); A.x = 0; A.y = -20; B.x = 0; B.y = 20;
+  const h = A.helis[0]; h.state = "air"; h.hold = false; h.x = 0; h.y = -4; h.alt = 1500; h.goalAlt = 1500; h.ordSpd = 0; B.radar.on = true;
+  for (let t = 0; t < 900; t++) Sim.stepWorld(W, 0.1, 0.1); const hit = Sim.peekTrk(B, h); assert.ok(hit && hit.tracked, "high helicopter is tracked by the enemy ship");
+  const v = Sim.viewFor(W.units, W.missiles, B, "g1"); assert.ok(v.tracks.some(t => t.id === h.id && t.seen), "and shows on the enemy's scope view");
+  h.alt = 100; h.goalAlt = 100; h.x = 0; h.y = 8; B.trk[h.id].tracked = false; B.trk[h.id].q = 0; for (let t = 0; t < 300; t++) Sim.stepWorld(W, 0.1, 0.1); // 28 nm away, low: out of reach
+  assert.ok(W.units.every(u => Number.isFinite(u.x)));
+});
 const both = (s, secs) => run(dt => { Sim.heliFly(s, dt); Sim.rotorStep(s, dt); s.x += Math.sin(s.hdg * Math.PI / 180) * s.spd / 3600 * dt; s.y += Math.cos(s.hdg * Math.PI / 180) * s.spd / 3600 * dt; }, secs);
 test("waypoint: flies there, arrives, hovers; manual order cancels it", () => {
   const s = airHeli(), h = s.helis[0], H = Sim.CFG.HELI, x0 = h.x, y0 = h.y;

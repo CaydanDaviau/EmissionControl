@@ -627,7 +627,7 @@ function placeScope(){ // one scope: sensors, weapons and defense borrow it
 }
 $("viewB").setAttribute("aria-label","External view"); $("viewB").onclick=()=>View3d.open();
 const pans=[{x:0,y:0},{x:0,y:0},{x:0,y:0},{x:0,y:0}]; let drag=null; // WEAPONS and DEFENSE scopes and expanded SENSORS scope can be dragged; pan is kept in units of R, so it holds through range changes
-const canPan=()=>stIdx===2||stIdx===3||((stIdx===1||(stIdx===0&&!!flying()))&&document.body.classList.contains("full"));
+const canPan=()=>stIdx===2||stIdx===3||(stIdx===1&&document.body.classList.contains("full"));
 $("fullB").onclick=()=>{ document.body.classList.toggle("full"); pans[0].x=pans[0].y=pans[1].x=pans[1].y=0; resize(); };
 $("ctrB").onclick=()=>{ const p=pans[stIdx]; if(p) p.x=p.y=0; };
 // combat controls are physical keys outside the screen: moved there once, ids and handlers unchanged
@@ -709,7 +709,7 @@ new ResizeObserver(resize).observe($("scopeWrap"));
 function niceStep(range){ const t=range/4, p=Math.pow(10,Math.floor(Math.log10(t))), m=t/p;
   return (m<1.5?1:m<3.5?2:m<7.5?5:10)*p; }
 // helicopter flight (stage H2): while flying the helicopter, the navigation scope and track table are centred on it
-let heliOn=false, heliId=null, wpPend=null; // wpPend: place picked on the scope, not yet sent
+let heliOn=false, heliId=null, wpPend=null, hSel=null; // wpPend: place picked on the scope, not yet sent
 const heliAirList=()=>(ship.helis||[]).filter(q=>q.state==="air"||q.state==="returning");
 function flown(){ if(!heliOn||spectating) return null; const l=heliAirList(), h=l.find(q=>q.id===heliId)||l[0]; if(!h){ heliOn=false; return null; } heliId=h.id; return h; } // the helicopter being flown (any station: the 3D camera follows it)
 const flying=()=>stIdx===0?flown():null; // ...and on the navigation page its controls and scope are the active ones
@@ -1041,6 +1041,29 @@ function heliMark(){ const c=g.strokeStyle; g.beginPath(); g.moveTo(-7,2); g.lin
 function allyMark(x,y,a){ g.beginPath(); if(a===null) g.arc(x,y,8,0,Math.PI*2); else g.arc(x,y,8,a+0.7,a-0.7+Math.PI*2); g.stroke();
   g.fillStyle=g.strokeStyle; g.beginPath(); g.arc(x,y,2,0,Math.PI*2); g.fill();
   if(a!==null){ g.beginPath(); g.moveTo(x,y); g.lineTo(x+Math.cos(a)*22,y+Math.sin(a)*22); g.stroke(); } }
+// ---- helicopter scope (stage H4): forward-looking sector, heading up, green on black; range rings with numbers along the centre line, contacts as crosses with a speed vector ----
+const HSECT=55*Math.PI/180;
+function heliGeom(){ const ax=W/2, ay=H-10, len=ay-30, range=RANGES[S.ri]; return {ax,ay,len,range,ppn:len/range,A:HSECT}; }
+function heliPt(HF,Q,x,y){ const dx=x-HF.x, dy=y-HF.y, r=Math.hypot(dx,dy), rel=Sim.diff(Math.atan2(dx,dy)*180/Math.PI,HF.hdg)*Math.PI/180, a=Math.abs(rel);
+  return {x:Q.ax+Math.sin(rel)*r*Q.ppn, y:Q.ay-Math.cos(rel)*r*Q.ppn, r, in:a<=Q.A&&r<=Q.range, rel}; }
+function drawHeliScope(HF){ const Q=heliGeom(), col="#3f3", fs=Math.round(Math.max(15,Math.min(26,W/16))), hp=(x,y)=>heliPt(HF,Q,x,y), pad3n=v=>String(Math.round(v)).padStart(3,"0");
+  g.fillStyle="#031203"; g.fillRect(0,0,W,H); g.strokeStyle=col; g.fillStyle=col; g.lineWidth=1.3; g.setLineDash([]);
+  const top=-Math.PI/2; for(let i=1;i<=4;i++){ const r=Q.len*i/4; g.setLineDash(i<4?[2,6]:[]); g.beginPath(); g.arc(Q.ax,Q.ay,r,top-Q.A,top+Q.A); g.stroke(); }
+  g.setLineDash([]); for(const s of [-1,0,1]){ const a=s*Q.A; g.beginPath(); g.moveTo(Q.ax,Q.ay); g.lineTo(Q.ax+Math.sin(a)*Q.len*1.4,Q.ay-Math.cos(a)*Q.len*1.4); g.stroke(); }
+  g.font="bold "+fs+"px monospace"; g.textBaseline="middle"; g.textAlign="center"; g.save(); g.globalAlpha=.75; for(let i=1;i<=4;i++){ const v=Q.range*i/4; g.fillText(String(Math.round(v*10)/10),Q.ax,Q.ay-Q.len*i/4); } g.restore();
+  const ct=(p,sz)=>{ g.beginPath(); g.moveTo(p.x-sz,p.y); g.lineTo(p.x+sz,p.y); g.moveTo(p.x,p.y-sz); g.lineTo(p.x,p.y+sz); g.stroke(); };
+  for(const c of contacts){ const t=TK(c); if(!t.seen||c.sunk) continue; const p=hp(t.px,t.py); if(!p.in) continue; g.strokeStyle=t.identified&&t.cls==="host"?"#ff5a4a":t.identified&&t.cls==="ally"?"#5aa8ff":col; g.lineWidth=1.4; ct(p,5);
+    if(t.identified&&c.spd>1){ const rr=(c.hdg-HF.hdg)*Math.PI/180, L=Math.min(46,c.spd/30*Q.ppn); g.beginPath(); g.moveTo(p.x,p.y); g.lineTo(p.x+Math.sin(rr)*L,p.y-Math.cos(rr)*L); g.stroke(); }
+    if(hSel===c.id){ g.lineWidth=1.6; g.strokeRect(p.x-11,p.y-11,22,22); } }
+  { const p=hp(ship.x,ship.y); if(p.in){ g.strokeStyle=ship.sunk?"#ff4a4a":"#fff"; g.lineWidth=1.6; g.strokeRect(p.x-7,p.y-7,14,14); const rr=(ship.hdg-HF.hdg)*Math.PI/180; g.beginPath(); g.moveTo(p.x,p.y); g.lineTo(p.x+Math.sin(rr)*22,p.y-Math.cos(rr)*22); g.stroke(); } }
+  const dia=(P,c,f)=>{ const p=hp(P.x,P.y); if(!p.in) return null; g.strokeStyle=g.fillStyle=c; g.lineWidth=1.6; g.beginPath(); g.moveTo(p.x,p.y-9); g.lineTo(p.x+9,p.y); g.lineTo(p.x,p.y+9); g.lineTo(p.x-9,p.y); g.closePath(); if(f) g.fill(); else g.stroke(); return p; };
+  if(HF.wp){ const p=dia(HF.wp,"#ffb02e",true); if(p){ g.setLineDash([4,5]); g.beginPath(); g.moveTo(Q.ax,Q.ay); g.lineTo(p.x,p.y); g.stroke(); g.setLineDash([]); } }
+  if(wpPend) dia(wpPend,"#4cf",false);
+  g.fillStyle=col; g.font="bold "+fs+"px monospace"; g.textBaseline="top"; g.textAlign="left"; g.fillText(Math.round((HF.vs||0)*60)+"FT/M",6,4); g.fillText(Math.round(HF.alt)+"FT",6,4+fs+2);
+  const sel=hSel!==null?contacts.find(c=>c.id===hSel):null; g.textAlign="right"; g.textBaseline="top";
+  if(sel){ const t=TK(sel), dx=t.px-HF.x, dy=t.py-HF.y; g.fillText("BRG"+pad3n(Sim.norm(Math.atan2(dx,dy)*180/Math.PI))+"\u00b0",W-6,4); g.fillText(Math.hypot(dx,dy).toFixed(1)+"NM",W-6,4+fs+2); }
+  g.textBaseline="bottom"; g.textAlign="left"; g.fillText(sel?lbl(sel):HF.id.split(".").pop().toUpperCase(),6,H-4); g.textAlign="right"; g.fillText(Math.round(HF.spd)+"KTS",W-6,H-4);
+  if(HF.state==="returning"){ g.textAlign="center"; g.textBaseline="top"; g.fillText("LANDING",W/2,4); } }
 function draw(){
   { const p=canPan()&&pans[stIdx]; $("ctrB").style.display=p&&(p.x||p.y)?"block":"none"; }
   if(!altView()){ thKey=""; fxSet(null,0); }
@@ -1051,7 +1074,8 @@ function draw(){
   if(altView()===3){ fxSet(null,0); thKey=""; drawEsm(); return; }
   if(altView()===4){ fxSet(null,0); thKey=""; if(sonMode) drawActive(); else drawSonar(); return; }
   if(altView()){ drawThermal(G,range,px,rot); return; }
-  if(!HF) drawRadarRaw(G,range,px,rot); // the ship radar picture is not the helicopter's
+  if(HF&&stIdx===0){ drawHeliScope(HF); return; } // the helicopter has its own aircraft-style scope
+  if(!HF) drawRadarRaw(G,range,px,rot);
 
   if(!G.full){
   g.strokeStyle="#fff"; g.lineWidth=1; g.beginPath(); g.arc(cx,cy,R,0,Math.PI*2); g.stroke();
@@ -1358,7 +1382,10 @@ $("gridB").onclick=()=>{S.grid=!S.grid;ui();};
 function tapScope(e){
   const r=cv.getBoundingClientRect(), mx=e.clientX-r.left, my=e.clientY-r.top;
   const G=scopeGeom(), range=RANGES[S.ri], px=G.R/range, vis=G.V/px, rot=S.hup?ship.hdg:0;
-  { const HF=stIdx===0&&flying(); if(HF){ const b=Math.atan2(mx-G.cx,G.cy-my)+(S.hup?HF.hdg:0)*Math.PI/180, d=Math.hypot(mx-G.cx,G.cy-my)/px; wpPend={x:HF.x+Math.sin(b)*d,y:HF.y+Math.cos(b)*d}; return; } } // flying the helicopter: a tap picks a place to fly to (GO sends it)
+  { const HF=stIdx===0&&flying(); if(HF){ const Q=heliGeom(), hp=(x,y)=>heliPt(HF,Q,x,y); let bc=null,bd2=24; // flying the helicopter: a tap picks a contact, or a place to fly to (GO sends it)
+      for(const c of contacts){ const t=TK(c); if(!t.seen||c.sunk) continue; const p=hp(t.px,t.py); if(!p.in) continue; const d=Math.hypot(p.x-mx,p.y-my); if(d<bd2){ bd2=d; bc=c; } }
+      if(bc){ hSel=hSel===bc.id?null:bc.id; return; }
+      const sx=mx-Q.ax, sy=Q.ay-my, rel=Math.atan2(sx,sy); if(Math.abs(rel)<=Q.A&&Math.hypot(sx,sy)<=Q.len){ const d=Math.hypot(sx,sy)/Q.ppn, b=HF.hdg*Math.PI/180+rel; wpPend={x:HF.x+Math.sin(b)*d,y:HF.y+Math.cos(b)*d}; } return; } }
   let best=null,bd=22;
   if(stIdx===3){ let bm=null,md=bd; for(const m of missiles){ if(m.side!=="enemy"||m.state||Math.hypot(m.x-ship.x,m.y-ship.y)>vis) continue; const p=proj({px:m.x,py:m.y,id:"m"},G,px,rot), d=Math.hypot(p.x-mx,p.y-my); if(d<md){ md=d; bm=m; } }
     if(bm){ msel=msel===bm.uid?null:bm.uid; defList(); defPanel(); } return; } // the view holds only what is detected, so only that can be picked
