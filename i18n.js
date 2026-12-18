@@ -17,7 +17,7 @@ const PT={
 "Joining...":"Entrando...","Creating room...":"Criando sala...","Enter the room name.":"Digite o nome da sala.","Enter a room name.":"Digite um nome para a sala.","Left the room.":"Você saiu da sala.","by the host.":"pelo anfitrião.","the host changed the setup.":"o anfitrião mudou a configuração.",
 "TEAM A":"EQUIPE A","TEAM B":"EQUIPE B","a player":"um jogador",
 // header and bridge
-"BRIDGE":"PASSADIÇO","SENSORS":"SENSORES","WEAPONS":"ARMAS","DEFENSE":"DEFESA","BRG":"MARC","SENS":"SENS","WPN":"ARMAS","DEF":"DEF","POS":"POS","UTC":"UTC","CRS":"PROA","SPD":"VEL","KT":"NÓS","kt":"nós",
+"BRIDGE":"PASSADIÇO","DAMAGE CONTROL":"CONTROLE DE AVARIAS","DC Teams:":"Equipes CA:","Condition:":"Condição:","REPAIR":"REPARAR","CLOSE":"FECHAR","OUT OF ACTION":"FORA DE AÇÃO","Already at 100%.":"Já está em 100%.","No DC team free.":"Nenhuma equipe de CA livre.","Team already working there.":"Equipe já trabalhando aqui.","Ship sunk.":"Navio afundado.","Tap a section.":"Toque numa seção.","Bridge out of action.":"Passadiço fora de ação.","DC":"CA","SENSORS":"SENSORES","WEAPONS":"ARMAS","DEFENSE":"DEFESA","BRG":"MARC","SENS":"SENS","WPN":"ARMAS","DEF":"DEF","POS":"POS","UTC":"UTC","CRS":"PROA","SPD":"VEL","KT":"NÓS","kt":"nós",
 "TRACKS:":"CONTATOS:","TRK":"CTT","TAG":"TIPO","RNG":"DIST","CONTACT":"CONTATO","No contact selected":"Nenhum contato selecionado","UNKNOWN":"DESCONHECIDO","NEUT":"NEUT","ALLY":"ALIADO","HOSTILE":"HOSTIL","NEUTRAL":"NEUTRO","UNK":"DESC","HOST":"HOSTIL","LOST":"PERDIDO","IDENTIFIED":"IDENTIFICADO","MANUAL":"MANUAL",
 "BRIDGE DESTROYED":"PASSADIÇO DESTRUÍDO","SPEED":"VELOCIDADE","REVERSE":"RÉ","STOP":"PARAR","REV":"RÉ","CRUISE":"1/2","FLANK":"MÁX","HEADING":"PROA","HDG":"PROA","NORTH UP":"NORTE ACIMA","HEADING UP":"PROA ACIMA","DISPLAY":"TELA","Range":"Alcance","Rings":"Anéis","Labels":"Nomes","Grid":"Grade",
 "VIEW":"VISÃO","ACTIVE":"ATIVO","PASSIVE":"PASSIVO","DELETE TRACK":"APAGAR ALVO","Stationary return: cannot identify":"Eco parado: impossível identificar","THERMAL":"TÉRMICO","SONAR":"SONAR","Nothing heard.":"Nada captado.","Active sonar is off.":"Sonar ativo desligado.","Torpedo":"Torpedo","Interrupted: contact lost":"Interrompido: contato perdido","ESM OFF":"ESM DESLIGADO","IDENTIFY":"IDENTIFICAR","CANCEL":"CANCELAR","ESM CONTACTS":"CONTATOS ESM","No emitters heard.":"Nenhum emissor captado.","No contacts yet.":"Sem contatos ainda.","No contacts.":"Sem contatos.","Interrupted: track lost":"Interrompido: contato perdido","Radar silent (EMCON)":"Radar em silêncio (EMCON)","Track lost":"Contato perdido","No vessel":"Nenhuma embarcação","NO VESSEL":"SEM NAVIO","OUT OF RANGE":"FORA DE ALCANCE",
@@ -130,6 +130,7 @@ const RULES=[
 [/^(.+?) HIT: (.+) DESTROYED$/,(a,b)=>a+" ACERTOU: "+b.split(" + ").map(p=>t(p+" DESTROYED")).join(" + ")], // before the generic DESTROYED rule, which would translate only the last word
 [/^(.+) (MISSED|DESTROYED)$/,(a,b)=>a+" "+({MISSED:"ERROU",DESTROYED:"DESTRUÍDO"})[b]],
 [/^(.+) HIT: (.+)$/,(a,b)=>a+" ACERTOU: "+t(b)],
+[/^((?:[A-Z]+ -\d+%(?:, )?)+)$/,s=>s.split(", ").map(p=>{const m=/^([A-Z]+) -(\d+%)$/.exec(p);return t(m[1])+" -"+m[2];}).join(", ")],
 [/^(.+) destroyed\.$/,a=>t(a)+": destruído."],
 [/^You do not hold (.+)\.$/,a=>"Você não ocupa: "+t(a)+"."],
 [/^(.+) jamming ON\.$/,a=>a+" interferindo."],

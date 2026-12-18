@@ -21,6 +21,14 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--text);
 #spdB{display:flex;gap:2px;align-self:center;order:99;margin-left:auto}
 #spdB button{min-width:0;padding:3px 7px;font-size:11px;line-height:1.1}
 #spdB button.on{background:var(--act);color:#000}
+#dcB{display:none;order:100;width:auto;min-width:0;padding:3px 9px;font-size:11px;line-height:1.1;align-self:center;margin-left:6px}body.dccap #dcB{display:block}
+#dcOv{position:fixed;inset:0;z-index:14;background:rgba(0,0,0,.88);display:none;align-items:center;justify-content:center;padding:calc(env(safe-area-inset-top) + 8px) 8px 8px}#dcOv.show{display:flex}
+#dcBox{width:min(100%,520px);max-height:100%;overflow:auto;border:1px solid var(--dim);padding:8px;background:#0c0d0e}
+#dcBox h3{margin:0 0 6px;font-size:12px;letter-spacing:2px;font-weight:normal;color:#aaa;display:flex;justify-content:space-between}
+#dcBox .dcRow{border:1px solid transparent;padding:6px;cursor:pointer}#dcBox .dcRow.sel{background:var(--act);border-color:#3fbf8a}
+#dcBox .dcRow .t{display:flex;justify-content:space-between;font-size:14px;color:#ddd}#dcBox .dcRow .t b{font-weight:normal}
+#dcBox .dcBar{height:8px;border-radius:4px;background:#2a2d30;margin-top:4px;overflow:hidden}#dcBox .dcBar i{display:block;height:100%}
+#dcBox .dcAct{display:flex;gap:6px;align-items:center;margin-top:8px}#dcBox .dcAct button{width:auto;padding:8px 14px}#dcBox .dcAct .note{font-size:12px;color:#888;margin:0}
 body.guest #spdB,body.mp #spdB{display:none}
 #menuB{align-self:center;min-width:0;padding:3px 9px;font-size:16px;line-height:1.1}
 .stRow{display:flex;align-items:stretch;background:var(--panel);border-bottom:1px solid var(--line-dim)}
@@ -417,6 +425,7 @@ body.full #sensPage #scopeWrap,body.full #wpnPage #scopeWrap,body.full #defPage 
   <div id="top">
     <button id="menuB">&#9776;</button>
     <div id="spdB"><button data-s="0" aria-label="Pause">||</button><button data-s="1" aria-label="1x">&gt;</button><button data-s="5" aria-label="5x">&gt;&gt;</button><button data-s="25" aria-label="25x">&gt;&gt;&gt;</button></div>
+    <button id="dcB" aria-label="Damage control">DC</button>
     <div class="st" id="stName">BRIDGE</div>
     <div><b>POS</b> <span id="pos"></span></div>
     <div class="hide-s"><b>UTC</b> <span id="utc"></span></div>
@@ -528,6 +537,7 @@ body.full #sensPage #scopeWrap,body.full #wpnPage #scopeWrap,body.full #defPage 
   <nav id="keys"><div id="acts"><div class="act active" id="act0"></div><div class="act" id="act1"></div><div class="act" id="act2"></div><div class="act" id="act3"></div></div></nav>
 </div>
 <button id="navL" class="nav" aria-label="Previous station">&#8249;</button><button id="navR" class="nav" aria-label="Next station">&#8250;</button>
+<div id="dcOv"><div id="dcBox"></div></div>
 <div id="deadOv"><button id="deadMenu" aria-label="Menu">&#9776;</button><svg viewBox="0 0 100 100" preserveAspectRatio="none"><path d="M8 8L92 92M92 8L8 92"/></svg><b id="deadStn"></b><span>DESTROYED</span></div>
 <canvas id="menuRadar"></canvas>
 <div class="ov show" id="menu"><h1><img src="art/title.webp" alt="Emission Control"></h1><button id="startB" style="display:none">RESUME</button><button id="leaveB">LEAVE</button><button id="spB">SINGLEPLAYER</button><button id="mpB">MULTIPLAYER</button><button id="techB">TECH TREE</button><button id="setB">SETTINGS</button><button id="credB">CREDITS</button></div>
@@ -1376,7 +1386,7 @@ function applyView(v){
   if(remote&&typeof v.day==="number") hostDay=v.day; // everyone in a room sees the host's time of day
   const switched=specCheck(v); if(switched){ ship.trk={}; gC.clear(); esmHist.clear(); sonHist.clear(); actHist.clear(); gA.clear(); gM.clear(); S.sel=null; aim=null; msel=null; bannerT=0; defMsg=""; ship.linkMsg=""; }
   const o=v.own, oh=ship.ordHdg, os=ship.ordSpd, now=performance.now();
-  gVis=v.vis||[]; spectating=!!v.spec; gFoe=!!v.foe; if(v.hull) ship.type=v.hull; gSet(ship,o.x,o.y,o.hdg,o.spd); ship.pq=o.pq; ship.tq=o.tq; ship.rr=o.rr; ship.vmax=o.vmax; Object.assign(ship,{ordHdg:o.ordHdg,ordSpd:o.ordSpd,dead:o.dead,sunk:!!o.sunk,wreck:!!o.wreck,holds:o.holds,link:o.link,loadout:o.loadout,fire:o.fire,fireMsg:o.fireMsg,hitMsg:o.hitMsg,hitSeq:o.hitSeq,strikeMsg:o.strikeMsg,strikeSeq:o.strikeSeq});
+  gVis=v.vis||[]; spectating=!!v.spec; gFoe=!!v.foe; if(v.hull) ship.type=v.hull; gSet(ship,o.x,o.y,o.hdg,o.spd); ship.pq=o.pq; ship.tq=o.tq; ship.rr=o.rr; ship.vmax=o.vmax; Object.assign(ship,{hp:o.hp,fixed:o.fixed,cap:o.cap,dc:o.dc,ordHdg:o.ordHdg,ordSpd:o.ordSpd,dead:o.dead,sunk:!!o.sunk,wreck:!!o.wreck,holds:o.holds,link:o.link,loadout:o.loadout,fire:o.fire,fireMsg:o.fireMsg,hitMsg:o.hitMsg,hitSeq:o.hitSeq,strikeMsg:o.strikeMsg,strikeSeq:o.strikeSeq});
   if(now<gHold.hdg) ship.ordHdg=oh; if(now<gHold.spd) ship.ordSpd=os; // an order just sent stays shown until the host's view catches up
   Object.assign(ship.def,{chaff:o.def.chaff,noise:o.def.noise,sam:o.def.sam,lrsam:o.def.lrsam,lrCd:o.def.lrCd,chaffCd:o.def.chaffCd,noiseCd:o.def.noiseCd,samCd:o.def.samCd,ciws:o.def.ciws,ciwsOn:o.def.ciwsOn,ecm:o.ecm});
   sonRecord(v.sonar); radar.on=o.radarOn; ship.land=v.land; heat=v.heat||[]; echo=v.echo||[]; // clocks: blend toward the host's value instead of snapping (the local clock drifts a little between views, a snap made the sweep jump back and forth)
@@ -1657,6 +1667,24 @@ function applyDmg(){ const hd=i=>!ship.holds||ship.holds[i]; // stations you do 
 
 // a destroyed station (or a sunk ship) blacks out the screen; spectators keep their view
 let deadKey="";
+let dcSel=-1, dcKey="";
+const DCN=["BRIDGE","SENSORS","WEAPONS","DEFENSE"], dcCol=p=>p>=70?"#3fbf8a":p>=40?"#d9a74a":"#d9534f";
+function dcUi(){ const show=!spectating&&!!ship.cap&&!document.body.classList.contains("pre"), ov=$("dcOv");
+  document.body.classList.toggle("dccap",show); $("dcB").style.marginLeft=$("spdB").offsetParent?"6px":"auto";
+  if(!show){ ov.classList.remove("show"); return; } if(!ov.classList.contains("show")) return;
+  const hp=ship.hp||[100,100,100,100], dc=ship.dc||{teams:2,busy:[]}, free=dc.teams-dc.busy.length, key=[hp.join(),dc.teams,dc.busy.join(),dcSel,!!ship.sunk].join("|"); if(key===dcKey) return; dcKey=key;
+  const box=$("dcBox"); box.innerHTML="";
+  const mk=(tag,cls,txt)=>{ const e=document.createElement(tag); if(cls) e.className=cls; if(txt!==undefined) e.textContent=txt; return e; };
+  const h=mk("h3"); h.appendChild(mk("span","","DAMAGE CONTROL")); const tm=mk("span"); tm.appendChild(mk("span","","DC Teams:")); tm.appendChild(mk("span","", " "+free+"/"+dc.teams)); h.appendChild(tm); box.appendChild(h);
+  DCN.forEach((n,i)=>{ const p=hp[i], row=mk("div","dcRow"+(dcSel===i?" sel":"")), t=mk("div","t"), nm=mk("span","",n), pc=mk("b"); pc.style.color=dcCol(p);
+    if(p>0){ pc.appendChild(mk("span","","Condition:")); pc.appendChild(mk("span",""," "+p+"%")); } else pc.appendChild(mk("span","","OUT OF ACTION"));
+    t.appendChild(nm); t.appendChild(pc); const bar=mk("div","dcBar"), f=mk("i"); f.style.width=p+"%"; f.style.background=dcCol(p); bar.appendChild(f); row.appendChild(t); row.appendChild(bar); row.onclick=()=>{ dcSel=dcSel===i?-1:i; dcUi(); }; box.appendChild(row); });
+  const act=mk("div","dcAct");
+  if(dcSel>=0){ const why=ship.sunk?"Ship sunk.":dc.busy.includes(dcSel)?"Team already working there.":hp[dcSel]>=100?"Already at 100%.":free<=0?"No DC team free.":"";
+    const b=mk("button","","REPAIR"); b.disabled=!!why; b.onclick=()=>{ cmdr({type:"repair",stn:dcSel}); }; act.appendChild(b); if(why) act.appendChild(mk("div","note",why)); }
+  else act.appendChild(mk("div","note","Tap a section."));
+  const c=mk("button","","CLOSE"); c.style.marginLeft="auto"; c.onclick=()=>{ ov.classList.remove("show"); }; act.appendChild(c); box.appendChild(act); }
+$("dcB").onclick=()=>{ dcKey=""; $("dcOv").classList.add("show"); dcUi(); };
 function deadUi(){ const on=!document.body.classList.contains("pre")&&!spectating&&!!(ship.sunk||ship.dead[stIdx]), key=on?(ship.sunk?"SHIP":STATIONS[stIdx]):""; if(key===deadKey) return; deadKey=key; document.body.classList.toggle("hit",on); $("deadStn").textContent=key; }
 $("deadMenu").onclick=()=>showMenu(true);
 // ---- loop ----
@@ -1683,7 +1711,7 @@ function frame(t){
   if(ship.hitSeq!==seenHit){ seenHit=ship.hitSeq; $("banner").style.color="#ff4a4a"; $("banner").textContent=ship.hitMsg; bannerT=8; applyDmg(); }
   if((ship.strikeSeq||0)!==seenStrike){ seenStrike=ship.strikeSeq; $("banner").style.color="#3fbf8a"; $("banner").textContent=ship.strikeMsg; bannerT=8; } // our missile result on an enemy (green)
   if(bannerT>0) bannerT-=rdt; $("banner").style.display=bannerT>0?"block":"none";
-  esmRecord(); hud(); ctlUi(); sound(); deadUi(); if(!View3d.isOpen()) draw(); if(stIdx===1) identPanel(); if(stIdx===2) wpnPanel(); if(stIdx===3) defPanel(); requestAnimationFrame(frame);
+  esmRecord(); hud(); ctlUi(); sound(); deadUi(); dcUi(); if(!View3d.isOpen()) draw(); if(stIdx===1) identPanel(); if(stIdx===2) wpnPanel(); if(stIdx===3) defPanel(); requestAnimationFrame(frame);
 }
 setInterval(()=>{ for(const f of [fillTable,sensUi,wpnList,defList,applyDmg,spdUi]) try{ f(); }catch(e){} },500); // one failing refresh must not stop the others
 pumpView(); resize(); ui(); sensUi(); identPanel(); wpnList(); wpnPanel(); defList(); defPanel(); requestAnimationFrame(frame);
