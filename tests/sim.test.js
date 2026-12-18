@@ -1537,3 +1537,38 @@ test("DC5b: AI uses all teams but keeps one free for a section at 0", () => {
   const c = mk([0, 0, 100, 100]); Sim.aiRepairStep(c); assert.deepEqual(c.dcJobs.map(j => j.stn), [1, 0], "two sections at 0: both teams, sensors first");
   const d = mk([100, 50, 50, 50]); d.type = "ddg51"; d.dcJobs = []; const cv = Sim.SHIPS.ddg51; const old = cv.dcTeams; cv.dcTeams = 3; Sim.aiRepairStep(d); cv.dcTeams = old; assert.equal(d.dcJobs.length, 2, "3 teams: 2 normal, 1 kept free");
 });
+
+// ---- ship helicopters, stage H0 (data and unit) ----
+test("helicopter capacity comes from the hull data; a hull without data carries none", () => {
+  for (const k in Sim.SHIPS) { const s = Sim.newShip(); s.type = k; Sim.resetShip(s); assert.equal(s.helis.length, Sim.SHIPS[k].heli.count, k); assert.equal(Sim.heliCap(s), s.helis.length); for (const h of s.helis) { assert.equal(h.type, Sim.SHIPS[k].heli.type); assert.ok(Sim.HELI_TYPES[h.type]); } }
+  const saved = Sim.SHIPS.ddg51.heli; delete Sim.SHIPS.ddg51.heli;
+  try { const s = Sim.newShip(); s.type = "ddg51"; Sim.resetShip(s); assert.equal(s.helis.length, 0); assert.equal(Sim.viewFor([s], [], s, null, false).own.helis.length, 0); } finally { Sim.SHIPS.ddg51.heli = saved; }
+});
+test("a helicopter starts on deck with full hp and its own stock, and rides with the ship", () => {
+  const s = Sim.newShip(); s.type = "cg47"; Sim.resetShip(s); const h = s.helis[0], H = Sim.CFG.HELI;
+  assert.equal(h.state, "deck"); assert.ok(Sim.HELI_STATES.includes(h.state)); assert.equal(h.parent, s); assert.equal(h.hp, H.HP); assert.equal(h.alt, 0);
+  assert.equal(h.flares, H.FLARES); assert.equal(h.sonobuoys, H.SONOBUOYS); assert.doesNotThrow(() => JSON.stringify(s.helis), "parent link is hidden from serialization");
+  s.ordSpd = 15; s.ordHdg = 90; run(dt => Sim.stepUnit(s, dt, s, dt), 60);
+  assert.ok(s.x > 0.1); assert.equal(h.x, s.x); assert.equal(h.y, s.y); assert.equal(h.hdg, s.hdg); assert.equal(h.spd, s.spd);
+});
+test("a helicopter at 0 hp, or on a ship that went down, is out of play; reset brings the full set back", () => {
+  const s = Sim.newShip(); s.type = "ddg51"; Sim.resetShip(s); s.helis[0].hp = 0; Sim.stepUnit(s, 0.1, s, 0.1);
+  assert.equal(s.helis[0].state, "lost"); assert.equal(s.helis[1].state, "deck");
+  s.sunk = true; Sim.stepUnit(s, 0.1, s, 0.1); assert.ok(s.helis.every(h => h.state === "lost"));
+  Sim.resetShip(s); assert.ok(s.helis.length === 2 && s.helis.every(h => h.state === "deck" && h.hp === Sim.CFG.HELI.HP));
+});
+test("human, AI and ally units carry helicopters the same way, and an AI takeover keeps them", () => {
+  const ally = Sim.newAlly(0, 5), me = Sim.newShip();
+  assert.equal(ally.helis.length, Sim.heliCap(ally)); assert.equal(me.helis.length, Sim.heliCap(me));
+  const L = require("../lobby.js"), r = L.newRoom({ name: "R", mode: "crew", max: 8 }, "host", "H"); r.traffic = false; L.add(r, "g1", "A");
+  L.act(r, "host", { a: "ships", team: "A", n: 2 }); L.act(r, "host", { a: "ships", team: "B", n: 2 }); L.act(r, "host", { a: "assign", id: "host", team: "A", ship: 0 }); L.act(r, "host", { a: "assign", id: "g1", team: "B", ship: 0 }); L.autoRoles(r, () => 0.3);
+  const ships = Sim.buildMatch(r, 5).ships;
+  for (const o of ships) assert.equal(o.unit.helis.length, Sim.SHIPS[o.type].heli.count, o.type + " " + o.unit.ctl);
+  const h = ships.find(o => o.pids.length).unit, was = h.helis; h.helis[0].state = "air"; h.helis[0].alt = 400;
+  Sim.dropPlayer(h, h.pids[0]); assert.equal(h.ctl, "ai"); assert.equal(h.helis, was, "same objects"); assert.equal(h.helis[0].state, "air");
+});
+test("the own-ship view lists the helicopters", () => {
+  const s = Sim.newShip(); s.type = "t055"; Sim.resetShip(s); s.helis[0].state = "air"; s.helis[0].alt = 499.6; s.helis[1].hp = 40;
+  const v = Sim.viewFor([s], [], s, null, false).own.helis;
+  assert.deepEqual(v.map(h => [h.state, h.alt, h.hp]), [["air", 500, 100], ["deck", 0, 40]]);
+});

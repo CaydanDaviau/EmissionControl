@@ -199,3 +199,18 @@ AI sonar and hiding: `CFG.AISONAR` (real s unless noted).
 
 ## Salvo (CFG.WEAPON.SALVO)
 Delay 60 s, 1 s between launches, hulls with `salvoCap` (pr1164: 8) max per salvo, fan 12° per missile (max 45°) for the first 6 nm.
+
+## Ship helicopters (`sim.js`, `CFG.HELI`, `SHIPS[hull].heli`)
+Each hull lists its helicopter type id and count (`SHIPS[hull].heli = { type, count }`); a hull without it carries none. Altitudes in ft, rates in ft/s.
+| Key | Value | Meaning |
+|---|---|---|
+| `START` | 30 s | Send to lift-off (game time, scales with match speed) |
+| `ALT_DEFAULT` / `ALT_MAX` | 500 / 3000 ft | height after lift-off / ceiling |
+| `CLIMB` | 25 ft/s | climb and descent rate |
+| `KT_MAX` / `ACCEL` / `TURN` | 130 kt / 5 kt/s / 6 deg/s | speed limit, acceleration, turn rate |
+| `HP` | 100 | helicopter hit points (out of play at 0) |
+| `RADAR_RANGE` / `RCS` | 40 nm / 3000 | own radar range, detectable size |
+| `LOW_ALT` / `LOW_DETECT_K` | 300 ft / 0.25 | at or below this height the detection range is multiplied by K |
+| `ECM_RANGE` / `ECM_MIN_ALT` | 20 nm / 500 ft | ECM reach, lowest height where it works |
+| `FLARES` | 30 | flare count per helicopter |
+| `SONOBUOYS` / `SONOBUOY_BATTERY` | 3 / 300 s | count per helicopter, base battery |
