@@ -1682,3 +1682,13 @@ test("flight orders need a helicopter in the air; hold follows the ship until th
   const a = Sim.newAlly(0, 0); cmd(a, { type: "send_heli" }); run(dt => Sim.rotorStep(a, dt), 31); assert.equal(cmd(a, { type: "heli_speed", thr: "half" }).ok, true); run(dt => Sim.stepUnit(a, dt, a, dt), 20); assert.ok(a.helis[0].spd > 0);
   const v = Sim.viewFor([t], [], t, null, false).own.helis[0]; assert.equal(v.ordHdg, 45); assert.ok("x" in v && "y" in v && "spd" in v && "goalAlt" in v);
 });
+
+test("H4: an enemy airborne helicopter is a valid SAM target (id string); a hit takes it out of play", () => {
+  const ship = Sim.newShip(), h = { id: "en.h1", kind: "rotor", state: "air", hp: 100, x: 0, y: 6, hdg: 0 };
+  assert.match(Sim.launchSam(ship, [], "en.h1", null, false, []), /Select an airborne helicopter/);
+  h.state = "hangar"; assert.match(Sim.launchSam(ship, [], "en.h1", null, false, [h]), /Select an airborne helicopter/); h.state = "air";
+  assert.equal(Sim.launchSam(ship, [], "en.h1", null, false, [h]), Sim.classOf(ship).sam + " launched.");
+  const P = Sim.CFG.DEFENSE.SAM.P; Sim.CFG.DEFENSE.SAM.P = 2; ship.def.sams[0].t = 0; // hit roll always succeeds
+  run(dt => Sim.stepDefense(ship, [], dt, [h]), 120); Sim.CFG.DEFENSE.SAM.P = P;
+  assert.equal(h.state, "lost"); assert.equal(h.hp, 0); assert.equal(ship.def.sams.length, 0);
+});
