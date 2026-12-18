@@ -10,7 +10,7 @@ One stage at a time, each pushed and checked on the phone. Opened with ^ on ever
 
 ## Stages
 - **V1+V2 (done, to check on phone):** old Bridge window and landscape 3D styling removed; `view3d.js` with own ship, sea, wake, turning tilt. Spruance model, placeholder for other hulls.
-- **V3: events (done, to check on phone).** Launches, smoke, splashes, hits and damage, read from the player's view (missiles and torpedoes: only detected ones). Check: a salvo at 1x and at 15x.
+- **V3: events (done, to check on phone).** Launches, smoke, splashes, hits and damage, read from the player's view (m0s and torpedoes: only detected ones). Check: a salvo at 1x and at 15x.
 - **V4: terrain (done, to check on phone).** Coastlines and islands from the same map data as the scopes, low-poly, same palette. Heights: `terrain.js`, built by `tools/make-terrain.js` from SRTM square J35. Check: a coast is at the same bearing in 3D and on the scope.
 - **V5: other units (done, to check on phone).** Ships, hunits, surfaced subs within render distance. Submerged = not drawn. Camera focus switch + telephoto zoom (no enlarging).
 - **V6: hull models.** One hull per session: trace a side + top scale drawing, iterate on an artifact page, port into view3d.js once approved (Spruance done). Every Mk 45 uses the Spruance gun model. Then hunits and subs.

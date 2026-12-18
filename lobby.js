@@ -9,13 +9,13 @@
   const SPEEDS = [1, 5]; // game speed (time compression) choices
   const speedOf = v => SPEEDS.includes(v) ? v : 1, nextSpeed = v => SPEEDS[(SPEEDS.indexOf(speedOf(v)) + 1) % SPEEDS.length];
   // goal: "annihilation" (sink every enemy ship) or "key" (team `def` must keep its key ship alive for `mins`; the other team must sink it). key = player id on the defending team, null = random
-  // loadout: each hull's slots = the number of missiles the real ship carries. Slots are for missiles only (torpedoes and decoys are fixed: Sim.defaultLoad).
+  // loadout: each hull's slots = the number of m0s the real ship carries. Slots are for m0s only (torpedoes and decoys are fixed: Sim.defaultLoad).
   const S = typeof module !== "undefined" && module.exports ? require("./sim.js") : root.Sim;
-  const ITEMS = [{ id: "ssm", name: "SSM", cost: 1 }, { id: "asm", name: "ASM", cost: 1 }, { id: "counter", name: "SAM", cost: 1 }, { id: "lrcounter", name: "LR SAM", cost: 1 }];
-  const DECOYS = [{ id: "chaff", name: "Chaff" }, { id: "noise", name: "Noisemakers" }], DECOY_SLOTS = S.CFG.DEFENSE.DECOY_SLOTS, decoyUsed = lo => (lo.chaff || 0) + (lo.noise || 0); // one pool of decoy slots shared by both, apart from the missile slots
+  const ITEMS = [{ id: "m1", name: "{{m1}}", cost: 1 }, { id: "h1", name: "{{h1}}", cost: 1 }, { id: "counter", name: "{{counter}}", cost: 1 }, { id: "lrcounter", name: "{{lrcounter}}", cost: 1 }];
+  const DECOYS = [{ id: "chaff", name: "Chaff" }, { id: "noise", name: "Noisemakers" }], DECOY_SLOTS = S.CFG.DEFENSE.DECOY_SLOTS, decoyUsed = lo => (lo.chaff || 0) + (lo.noise || 0); // one pool of decoy slots shared by both, apart from the m0 slots
   const shipOf = type => S.SHIPS[type] || S.SHIPS.ddg51, budgetOf = type => shipOf(type).ld.reduce((n, v) => n + v, 0);
-  const costOf = (it, type) => it.id === "asm" && shipOf(type).asmCost || it.cost; // some hulls pay more for their heavy anti-ship round
-  const maxOf = (it, type) => it.id === "asm" && shipOf(type).asmCost ? shipOf(type).ld[1] : budgetOf(type);
+  const costOf = (it, type) => it.id === "h1" && shipOf(type).h1Cost || it.cost; // some hulls pay more for their heavy anti-ship round
+  const maxOf = (it, type) => it.id === "h1" && shipOf(type).h1Cost ? shipOf(type).ld[1] : budgetOf(type);
   const loadOf = t => { const o = S.defaultLoad(t && t.type); if (t && t.load) for (const i of ITEMS.concat(DECOYS)) if (t.load[i.id] != null) o[i.id] = t.load[i.id]; return o; }, loadCost = (lo, type) => ITEMS.reduce((n, i) => n + costOf(i, type) * (lo[i.id] || 0), 0);
   const MINS = [5, 10, 15, 20, 30];
   const newGoal = g => { g = g || {}; return { type: g.type === "key" ? "key" : "annihilation", def: g.def === "B" ? "B" : "A", mins: MINS.includes(g.mins) ? g.mins : 15, key: typeof g.key === "string" ? g.key : null }; };

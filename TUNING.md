@@ -12,7 +12,7 @@ Values you can change by hand. Everything in `sim.js` lives in the `CFG` object 
 | `TURN` | 3 deg/sim s | turn rate at full steering speed |
 | `TURN_FULL_AT` | 8 kt | speed for 100% turn rate |
 | `TURN_MIN` | 0.2 | fraction of turn rate when slow/stopped |
-| `MSL_WARP` | 5 | game speed cap for missiles and COUNTERs in flight (multiplayer split clock only; single player has no cap) |
+| `MSL_WARP` | 5 | game speed cap for m0s and COUNTERs in flight (multiplayer split clock only; single player has no cap) |
 | `TURN_WARP` | 2 | game speed cap for ship turn rate (multiplayer split clock only) |
 | `ROOM_TIMER_X` | `{5: 2}` | multiplayer room speed -> reload and salvo-delay durations are divided by this (5x room: half as long); set on each unit as `tk` at match start |
 | `ALLY.OFFSET` | 15 nm | ally escort slot abeam (starboard) |
@@ -53,20 +53,20 @@ Values you can change by hand. Everything in `sim.js` lives in the `CFG` object 
 | `WEAPON.COUNTDOWN` | 5 s | launch countdown (real s) |
 | `WEAPON.ARRIVE` | 0.5 nm | arrival radius |
 | `WEAPON.SEEKER` | 5 nm | unused (per-weapon `seeker` replaced it) |
-| `WEAPONS.ssm` | range 70, speed 408, turn 10, seeker 5 | SSM |
-| `WEAPONS.asm` | range 150, speed 602, turn 8, seeker 10 | ASM |
+| `WEAPONS.m1` | range 70, speed 408, turn 10, seeker 5 | M1 |
+| `WEAPONS.h1` | range 150, speed 602, turn 8, seeker 10 | H1 |
 | `DAMAGE.P_HIT` | 0.9 | hit chance on arrival |
-| `WEAPONS.ssm.hp` | 100 | damage value, split at random over the 4 sections |
-| `WEAPONS.asm.hp` | 200 | same |
+| `WEAPONS.m1.hp` | 100 | damage value, split at random over the 4 sections |
+| `WEAPONS.h1.hp` | 200 | same |
 | `WEAPONS.tor.hp`, `WEAPONS.rt.hp` | 200 | same |
 | `SHIPS.<id>.hpMax` | 100 (default) | hit points per section; 100 = 1 HP per % |
-| `DAMAGE.DEBUG_DIST` | 20 nm | debug missile start distance |
+| `DAMAGE.DEBUG_DIST` | 20 nm | debug m0 start distance |
 
 ## Ships (`sim.js`, `SHIPS`)
 Display names (radar, jammer, weapons, defense) live in `shipnames.js` and are merged into `SHIPS` at load.
-`kt` = top speed, `tubes` = torpedo tubes, `ld` = default missiles. The sum of `ld` is the hull's missile slots (missiles only, one slot each; `asmCost` hulls pay more). Torpedoes (one per tube), are fixed and take no slots; chaff and noisemakers come from their own pool (`DECOY_SLOTS`). Rocket torpedoes (`rt`, generic display names RT-A / RT-B / RT-C in `sim.js`, replaced by the real names in `shipnames.js`) are fixed too: `WEAPON.RT.AMMO` (8) on hulls that have an `rt` field; `rtRange` overrides the weapon range per hull (`pr11551`: 27 nm, default 12). `WEAPON.RT.SHORT` (3 nm) = how far short of the aim point or track the carrier splashes; from there it is a normal `tor`.
+`kt` = top speed, `tubes` = torpedo tubes, `ld` = default m0s. The sum of `ld` is the hull's m0 slots (m0s only, one slot each; `h1Cost` hulls pay more). Torpedoes (one per tube), are fixed and take no slots; chaff and noisemakers come from their own pool (`DECOY_SLOTS`). Rocket torpedoes (`rt`, generic display names RT-A / RT-B / RT-C in `sim.js`, replaced by the real names in `shipnames.js`) are fixed too: `WEAPON.RT.AMMO` (8) on hulls that have an `rt` field; `rtRange` overrides the weapon range per hull (`pr11551`: 27 nm, default 12). `WEAPON.RT.SHORT` (3 nm) = how far short of the aim point or track the carrier splashes; from there it is a normal `tor`.
 
-| Hull | kt | SSM | ASM | COUNTER | LR COUNTER | total |
+| Hull | kt | M1 | H1 | COUNTER | LR COUNTER | total |
 |---|---|---|---|---|---|---|
 | Spruance | 32.5 | 8 | 45 | 24 | 0 | 77 |
 | Arleigh Burke | 31 | 8 | 16 | 58 | 16 | 98 |
@@ -81,30 +81,30 @@ Display names (radar, jammer, weapons, defense) live in `shipnames.js` and are m
 ## Defense (`sim.js`, `CFG.DEFENSE`, same numbers for player, enemy and ally)
 | Key | Value | Meaning |
 |---|---|---|
-| `DECOY_SLOTS` | 30 | one pool for chaff + noisemakers, apart from the missile slots; picked on the loadout page |
-| `CHAFF.P` | 0.8 | chance per missile per use (rolled once) |
+| `DECOY_SLOTS` | 30 | one pool for chaff + noisemakers, apart from the m0 slots; picked on the loadout page |
+| `CHAFF.P` | 0.8 | chance per m0 per use (rolled once) |
 | `CHAFF.AMMO` | 20 | default chaff pick |
 | `CHAFF.CD` | 120 s | reload (one value at every game speed) |
-| `CHAFF.RANGE` | 4 nm | only missiles this close are affected |
+| `CHAFF.RANGE` | 4 nm | only m0s this close are affected |
 | `NOISE.P` | 0.8 | chance per torpedo per use (rolled once) |
 | `NOISE.AMMO` | 10 | default noisemaker pick |
 | `NOISE.CD` | 300 s | reload; own timer |
 | `NOISE.RANGE` | 2 nm | only torpedoes this close are affected |
-| `CIWS.RANGE` | 1 nm | engagement range |
-| `CIWS.P` | 0.4 | chance per missile, rolled once (one target at a time) |
+| `C1.RANGE` | 1 nm | engagement range |
+| `C1.P` | 0.4 | chance per m0, rolled once (one target at a time) |
 | `COUNTER.RANGE` | 25 nm | launch range |
 | `COUNTER.P` | 0.5 | chance per round |
 | `COUNTER.AMMO` | 16 | COUNTERs |
 | `COUNTER.SPEED` | 2000 kt | flight speed |
 | `COUNTER.RELOAD` | 22 s | fallback; each hull sets `counterReload` / `lrReload` in `SHIPS`: destroyers 7 / 12 s, cruisers 5.5 / 9.5 s, pr1164 6.5 / 11 s |
 | `MISS_TIME` | 10 s | how long a failed round flies on (grey) |
-| `ECM.RANGE` | 20 nm | jams missiles inside this |
-| `ECM.P` | 0.06 per real s | jam chance per missile |
+| `ECM.RANGE` | 20 nm | jams m0s inside this |
+| `ECM.P` | 0.06 per real s | jam chance per m0 |
 | `ECM.EMIT` | 40 nm | enemy ESM hears our ECM at this emitter range |
-| `X_TIME` | 10 s | how long a destroyed missile's X stays |
-| `STRAY` | 60 nm | diverted or jammed missile removed beyond this |
+| `X_TIME` | 10 s | how long a destroyed m0's X stays |
+| `STRAY` | 60 nm | diverted or jammed m0 removed beyond this |
 
-Rules (not numbers): chaff acts on missiles only and noisemakers on torpedoes only (the other kind gives "Invalid target" and nothing is used); a diverted torpedo flies straight until its fuel is out; ECM and CIWS act on SSMs and ASMs, for AI and players alike; COUNTERs go at ASMs first, then SSMs.
+Rules (not numbers): chaff acts on m0s only and noisemakers on torpedoes only (the other kind gives "Invalid target" and nothing is used); a diverted torpedo flies straight until its fuel is out; ECM and C1 act on M1s and H1s, for AI and players alike; COUNTERs go at H1s first, then M1s.
 
 ## Enemy and ally AI (`sim.js`, `CFG.AI`)
 | Key | Value | Meaning |
@@ -147,12 +147,12 @@ AI radar rule: a track shot needs the AI's radar on (it is duty-cycled) and SENS
 Seeds (`aiSeed`, `seed`, `newEsm(20261113)`) are in the same `mkEnemy`/`contacts` lines: change them to get different dice.
 
 ## Points and tech tree (`tech.js`)
-Points are saved per nation on the device (`localStorage` key `emcon.tech`) and paid on the end screen to the nation of the hull played. Stats are counted in `sim.js` (`bump`): ships sunk by your missiles, hostiles you identified, missiles defeated by COUNTER / CIWS / chaff / ECM.
+Points are saved per nation on the device (`localStorage` key `emcon.tech`) and paid on the end screen to the nation of the hull played. Stats are counted in `sim.js` (`bump`): ships sunk by your m0s, hostiles you identified, m0s defeated by COUNTER / C1 / chaff / ECM.
 | Key | Value | Meaning |
 |---|---|---|
-| `PAY.kill` | 25 | per enemy ship sunk by your missile |
+| `PAY.kill` | 25 | per enemy ship sunk by your m0 |
 | `PAY.id` | 3 | per hostile identified (once per track) |
-| `PAY.icpt` | 4 | per incoming missile defeated |
+| `PAY.icpt` | 4 | per incoming m0 defeated |
 | `PAY.win` | 40 | match win (not for a draw or loss) |
 | `COST` | 0 / 150 / 400 | tier 1 free, tier 2, tier 3 (that nation's points, in order) |
 | `TREE` | US dd963 > ddg51 > cg47, RU pr956 > pr11551 > pr1164, CN t052c > t052d > t055 | unlock order |
@@ -198,7 +198,7 @@ AI sonar and hiding: `CFG.AISONAR` (real s unless noted).
 | `CARGO_KT` | 11 to 17 | speed while posing as cargo |
 
 ## Salvo (CFG.WEAPON.SALVO)
-Delay 60 s, 1 s between launches, hulls with `salvoCap` (pr1164: 8) max per salvo, fan 12° per missile (max 45°) for the first 6 nm.
+Delay 60 s, 1 s between launches, hulls with `salvoCap` (pr1164: 8) max per salvo, fan 12° per m0 (max 45°) for the first 6 nm.
 
 ## Ship hunits (`sim.js`, `CFG.HUNIT`, `SHIPS[hull].hunit`)
 Each hull lists its hunit type id and count (`SHIPS[hull].hunit = { type, count }`); a hull without it carries none. Altitudes in ft, rates in ft/s.

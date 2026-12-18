@@ -154,11 +154,12 @@ function t(s){ // one piece of text into Portuguese
 const seen=new Map(); // the radars write the same labels every frame
 let lang=null; try{ lang=localStorage.getItem("emcon.lang"); }catch(e){}
 if(lang!=="en"&&lang!=="pt") lang=/^pt/i.test(navigator.language||"")?"pt":"en"; // the phone's language until the player picks one
-function tr(s){ if(lang!=="pt") return s; let r=seen.get(s); if(r===undefined){ if(seen.size>2000) seen.clear(); seen.set(s,r=t(s)); } return r; }
+const TX=(window.Text&&window.Text.TX)||(x=>x); // placeholders from text.js ({{counter}} ...) are filled in here, before translating
+function tr(s){ s=TX(s); if(lang!=="pt") return s; let r=seen.get(s); if(r===undefined){ if(seen.size>2000) seen.clear(); seen.set(s,r=t(s)); } return r; }
 const P=CanvasRenderingContext2D.prototype, fill=P.fillText, meas=P.measureText;
 P.fillText=function(s,...a){ return fill.call(this,tr(String(s)),...a); };
 P.measureText=function(s){ return meas.call(this,tr(String(s))); };
-const ATTRS=["placeholder","aria-label"];
+const ATTRS=["placeholder","aria-label","title","alt"];
 function text(n){ if(n.__en===undefined||n.nodeValue!==n.__out) n.__en=n.nodeValue; // the game wrote new English here
   const o=tr(n.__en); n.__out=o; if(n.nodeValue!==o) n.nodeValue=o; }
 function attr(el,a){ const v=el.getAttribute(a); if(v===null) return; const st=el.__at||(el.__at={}); if(!st[a]||v!==st[a].out) st[a]={en:v}; const o=tr(st[a].en); st[a].out=o; if(v!==o) el.setAttribute(a,o); }

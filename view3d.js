@@ -122,9 +122,9 @@ mesh(new THREE.BoxGeometry(1.25,.62,1.05),darkM);
 P=ship;
 // stern launcher / decoy
 box(38,62,357,340,40,58,lightM);
-// CIWS
-function ciws(x,deck,z){cyl(x,deck,deck-10,z,10,darkM);cyl(x,deck-10,deck-32,z,9,lightM,5);box(x+5,x+24,deck-15,deck-18,z-1.5,z+1.5,blackM);}
-ciws(1163,237,-48); ciws(652,247,-62);
+// C1
+function c1(x,deck,z){cyl(x,deck,deck-10,z,10,darkM);cyl(x,deck-10,deck-32,z,9,lightM,5);box(x+5,x+24,deck-15,deck-18,z-1.5,z+1.5,blackM);}
+c1(1163,237,-48); c1(652,247,-62);
 // Harpoon canisters
 for(const [zc,s] of [[52,1],[-31,-1]]) for(let k=0;k<4;k++){const x=898+k*10;beam([x,262,zc-s*14],[x,240,zc+s*16],.75,lightM);}
 // boats
@@ -322,7 +322,7 @@ function puff(x,y,z,n,pal,r,o){ for(let i=0;i<n;i++){ if(parts.length>=FN) parts
   parts.push({x:x+rnd(-k,k),y:y+rnd(-k,k)*.4,z:z+rnd(-k,k),vx:Math.cos(a)*h+(o.vx||0),vy:rnd(.4,1)*(o.up||0),vz:Math.sin(a)*h+(o.vz||0),s:r*rnd(.6,1.3),g:o.g||0,grow:o.grow||0,a:0,life:o.life*rnd(.7,1.2),c:pal[(Math.random()*pal.length)|0]}); } }
 const explode=(x,y,z)=>{ puff(x,y,z,45,FIRE,3.5,{side:22,up:20,life:1.1,grow:.8}); puff(x,y,z,35,BLACK,4,{side:9,up:11,life:7,grow:.35,spread:6}); puff(x,y,z,18,SMOKE,.8,{side:35,up:30,g:9.8,life:3}); };
 const splash=(x,z)=>{ puff(x,0,z,60,FOAM,2.2,{side:5,up:38,g:14,life:4,spread:3}); puff(x,.3,z,30,FOAM,2.5,{side:12,life:4,grow:.4}); };
-function missileMesh(){ const g=new THREE.Group(), b=(l,h,w,m,x)=>{ const o=new THREE.Mesh(new THREE.BoxGeometry(l,h,w),m); o.position.x=x; g.add(o); };
+function m0Mesh(){ const g=new THREE.Group(), b=(l,h,w,m,x)=>{ const o=new THREE.Mesh(new THREE.BoxGeometry(l,h,w),m); o.position.x=x; g.add(o); };
   const body=new THREE.MeshLambertMaterial({color:0xe4e8ea}), dark=new THREE.MeshLambertMaterial({color:0x4a5157});
   b(5,.6,.6,body,0); b(.8,.45,.45,dark,2.9); b(1,.08,2.4,dark,-1.9); b(1,2.4,.08,dark,-1.9); scene.add(g); return g; }
 const VLS=[41,8.6,0], AFT=[-60.7,10.2,0];
@@ -336,7 +336,7 @@ const flying=new Map(); let counters=[], gone=[], seen=null, chaffT=0;
 const ARC=1200, PEAK=170, XAXIS=new THREE.Vector3(1,0,0), DIR=new THREE.Vector3(); // vertical launch: ARC = metres until it settles to cruise
 // nose along the path since the last frame (unchanged while paused); returns the direction
 function point(f,x,y,z){ if(f.p){ DIR.set(x-f.p[0],y-f.p[1],z-f.p[2]); if(DIR.lengthSq()>.01) f.mesh.quaternion.setFromUnitVectors(XAXIS,DIR.normalize()); } f.p=[x,y,z]; f.mesh.position.set(x-px,y,z-pz); return DIR.set(1,0,0).applyQuaternion(f.mesh.quaternion); }
-const HGT={ssm:70,asm:100,rt:180}, wx=o=>o.x*1852, wz=o=>-o.y*1852, hv=h=>{ const r=(h||0)*Math.PI/180; return [Math.sin(r),-Math.cos(r)]; };
+const HGT={m1:70,h1:100,rt:180}, wx=o=>o.x*1852, wz=o=>-o.y*1852, hv=h=>{ const r=(h||0)*Math.PI/180; return [Math.sin(r),-Math.cos(r)]; };
 function trail(f,x,y,z,pal,r,life){ const d=Math.hypot(x-f.x,y-f.y,z-f.z); if(d<6) return; const n=d>800?0:Math.min(40,Math.ceil(d/9));
   for(let i=0;i<n;i++){ const k=i/n; puff(f.x+(x-f.x)*k,f.y+(y-f.y)*k,f.z+(z-f.z)*k,1,pal,r,{life,grow:.35,spread:1,side:.6,up:.8}); }
   f.x=x; f.y=y; f.z=z; }
@@ -344,9 +344,9 @@ function reset(){ for(const f of flying.values()) if(f.mesh) scene.remove(f.mesh
 function stepFx(gdt,dt,s){
   const ships=[s,...(s.allies||[])], nearShip=o=>ships.some(u=>Math.hypot(o.x-u.x,o.y-u.y)<.5), first=!seen;
   const launch=(x,y,z)=>{ puff(x,y,z,30,SMOKE,3,{side:9,up:7,life:5,grow:.5,spread:4}); puff(x,y+1,z,12,FIRE,2,{side:5,up:12,life:.6}); };
-  // missiles and torpedoes
+  // m0s and torpedoes
   const live=new Set();
-  for(const m of s.missiles||[]){ live.add(m.uid); let f=flying.get(m.uid);
+  for(const m of s.m0s||[]){ live.add(m.uid); let f=flying.get(m.uid);
     if(!f){ const born=!first&&nearShip(m); f={age:born?0:9,dead:m.state==="dead",x:wx(m),y:0,z:wz(m)}; f.y=m.w==="tor"?.3:HGT[m.w]||20; flying.set(m.uid,f); if(born){ if(m.w==="tor") splash(f.x,f.z); else{ const a=f.from=mount(s,m,VLS); f.x=a.x; f.y=a.y; f.z=a.z; launch(a.x,a.y,a.z); } } }
     f.m=m; f.age+=gdt;
     if(m.state==="dead"){ if(!f.dead){ f.dead=true; explode(f.x,f.y,f.z); } if(f.mesh){ scene.remove(f.mesh); f.mesh=null; } continue; }
@@ -354,7 +354,7 @@ function stepFx(gdt,dt,s){
     if(f.from&&!tor){ const a0=f.from, ox=x-a0.ox, oz=z-a0.oz, d=Math.hypot(ox,oz), u=d/ARC; // climbs straight up first, then tips over toward the target
       if(u<1){ const k=u*(2-u)*u, a=d?k*ARC/d:0; x=a0.x+(a0.ox-a0.x)*u+ox*a; z=a0.z+(a0.oz-a0.z)*u+oz*a; y=a0.y+(cruise-a0.y)*u+PEAK*Math.sin(Math.PI*Math.sqrt(u))**2; } else f.from=null; }
     if(tor) trail(f,x,y,z,FOAM,1.1,14);
-    else{ if(!f.mesh){ f.mesh=missileMesh(); const h=hv(m.hdg); f.mesh.quaternion.setFromUnitVectors(XAXIS,DIR.set(h[0],0,h[1])); if(f.from) f.mesh.quaternion.setFromUnitVectors(XAXIS,DIR.set(0,1,0)); }
+    else{ if(!f.mesh){ f.mesh=m0Mesh(); const h=hv(m.hdg); f.mesh.quaternion.setFromUnitVectors(XAXIS,DIR.set(h[0],0,h[1])); if(f.from) f.mesh.quaternion.setFromUnitVectors(XAXIS,DIR.set(0,1,0)); }
       const v=point(f,x,y,z);
       if(gdt){ puff(x-v.x*4,y-v.y*4,z-v.z*4,2,FIRE,.9,{life:.12,spread:.4}); trail(f,x,y,z,SMOKE,1.4,5); } } }
   for(const [id,f] of flying) if(!live.has(id)){ if(!f.dead) gone.push({f,t:0}); if(f.mesh) scene.remove(f.mesh); flying.delete(id); }
@@ -363,7 +363,7 @@ function stepFx(gdt,dt,s){
   const old=counters; counters=[];
   for(const q of s.counters||[]){ if(q.t>0||q.wait) continue; let i=old.findIndex(o=>Math.hypot(o.sx-q.x,o.sy-q.y)<.3), f;
     if(i>=0) f=old.splice(i,1)[0];
-    else{ const born=!first&&nearShip(q); const a=born?mount(s,q,q.lr?VLS:AFT):null; f={x:a?a.x:wx(q),y:a?a.y:350,z:a?a.z:wz(q),from:a,mesh:missileMesh()}; if(a) launch(a.x,a.y,a.z); }
+    else{ const born=!first&&nearShip(q); const a=born?mount(s,q,q.lr?VLS:AFT):null; f={x:a?a.x:wx(q),y:a?a.y:350,z:a?a.z:wz(q),from:a,mesh:m0Mesh()}; if(a) launch(a.x,a.y,a.z); }
     f.sx=q.x; f.sy=q.y; let x=wx(q), z=wz(q), d=1e6;
     const a0=f.from; if(a0){ d=Math.hypot(x-a0.ox,z-a0.oz); const k=Math.max(0,1-d/600); x+=(a0.x-a0.ox)*k; z+=(a0.z-a0.oz)*k; } // leaves from the launcher, then joins the sim's track
     let rem=1e9, th=20; for(const t of flying.values()) if(!t.dead&&t.m.w!=="tor"){ const r=Math.hypot(t.x-x,t.z-z); if(r<rem){ rem=r; th=t.y; } }
@@ -385,8 +385,8 @@ function stepFx(gdt,dt,s){
   seen={hit:s.hitSeq,strike:s.strikeSeq,chaff:s.chaff,noise:s.noise};
   const h=hv(s.hdg);
   if(chaffT>0&&gdt){ chaffT-=gdt; for(const k of [-1,1]) puff(wx(s)-h[1]*90*k,35,wz(s)+h[0]*90*k,3,SMOKE,2.2,{side:7,up:3,g:.6,life:9,spread:14}); }
-  // close-in gun: tracers toward the engaged missile
-  const tg=s.ciws!=null&&flying.get(s.ciws);
+  // close-in gun: tracers toward the engaged m0
+  const tg=s.c1!=null&&flying.get(s.c1);
   if(tg&&!tg.dead&&gdt){ const x=wx(s)+h[0]*30, z=wz(s)+h[1]*30, dx=tg.x-x, dy=tg.y-18, dz=tg.z-z, d=Math.hypot(dx,dy,dz)||1, v=900;
     for(let i=0;i<3;i++){ const k=rnd(0,40); puff(x+dx/d*k,18+dy/d*k,z+dz/d*k,1,FIRE,.6,{vx:dx/d*v+rnd(-8,8),vz:dz/d*v+rnd(-8,8),life:Math.min(1.6,d/v)}); const q=parts[parts.length-1]; q.vy=dy/d*v+rnd(-8,8); } }
   // damage on own ship: a fire per lost station, heavy smoke when sinking
@@ -513,7 +513,7 @@ function draw(dt,s){
   sunkT=s.sunk?Math.min(40,sunkT+gdt):0; ship.position.y=-sunkT*1.25; // 50 m down: the mastheads go under too
   if(s.sunk) ship.rotation.set(0,yaw,0); ship.updateMatrixWorld();
   stepHUnits(dt,s); { const hg=s.hunitCam&&hunits.get(s.hunitCam)||null; if(!!hg!==hm){ hm=!!hg; dist=hm?70:280; preset=null; } if(hg) aim.set(hg.position.x,hg.position.y+2,hg.position.z); else aim.set(0,11,0);
-    const hb=$(".hc"), t=s.hunitAir?(hm?"Ship":"Helicopter"):""; hb.hidden=!t; if(t&&hb.textContent!==t) hb.textContent=t;
+    const hb=$(".hc"), t=s.hunitAir?(hm?"Ship":"{{huT}}"):""; hb.hidden=!t; if(t&&hb.textContent!==t) hb.textContent=t;
     const fq=hm&&(s.hunits||[]).find(q=>q.id===s.hunitCam), lb=$(".ld"), lt=fq?(fq.state==="returning"?"Cancel land":"Land"):""; lb.hidden=!lt; if(lt&&lb.textContent!==lt) lb.textContent=lt; stepWp(s,fq); }
   place(); ship.updateMatrixWorld();
   const U=back.uniforms, wrap=x=>((x%20000)+20000)%20000;

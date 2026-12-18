@@ -75,7 +75,7 @@ function draw(){
   const air=(o,col,label,size)=>{ const x=X(o.x), y=Y(o.y); g.strokeStyle=g.fillStyle=col; g.lineWidth=1.8;
     g.beginPath(); g.moveTo(x-size,y+1); g.lineTo(x,y+1-size); g.lineTo(x+size,y+1); g.stroke(); line(x,y,A(o.hdg||0),label?7:0,size*2+4);
     if(label){ g.font="bold 8px monospace"; g.textAlign="center"; g.fillText(label,x,y+1); g.font="11px monospace"; g.textAlign="left"; } };
-  for(const m of W.missiles){ if(m.state==="dead"){ g.strokeStyle="#fff"; g.lineWidth=1.5; cross(X(m.x),Y(m.y),4); continue; }
+  for(const m of W.m0s){ if(m.state==="dead"){ g.strokeStyle="#fff"; g.lineWidth=1.5; cross(X(m.x),Y(m.y),4); continue; }
     const foe=m.team?m.team!=="blue":m.side==="enemy"; air(m,m.state?"#777":!foe?"#00e5ff":m.tid===me.id?"#ff3b3b":"#ff9a2e",m.lbl||"M"+m.n,10); }
   for(const u of W.units) for(const q of u.def?u.def.counters:[]) air(q,q.miss?"rgba(130,130,130,.55)":u.team==="blue"?(u===me?"#00e5ff":"#3d8bff"):"#ff3b3b","",7);
   if(gl) blur();
@@ -83,10 +83,10 @@ function draw(){
 function frame(now){ requestAnimationFrame(frame); if(now-last<15) return; const dt=Math.min(.1,(now-last)/1000); last=now;
   const on=!!document.querySelector(".ov.show:not(#endOv)"); cv.style.display=on?"":"none"; if(!on) return;
   if(!W||quiet>25||!centre()) start();
-  if(warm>0){ for(let i=0;i<12&&warm>0;i++){ Sim.stepWorld(W,1,SPEED); warm=W.missiles.length?0:warm-1; } // open when the shooting starts
+  if(warm>0){ for(let i=0;i<12&&warm>0;i++){ Sim.stepWorld(W,1,SPEED); warm=W.m0s.length?0:warm-1; } // open when the shooting starts
     if(warm>0||!centre()) return; paint(0,360); for(const t of trk.values()) t.hits=3; }
   Sim.stepWorld(W,dt,dt*SPEED); if(!centre()) return;
-  quiet=W.missiles.length&&!W.over?0:quiet+dt; // battle over or nothing flying for a while: a new one
+  quiet=W.m0s.length&&!W.over?0:quiet+dt; // battle over or nothing flying for a while: a new one
   const prev=ang, adv=dt*360/Sim.CFG.RADAR.PERIOD; ang=(ang+adv)%360;
   for(const t of trk.values()) t.age+=dt;
   paint(prev,adv); draw(); }
