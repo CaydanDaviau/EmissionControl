@@ -1980,10 +1980,9 @@ $("hChaff").onclick=()=>{ snSay(cmdr({type:"deploy_chaff"}).msg); snUi(); };
 $("hNoise").onclick=()=>{ snSay(cmdr({type:"deploy_noise"}).msg); snUi(); };
 // ---- HD6: gun AIM button and full-screen crosshair scope (no fire yet) ----
 { const U=62.5/4, L=[]; // 1 mil = 15.6 units; 4 mil ticks, long + number every 8 mil
-  L.push('<path d="M-480 0H480M0-270V270" stroke="#000" stroke-width="1.2" vector-effect="non-scaling-stroke"/>');
-  for(let m=4;m<=36;m+=4){ const long=m%8===0, h=long?25:17; for(const k of[-1,1]){ const x=k*m*U; L.push('<path d="M'+x+' -'+h+'V'+h+'" stroke="#000" stroke-width="1.2" vector-effect="non-scaling-stroke"/>'); if(long&&m<=32) L.push('<text x="'+x+'" y="-34" text-anchor="middle" font="" style="font:bold 17px sans-serif" fill="#000">'+m+'</text>'); } }
-  for(let m=4;m<=20;m+=4){ const w=m%8===0?14:9; L.push('<path d="M-'+w+' '+m*U+'H'+w+'" stroke="#000" stroke-width="1.2" vector-effect="non-scaling-stroke"/>'); }
-  L.push('<circle r="22" fill="none" stroke="#000" stroke-width="1.2" vector-effect="non-scaling-stroke"/>');
+  L.push('<path d="M-480 0H480M0-270V270" stroke="#000" stroke-width="0.6" vector-effect="non-scaling-stroke"/>');
+  for(let m=4;m<=36;m+=4){ const long=m%8===0, h=long?25:17; for(const k of[-1,1]){ const x=k*m*U; L.push('<path d="M'+x+' -'+h+'V'+h+'" stroke="#000" stroke-width="0.6" vector-effect="non-scaling-stroke"/>'); if(long&&m<=32) L.push('<text x="'+x+'" y="-34" text-anchor="middle" font="" style="font:bold 17px sans-serif" fill="#000">'+m+'</text>'); } }
+  for(let m=4;m<=20;m+=4){ const w=m%8===0?14:9; L.push('<path d="M-'+w+' '+m*U+'H'+w+'" stroke="#000" stroke-width="0.6" vector-effect="non-scaling-stroke"/>'); }
   $("scpCross").innerHTML='<svg viewBox="-480 -270 960 540" preserveAspectRatio="xMidYMid slice">'+L.join("")+'</svg>'; }
 let scpOn=false, scpThm=false, scpBrg=0, scpEl=-0.5, scpDrag=null;
 const scpGunEl=()=>{ const R=(Sim.CFG.GUNS&&Sim.CFG.GUNS.RANGE&&Sim.CFG.GUNS.RANGE[((ship.guns||[])[0]||{}).cls||"close"])||10;

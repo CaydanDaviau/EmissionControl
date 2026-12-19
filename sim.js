@@ -27,7 +27,7 @@
       rt: { name: "RT", model: "RT-1", range: 12, speed: 600, turn: 8, hp: 200, seeker: 2, cone: { deg: 150, nm: 3 } } }, // rocket torpedo: fast carrier phase in the air (radar contact, can be intercepted), then splashes short of the aim point and becomes a normal torpedo
     // Damage is per station (index 0..3 = NAVIGATION, SENSORS, WEAPONS, DEFENSE). second = chance a hit destroys a 2nd station; nav = can hit NAVIGATION.
     // Ship is destroyed when 1 or fewer stations are left. Destroyed ship decelerates by DRIFT_DECEL (kt/s), then stays as a wreck.
-    GUNS: { RANGE: { close: 8, long: 20 }, SPEED: 0.4, RELOAD: 4, HIT_R: 0.06, ALIGN: 2, HP: 12 }, // range nm per class, shell speed nm/s (game time), reload s per turret, hit radius nm around the impact point, turret within ALIGN deg of the aim to fire, damage points per hit
+    GUNS: { RANGE: { close: 8, long: 20 }, SPEED: 0.4, RELOAD: 4, HIT_R: 0.06, PATH_R: 0.03, PATH_H: 45, ALIGN: 2, HP: 12 }, // range nm per class, shell speed nm/s (game time), reload s per turret, hit radius nm around the impact point (every other-team ship inside takes the hit), PATH_R / PATH_H = a shell low enough (m) and close enough (nm) to a ship on its way hits it there, turret within ALIGN deg of the aim to fire, damage points per hit
     DAMAGE: { P_HIT: 0.9, DRIFT_DECEL: 1, DEBUG_DIST: 20 },
     // Repair (game seconds, scaled by the match speed like every timer; in a 5x room the duration is divided by the unit's tk when it starts). GAIN = % of hpMax per repair; a section at 0 takes TIME_ZERO seconds instead of TIME.
     REPAIR: { TIME: 180, TIME_ZERO: 300, GAIN: 35 },
@@ -416,17 +416,22 @@
     if (Math.abs(d180(st.brg - (u.aim.brg - u.hdg))) > C.ALIGN || Math.abs(st.el - u.aim.el) > C.ALIGN) return { ok: false, msg: "Turning." };
     const d = gunReach(g, u.aim.el), a = u.aim.brg * Math.PI / 180;
     st.ammo--; st.cd = C.RELOAD; u.gunSeq = (u.gunSeq || 0) + 1;
-    (u.shells || (u.shells = [])).push({ i, sx: u.x, sy: u.y, tx: u.x + Math.sin(a) * d, ty: u.y + Math.cos(a) * d, left: d / C.SPEED, total: d / C.SPEED });
+    (u.shells || (u.shells = [])).push({ i, sx: u.x, sy: u.y, tx: u.x + Math.sin(a) * d, ty: u.y + Math.cos(a) * d, left: d / C.SPEED, total: d / C.SPEED, pk: d * 1852 * Math.tan(u.aim.el * Math.PI / 180) / 4 });
     return { ok: true, msg: "Fired." }; }
+  const shellAlt = q => { const f = 1 - q.left / q.total; return 4 * f * (1 - f) * q.pk + 12; }; // m, parabola from the elevation (peak = range * tan(el) / 4)
   function shellStep(u, U, dt) { const sh = u.shells; if (!sh || !sh.length) return; const C = CFG.GUNS;
-    for (let k = sh.length - 1; k >= 0; k--) { const q = sh[k]; q.left -= dt; if (q.left > 0) continue; sh.splice(k, 1);
-      let T = null, bd = C.HIT_R; for (const f of U) if (f !== u && f.team !== u.team && !f.civ && !f.sunk) { const d = Math.hypot(f.x - q.tx, f.y - q.ty); if (d <= bd) { bd = d; T = f; } }
-      const r = T ? hitShip(T, "gun") : null; if (T && r && r.sunk && u.ctl === "human") bump(u, "kills");
-      const txt = !r || !r.hit ? " MISSED" : r.sunk ? " HIT: SHIP DESTROYED" : " HIT: " + [0, 1, 2, 3].filter(j => r.dmg[j]).map(j => STN[j] + " -" + r.dmg[j] + "%").join(", ");
-      u.gunImp = { x: q.tx, y: q.ty, hit: !!(r && r.hit), seq: (u.gunImp ? u.gunImp.seq : 0) + 1 };
-      u.strikeSeq = (u.strikeSeq || 0) + 1; u.strikeMsg = "G" + (q.i + 1) + (T ? " > TRK" : " > SPLASH") + txt;
-      if (T && r && r.hit && T.ctl === "human") { T.hitSeq = (T.hitSeq || 0) + 1; T.hitMsg = "GUN" + txt; } } }
-
+    for (let k = sh.length - 1; k >= 0; k--) { const q = sh[k], f0 = 1 - q.left / q.total; q.left -= dt; const f1 = Math.min(1, 1 - q.left / q.total), ex = q.tx - q.sx, ey = q.ty - q.sy; let ix = q.tx, iy = q.ty, end = q.left <= 0;
+      if (!end) { // low part of the flight: the first other-team ship the track passes within PATH_R of stops it (checked in 4 sub-steps)
+        for (let n = 1; n <= 4 && !end; n++) { const f = f0 + (f1 - f0) * n / 4, px = q.sx + ex * f, py = q.sy + ey * f; if (4 * f * (1 - f) * q.pk + 12 > C.PATH_H) continue;
+          for (const t of U) if (t !== u && t.team !== u.team && !t.civ && !t.sunk && Math.hypot(t.x - px, t.y - py) <= C.PATH_R) { end = true; ix = px; iy = py; break; } } }
+      if (!end) continue; sh.splice(k, 1);
+      const hits = U.filter(f => f !== u && f.team !== u.team && !f.civ && !f.sunk && Math.hypot(f.x - ix, f.y - iy) <= C.HIT_R); // AoE: every ship inside the radius
+      let any = false, txt = " MISSED";
+      for (const T of hits) { const r = hitShip(T, "gun"); if (!r || !r.hit) continue; any = true; if (r.sunk && u.ctl === "human") bump(u, "kills");
+        const t2 = r.sunk ? " HIT: SHIP DESTROYED" : " HIT: " + [0, 1, 2, 3].filter(j => r.dmg[j]).map(j => STN[j] + " -" + r.dmg[j] + "%").join(", "); if (any && txt === " MISSED") txt = t2;
+        if (T.ctl === "human") { T.hitSeq = (T.hitSeq || 0) + 1; T.hitMsg = "GUN" + t2; } }
+      u.gunImp = { x: ix, y: iy, hit: any, seq: (u.gunImp ? u.gunImp.seq : 0) + 1 };
+      u.strikeSeq = (u.strikeSeq || 0) + 1; u.strikeMsg = "G" + (q.i + 1) + (hits.length ? " > TRK" : " > SPLASH") + txt; } }
   const HALF_HULL = 0.046; // nm (about 85 m): the end of the hull that leads the movement grounds first (bow ahead, stern astern)
   const hullEndOnLand = u => { const r = u.hdg * Math.PI / 180, k = Math.sign(u.spd) * HALF_HULL; return onLand(u.x + Math.sin(r) * k, u.y + Math.cos(r) * k); };
   function stepContact(c, dt) { stepUnit(c, dt); }
@@ -1309,7 +1314,7 @@
     const foe = ms.some(m => m.side === "enemy") || tracks.some(t => t.seen && !t.sunk && t.cls === "host"); // general quarters: a hostile on this screen, or a detected incoming m0
     return { vis: visibleTo(units, v), sonar, foe, heat: heatView(units, m0s, v), echo: echoView(units, m0s, v), id: me, team: v.team, land: !!v.land, spec: !!spec, hull: v.type || null, fh, st: { civ: (v.st && v.st.civ) || 0, kills: v.st ? v.st.kills : 0, ids: v.st ? v.st.ids : 0, icpt: v.st ? v.st.icpt : 0 }, friends, counters, own: { pq: classOf(v).pq, tq: classOf(v).tq, rr: radarOf(v), vmax: vmax(v), x: v.x, y: v.y, hdg: r1(v.hdg), spd: r1(v.spd), ordHdg: r1(v.ordHdg || 0), ordSpd: v.ordSpd || 0, dead: v.dead.slice(), cap: v.cap == null || pid == null || v.cap === pid, dc: { teams: dcTeamsOf(v), busy: (v.dcJobs || []).map(j => j.stn), left: (v.dcJobs || []).map(j => Math.ceil(j.left)) }, fixed: (v.fixed || [false, false, false, false]).slice(), hp: (v.hp || [100, 100, 100, 100]).map((h, i) => Math.round(100 * h / (v.hpMax ? v.hpMax[i] : 100))), sunk: v.sunk, wreck: v.wreck, holds: spec ? [false, false, false, false] : pid != null ? seatsOf(v, pid) : (v.holds ? v.holds.slice() : [true, true, true, true]), hunits: (v.hunits || []).map(h => ({ id: h.id, type: h.type, state: h.state, alt: Math.round(h.alt), goalAlt: Math.round(h.goalAlt === undefined ? CFG.HUNIT.ALT_DEFAULT : h.goalAlt), hold: !!h.hold, x: Math.round(h.x * 1e4) / 1e4, y: Math.round(h.y * 1e4) / 1e4, hdg: Math.round(h.hdg * 10) / 10, spd: r1(h.spd), ordHdg: Math.round(h.ordHdg), ordSpd: Math.round(h.ordSpd), left: h.state === "starting" ? Math.ceil(h.t) : 0, prog: h.state === "starting" ? Math.round(100 * (1 - h.t / h.total)) / 100 : h.state === "air" ? 1 : 0, ecm: !!h.ecm, ecmOn: hunitEcmActive(h), flares: h.flares, flareCd: h.flareCd > 0 ? Math.round(h.flareCd * 10) / 10 : 0, sonobuoys: h.sonobuoys, hp: Math.round(100 * h.hp / h.hpMax) })), radarOn: !!(v.radar && v.radar.on), ecm: !!v.def.ecm, buoys: (v.buoys || []).map(b => ({ id: b.id, x: r1(b.x), y: r1(b.y), range: b.range, bat: Math.ceil(b.bat), batMax: b.batMax, con: b.con || [] })), link: !!v.link,
       loadout: v.loadout.map(l => ({ w: l.w, ammo: l.ammo })), def: { chaff: v.def.chaff, noise: v.def.noise, counter: v.def.counter, lrcounter: v.def.lrcounter || 0, lrCd: r1(v.def.lrCd || 0), chaffCd: r1(v.def.chaffCd || 0), noiseCd: r1(v.def.noiseCd || 0), counterCd: r1(v.def.counterCd), c1: v.def.c1, c1On: v.def.c1On }, fire: v.fire ? { slot: v.fire.slot, tid: v.fire.tid, t: r1(v.fire.t), n: v.fire.n || 0, i: v.fire.i || 0 } : null, fireMsg: v.fireMsg || "", hitMsg: v.hitMsg || "", hitSeq: v.hitSeq || 0, strikeMsg: v.strikeMsg || "", strikeSeq: v.strikeSeq || 0,
-      guns: (v.gun || []).map((s, i) => ({ brg: r1(s.brg), el: r1(s.el), want: r1(s.want), blocked: !!s.blocked, ammo: s.ammo, cd: s.cd > 0 ? Math.round(s.cd * 10) / 10 : 0, cls: ((gunsOf(v)[i] || {}).cls) || "close", reach: Math.round(gunReach(gunsOf(v)[i] || { cls: "close" }, v.aim ? v.aim.el : 0) * 10) / 10 })), gunSeq: v.gunSeq || 0, shells: (v.shells || []).map(q => { const f = 1 - q.left / q.total; return { i: q.i, x: q.sx + (q.tx - q.sx) * f, y: q.sy + (q.ty - q.sy) * f, f: Math.round(1000 * f) / 1000, d: Math.hypot(q.tx - q.sx, q.ty - q.sy) }; }), gunImp: v.gunImp || null, aim: v.aim ? { brg: r1(v.aim.brg), el: r1(v.aim.el) } : null,
+      guns: (v.gun || []).map((s, i) => ({ brg: r1(s.brg), el: r1(s.el), want: r1(s.want), blocked: !!s.blocked, ammo: s.ammo, cd: s.cd > 0 ? Math.round(s.cd * 10) / 10 : 0, cls: ((gunsOf(v)[i] || {}).cls) || "close", reach: Math.round(gunReach(gunsOf(v)[i] || { cls: "close" }, v.aim ? v.aim.el : 0) * 10) / 10 })), gunSeq: v.gunSeq || 0, shells: (v.shells || []).map(q => { const f = 1 - q.left / q.total; return { i: q.i, x: q.sx + (q.tx - q.sx) * f, y: q.sy + (q.ty - q.sy) * f, f: Math.round(1000 * f) / 1000, d: Math.hypot(q.tx - q.sx, q.ty - q.sy), pk: Math.round(q.pk) }; }), gunImp: v.gunImp || null, aim: v.aim ? { brg: r1(v.aim.brg), el: r1(v.aim.el) } : null,
       radar: { ang: r1((v.radar && v.radar.ang) || 0), t: r1((v.radar && v.radar.t) || 0) }, esmT: r1(v.esmS ? v.esmS.t : 0), allyEsmT: fr ? r1(fr.esmS.t) : 0 },
       tracks, m0s: ms };
   }
