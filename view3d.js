@@ -215,7 +215,7 @@ function stepUnits(dt,s){
   for(const [id,u] of others) if(!live.has(id)){ scene.remove(u.g); others.delete(id); }
 }
 // look: the camera stays at own ship and points a telephoto lens at another unit (no enlarging, only a narrower field of view)
-let look=null, zoom=1;
+let look=null, zoom=1, thermalOn=false;
 const brgOf=u=>(Math.atan2(u.x-px,-(u.z-pz))*180/Math.PI+360)%360;
 function setLook(id){ look=id; const u=others.get(id);
   if(u){ const d=Math.hypot(u.x-px,u.z-pz), span=(SIZE[u.k]||160)*2.6; zoom=Math.max(1,Math.min(40,32/(2*Math.atan(span/2/d/Math.max(1,cam.aspect))*180/Math.PI))); } }
@@ -362,8 +362,8 @@ function stepFx(gdt,dt,s){
       if(u<1){ const k=u*(2-u)*u, a=d?k*ARC/d:0; x=a0.x+(a0.ox-a0.x)*u+ox*a; z=a0.z+(a0.oz-a0.z)*u+oz*a; y=a0.y+(cruise-a0.y)*u+PEAK*Math.sin(Math.PI*Math.sqrt(u))**2; } else f.from=null; }
     if(tor) trail(f,x,y,z,FOAM,1.1,14);
     else{ if(!f.mesh){ f.mesh=m0Mesh(); const h=hv(m.hdg); f.mesh.quaternion.setFromUnitVectors(XAXIS,DIR.set(h[0],0,h[1])); if(f.from) f.mesh.quaternion.setFromUnitVectors(XAXIS,DIR.set(0,1,0)); }
-      const v=point(f,x,y,z);
-      if(gdt){ puff(x-v.x*4,y-v.y*4,z-v.z*4,2,FIRE,.9,{life:.12,spread:.4}); trail(f,x,y,z,SMOKE,1.4,5); } } }
+      const v=point(f,x,y,z); f.mesh.scale.setScalar(thermalOn?3.5:1);
+      if(gdt){ puff(x-v.x*4,y-v.y*4,z-v.z*4,thermalOn?6:2,FIRE,thermalOn?2.2:.9,{life:thermalOn?.3:.12,spread:.4}); trail(f,x,y,z,SMOKE,1.4,5); } } }
   for(const [id,f] of flying) if(!live.has(id)){ if(!f.dead) gone.push({f,t:0}); if(f.mesh) scene.remove(f.mesh); flying.delete(id); }
   gone=gone.filter(g=>(g.t+=dt)<1.5);
   // interceptors (no stable id between updates: matched by position)
@@ -474,7 +474,7 @@ const bg=new THREE.Scene(); bg.add(new THREE.Mesh(full,back));
 const rt=new THREE.WebGLRenderTarget(4,4,{minFilter:THREE.NearestFilter,magFilter:THREE.NearestFilter});
 const comp=new THREE.ShaderMaterial({transparent:true,depthTest:false,depthWrite:false,uniforms:{m:{value:rt.texture},px:{value:new THREE.Vector2()},th:{value:0}},
  vertexShader:"varying vec2 v; void main(){ v=uv; gl_Position=vec4(position.xy,0.,1.); }",
- fragmentShader:"precision highp float; varying vec2 v; uniform sampler2D m; uniform vec2 px; uniform float th; void main(){ vec4 c=texture2D(m,v); if(c.a>.5){ if(th>0.){ float l=dot(c.rgb,vec3(.3,.59,.11)); gl_FragColor=vec4(vec3(min(1.,(th>1.5?.62:.5)+l*(th>1.5?.5:.4))),1.); return; } gl_FragColor=vec4(floor(c.rgb*24.+.5)/24.,1.); return; } float a=max(max(texture2D(m,v+vec2(px.x,0.)).a,texture2D(m,v-vec2(px.x,0.)).a),max(texture2D(m,v+vec2(0.,px.y)).a,texture2D(m,v-vec2(0.,px.y)).a)); if(a<.9) discard; gl_FragColor=vec4(.07,.1,.13,1.); }"});
+ fragmentShader:"precision highp float; varying vec2 v; uniform sampler2D m; uniform vec2 px; uniform float th; void main(){ vec4 c=texture2D(m,v); if(c.a>.5){ if(th>0.){ float l=dot(c.rgb,vec3(.3,.59,.11)); gl_FragColor=vec4(vec3(min(1.,(th>2.5?.62:.5)+l*(th>2.5?.5:.4))),1.); return; } gl_FragColor=vec4(floor(c.rgb*24.+.5)/24.,1.); return; } float a=max(max(texture2D(m,v+vec2(px.x,0.)).a,texture2D(m,v-vec2(px.x,0.)).a),max(texture2D(m,v+vec2(0.,px.y)).a,texture2D(m,v-vec2(0.,px.y)).a)); if(a<.9) discard; gl_FragColor=vec4(.07,.1,.13,1.); }"});
 const top=new THREE.Scene(); top.add(new THREE.Mesh(full,comp));
 const dimM=new THREE.ShaderMaterial({transparent:true,depthTest:false,depthWrite:false,uniforms:{a:{value:0}},vertexShader:"void main(){ gl_Position=vec4(position.xy,0.,1.); }",fragmentShader:"precision highp float; uniform float a; void main(){ gl_FragColor=vec4(0.,0.,0.,a); }"}), dimS=new THREE.Scene(); dimS.add(new THREE.Mesh(full,dimM));
 let W=1,H=1;
@@ -539,7 +539,7 @@ function draw(dt,s){
   stepHUnits(dt,s); { const hg=s.hunitCam&&hunits.get(s.hunitCam)||null; if(!!hg!==hm){ hm=!!hg; dist=hm?70:280; preset=null; } if(hg) aim.set(hg.position.x,hg.position.y+2,hg.position.z); else aim.set(0,11,0);
     const hb=$(".hc"), t=s.hunitAir?(hm?"Ship":"{{huT}}"):""; hb.hidden=!t; if(t&&hb.textContent!==t) hb.textContent=t;
     const fq=hm&&(s.hunits||[]).find(q=>q.id===s.hunitCam), lb=$(".ld"), lt=fq?(fq.state==="returning"?"Cancel land":"Land"):""; lb.hidden=!lt; if(lt&&lb.textContent!==lt) lb.textContent=lt; stepWp(s,fq); }
-  scp=s.scope||null; { const th=scp&&scp.thermal?(scp.gen>1?2:1):0; comp.uniforms.th.value=th; dimM.uniforms.a.value=th?(th>1?.72:.6):0; cv.style.filter=th===2?"grayscale(1) contrast(1.6) brightness(1.1)":th===1?"grayscale(1) sepia(1) hue-rotate(58deg) saturate(2.6) contrast(1.25) brightness(1.05) blur(.9px)":""; } place(); ship.updateMatrixWorld();
+  scp=s.scope||null; { const th=scp&&scp.thermal?Math.max(1,Math.min(3,scp.gen|0||1)):0; comp.uniforms.th.value=th; dimM.uniforms.a.value=th?(th>2?.72:.6):0; thermalOn=th>0; cv.style.filter=th===3?"grayscale(1) contrast(1.6) brightness(1.1)":th===2?"grayscale(1) contrast(1.15) brightness(1.05) blur(1.3px)":th===1?"grayscale(1) sepia(1) hue-rotate(58deg) saturate(2.6) contrast(1.2) brightness(1.05) blur(1.1px)":""; } place(); ship.updateMatrixWorld();
   const U=back.uniforms, wrap=x=>((x%20000)+20000)%20000;
   U.t.value=T%3600; U.off.value.set(wrap(px),wrap(pz)); U.rot.value.set(Math.cos(yaw),Math.sin(yaw));
   U.run.value=Math.min(1,Math.abs(s.spd)/30);

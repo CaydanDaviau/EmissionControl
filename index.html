@@ -474,7 +474,7 @@ body.hud.scp #brHud,body.hud.scp #snHud,body.hud.scp #gunHud,body.hud.scp #viewB
 #scpZt{position:relative;width:56px;height:34vh;touch-action:none}
 #scpZt i{position:absolute;left:50%;top:0;bottom:0;width:2px;margin-left:-1px;background:rgba(255,255,255,.55);border-radius:1px}
 #scpZk{position:absolute;left:50%;width:40px;height:40px;margin:-20px 0 0 -20px;border-radius:50%;border:2px solid rgba(255,255,255,.8);background:rgba(20,30,38,.45) radial-gradient(#fff,#fff) center/20px 2px no-repeat;box-shadow:0 -7px 0 -5px #fff,0 7px 0 -5px #fff}
-#scpHud[data-th="1"]::after{content:"";position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(rgba(0,0,0,.18) 0 1px,transparent 1px 3px);z-index:-1}
+#scpHud[data-th="1"]::after,#scpHud[data-th="2"]::after{content:"";position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(rgba(0,0,0,.18) 0 1px,transparent 1px 3px);z-index:-1}
 #scpMap{position:absolute;left:50%;margin-left:-55px;bottom:calc(env(safe-area-inset-bottom) + 14px);width:110px;height:110px;pointer-events:none}
 #scpMsg{position:absolute;left:50%;bottom:calc(env(safe-area-inset-bottom) + 26px);transform:translateX(-50%);font:bold 13px monospace;color:#fff;text-shadow:0 1px 3px #000;pointer-events:none}
 #scpBtns{position:absolute;top:calc(env(safe-area-inset-top) + 10px);right:calc(env(safe-area-inset-right) + 12px);display:flex;gap:8px}

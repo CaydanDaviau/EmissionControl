@@ -245,5 +245,5 @@ Aim state (`u.aim = { brg, el }`, true bearing) and turret state (`u.gun[] = { b
 | `guns[].ammo` | `40` | rounds per turret (in `SHIPS`) |
 Command `fire_gun` (`i` = turret index, Weapons role). Refusals: No aim, Blocked, No ammo, Reloading, Turning, Aim above the horizon, Weapons out of action. AI ships with `guns` aim at the nearest other-team ship inside close reach and fire the close turrets (`aiGunStep`).
 
-## Thermal scope (`SHIPS[hull].thermal`, generation 1 or 2; default 1)
-Gen 1: green phosphor look, soft (blur) with scan lines, units a little less bright. Gen 2: white-hot, sharp, higher contrast, units brightest. Sea and sky are dimmed in both (`dimM` alpha .6 / .72 in `view3d.js`). Hulls: gen 2 = ddg51, pr1164, t052d, t055; the rest gen 1.
+## Thermal scope (`SHIPS[hull].thermal`, generation 1 to 3; default 1)
+Gen 1: green, low quality (blur + scan lines). Gen 2: white, low quality (blur + scan lines). Gen 3: white, high quality (sharp, high contrast, brightest units). Sea and sky are dimmed (`dimM` alpha .6 / .72 in `view3d.js`). Missiles are drawn 3.5x larger with a bigger flame in thermal. Hulls: gen 3 = t052d, t055; gen 2 = ddg51, pr1164; the rest gen 1.

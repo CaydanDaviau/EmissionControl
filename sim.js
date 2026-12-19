@@ -186,9 +186,9 @@
       rcs: 20000, counterReload: 6.5, lrReload: 11, h1Cost: 4, salvoCap: 8, def: { h1: 8, counter: 24, lrcounter: 64 } },
     t052c: { nation: "CN", thermal: 1, hunit: { type: "hc1", count: 1 }, radar: 60, md: 6, pq: 0.7, tq: 0.65, kt: 29, tubes: 6, ld: [0, 8, 0, 48],
       rcs: 10000, counterReload: 7, lrReload: 12, },
-    t052d: { nation: "CN", thermal: 2, hunit: { type: "hc1", count: 2 }, radar: 70, md: 8, pq: 0.9, tq: 0.85, kt: 30, tubes: 6, rt: "RT-C", ld: [0, 16, 16, 32],
+    t052d: { nation: "CN", thermal: 3, hunit: { type: "hc1", count: 2 }, radar: 70, md: 8, pq: 0.9, tq: 0.85, kt: 30, tubes: 6, rt: "RT-C", ld: [0, 16, 16, 32],
       rcs: 8000, counterReload: 7, lrReload: 12, },
-    t055: { nation: "CN", thermal: 2, hunit: { type: "hc2", count: 2 }, radar: 80, md: 10, pq: 1, tq: 1, kt: 30, tubes: 6, rt: "RT-C", ld: [0, 24, 24, 64],
+    t055: { nation: "CN", thermal: 3, hunit: { type: "hc2", count: 2 }, radar: 80, md: 10, pq: 1, tq: 1, kt: 30, tubes: 6, rt: "RT-C", ld: [0, 24, 24, 64],
       rcs: 7000, counterReload: 5.5, lrReload: 9.5, } };
   for (const k in SHIPS) Object.assign(SHIPS[k], NAMES[k] || {}); // display names live in shipnames.js
   const classOf = u => SHIPS[u && u.type] || SHIPS.ddg51;
