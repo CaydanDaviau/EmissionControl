@@ -425,6 +425,17 @@ body.full #sensPage #scopeWrap,body.full #wpnPage #scopeWrap,body.full #defPage 
 body.pre:has(.ov.show:not(#endOv)) #v3d,body:has(.ov.show:not(#endOv,#menu)) #v3d,body.hud:has(.ov.show:not(#endOv)) #top,body.hud:has(.ov.show:not(#endOv)) #viewB,body.hud:has(.ov.show:not(#endOv)) #app{display:none!important}
 /* pause menu: the 3D view stays behind it, blurred (no menu radar) */
 body:not(.pre):has(#menu.show) #v3d{filter:blur(7px) brightness(.55)}
+
+/* HD4: bridge controls and compass over the 3D view (hidden while the panel is open) */
+#brHud{display:none}
+body.hud:not(.pnl):not(.pre) #brHud{display:block;position:fixed;inset:0;z-index:12;pointer-events:none}
+#brHud .grp{position:absolute;bottom:calc(env(safe-area-inset-bottom) + 10px);display:flex;gap:6px;pointer-events:auto}
+#brHud #brThr{left:calc(env(safe-area-inset-left) + 10px)}#brHud #brHdg{right:calc(env(safe-area-inset-right) + 10px);align-items:center}
+#brHud button{min-width:44px;min-height:40px;padding:4px 8px;font-size:12px;color:#fff;background:rgba(0,0,0,.35);border:1px solid #fff;border-radius:6px}
+#brHud button:active{background:rgba(255,255,255,.3)}
+#brHud.off button{opacity:.35;pointer-events:none}
+#brHud #brRd{color:#fff;font:bold 15px monospace;min-width:42px;text-align:center;text-shadow:0 1px 3px #000}
+#brHud #brCmp{position:absolute;left:50%;bottom:calc(env(safe-area-inset-bottom) + 8px);transform:translateX(-50%);width:74px;height:74px;opacity:.7}
 #spdB button.on{background:#fff;color:#000;border-color:#fff}
 body.onDC #keys{display:none}
 #pnlTabs{display:none}
@@ -631,7 +642,8 @@ body.onDC #keys{display:none}
 </div>
 <button id="navL" class="nav" aria-label="Previous station">&#8249;</button><button id="navR" class="nav" aria-label="Next station">&#8250;</button>
 <div id="deadOv"><button id="deadMenu" aria-label="Menu">&#9776;</button><svg viewBox="0 0 100 100" preserveAspectRatio="none"><path d="M8 8L92 92M92 8L8 92"/></svg><b id="deadStn"></b><span>DESTROYED</span></div>
-<canvas id="menuRadar"></canvas>
+<canvas id="menuRadar"></canvas><div id="brHud"><div class="grp" id="brThr"><button data-k="sRev">REV</button><button data-k="sStop">STOP</button><button data-k="sCru">CRUISE</button><button data-k="sFlk">FLANK</button></div><svg id="brCmp" viewBox="-40 -40 80 80"><circle r="37" fill="rgba(0,0,0,.35)" stroke="#fff" stroke-width="1.5"/><g id="brDial"><text y="-24" font-size="11" fill="#fff" text-anchor="middle" font-weight="bold">N</text><text x="26" y="4" font-size="9" fill="#ccc" text-anchor="middle">E</text><text y="31" font-size="9" fill="#ccc" text-anchor="middle">S</text><text x="-26" y="4" font-size="9" fill="#ccc" text-anchor="middle">W</text></g><path d="M0-17L7 11L0 6L-7 11Z" fill="#fff" stroke="#000" stroke-width=".8"/></svg><div class="grp" id="brHdg"><button data-d="-10">&#9664;10</button><button data-d="-1">&#9664;1</button><span id="brRd">000</span><button data-d="1">1&#9654;</button><button data-d="10">10&#9654;</button></div></div>
+
 <div class="ov show" id="menu"><h1><img src="art/title.webp" alt="Emission Control"></h1><button id="startB" style="display:none">RESUME</button><button id="leaveB">LEAVE</button><button id="spB">SINGLEPLAYER</button><button id="mpB">MULTIPLAYER</button><button id="techB">TECH TREE</button><button id="setB">SETTINGS</button><button id="credB">CREDITS</button></div>
 <div class="ov" id="credits"><h1>CREDITS</h1><div style="max-width:520px;padding:0 20px;text-align:center;line-height:1.5;font-size:14px;user-select:text;overflow-wrap:anywhere"><b>Arleigh Burke 3D model</b><br>Based on "1:1 Low poly US NAVY DDG-51 USS Arleigh Burke." by Yi Tsung Lee<br>sketchfab.com/3d-models/11-low-poly-us-navy-ddg-51-uss-arleigh-burke-17be09c31c6047e4a5969b68c29eba03<br>sketchfab.com/WTigerTw<br>Licensed under CC BY 4.0<br>creativecommons.org/licenses/by/4.0<br>Modified: simplified, recoloured, parts replaced.<br><br><b>Ticonderoga 3D model</b><br>Superstructure from "Ticonderoga {{m0T}} Cruiser" by waelXcm<br>sketchfab.com/3d-models/ticonderoga-{{m0}}-cruiser-397bd2b7bcd946e4b508869f4ca1e1cf<br>sketchfab.com/waelXcm<br>Licensed under CC BY 4.0<br>creativecommons.org/licenses/by/4.0<br>Modified: hull replaced, simplified, recoloured.</div><button id="credBack">BACK</button></div>
 
@@ -1894,6 +1906,11 @@ function pumpView(){ if(remote) return; gTs=S.paused?0:speed; applyView(viewOf(l
 // ---- landscape HUD (HD2): 3D view is the screen, the panel opens over it; the sim never pauses for it ----
 const hudMQ=matchMedia("(orientation:landscape)"); let hudPnl=false, hudAuto=false, hudPre=true, hudHad=false;
 $("pnlX").onclick=()=>{ hudPnl=false; };
+
+// ---- HD4: bridge controls over the 3D view ----
+document.querySelectorAll("#brThr button").forEach(b=>b.onclick=()=>$(b.dataset.k).click());
+document.querySelectorAll("#brHdg button").forEach(b=>b.onclick=()=>{ const h=flying(); cmdr({type:h?"hunit_course":"set_course",hdg:(Math.round(oH())+ +b.dataset.d+360)%360,...(h?{id:h.id}:{})}); });
+function brUi(){ if(!document.body.classList.contains("hud")) return; const h=flying(), d=h?h.hdg:ship.hdg; $("brDial").setAttribute("transform","rotate("+(-(ship.hdg||0))+")"); $("brRd").textContent=pad3(d||0); $("brHud").classList.toggle("off",!holdsStn(0)||!!(ship.dead&&ship.dead[0]&&!h)); }
 function hudSync(){ const b=document.body, pre=b.classList.contains("pre");
   if(pre!==hudPre){ hudPre=pre; if(!pre&&hudMQ.matches&&!View3d.isOpen()){ View3d.open(); hudAuto=true; } }
   const ovUp=!!document.querySelector(".ov.show"); // the menu closes the 3D view; bring it back when the menu goes away
@@ -1915,7 +1932,7 @@ function frame(t){
   if(ship.hitSeq!==seenHit){ seenHit=ship.hitSeq; $("banner").style.color="#ff4a4a"; $("banner").textContent=ship.hitMsg; bannerT=8; applyDmg(); }
   if((ship.strikeSeq||0)!==seenStrike){ seenStrike=ship.strikeSeq; $("banner").style.color="#3fbf8a"; $("banner").textContent=ship.strikeMsg; bannerT=8; } // our m0 result on an enemy (green)
   if(bannerT>0) bannerT-=rdt; $("banner").style.display=bannerT>0?"block":"none";
-  esmRecord(); hud(); ctlUi(); sound(); deadUi(); dcUi(); hunitUi(); hudSync(); if(!View3d.isOpen()||hudPnl) draw(); if(stIdx===1) identPanel(); if(stIdx===2) wpnPanel(); if(stIdx===3) defPanel(); requestAnimationFrame(frame);
+  esmRecord(); hud(); ctlUi(); sound(); deadUi(); dcUi(); hunitUi(); hudSync(); brUi(); if(!View3d.isOpen()||hudPnl) draw(); if(stIdx===1) identPanel(); if(stIdx===2) wpnPanel(); if(stIdx===3) defPanel(); requestAnimationFrame(frame);
 }
 setInterval(()=>{ for(const f of [fillTable,sensUi,wpnList,defList,applyDmg,spdUi]) try{ f(); }catch(e){} },500); // one failing refresh must not stop the others
 pumpView(); resize(); ui(); sensUi(); identPanel(); wpnList(); wpnPanel(); defList(); defPanel(); requestAnimationFrame(frame);
