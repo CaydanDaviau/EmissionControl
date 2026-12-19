@@ -285,15 +285,16 @@ const back=new THREE.ShaderMaterial({depthTest:false,depthWrite:false,
   float hi=smoothstep(70.,320.,eye.y);
   vec2 g=(vec2(n(q*.05+vec2(t*.1,0.)),n(q*.05+vec2(5.,t*.08)))-.5)*1.1;
   g+=(vec2(n(q*vec2(.22,.3)+vec2(t*.3,0.)),n(q*vec2(.3,.22)+vec2(9.,t*.25)))-.5)*.7*(1.-smoothstep(100.,900.,k));
-  g+=(vec2(n(q*.9+t*.5),n(q*.9+13.-t*.4))-.5)*.4*(1.-smoothstep(40.,350.,k));
+  g+=(vec2(n(q*.9+t*.5),n(q*.9+13.-t*.4))-.5)*.22*(1.-smoothstep(40.,350.,k));
   g*=1.-smoothstep(200.,2500.,k);
   vec3 N=normalize(vec3(-g.x*.9,1.,-g.y*.9));
   float nv=clamp(dot(N,-d),0.,1.), fr=clamp(.03+pow(1.-nv,4.)*.97,0.,1.);
-  vec3 wc=mix(vec3(.02,.17,.3),vec3(.05,.33,.5),clamp(.5+g.x*.5+g.y*.35,0.,1.));
-  vec3 c=mix(wc,vec3(.5,.68,.84),fr*.8);
-  vec3 L=normalize(vec3(.5,.8,.6)), Rf=reflect(d,N); float sp=pow(max(dot(Rf,L),0.),200.)*1.2+pow(max(dot(Rf,L),0.),30.)*.1;
-  c+=vec3(1.,.95,.85)*sp*(1.-smoothstep(1500.,8000.,k));
-  c=mix(c,vec3(.92,.96,.98),smoothstep(.6,1.,length(g))*.4*(1.-smoothstep(300.,1500.,k)));
+  vec3 wc=mix(vec3(.015,.11,.2),vec3(.04,.27,.41),clamp(.5+g.x*.5+g.y*.35,0.,1.));
+  vec3 c=mix(wc,vec3(.42,.58,.72),fr*.7);
+  vec3 L=normalize(vec3(.5,.8,.6)), Rf=reflect(d,N); float sp=pow(max(dot(Rf,L),0.),500.)*.8;
+  c+=vec3(1.,.95,.85)*sp*(1.-smoothstep(1500.,8000.,k))*(1.-.7*hi);
+  float fm=n(q*vec2(.7,.9)+vec2(t*.25,t*.15))*n(q*.12+t*.04)*1.6+length(g)*.25; // whitecaps: small flecks in patches
+  c=mix(c,vec3(.9,.95,.97),smoothstep(.62,.8,fm)*.85*(1.-smoothstep(150.,1400.,k))*(1.-.5*hi));
   c=mix(c,vec3(.8,.87,.92),smoothstep(400.,6000.,k)*.8);
   vec2 l=vec2(p.x*rot.x-p.y*rot.y,p.x*rot.y+p.y*rot.x); // ship axes: bow is +x
   float z=abs(l.y);
