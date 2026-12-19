@@ -262,11 +262,17 @@ const back=new THREE.ShaderMaterial({depthTest:false,depthWrite:false,
   float k=-eye.y/d.y; vec2 p=(eye+d*k).xz;      // metres from own ship, world axes
   vec2 q=p+off;                                 // fixed to the water
   // three scales: long swell, mid wavelets, fine ripple (stretched across the view); the finer ones fade with distance so they do not shimmer
+  // rolling waves: three crossing swells (domain-warped so the crests wander), lit from one side, foam on the crests
   float fN=n(q*vec2(1.1,2.3)+vec2(t*.35,t*.2)), f1=1.-smoothstep(500.,2000.,k), f2=1.-smoothstep(150.,700.,k);
-  float s=.5+(n(q*vec2(.05,.12)+vec2(0.,t*.06))-.5)*.4+(n(q*vec2(.25,.55)-vec2(t*.15,0.))-.5)*.6*f1+(fN-.5)*.65*f2;
-  s=clamp(s,0.,1.);
-  vec3 c=mix(rgb(20.,62.,100.),rgb(38.,98.,143.),smoothstep(.2,.5,s)); c=mix(c,rgb(70.,134.,178.),smoothstep(.55,.85,s));
-  c=mix(c,rgb(238.,246.,250.),step(.93,fN)*step(.52,s)*(1.-smoothstep(150.,600.,k))*.85); // sparse small sparkles
+  vec2 w=q+(vec2(n(q*.025),n(q*.025+7.))-.5)*34.;
+  float p1=dot(w,vec2(.8,.6))*.13+t*.8, p2=dot(w,vec2(-.45,.89))*.27+t*1.1, p3=dot(w,vec2(.96,-.28))*.62+t*1.5;
+  float hh=sin(p1)*.6+sin(p2)*.32*f1+sin(p3)*.14*f2;
+  vec2 g=cos(p1)*.6*.13*vec2(.8,.6)+cos(p2)*.32*f1*.27*vec2(-.45,.89)+cos(p3)*.14*f2*.62*vec2(.96,-.28);
+  float s=clamp(.5+dot(g,normalize(vec2(.35,.9)))*3.4+hh*.12,0.,1.);
+  vec3 c=mix(rgb(14.,52.,92.),rgb(34.,92.,140.),smoothstep(.15,.5,s)); c=mix(c,rgb(76.,140.,184.),smoothstep(.55,.85,s));
+  float fm=step(.62,n(q*vec2(.32,1.3)+vec2(t*.25,0.)))*smoothstep(.3,.6,hh)*(1.-smoothstep(300.,1400.,k)); // foam streaks along the crests
+  c=mix(c,rgb(238.,246.,250.),fm*.9);
+  c=mix(c,rgb(238.,246.,250.),step(.93,fN)*step(.6,s)*(1.-smoothstep(150.,600.,k))*.6); // sparse small sparkles
   c=mix(c,rgb(108.,156.,190.),smoothstep(400.,6000.,k)*.8);
   vec2 l=vec2(p.x*rot.x-p.y*rot.y,p.x*rot.y+p.y*rot.x); // ship axes: bow is +x
   float z=abs(l.y);
