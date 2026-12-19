@@ -21,7 +21,6 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--text);
 #spdB{display:flex;gap:2px;align-self:center;order:99;margin-left:auto}
 #spdB button{min-width:0;padding:3px 7px;font-size:11px;line-height:1.1}
 #spdB button.on{background:var(--act);color:#000}
-#dcOv{position:fixed;inset:0;z-index:14;background:rgba(0,0,0,.88);display:none;align-items:center;justify-content:center;padding:calc(env(safe-area-inset-top) + 8px) 8px 8px}#dcOv.show{display:flex}
 #dcBox{width:min(100%,520px);max-height:100%;overflow:auto;border:1px solid var(--dim);padding:8px;background:#0c0d0e}
 #dcBox h3{margin:0 0 6px;font-size:12px;letter-spacing:2px;font-weight:normal;color:#aaa;display:flex;justify-content:space-between}
 #dcBox .dcRow{border:1px solid transparent;padding:6px;cursor:pointer}#dcBox .dcRow.sel{background:#15221b;border-color:#2c6e53}
@@ -107,8 +106,9 @@ tr.sel{background:#2a2f33}
 .dead>*:not(.stRow){display:none!important}
 .dead::after{content:"DESTROYED";display:flex;flex:1;align-items:center;justify-content:center;min-height:240px;color:#ff4a4a;font-size:22px;letter-spacing:3px}
 .navdead #secSpd,.navdead #secHdg{display:none}
-.nothold::before{content:"NOT YOUR STATION \2014  VIEW ONLY";display:block;color:#ff9a2e;font-size:11px;letter-spacing:2px;text-align:center;padding:3px}
+.nothold::before{content:"NOT YOUR ROLE \2014  VIEW ONLY";display:block;color:#ff9a2e;font-size:11px;letter-spacing:2px;text-align:center;padding:3px}
 .nothold button:not(.stb),.nothold input{pointer-events:none;opacity:.4}
+.navnot #secSpd::before{content:"NOT YOUR ROLE \2014  VIEW ONLY";display:block;color:#ff9a2e;font-size:11px;letter-spacing:2px;padding:3px 0}
 .navnot #secSpd button,.navnot #secHdg button,.navnot #secHdg input{pointer-events:none;opacity:.4}
 .ov .stnrow{display:flex;gap:6px;width:220px}
 #mp .mpw{width:280px;display:flex;flex-direction:column;gap:8px}#mp .mpw#mpTabs{flex-direction:row}#mp .mpi{width:100%;box-sizing:border-box;padding:10px;background:#0c0d0e;color:#ddd;border:1px solid var(--dim);font-size:14px}#mp button{width:100%}#mp #mpTabs button{flex:1;width:auto;padding:9px 0;font-size:11px}#mp button.mps{width:auto;padding:8px 12px;font-size:12px}#mp .mpr{display:flex;justify-content:space-between;align-items:center;font-size:13px;color:#ccc}#mp .mpstep{display:flex;gap:10px;align-items:center}#mp .mpstep button{padding:6px 14px}
@@ -420,16 +420,27 @@ body.full #sensPage #scopeWrap,body.full #wpnPage #scopeWrap,body.full #defPage 
 }
 </style>
 <style id="hud">
+#stName.held{color:var(--g)}
+#pnlTabs{display:none}
+#dcPage{flex:1;min-height:0;overflow:auto;padding:8px;touch-action:pan-y}
+@media (orientation:portrait){#top .st.held::before{content:"\25CF  ";font-size:8px}}
 /* landscape match HUD: the 3D view is the screen, the pages sit in a translucent panel over it (HD2) */
 #pnlHead{display:none}
 @media (orientation:landscape){
- body.hud #app{position:fixed;left:8px;right:8px;top:calc(env(safe-area-inset-top) + 50px);bottom:8px;width:auto;height:auto;margin:0;z-index:19;visibility:hidden;pointer-events:none;background:none;gap:6px 12px;grid-template-rows:auto minmax(0,1fr);padding:8px}
+ body.hud #app{position:fixed;left:8px;right:8px;top:calc(env(safe-area-inset-top) + 50px);bottom:8px;width:auto;height:auto;margin:0;z-index:19;visibility:hidden;pointer-events:none;background:none;gap:6px 12px;grid-template-rows:auto auto minmax(0,1fr);padding:8px}
  body.hud.pnl #app{visibility:visible;pointer-events:auto;background:rgba(5,10,7,.62);border:1px solid var(--line-dim);border-radius:12px}
+ body.hud #pnlTabs{display:flex;grid-column:1/-1;grid-row:2;gap:4px;background:rgba(0,0,0,.3);border-radius:8px;padding:3px}
+ body.hud #pnlTabs button{flex:1;display:flex;align-items:center;justify-content:center;gap:8px;min-width:0;padding:8px 4px;font-size:13px;color:#fff;border:1px solid transparent;background:transparent;position:relative}
+ body.hud #pnlTabs svg{width:20px;height:20px;flex:none}
+ body.hud #pnlTabs button.held{border-color:var(--g)}
+ body.hud #pnlTabs button.held::after{content:"";position:absolute;top:4px;right:6px;width:6px;height:6px;border-radius:50%;background:var(--g)}
+ body.hud #pnlTabs button.on{background:var(--g);color:#000;border-color:var(--g)}
+ body.hud #pnlTabs button.on.held::after{background:#000}
  body.hud #pnlHead{display:flex;grid-column:1/-1;grid-row:1;align-items:center;justify-content:space-between;font-size:16px;color:#fff}
  body.hud #pnlX{width:40px;height:34px;padding:0;font-size:18px;color:#fff;border-color:#fff;background:transparent}
- body.hud #mon{display:flex;flex-direction:column;grid-column:1;grid-row:2;background:transparent}
+ body.hud #mon{display:flex;flex-direction:column;grid-column:1;grid-row:3;background:transparent}
  body.hud #main,body.hud .page{background:transparent}
- body.hud #keys{grid-row:2;margin-bottom:46px;background:transparent}
+ body.hud #keys{grid-row:3;margin-bottom:46px;background:transparent}
  body.hud #app.win #keys{padding-top:10px}
  body.hud #top{position:fixed;visibility:visible;pointer-events:auto;top:calc(env(safe-area-inset-top) + 4px);left:calc(env(safe-area-inset-left) + 8px);right:calc(env(safe-area-inset-right) + 91px);z-index:21;background:rgba(5,10,7,.6);border:1px solid var(--line-dim);border-radius:8px;padding:4px 8px}
  body.hud #viewB{z-index:22;visibility:visible}
@@ -444,6 +455,7 @@ body.full #sensPage #scopeWrap,body.full #wpnPage #scopeWrap,body.full #defPage 
 <body class="pre">
 <div id="app" class="win">
   <div id="pnlHead"><span id="pnlName"></span><button id="pnlX" aria-label="Close panel">&#10005;</button></div>
+  <div id="pnlTabs"></div>
   <div id="mon">
   <div id="top">
     <button id="menuB">&#9776;</button>
@@ -566,13 +578,13 @@ body.full #sensPage #scopeWrap,body.full #wpnPage #scopeWrap,body.full #defPage 
           <div class="sec"><h5>CHAFF / NOISEMAKERS</h5><div class="row"><button id="chaffB" style="flex:1">DEPLOY CHAFF</button><button id="noiseB" style="flex:1">DEPLOY NOISEMAKER</button></div><div class="note" id="chaffNote"></div><div class="note" id="noiseNote"></div><div class="note" id="defMsg" style="color:#ffd83a"></div></div>
         </div>
       </div>
+      <div class="page pl" id="pg4"><div id="dcPage"><div id="dcBox"></div></div></div>
     </div>
   </div>
   </div>
   <nav id="keys"><div id="acts"><div class="act active" id="act0"></div><div class="act" id="act1"></div><div class="act" id="act2"></div><div class="act" id="act3"></div></div></nav>
 </div>
 <button id="navL" class="nav" aria-label="Previous station">&#8249;</button><button id="navR" class="nav" aria-label="Next station">&#8250;</button>
-<div id="dcOv"><div id="dcBox"></div></div>
 <div id="deadOv"><button id="deadMenu" aria-label="Menu">&#9776;</button><svg viewBox="0 0 100 100" preserveAspectRatio="none"><path d="M8 8L92 92M92 8L8 92"/></svg><b id="deadStn"></b><span>DESTROYED</span></div>
 <canvas id="menuRadar"></canvas>
 <div class="ov show" id="menu"><h1><img src="art/title.webp" alt="Emission Control"></h1><button id="startB" style="display:none">RESUME</button><button id="leaveB">LEAVE</button><button id="spB">SINGLEPLAYER</button><button id="mpB">MULTIPLAYER</button><button id="techB">TECH TREE</button><button id="setB">SETTINGS</button><button id="credB">CREDITS</button></div>
@@ -632,16 +644,23 @@ const $=id=>document.getElementById(id);
 const pad3=n=>String(Math.round(n)).padStart(3,"0");
 
 // ---- stations (tabs) ----
-const STATIONS=["BRIDGE","SENSORS","WEAPONS","DEFENSE"];
+const STATIONS=["BRIDGE","SENSORS","WEAPONS","DEFENSE","DAMAGE CONTROL"]; // 0-3 = roles (STN index), 4 = damage control (captain)
 let stIdx=0;
-STATIONS.forEach((n,i)=>{ if(i<=3) return;
+STATIONS.forEach((n,i)=>{ if(i<=4) return;
   const d=document.createElement("div"); d.className="page pl"; d.id="pg"+i;
   d.innerHTML='<div class="stRow"><button class="stb" data-d="-1">&lsaquo;</button><div class="stc">'+n+'</div><button class="stb" data-d="1">&rsaquo;</button></div><div class="ph">'+n+'<br>not built yet</div>'; $("pages").appendChild(d); });
+// ---- tab bar (landscape panel): DC first, then the four roles. Held roles carry a dot, the open tab is green ----
+const TABS=[[4,"Damage Control",'<path d="M12 2l8 3v6c0 5-3.5 9-8 11-4.5-2-8-6-8-11V5z"/><path d="M12 8v7M8.5 11.5h7"/>'],[0,"Bridge",'<circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="9"/><path d="M12 3v6M12 15v6M3 12h6M15 12h6"/>'],[1,"Sensors",'<path d="M4 20a12 12 0 0 1 0-16M8 17a7 7 0 0 1 0-10"/><circle cx="14" cy="12" r="2"/><path d="M14 12l7-5"/>'],[2,"Weapons",'<circle cx="12" cy="12" r="8"/><path d="M12 2v6M12 16v6M2 12h6M16 12h6"/>'],[3,"Defense",'<path d="M12 2l8 3v6c0 5-3.5 9-8 11-4.5-2-8-6-8-11V5z"/>']];
+(()=>{ const bar=$("pnlTabs"); TABS.forEach(([i,n,ic])=>{ const b=document.createElement("button"); b.dataset.i=i; b.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'+ic+'</svg><span>'+n+'</span>'; b.onclick=()=>selTab(i); bar.appendChild(b); }); })();
+const holdsStn=i=>!spectating&&(i===4?!!ship.cap:!ship.holds||!!ship.holds[i]);
+function tabsUi(){ document.querySelectorAll("#pnlTabs button").forEach(b=>{ const i=Number(b.dataset.i); b.classList.toggle("on",i===stIdx); b.classList.toggle("held",holdsStn(i)); });
+  $("stName").classList.toggle("held",holdsStn(stIdx)); }
 function showStation(i){
   stIdx=(i+STATIONS.length)%STATIONS.length;
   STATIONS.forEach((_,k)=>$("pg"+k).classList.toggle("active",k===stIdx));
   $("stName").textContent=STATIONS[stIdx]; $("app").classList.toggle("win",stIdx===0);
-  placeScope();
+  try{ localStorage.setItem("emcon.tab",String(stIdx)); }catch(e){}
+  placeScope(); tabsUi();
 }
 function placeScope(){ // one scope: sensors, weapons and defense borrow it
   const sw=$("scopeWrap"); if(stIdx>=1&&stIdx<=3){ const pg=$(["sensPage","wpnPage","defPage"][stIdx-1]); pg.insertBefore(sw,pg.children[1]); } else if(sw.parentNode!==$("navPage")) $("navPage").prepend(sw);
@@ -677,7 +696,8 @@ function ctlUi(){ let k=THR.findIndex(([id])=>$(id).classList.contains("on")); c
   const h=bugHdg(); $("knob").style.transform="rotate("+h+"deg)"; $("hdgWin").textContent=pad3(h); }
 // role change: walk over to the next monitor (a still copy of the old one slides away while the new one slides in)
 let walking=false;
-function goStation(i,dir){ const to=(i+STATIONS.length)%STATIONS.length; if(to===stIdx||walking) return; dir=dir||Math.sign(to-stIdx);
+function selTab(i){ showStation(i); [0,1,2,3].forEach(k=>$("act"+k).classList.toggle("active",k===stIdx)); }
+function goStation(i,dir){ const to=(i+STATIONS.length)%STATIONS.length; if(to===stIdx||walking) return; if(document.body.classList.contains("hud")) return selTab(to); dir=dir||Math.sign(to-stIdx);
   const app=$("app"), still=!app.animate||matchMedia("(prefers-reduced-motion:reduce)").matches; let ghost=null;
   if(!still){ ghost=app.cloneNode(true); ghost.classList.add("ghost"); const r=app.getBoundingClientRect(); ghost.style.top=r.top+"px"; ghost.style.height=r.height+"px";
     const scr=[...app.querySelectorAll("*")].map(e=>e.scrollTop), old=app.querySelector("canvas"); app.after(ghost); // after the real one, so ids still resolve to the live screen
@@ -713,6 +733,7 @@ let sweepOn=true; try{ sweepOn=localStorage.getItem("emcon.sweep")!=="0"; }catch
 const S={paused:true,ri:4,rings:true,labels:true,grid:true,sel:null,hup:false,ws:null};
 let blink=0,seenHit=0,seenStrike=0,bannerT=0,msel=null,defMsg=""; // msel = selected incoming m0 uid
 let spectating=false, remote=false, gFoeCounters=[], gFoe=false, gVis=[]; // remote = a guest in someone else's room (the local world is not stepped)
+try{ const t=Number(localStorage.getItem("emcon.tab")); if(t>=0&&t<STATIONS.length&&t!==stIdx) selTab(t); }catch(e){}
 let hostDay=null; const gHold={hdg:0,spd:0}, gC=new Map(), gPend={}, gM=new Map(); let gTs=1; const gCap=()=>!remote&&WORLD.uniform?gTs:Math.min(gTs,Sim.CFG.MSL_WARP); // gTs = host time scale (0 = paused); gM = guest m0 objects by uid (kept so they move smoothly)
 const angD=(a,b)=>((b-a+540)%360)-180;
 function gSet(e,x,y,hdg,spd){ if(e.bx===undefined||Math.hypot(x-e.x,y-e.y)>2){ e.x=x; e.y=y; e.hdg=hdg; } e.bx=x; e.by=y; e.bh=hdg; e.spd=spd; } // new host sample: becomes the base; the displayed position eases toward the moving base
@@ -1763,10 +1784,8 @@ function applyDmg(){ const hd=i=>!ship.holds||ship.holds[i]; // stations you do 
 let deadKey="";
 let dcSel=-1, dcKey="";
 const DCN=["BRIDGE","SENSORS","WEAPONS","DEFENSE"], dcCol=p=>p>=70?"#3fbf8a":p>=40?"#d9a74a":"#d9534f";
-function dcUi(){ const show=!spectating&&!!ship.cap&&!document.body.classList.contains("pre"), ov=$("dcOv");
-  document.body.classList.toggle("dccap",show);
-  if(!show){ ov.classList.remove("show"); return; } if(!ov.classList.contains("show")) return;
-  const hp=ship.hp||[100,100,100,100], dc=ship.dc||{teams:2,busy:[],left:[]}, free=dc.teams-dc.busy.length, key=[hp.join(),dc.teams,dc.busy.join(),(dc.left||[]).join(),(ship.fixed||[]).join(),dcSel,!!ship.sunk].join("|"); if(key===dcKey) return; dcKey=key;
+function dcUi(){ tabsUi(); if(stIdx!==4||document.body.classList.contains("pre")) return; // damage control tab: everyone sees it, repair is captain only
+  const hp=ship.hp||[100,100,100,100], dc=ship.dc||{teams:2,busy:[],left:[]}, free=dc.teams-dc.busy.length, key=[!!ship.cap,hp.join(),dc.teams,dc.busy.join(),(dc.left||[]).join(),(ship.fixed||[]).join(),dcSel,!!ship.sunk].join("|"); if(key===dcKey) return; dcKey=key;
   const box=$("dcBox"); box.innerHTML="";
   const mk=(tag,cls,txt)=>{ const e=document.createElement(tag); if(cls) e.className=cls; if(txt!==undefined) e.textContent=txt; return e; };
   const h=mk("h3"); h.appendChild(mk("span","","DAMAGE CONTROL")); const tm=mk("span"); tm.appendChild(mk("span","","DC Teams:")); tm.appendChild(mk("span","", " "+free+"/"+dc.teams)); h.appendChild(tm); box.appendChild(h);
@@ -1774,10 +1793,10 @@ function dcUi(){ const show=!spectating&&!!ship.cap&&!document.body.classList.co
     if(p>0){ pc.appendChild(mk("span","","Condition:")); pc.appendChild(mk("span",""," "+p+"%")); } else pc.appendChild(mk("span","","OUT OF ACTION"));
     t.appendChild(nm); t.appendChild(pc); const bar=mk("div","dcBar"), f=mk("i"); f.style.width=p+"%"; f.style.background=dcCol(p); bar.appendChild(f); row.appendChild(t); row.appendChild(bar); if((ship.fixed||[])[i]){ const g=mk("div","note"); g.style.cssText="margin:4px 0 0;font-size:12px;color:#c9873a"; g.textContent="DEGRADED"; row.appendChild(g); } { const bi=dc.busy.indexOf(i); if(bi>=0){ const s=dc.left[bi]||0, w=mk("div","note"); w.style.cssText="margin:4px 0 0;font-size:12px;color:#d9a74a"; w.appendChild(mk("span","","REPAIRING")); w.appendChild(mk("span",""," "+Math.floor(s/60)+":"+String(s%60).padStart(2,"0"))); row.appendChild(w); } } row.onclick=()=>{ dcSel=dcSel===i?-1:i; dcUi(); }; box.appendChild(row); });
   const act=mk("div","dcAct");
-  if(dcSel>=0){ const why=ship.sunk?"Ship sunk.":dc.busy.includes(dcSel)?"Team already working there.":hp[dcSel]>=100?"Already at 100%.":free<=0?"No DC team free.":"";
+  if(dcSel>=0){ const why=!ship.cap?"Captain only.":ship.sunk?"Ship sunk.":dc.busy.includes(dcSel)?"Team already working there.":hp[dcSel]>=100?"Already at 100%.":free<=0?"No DC team free.":"";
     const b=mk("button","","REPAIR"); b.disabled=!!why; b.onclick=()=>{ cmdr({type:"repair",stn:dcSel}); }; act.appendChild(b); if(why) act.appendChild(mk("div","note",why)); }
   else act.appendChild(mk("div","note","Tap a section."));
-  const c=mk("button","","CLOSE"); c.style.marginLeft="auto"; c.onclick=()=>{ ov.classList.remove("show"); }; act.appendChild(c); box.appendChild(act); }
+  box.appendChild(act); }
 // ---- hunit section (stage H1): count on deck, SEND HUNIT / CANCEL, status with countdown ----
 let hunitKey="";
 const hunitLeft=h=>h.left!==undefined?h.left:Math.ceil(h.t||0), hunitProg=h=>h.prog!==undefined?h.prog:h.state==="starting"?1-(h.t||0)/(h.total||1):h.state==="air"?1:0;
