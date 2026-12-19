@@ -13,7 +13,7 @@ const wake=()=>{ if(ctx&&ctx.state==="suspended"&&!document.hidden) ctx.resume()
 addEventListener("pointerdown",wake,true);
 document.addEventListener("visibilitychange",()=>{ if(!ctx) return; if(document.hidden) ctx.suspend(); else wake(); }); // silent in the background
 function play(n,loop,delay){ if(!ctx||!buf[n]||ctx.state!=="running") return null;
-  const s=ctx.createBufferSource(), g=ctx.createGain(), h={s,g,done:false}; s.buffer=buf[n]; s.loop=!!loop; g.gain.value=VOL[n]; s.connect(g); g.connect(out[n]);
+  const s=ctx.createBufferSource(), g=ctx.createGain(), h={s,g,done:false}; s.buffer=buf[n]; s.loop=!!loop; if(n==="engineflank") s.playbackRate.value=1.2; g.gain.value=VOL[n]; s.connect(g); g.connect(out[n]);
   s.onended=()=>{ h.done=true; }; s.start(ctx.currentTime+(delay||0)); return h; }
 function stop(h){ if(!h||h.done) return; const t=ctx.currentTime; h.g.gain.setValueAtTime(h.g.gain.value,t); h.g.gain.linearRampToValueAtTime(0,t+.15); h.s.stop(t+.16); h.done=true; }
 const live=h=>h&&!h.done;
