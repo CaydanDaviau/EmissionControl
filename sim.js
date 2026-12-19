@@ -865,7 +865,7 @@
     const bs = u.buoys; if (!bs || !bs.length) return;
     const list = units.filter(f => f !== u && inWater(f)).map(f => [String(keyOf(f)), f]).concat(m0s.filter(m => m.w === "tor" && !m.state && m.from !== keyOf(u)).map(m => ["m" + m.uid, m]));
     for (let i = bs.length - 1; i >= 0; i--) { const b = bs[i]; b.bat -= dt; if (b.bat <= 0) { bs.splice(i, 1); continue; }
-      const con = []; for (const [k, f] of list) { const d = Math.hypot(f.x - b.x, f.y - b.y); if (d <= b.range && !masked(b, f)) con.push({ id: k, brg: Math.round(norm(Math.atan2(f.x - b.x, f.y - b.y) * 180 / Math.PI)), rng: r1(d), lv: Math.round(Math.max(0.15, Math.min(1, b.range / (3 * d || 1e-9))) * 100) / 100, x: r1(f.x), y: r1(f.y) }); }
+      const r1 = v => Math.round(v * 10) / 10, con = []; for (const [k, f] of list) { const d = Math.hypot(f.x - b.x, f.y - b.y); if (d <= b.range && !masked(b, f)) con.push({ id: k, brg: Math.round(norm(Math.atan2(f.x - b.x, f.y - b.y) * 180 / Math.PI)), rng: r1(d), lv: Math.round(Math.max(0.15, Math.min(1, b.range / (3 * d || 1e-9))) * 100) / 100, x: r1(f.x), y: r1(f.y) }); }
       b.con = con; } }
   function sonarStep(u, units, m0s, dt) {
     const s = u.sonar || (u.sonar = newSonar(((u.rng && u.rng.seed) || 0) ^ 0x50a2));
