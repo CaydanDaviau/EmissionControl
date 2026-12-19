@@ -106,7 +106,7 @@ function gun(x,deck,dir){ // faceted shield, after the reference photo
  for(let i=0;i<R.length-1;i++) for(let k=0;k<6;k++) quad(t,R[i][k],R[i][(k+1)%6],R[i+1][(k+1)%6],R[i+1][k]);
  for(const r of [R[0],R[R.length-1]]) for(let k=1;k<5;k++) t.push(...r[0],...r[k],...r[k+1]);
  solid(t,supM);
- const el=new THREE.Group(); el.position.set(1.5,2.15,0); el.rotation.z=.12; g.add(el); P=el;
+ const el=new THREE.Group(); el.position.set(1.5,2.15,0); el.rotation.z=.12; g.add(el); P=el; (ship.userData.tur||(ship.userData.tur=[])).push({g,el});
  o=mesh(new THREE.BoxGeometry(1.3,1.35,.6),blackM,false); o.position.set(.15,0,0);
  const tube=(r0,r1,l,x0,m)=>{const q=mesh(new THREE.CylinderGeometry(r1,r0,l,8),m,false);q.rotation.z=-Math.PI/2;q.position.x=x0+l/2};
  tube(.21,.19,2,.5,darkM); tube(.16,.11,5.3,2.5,darkM); tube(.14,.14,.35,7.8,blackM);
@@ -232,7 +232,9 @@ const V={q:[.72,.2,280],s:[Math.PI/2,.07,300],t:[Math.PI/2,1.25,420],b:[.12,.1,2
 let [az,ev,dist]=V.q, yaw=0, follow=false, preset=V.q;
 try{ follow=localStorage.getItem("emcon.cam3d")==="follow"; }catch(e){}
 const aim=new THREE.Vector3(0,11,0); let hm=false; // hm: camera follows the hunit being flown
+let scp=null; // aim scope (HD6): the camera sits above the bridge and looks along the aim bearing / elevation through a narrow lens
 function place(){ const u=look!==null&&others.get(look);
+  if(scp){ if(cam.fov!==scp.fov){ cam.fov=scp.fov; cam.updateProjectionMatrix(); } const b=scp.brg*Math.PI/180, e=scp.el*Math.PI/180; cam.position.set(0,40,0); cam.lookAt(Math.sin(b)*Math.cos(e)*1000,40+Math.sin(e)*1000,-Math.cos(b)*Math.cos(e)*1000); cam.updateMatrixWorld(); return; }
   if(look!==null&&(!u||!u.g.visible)) look=null;
   const fov=look!==null?32/zoom:32; if(cam.fov!==fov){ cam.fov=fov; cam.updateProjectionMatrix(); }
   if(look!==null){ cam.position.set(0,48,0); if(window.Terrain&&tiles.size) cam.position.y=Math.max(48,window.Terrain.height(px/NM,-pz/NM)+15);
@@ -372,6 +374,7 @@ function stepFx(gdt,dt,s){
     if(!f.p){ const h=hv(q.hdg); f.mesh.quaternion.setFromUnitVectors(XAXIS,DIR.set(h[0],f.from?.8:0,h[1]).normalize()); }
     point(f,x,y,z); trail(f,x,y,z,SMOKE,1,4); counters.push(f); }
   for(const o of old) scene.remove(o.mesh);
+  if(ship.userData.tur&&s.guns) ship.userData.tur.forEach((t,i)=>{ const q=s.guns[i]; if(q){ t.g.rotation.y=-q.brg*Math.PI/180; t.el.rotation.z=q.el*Math.PI/180; } }); // turret bearing from the bow (clockwise), barrel elevation
   if(aft){ const q=[...(s.counters||[])].reverse().find(q=>!q.lr&&Math.hypot(q.x-s.x,q.y-s.y)<25); const want=q?(90-q.hdg)*Math.PI/180-yaw:Math.PI;
     aft.rotation.y+=Math.atan2(Math.sin(want-aft.rotation.y),Math.cos(want-aft.rotation.y))*Math.min(1,dt*4); }
   // hit and miss results arrive as messages
@@ -516,7 +519,7 @@ function draw(dt,s){
   stepHUnits(dt,s); { const hg=s.hunitCam&&hunits.get(s.hunitCam)||null; if(!!hg!==hm){ hm=!!hg; dist=hm?70:280; preset=null; } if(hg) aim.set(hg.position.x,hg.position.y+2,hg.position.z); else aim.set(0,11,0);
     const hb=$(".hc"), t=s.hunitAir?(hm?"Ship":"{{huT}}"):""; hb.hidden=!t; if(t&&hb.textContent!==t) hb.textContent=t;
     const fq=hm&&(s.hunits||[]).find(q=>q.id===s.hunitCam), lb=$(".ld"), lt=fq?(fq.state==="returning"?"Cancel land":"Land"):""; lb.hidden=!lt; if(lt&&lb.textContent!==lt) lb.textContent=lt; stepWp(s,fq); }
-  place(); ship.updateMatrixWorld();
+  scp=s.scope||null; cv.style.filter=scp&&scp.thermal?"grayscale(1) contrast(1.5) brightness(1.15)":""; place(); ship.updateMatrixWorld();
   const U=back.uniforms, wrap=x=>((x%20000)+20000)%20000;
   U.t.value=T%3600; U.off.value.set(wrap(px),wrap(pz)); U.rot.value.set(Math.cos(yaw),Math.sin(yaw));
   U.run.value=Math.min(1,Math.abs(s.spd)/30);
