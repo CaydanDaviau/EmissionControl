@@ -289,8 +289,8 @@ const wakeM=new THREE.ShaderMaterial({depthTest:false,depthWrite:false,side:THRE
   else discard; }`});
 const wakeO=new THREE.Mesh(wakeG,wakeM); wakeO.frustumCulled=false;
 const sea2=new THREE.Scene(); sea2.add(wakeO);
-function stepWake(gdt,run){
-  const sx=px-82*Math.cos(yaw), sz=pz+82*Math.sin(yaw);
+function stepWake(gdt,run,st){
+  st=st||82; const sx=px-st*Math.cos(yaw), sz=pz+st*Math.sin(yaw);
   for(const q of wake) q.age+=gdt;
   if(!wake.length||Math.hypot(sx-wake[0].x,sz-wake[0].z)>7){ wake.unshift({x:sx,z:sz,run,age:0}); if(wake.length>WN-1) wake.pop(); }
   while(wake.length&&wake[wake.length-1].age>180) wake.pop();
@@ -302,7 +302,7 @@ function stepWake(gdt,run){
   wP.needsUpdate=wD.needsUpdate=true; wakeG.setDrawRange(0,(L.length-1)*(C-1)*6);
 }
 // bow foam: a pool of small flat streaks lying along the hull, more of it and further aft with speed (alpha .8 = no dark outline)
-const SN=420, spray=[], sprayO=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1,0),new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.8,blending:THREE.NoBlending}),SN);
+const SN=420, spray=[], sprayO=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1,1),new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.8,blending:THREE.NoBlending}),SN);
 const sC=[0xf0f6f8,0xd7e7ee,0xb3cfdd].map(c=>new THREE.Color(c));
 sprayO.frustumCulled=false; sprayO.count=0; sprayO.setColorAt(0,sC[0]); scene.add(sprayO);
 const sM=new THREE.Matrix4(), sV=new THREE.Vector3(); let owe=0;
@@ -312,15 +312,15 @@ function stepSpray(gdt,kn,bow){
   for(;owe>=1;owe--){ if(spray.length>=SN) continue;
     const side=r()<.5?-1:1, len=32+run*50, u=Math.pow(r(),1.5), back=u*len, stem=Math.max(0,1-back/14);
     const lx=bow-back, lz=side*(Math.min(8,back*.16)+.3+r()*(.8+run*1.8)), out=side*(.8+r()*2.6)*(.5+run), fw=kn*.514*(.45+r()*.3);
-    spray.push({x:px+lx*c+lz*n,z:pz-lx*n+lz*c,y:.25,vx:fw*c+out*n,vz:-fw*n+out*c,vy:(.8+r()*2.2+stem*r()*2.6)*(.85+.15*run),s:(.4+r()*.5)*(.95+.3*run)*(1-.4*u),l:2+r()*2.5,t:sC[r()<.55?0:r()<.7?1:2],a:0}); }
+    spray.push({x:px+lx*c+lz*n,z:pz-lx*n+lz*c,y:.25,vx:fw*c+out*n,vz:-fw*n+out*c,vy:(.8+r()*2.2+stem*r()*4.2)*(1.25+.3*run),s:(.4+r()*.5)*(.95+.3*run)*(1-.4*u),l:2+r()*2.5,t:sC[r()<.55?0:r()<.7?1:2],a:0}); }
   let k=0;
   for(let i=spray.length-1;i>=0;i--){ const q=spray[i]; q.a+=gdt; q.vy-=9.8*gdt; q.x+=q.vx*gdt; q.y+=q.vy*gdt; q.z+=q.vz*gdt;
     if(q.y<0||q.a>2){ spray.splice(i,1); continue; }
-    const z=q.s*(1+q.a); sM.makeRotationY(yaw).scale(sV.set(z*q.l,z*.5,z*.85)).setPosition(q.x-px,q.y,q.z-pz); sprayO.setMatrixAt(k,sM); sprayO.setColorAt(k++,q.t); }
+    const z=q.s*(1+q.a); sM.makeRotationY(yaw).scale(sV.set(z*q.l,z*.8,z*.85)).setPosition(q.x-px,q.y,q.z-pz); sprayO.setMatrixAt(k,sM); sprayO.setColorAt(k++,q.t); }
   sprayO.count=k; sprayO.instanceMatrix.needsUpdate=sprayO.instanceColor.needsUpdate=true;
 }
 // ---- events: launches, smoke, splashes, hits, damage. Read from the state each frame; effects live in world metres ----
-const FN=2200, parts=[], fxM=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1,0),new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.8,blending:THREE.NoBlending}),FN);
+const FN=2200, parts=[], fxM=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1,1),new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.8,blending:THREE.NoBlending}),FN);
 const col=h=>new THREE.Color(h), SMOKE=[col(0xd9dde0),col(0xb4babf),col(0x8d949a)], BLACK=[col(0x2b2f33),col(0x44494e),col(0x5c6167)], FIRE=[col(0xfff2b0),col(0xffa51f),col(0xe2531c)], FOAM=[col(0xf0f6f8),col(0xd7e7ee),col(0xb3cfdd)];
 fxM.frustumCulled=false; fxM.count=0; fxM.setColorAt(0,FOAM[0]); scene.add(fxM);
 const rnd=(a,b)=>a+Math.random()*(b-a);
@@ -536,7 +536,7 @@ function draw(dt,s){
   const sw=s.sway&&!still?1:0; ship.rotation.set(heel+Math.sin(T*.8)*.022*sw,yaw,Math.sin(T*.55)*.006*sw);
   if(spin&&s.radar) spin.rotation.y+=dt*1.6;
   const gdt=dt*Math.min(s.rate,4);
-  stepWake(dt*s.rate,Math.min(1,Math.max(0,sp0)/30)); stepSpray(gdt,sp0,kind==="dd963"?77:kind==="ddg51"?79:kind==="cg47"?76:73);
+  stepWake(dt*s.rate,Math.min(1,Math.max(0,sp0)/30),kind==="ddg51"?64:82); stepSpray(gdt,sp0,kind==="dd963"?77:kind==="ddg51"?79:kind==="cg47"?76:73);
   stepFx(gdt,dt,s); stepLand(s); stepUnits(dt,s);
   sunkT=s.sunk?Math.min(40,sunkT+gdt):0; ship.position.y=-sunkT*1.25; // 50 m down: the mastheads go under too
   if(s.sunk) ship.rotation.set(0,yaw,0); ship.updateMatrixWorld();
