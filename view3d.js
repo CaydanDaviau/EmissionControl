@@ -347,7 +347,7 @@ const HGT={m1:70,h1:100,rt:180}, wx=o=>o.x*1852, wz=o=>-o.y*1852, hv=h=>{ const 
 function trail(f,x,y,z,pal,r,life){ const d=Math.hypot(x-f.x,y-f.y,z-f.z); if(d<6) return; const n=d>800?0:Math.min(40,Math.ceil(d/9));
   for(let i=0;i<n;i++){ const k=i/n; puff(f.x+(x-f.x)*k,f.y+(y-f.y)*k,f.z+(z-f.z)*k,1,pal,r,{life,grow:.35,spread:1,side:.6,up:.8}); }
   f.x=x; f.y=y; f.z=z; }
-function reset(){ for(const e of shots.values()){ scene.remove(e.l); e.l.geometry.dispose(); } shots.clear(); for(const f of flying.values()) if(f.mesh) scene.remove(f.mesh); for(const q of counters) scene.remove(q.mesh); flying.clear(); counters=[]; gone=[]; parts.length=0; seen=null; }
+function reset(){ for(const e of shots.values()){ scene.remove(e.l,e.m); e.l.geometry.dispose(); } shots.clear(); for(const f of flying.values()) if(f.mesh) scene.remove(f.mesh); for(const q of counters) scene.remove(q.mesh); flying.clear(); counters=[]; gone=[]; parts.length=0; seen=null; }
 function stepFx(gdt,dt,s){
   const ships=[s,...(s.allies||[])], nearShip=o=>ships.some(u=>Math.hypot(o.x-u.x,o.y-u.y)<.5), first=!seen;
   const launch=(x,y,z)=>{ puff(x,y,z,30,SMOKE,3,{side:9,up:7,life:5,grow:.5,spread:4}); puff(x,y+1,z,12,FIRE,2,{side:5,up:12,life:.6}); };
@@ -384,11 +384,17 @@ function stepFx(gdt,dt,s){
   // gun fire (HD7): muzzle flash on a new shot, a bright shell on an arc, splash or burst at the impact point
   { const g=s.gunSeq||0; if(seen&&seen.gun!==undefined&&g!==seen.gun&&s.aimNow){ const sh=(s.shells||[])[(s.shells||[]).length-1], t=ship.userData.tur&&ship.userData.tur[sh?sh.i:0]; ship.updateMatrixWorld(true); const v=new THREE.Vector3(), d=new THREE.Vector3(); if(t){ t.mz.getWorldPosition(v); t.mz.getWorldDirection(d); } else v.set(0,12,0); const X=v.x+px, Y=v.y, Z=v.z+pz, b=hv(s.aimNow.brg);
       puff(X,Y,Z,22,FIRE,2,{side:5,up:3,life:.5,vx:b[0]*14,vz:b[1]*14}); puff(X,Y+.5,Z,18,SMOKE,2.6,{side:5,up:4,life:3.5,grow:.5,vx:b[0]*10,vz:b[1]*10,spread:1.5}); }
-    { const NP=24, now=new Set(); // shell streak: a thin white line along the whole arc from the muzzle to the shell, held after impact, f advances every frame between sim updates
-      for(const q of s.shells||[]){ now.add(q.id); let e=shots.get(q.id); if(!e){ const g=new THREE.BufferGeometry(); g.setAttribute("position",new THREE.BufferAttribute(new Float32Array(NP*3+3),3)); const l=new THREE.Line(g,new THREE.LineBasicMaterial({color:0xffffff,transparent:true,opacity:.85,depthWrite:false,fog:false})); l.frustumCulled=false; scene.add(l); e={l,f:q.f,fade:0}; shots.set(q.id,e); }
+    { const NP=20, TAIL=450, WID=1.8, now=new Set(), pos=(e,f)=>[(e.sx+(e.tx-e.sx)*f)*1852-px,4*f*(1-f)*e.pk+12,-(e.sy+(e.ty-e.sy)*f)*1852-pz]; // streak = tapered ribbon facing the camera, TAIL m long behind a shell (steel body, brass-coloured tip)
+      for(const q of s.shells||[]){ now.add(q.id); let e=shots.get(q.id); if(!e){ const g=new THREE.BufferGeometry(); g.setAttribute("position",new THREE.BufferAttribute(new Float32Array((NP+1)*6),3)); const ix=[]; for(let k=0;k<NP;k++){ const i=k*2; ix.push(i,i+1,i+2,i+1,i+3,i+2); } g.setIndex(ix);
+          const l=new THREE.Mesh(g,new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.9,depthWrite:false,fog:false,side:THREE.DoubleSide})); l.frustumCulled=false; scene.add(l);
+          const m=new THREE.Group(); const body=new THREE.Mesh(new THREE.CylinderGeometry(1.2,1.2,6,10),new THREE.MeshBasicMaterial({color:0x7d858c})), tip=new THREE.Mesh(new THREE.ConeGeometry(1.2,3.5,10),new THREE.MeshBasicMaterial({color:0xc9a24a})); tip.position.y=4.75; m.add(body,tip); m.frustumCulled=false; scene.add(m);
+          e={l,m,f:q.f,fade:0}; shots.set(q.id,e); }
         Object.assign(e,{sx:q.sx,sy:q.sy,tx:q.tx,ty:q.ty,pk:q.pk}); e.f=Math.min(1,e.f+gdt*q.r); e.f+=(q.f-e.f)*.25; }
-      for(const [id,e] of shots){ if(!now.has(id)){ e.f=1; e.fade+=dt; e.l.material.opacity=.85*Math.max(0,1-e.fade/2); if(e.fade>=2){ scene.remove(e.l); e.l.geometry.dispose(); shots.delete(id); continue; } }
-        const a=e.l.geometry.attributes.position; for(let k=0;k<=NP;k++){ const f=e.f*k/NP, X=(e.sx+(e.tx-e.sx)*f)*1852, Z=-(e.sy+(e.ty-e.sy)*f)*1852; a.setXYZ(k,X-px,4*f*(1-f)*e.pk+12,Z-pz); } a.needsUpdate=true; } }
+      for(const [id,e] of shots){ if(!now.has(id)){ e.f=1; e.fade+=dt; e.m.visible=false; e.l.material.opacity=.9*Math.max(0,1-e.fade/.8); if(e.fade>=.8){ scene.remove(e.l,e.m); e.l.geometry.dispose(); shots.delete(id); continue; } }
+        const D=Math.hypot(e.tx-e.sx,e.ty-e.sy)*1852||1, f1=e.f, f0=Math.max(0,f1-TAIL/D), a=e.l.geometry.attributes.position, P=[]; for(let k=0;k<=NP;k++) P.push(pos(e,f0+(f1-f0)*k/NP));
+        for(let k=0;k<=NP;k++){ const p=P[k], n=P[Math.min(NP,k+1)], o=P[Math.max(0,k-1)], tx=n[0]-o[0], ty=n[1]-o[1], tz=n[2]-o[2], vx=p[0]-cam.position.x, vy=p[1]-cam.position.y, vz=p[2]-cam.position.z;
+          let sx=ty*vz-tz*vy, sy=tz*vx-tx*vz, sz=tx*vy-ty*vx; const l=Math.hypot(sx,sy,sz)||1, w=WID/2*k/NP/l; a.setXYZ(k*2,p[0]+sx*w,p[1]+sy*w,p[2]+sz*w); a.setXYZ(k*2+1,p[0]-sx*w,p[1]-sy*w,p[2]-sz*w); } a.needsUpdate=true;
+        if(e.m.visible){ const h=P[NP], b=P[NP-1]; e.m.position.set(h[0],h[1],h[2]); DIR.set(h[0]-b[0],h[1]-b[1],h[2]-b[2]).normalize(); e.m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),DIR); } } }
     const im=s.gunImp; if(im&&seen&&seen.imp!==undefined&&im.seq!==seen.imp){ if(im.hit) explode(wx(im),9,wz(im)); else splash(wx(im),wz(im)); } }
   // hit and miss results arrive as messages
   const onShip=u=>{ const h=hv(u.hdg), k=rnd(-50,50); return [wx(u)+h[0]*k,wz(u)+h[1]*k]; };
