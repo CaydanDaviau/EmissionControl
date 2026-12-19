@@ -1707,9 +1707,9 @@ test("viewFor: vis lists airborne H-Units of other ships (friend and foe) within
 });
 
 // ---- HD6: gun data and turret aim (no fire yet) ----
-test("HD6: only dd963 has guns; aim_guns/aim_stop obey Weapons role, limits, rate, idle return and view", () => {
+test("HD6: hulls without guns refuse aim; aim_guns/aim_stop obey Weapons role, limits, rate, idle return and view", () => {
   const mk = type => { const s = Sim.newShip(); s.type = type; s.hdg = 0; s.ordHdg = 0; s.spd = 0; s.ordSpd = 0; return s; };
-  const noG = mk("ddg51"); assert.equal(cmd(noG, { type: "aim_guns", brg: 45, el: 5 }).ok, false);
+  const noG = mk("pr956"); assert.equal(cmd(noG, { type: "aim_guns", brg: 45, el: 5 }).ok, false);
   const s = mk("dd963");
   assert.equal(cmd(s, { type: "aim_guns", brg: "x", el: 5 }).ok, false);
   // first step initialises turret state at idle

@@ -45,6 +45,24 @@ function taper(x,y,z,l,h,w,tl,tw,m){ const g=new THREE.BoxGeometry(l,h,w), p=g.a
 function quad(list,a,b,c,d){ list.push(...a,...b,...c,...a,...c,...d); }
 function solid(tris,m){ const g=new THREE.BufferGeometry(); g.setAttribute("position",new THREE.Float32BufferAttribute(tris,3)); g.computeVertexNormals(); return mesh(g,m); }
 let spin=null, aft=null;
+// shared Mk 45 gun (faceted shield + barrel), used by every hull with one; x, y in metres on the deck, dir -1 = faces aft. Its turret is driven by s.guns[i], in build order.
+function mk45(x,y,dir){
+ const g=new THREE.Group(); g.position.set(x,y,0); if(dir<0) g.rotation.y=Math.PI; ship.add(g); let P=g;
+ const mesh=(geo,m,edges=true)=>{ const o=new THREE.Mesh(geo,m); if(edges) o.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo,30),edgeM)); P.add(o); return o; };
+ const solid=(t,m)=>{ const q=new THREE.BufferGeometry(); q.setAttribute("position",new THREE.Float32BufferAttribute(t,3)); q.computeVertexNormals(); return mesh(q,m); };
+ let o=mesh(new THREE.CylinderGeometry(2,2.2,.55,12),supM); o.position.y=.275;
+ // sections back to front: [x bottom, x top, half-width bottom, half-width shoulder, half-width top, height]
+ const C=[[-2.3,-2.2,1.55,1.6,1.2,2.75],[.5,.3,1.65,1.7,1.15,2.95],[2.35,1.55,.95,.95,.6,2.6]];
+ const ring=([xb,xt,a,m,c,h])=>{const xm=xb+(xt-xb)*.55;return [[xb,.55,a],[xm,.55+h*.55,m],[xt,.55+h,c],[xt,.55+h,-c],[xm,.55+h*.55,-m],[xb,.55,-a]]};
+ const t=[],R=C.map(ring);
+ for(let i=0;i<R.length-1;i++) for(let k=0;k<6;k++) quad(t,R[i][k],R[i][(k+1)%6],R[i+1][(k+1)%6],R[i+1][k]);
+ for(const r of [R[0],R[R.length-1]]) for(let k=1;k<5;k++) t.push(...r[0],...r[k],...r[k+1]);
+ solid(t,supM);
+ const el=new THREE.Group(); el.position.set(1.5,2.15,0); el.rotation.z=.12; g.add(el); P=el; const mz=new THREE.Object3D(); mz.position.set(8,0,0); el.add(mz); (ship.userData.tur||(ship.userData.tur=[])).push({g,el,mz});
+ o=mesh(new THREE.BoxGeometry(1.3,1.35,.6),blackM,false); o.position.set(.15,0,0);
+ const tube=(r0,r1,l,x0,m)=>{const q=mesh(new THREE.CylinderGeometry(r1,r0,l,8),m,false);q.rotation.z=-Math.PI/2;q.position.x=x0+l/2};
+ tube(.21,.19,2,.5,darkM); tube(.16,.11,5.3,2.5,darkM); tube(.14,.14,.35,7.8,blackM);
+}
 function spruance(){
 // traced from a side + top drawing: x,y below are side-view pixels, half-widths and z are top-view pixels; X, Y, W turn them into metres
 let P=ship;
@@ -96,21 +114,7 @@ box(372,562,305,304,-60,60,darkM);
 box(437,440,304,303,-57,57,lightM);
 for(const a of [.52,-.52]){const o=box(365,557,304,303,-1.5,1.5,lightM);o.rotation.y=a;}
 // guns
-function gun(x,deck,dir){ // faceted shield, after the reference photo
- const g=new THREE.Group(); g.position.set(X(x),Y(deck),0); if(dir<0) g.rotation.y=Math.PI; ship.add(g); P=g;
- let o=mesh(new THREE.CylinderGeometry(2,2.2,.55,12),supM); o.position.y=.275;
- // sections back to front: [x bottom, x top, half-width bottom, half-width shoulder, half-width top, height]
- const C=[[-2.3,-2.2,1.55,1.6,1.2,2.75],[.5,.3,1.65,1.7,1.15,2.95],[2.35,1.55,.95,.95,.6,2.6]];
- const ring=([xb,xt,a,m,c,h])=>{const xm=xb+(xt-xb)*.55;return [[xb,.55,a],[xm,.55+h*.55,m],[xt,.55+h,c],[xt,.55+h,-c],[xm,.55+h*.55,-m],[xb,.55,-a]]};
- const t=[],R=C.map(ring);
- for(let i=0;i<R.length-1;i++) for(let k=0;k<6;k++) quad(t,R[i][k],R[i][(k+1)%6],R[i+1][(k+1)%6],R[i+1][k]);
- for(const r of [R[0],R[R.length-1]]) for(let k=1;k<5;k++) t.push(...r[0],...r[k],...r[k+1]);
- solid(t,supM);
- const el=new THREE.Group(); el.position.set(1.5,2.15,0); el.rotation.z=.12; g.add(el); P=el; const mz=new THREE.Object3D(); mz.position.set(8,0,0); el.add(mz); (ship.userData.tur||(ship.userData.tur=[])).push({g,el,mz});
- o=mesh(new THREE.BoxGeometry(1.3,1.35,.6),blackM,false); o.position.set(.15,0,0);
- const tube=(r0,r1,l,x0,m)=>{const q=mesh(new THREE.CylinderGeometry(r1,r0,l,8),m,false);q.rotation.z=-Math.PI/2;q.position.x=x0+l/2};
- tube(.21,.19,2,.5,darkM); tube(.16,.11,5.3,2.5,darkM); tube(.14,.14,.35,7.8,blackM);
- P=ship; }
+function gun(x,deck,dir){ mk45(X(x),Y(deck),dir); }
 gun(1389,323,1); gun(163,359,-1);
 // VLS
 box(1215,1300,330,324,-38,37,darkM);
@@ -174,8 +178,8 @@ function placeholder(){
 // ---- other units (V5): everything in the view's `units` list, at its real size and place ----
 const protos={}, others=new Map();
 const MODEL=t=>t==="dd963"||t==="ddg51"||t==="cg47"?t:null; // hulls with their own model
-function burke(){ const b=buildBurke(THREE).group; b.traverse(o=>{ if(o.material) o.material.clippingPlanes=clip; }); ship.add(b); }
-function tico(){ const b=buildTico(THREE).group; b.traverse(o=>{ if(o.material) o.material.clippingPlanes=clip; }); ship.add(b); }
+function burke(){ const b=buildBurke(THREE).group; b.traverse(o=>{ if(o.material) o.material.clippingPlanes=clip; }); ship.add(b); mk45(49.3,8.5,1); }
+function tico(){ const b=buildTico(THREE).group; b.traverse(o=>{ if(o.material) o.material.clippingPlanes=clip; }); ship.add(b); mk45(53.05,7.5,1); mk45(-72.5,4.1,-1); }
 const BUILD={ dd963:spruance, ddg51:burke, cg47:tico, ship:placeholder,
   cargo(){ const t=[], d=[], P=[[-90,12,10,9],[55,14,12,9],[78,8,4,11],[92,.2,.1,13]];
     for(let i=0;i<P.length-1;i++){ const [x0,d0,w0,h0]=P[i], [x1,d1,w1,h1]=P[i+1];

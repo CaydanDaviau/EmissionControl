@@ -173,9 +173,11 @@
       rcs: 14000, counterReload: 7, lrReload: 12,
       guns: [{ cls: "close", idle: 0, lim: 150, rate: 25, elMin: -10, elMax: 65, elIdle: 7, ammo: 40 }, { cls: "close", idle: 180, lim: 150, rate: 25, elMin: -10, elMax: 65, elIdle: 7, ammo: 40 }] }, // guns: model order; idle / lim = bearing from the bow and the half-arc either side of it (the rest is blocked by the own ship); deg, deg/s
     ddg51: { nation: "US", hunit: { type: "hu2", count: 2 }, radar: 70, md: 8, pq: 0.75, tq: 0.5, kt: 31, tubes: 6, rt: "RT-A", ld: [8, 16, 58, 16],
-      rcs: 8000, counterReload: 7, lrReload: 12, },
+      rcs: 8000, counterReload: 7, lrReload: 12,
+      guns: [{ cls: "close", idle: 0, lim: 150, rate: 25, elMin: -10, elMax: 65, elIdle: 7, ammo: 40 }] }, // guns: one Mk 45 (view3d mk45), same data as dd963
     cg47: { nation: "US", hunit: { type: "hu1", count: 2 }, radar: 80, md: 10, pq: 1, tq: 0.75, kt: 32.5, tubes: 6, rt: "RT-A", ld: [8, 26, 72, 24],
-      rcs: 14000, counterReload: 5.5, lrReload: 9.5, },
+      rcs: 14000, counterReload: 5.5, lrReload: 9.5,
+      guns: [{ cls: "close", idle: 0, lim: 150, rate: 25, elMin: -10, elMax: 65, elIdle: 7, ammo: 40 }, { cls: "close", idle: 180, lim: 150, rate: 25, elMin: -10, elMax: 65, elIdle: 7, ammo: 40 }] }, // guns: Mk 45 fore, Mk 45 aft (build order in view3d tico)
     pr956: { nation: "RU", hunit: { type: "hr1", count: 1 }, radar: 50, md: 4, pq: 0.4, tq: 0.4, kt: 32.7, tubes: 4, ld: [8, 0, 48, 0],
       rcs: 15000, counterReload: 7, lrReload: 12, },
     pr11551: { nation: "RU", hunit: { type: "hr1", count: 2 }, radar: 60, md: 6, pq: 0.7, tq: 0.65, kt: 29, tubes: 8, rt: "RT-B", rtRange: 27, ld: [8, 0, 64, 0],
