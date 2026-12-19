@@ -264,8 +264,11 @@ const back=new THREE.ShaderMaterial({depthTest:false,depthWrite:false,
   // two scales of ripple (about 15 m and 5 m), the finer one fading with distance
   float s=.5+(n(q*vec2(.06,.14)+vec2(0.,t*.08))-.5)*.7+(n(q*vec2(.2,.45)-vec2(t*.12,0.))-.5)*.6*(1.-smoothstep(450.,1500.,k));
   s=mix(clamp(s,0.,1.),.5,smoothstep(700.,2600.,k));
-  vec3 c= s<.34?rgb(19.,43.,64.): s<.55?rgb(26.,57.,83.): s<.68?rgb(34.,71.,98.): rgb(46.,86.,114.);
-  c=mix(c,rgb(78.,112.,139.),smoothstep(900.,5000.,k));
+  // smooth shading instead of flat bands: deep blue to lighter swell faces, paler toward the horizon, a few soft sky glints
+  vec3 c=mix(rgb(19.,43.,64.),rgb(28.,61.,88.),smoothstep(.15,.55,s)); c=mix(c,rgb(46.,86.,114.),smoothstep(.5,.9,s));
+  float gl=n(q*vec2(.3,.8)+vec2(t*.15,t*.07))*s;
+  c=mix(c,rgb(120.,158.,182.),smoothstep(.55,.85,gl)*.45*(1.-smoothstep(120.,800.,k)));
+  c=mix(c,rgb(78.,112.,139.),smoothstep(300.,5000.,k)*.85);
   vec2 l=vec2(p.x*rot.x-p.y*rot.y,p.x*rot.y+p.y*rot.x); // ship axes: bow is +x
   float z=abs(l.y);
   if(run>.02){ float f=n(q*vec2(.3,.3)+t*.6);
@@ -389,8 +392,8 @@ function stepFx(gdt,dt,s){
       for(const q of s.shells||[]){ now.add(q.id); let e=shots.get(q.id); if(!e){ const g=new THREE.BufferGeometry(); g.setAttribute("position",new THREE.BufferAttribute(new Float32Array((NP+1)*6),3)); const ix=[]; for(let k=0;k<NP;k++){ const i=k*2; ix.push(i,i+1,i+2,i+1,i+3,i+2); } g.setIndex(ix);
           const l=new THREE.Mesh(g,new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.9,depthWrite:false,fog:false,side:THREE.DoubleSide})); l.frustumCulled=false; scene.add(l);
           const m=new THREE.Group(); const body=new THREE.Mesh(new THREE.CylinderGeometry(1.2,1.2,6,10),new THREE.MeshBasicMaterial({color:0x7d858c})), tip=new THREE.Mesh(new THREE.ConeGeometry(1.2,3.5,10),new THREE.MeshBasicMaterial({color:0xc9a24a})); tip.position.y=4.75; m.add(body,tip); m.frustumCulled=false; scene.add(m);
-          e={l,m,f:q.f,fade:0}; shots.set(q.id,e); }
-        Object.assign(e,{sx:q.sx,sy:q.sy,tx:q.tx,ty:q.ty,pk:q.pk}); e.f=Math.min(1,e.f+gdt*q.r); e.f+=(q.f-e.f)*.25; }
+          e={l,m,f:q.f,qf:q.f,err:0,fade:0}; shots.set(q.id,e); }
+        Object.assign(e,{sx:q.sx,sy:q.sy,tx:q.tx,ty:q.ty,pk:q.pk}); if(q.f!==e.qf){ e.qf=q.f; e.err=q.f-e.f; } e.f=Math.min(1,e.f+gdt*q.r); { const c=e.err*Math.min(1,dt*4); e.f+=c; e.err-=c; } } // runs on between host samples; each new sample's error fades out instead of snapping
       for(const [id,e] of shots){ if(!now.has(id)){ e.f=1; e.fade+=dt; e.m.visible=false; e.l.material.opacity=.9*Math.max(0,1-e.fade/.8); if(e.fade>=.8){ scene.remove(e.l,e.m); e.l.geometry.dispose(); shots.delete(id); continue; } }
         const D=Math.hypot(e.tx-e.sx,e.ty-e.sy)*1852||1, f1=e.f, f0=Math.max(0,f1-TAIL/D), a=e.l.geometry.attributes.position, P=[]; for(let k=0;k<=NP;k++) P.push(pos(e,f0+(f1-f0)*k/NP));
         for(let k=0;k<=NP;k++){ const p=P[k], n=P[Math.min(NP,k+1)], o=P[Math.max(0,k-1)], tx=n[0]-o[0], ty=n[1]-o[1], tz=n[2]-o[2], vx=p[0]-cam.position.x, vy=p[1]-cam.position.y, vz=p[2]-cam.position.z;
