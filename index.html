@@ -429,13 +429,18 @@ body:not(.pre):has(#menu.show) #v3d{filter:blur(7px) brightness(.55)}
 /* HD4: bridge controls and compass over the 3D view (hidden while the panel is open) */
 #brHud{display:none}
 body.hud:not(.pnl):not(.pre) #brHud{display:block;position:fixed;inset:0;z-index:19;pointer-events:none}
-#brHud .grp{position:absolute;bottom:calc(env(safe-area-inset-bottom) + 10px);display:flex;gap:6px;pointer-events:auto}
-#brHud #brThr{left:calc(env(safe-area-inset-left) + 10px)}#brHud #brHdg{right:calc(env(safe-area-inset-right) + 10px);align-items:center}
-#brHud button{min-width:44px;min-height:40px;padding:4px 8px;font-size:12px;color:#fff;background:rgba(0,0,0,.35);border:1px solid #fff;border-radius:6px}
-#brHud button:active{background:rgba(255,255,255,.3)}
-#brHud.off button{opacity:.35;pointer-events:none}
-#brHud #brRd{color:#fff;font:bold 15px monospace;min-width:42px;text-align:center;text-shadow:0 1px 3px #000}
-#brHud #brCmp{position:absolute;left:50%;bottom:calc(env(safe-area-inset-bottom) + 8px);transform:translateX(-50%);width:74px;height:74px;opacity:.7}
+#brHud .rd{color:#fff;font:bold 14px monospace;text-align:center;text-shadow:0 1px 3px #000;letter-spacing:1px}
+#brHud #brKnobW{position:absolute;left:calc(env(safe-area-inset-left) + 14px);bottom:calc(env(safe-area-inset-bottom) + 10px);display:flex;flex-direction:column;align-items:center;gap:4px;pointer-events:auto;touch-action:none}
+#brHud #brKnob{position:relative;width:92px;height:92px;border-radius:50%;border:2px solid #fff;background:rgba(0,0,0,.3) repeating-conic-gradient(rgba(255,255,255,.5) 0 1deg,transparent 1deg 15deg)}
+#brHud #brKnob:after{content:"";position:absolute;inset:14px;border-radius:50%;background:rgba(0,0,0,.45);border:1px solid rgba(255,255,255,.6)}
+#brHud #brKnob i{position:absolute;z-index:1;left:50%;top:3px;width:5px;height:24px;margin-left:-2.5px;border-radius:2px;background:#ffb02e}
+#brHud #brSl{position:absolute;right:calc(env(safe-area-inset-right) + 14px);bottom:calc(env(safe-area-inset-bottom) + 10px);width:84px;height:150px;pointer-events:auto;touch-action:none;background:rgba(0,0,0,.3);border:1px solid #fff;border-radius:8px}
+#brHud #brSl .slot{position:absolute;left:16px;top:9%;bottom:9%;width:3px;background:#fff;opacity:.6}
+#brHud #brSl .lb{position:absolute;right:6px;transform:translateY(-50%);font-size:9px;color:#ddd;text-shadow:0 1px 2px #000}#brHud #brSl .lb.on{color:#3fe08a;font-weight:bold}
+#brHud #brSlH{position:absolute;left:4px;width:26px;height:20px;margin-top:-10px;border-radius:5px;background:repeating-linear-gradient(#ddd 0 2px,#777 2px 5px);border:1px solid #eee;transition:top .12s}
+#brHud.off #brKnobW,#brHud.off #brSl{opacity:.35;pointer-events:none}
+#brHud #brCW{position:absolute;left:50%;bottom:calc(env(safe-area-inset-bottom) + 8px);transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:2px}
+#brHud #brCmp{width:96px;height:96px;opacity:.75}
 #spdB button.on{background:#fff;color:#000;border-color:#fff}
 body.onDC #keys{display:none}
 #pnlTabs{display:none}
@@ -642,7 +647,7 @@ body.onDC #keys{display:none}
 </div>
 <button id="navL" class="nav" aria-label="Previous station">&#8249;</button><button id="navR" class="nav" aria-label="Next station">&#8250;</button>
 <div id="deadOv"><button id="deadMenu" aria-label="Menu">&#9776;</button><svg viewBox="0 0 100 100" preserveAspectRatio="none"><path d="M8 8L92 92M92 8L8 92"/></svg><b id="deadStn"></b><span>DESTROYED</span></div>
-<canvas id="menuRadar"></canvas><div id="brHud"><div class="grp" id="brThr"><button data-k="sRev">REV</button><button data-k="sStop">STOP</button><button data-k="sCru">CRUISE</button><button data-k="sFlk">FLANK</button></div><svg id="brCmp" viewBox="-40 -40 80 80"><circle r="37" fill="rgba(0,0,0,.35)" stroke="#fff" stroke-width="1.5"/><g id="brDial"><text y="-24" font-size="11" fill="#fff" text-anchor="middle" font-weight="bold">N</text><text x="26" y="4" font-size="9" fill="#ccc" text-anchor="middle">E</text><text y="31" font-size="9" fill="#ccc" text-anchor="middle">S</text><text x="-26" y="4" font-size="9" fill="#ccc" text-anchor="middle">W</text></g><path d="M0-17L7 11L0 6L-7 11Z" fill="#fff" stroke="#000" stroke-width=".8"/></svg><div class="grp" id="brHdg"><button data-d="-10">&#9664;10</button><button data-d="-1">&#9664;1</button><span id="brRd">000</span><button data-d="1">1&#9654;</button><button data-d="10">10&#9654;</button></div></div>
+<canvas id="menuRadar"></canvas><div id="brHud"><div id="brKnobW"><div class="rd" id="brSel">000</div><div id="brKnob"><i></i></div></div><div id="brCW"><div class="rd" id="brRd">000</div><svg id="brCmp" viewBox="-40 -40 80 80"><circle r="38" fill="rgba(0,0,0,.35)" stroke="#fff" stroke-width="1.5"/><g id="brDial"></g><path d="M0-14L6 9L0 5L-6 9Z" fill="#fff" stroke="#000" stroke-width=".8"/></svg></div><div id="brSl"><div class="slot"></div><div id="brSlH"></div></div></div>
 
 <div class="ov show" id="menu"><h1><img src="art/title.webp" alt="Emission Control"></h1><button id="startB" style="display:none">RESUME</button><button id="leaveB">LEAVE</button><button id="spB">SINGLEPLAYER</button><button id="mpB">MULTIPLAYER</button><button id="techB">TECH TREE</button><button id="setB">SETTINGS</button><button id="credB">CREDITS</button></div>
 <div class="ov" id="credits"><h1>CREDITS</h1><div style="max-width:520px;padding:0 20px;text-align:center;line-height:1.5;font-size:14px;user-select:text;overflow-wrap:anywhere"><b>Arleigh Burke 3D model</b><br>Based on "1:1 Low poly US NAVY DDG-51 USS Arleigh Burke." by Yi Tsung Lee<br>sketchfab.com/3d-models/11-low-poly-us-navy-ddg-51-uss-arleigh-burke-17be09c31c6047e4a5969b68c29eba03<br>sketchfab.com/WTigerTw<br>Licensed under CC BY 4.0<br>creativecommons.org/licenses/by/4.0<br>Modified: simplified, recoloured, parts replaced.<br><br><b>Ticonderoga 3D model</b><br>Superstructure from "Ticonderoga {{m0T}} Cruiser" by waelXcm<br>sketchfab.com/3d-models/ticonderoga-{{m0}}-cruiser-397bd2b7bcd946e4b508869f4ca1e1cf<br>sketchfab.com/waelXcm<br>Licensed under CC BY 4.0<br>creativecommons.org/licenses/by/4.0<br>Modified: hull replaced, simplified, recoloured.</div><button id="credBack">BACK</button></div>
@@ -1907,10 +1912,27 @@ function pumpView(){ if(remote) return; gTs=S.paused?0:speed; applyView(viewOf(l
 const hudMQ=matchMedia("(orientation:landscape)"); let hudPnl=false, hudAuto=false, hudPre=true, hudHad=false;
 $("pnlX").onclick=()=>{ hudPnl=false; };
 
-// ---- HD4: bridge controls over the 3D view ----
-document.querySelectorAll("#brThr button").forEach(b=>b.onclick=()=>$(b.dataset.k).click());
-document.querySelectorAll("#brHdg button").forEach(b=>b.onclick=()=>{ const h=flying(); cmdr({type:h?"hunit_course":"set_course",hdg:(Math.round(oH())+ +b.dataset.d+360)%360,...(h?{id:h.id}:{})}); });
-function brUi(){ if(!document.body.classList.contains("hud")) return; const h=flying(), d=h?h.hdg:ship.hdg; $("brDial").setAttribute("transform","rotate("+(-(ship.hdg||0))+")"); $("brRd").textContent=pad3(d||0); $("brHud").classList.toggle("off",!holdsStn(0)||!!(ship.dead&&ship.dead[0]&&!h)); }
+// ---- HD4: bridge controls over the 3D view: throttle slider, heading knob, compass ----
+{ const d=$("brDial"), t=(x,y,sz,f,txt,rot)=>'<text x="'+x+'" y="'+y+'" font-size="'+sz+'" fill="'+f+'" text-anchor="middle"'+(rot!==undefined?' transform="rotate('+rot+' '+x+' '+y+')"':'')+'>'+txt+'</text>';
+  let h=""; for(let a=0;a<360;a+=10){ const m=a%90===0, l=a%30===0; h+='<line y1="-38" y2="'+(m?-31:l?-33:-35)+'" stroke="#fff" stroke-width="'+(m?1.4:.7)+'" transform="rotate('+a+')"/>'; if(l&&!m) h+='<g transform="rotate('+a+')">'+t(0,-26,7,"#ddd",String(a/10).padStart(2,"0"))+'</g>'; }
+  for(const [a,n] of [[0,"N"],[90,"E"],[180,"S"],[270,"W"]]) h+='<g transform="rotate('+a+')">'+t(0,-25,10,a?"#fff":"#ff5a4a",n)+'</g>'; d.innerHTML=h; }
+let brThrD=null, brKnobD=null;
+THR.forEach(([,n],i)=>{ const l=document.createElement("span"); l.className="lb"; l.textContent=n; l.style.top=thrY(i)+"%"; $("brSl").appendChild(l); });
+{ const el=$("brSl"), at=e=>{ const r=el.getBoundingClientRect(); return Math.max(0,Math.min(3,((e.clientY-r.top)/r.height*100-14)/24)); };
+  el.onpointerdown=e=>{ el.setPointerCapture(e.pointerId); brThrD=at(e); };
+  el.onpointermove=e=>{ if(brThrD!==null) brThrD=at(e); };
+  el.onpointerup=()=>{ if(brThrD===null) return; const b=$(THR[Math.round(brThrD)][0]); brThrD=null; b.click(); };
+  el.onpointercancel=()=>{ brThrD=null; }; }
+{ const el=$("brKnob"), ang=e=>{ const r=el.getBoundingClientRect(); return Math.atan2(e.clientX-r.left-r.width/2,r.top+r.height/2-e.clientY)*180/Math.PI; };
+  const send=()=>{ setOrdHdg(Sim.norm(Math.round(brKnobD.v))); brKnobD.t=performance.now(); };
+  el.onpointerdown=e=>{ el.setPointerCapture(e.pointerId); brKnobD={a:ang(e),v:oH(),t:0}; };
+  el.onpointermove=e=>{ if(!brKnobD) return; const a=ang(e); brKnobD.v+=((a-brKnobD.a+540)%360)-180; brKnobD.a=a; if(performance.now()-brKnobD.t>120) send(); };
+  el.onpointerup=()=>{ if(!brKnobD) return; send(); brKnobD=null; };
+  el.onpointercancel=()=>{ brKnobD=null; }; }
+function brUi(){ if(!document.body.classList.contains("hud")) return; const h=flying(), sel=Sim.norm(Math.round(brKnobD?brKnobD.v:oH()));
+  $("brDial").setAttribute("transform","rotate("+(-(ship.hdg||0))+")"); $("brRd").textContent=pad3(ship.hdg||0); $("brSel").textContent="HDG "+pad3(sel); $("brKnob").style.transform="rotate("+sel+"deg)";
+  const k=THR.findIndex(([id])=>$(id).classList.contains("on")), y=brThrD!==null?brThrD:k; $("brSlH").style.display=y<0?"none":""; $("brSlH").style.top=thrY(y)+"%"; $("brSl").querySelectorAll(".lb").forEach((l,i)=>l.classList.toggle("on",i===k));
+  $("brHud").classList.toggle("off",!holdsStn(0)||!!(ship.dead&&ship.dead[0]&&!h)); }
 function hudSync(){ const b=document.body, pre=b.classList.contains("pre");
   if(pre!==hudPre){ hudPre=pre; if(!pre&&hudMQ.matches&&!View3d.isOpen()){ View3d.open(); hudAuto=true; } }
   const ovUp=!!document.querySelector(".ov.show"); // the menu closes the 3D view; bring it back when the menu goes away
