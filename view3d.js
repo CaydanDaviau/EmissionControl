@@ -246,10 +246,20 @@ function place(){ const u=look!==null&&others.get(look);
   const d=dist*Math.max(1,1.45/cam.aspect), a=follow?az-yaw:az; // follow: az is relative to the bow; free: az is a compass angle
   cam.position.set(aim.x+d*Math.cos(ev)*Math.cos(a),aim.y+d*Math.sin(ev),aim.z+d*Math.cos(ev)*Math.sin(a)); if(window.Terrain&&tiles.size) cam.position.y=Math.max(cam.position.y,window.Terrain.height((px+cam.position.x)/NM,-(pz+cam.position.z)/NM)+15); // not inside a hill
   cam.lookAt(aim); cam.updateMatrixWorld(); }
+// sea texture: one tileable 256px map built once at start (R,G = surface slope, B = foam mask, A = height); the shader scrolls three scales of it
+const seaTex=(()=>{ const N=256, hv=new Float32Array(N*N), fv=new Float32Array(N*N); let sd=12345; const rnd=()=>(sd=(sd*1664525+1013904223)>>>0)/4294967296;
+  for(const [P,a,fo] of [[4,1,0],[8,.55,0],[16,.3,.5],[32,.16,1],[64,.08,1]]){ const L=new Float32Array(P*P); for(let i=0;i<L.length;i++) L[i]=rnd();
+    for(let y=0;y<N;y++) for(let x=0;x<N;x++){ const fx=x/N*P, fy=y/N*P, ix=Math.floor(fx), iy=Math.floor(fy); let u=fx-ix, w=fy-iy; u=u*u*u*(u*(u*6-15)+10); w=w*w*w*(w*(w*6-15)+10);
+      const x0=ix%P, y0=iy%P, x1=(ix+1)%P, y1=(iy+1)%P, v=(L[y0*P+x0]*(1-u)+L[y0*P+x1]*u)*(1-w)+(L[y1*P+x0]*(1-u)+L[y1*P+x1]*u)*w;
+      hv[y*N+x]+=v*a; if(fo) fv[y*N+x]+=(1-Math.abs(2*v-1))*fo*a*5; } }
+  const d=new Uint8Array(N*N*4); let mx=0; for(let i=0;i<N*N;i++) mx=Math.max(mx,hv[i]);
+  for(let y=0;y<N;y++) for(let x=0;x<N;x++){ const i=y*N+x, gx=hv[y*N+(x+1)%N]-hv[y*N+(x+N-1)%N], gy=hv[((y+1)%N)*N+x]-hv[((y+N-1)%N)*N+x];
+    d[i*4]=Math.max(0,Math.min(255,128+gx*N*1.3)); d[i*4+1]=Math.max(0,Math.min(255,128+gy*N*1.3)); d[i*4+2]=Math.max(0,Math.min(255,fv[i]*130)); d[i*4+3]=hv[i]/mx*255; }
+  const t=new THREE.DataTexture(d,N,N,THREE.RGBAFormat); t.wrapS=t.wrapT=THREE.RepeatWrapping; t.magFilter=THREE.LinearFilter; t.minFilter=THREE.LinearMipmapLinearFilter; t.generateMipmaps=true; t.anisotropy=4; t.needsUpdate=true; return t; })();
 const back=new THREE.ShaderMaterial({depthTest:false,depthWrite:false,
- uniforms:{inv:{value:new THREE.Matrix4()},eye:{value:new THREE.Vector3()},t:{value:0},off:{value:new THREE.Vector2()},rot:{value:new THREE.Vector2(1,0)},run:{value:0},turn:{value:0}},
+ uniforms:{sea:{value:seaTex},inv:{value:new THREE.Matrix4()},eye:{value:new THREE.Vector3()},t:{value:0},off:{value:new THREE.Vector2()},rot:{value:new THREE.Vector2(1,0)},run:{value:0},turn:{value:0}},
  vertexShader:"varying vec2 v; void main(){ v=position.xy; gl_Position=vec4(position.xy,0.,1.); }",
- fragmentShader:`precision highp float; varying vec2 v; uniform mat4 inv; uniform vec3 eye; uniform float t,run,turn; uniform vec2 off,rot;
+ fragmentShader:`precision highp float; varying vec2 v; uniform sampler2D sea; uniform mat4 inv; uniform vec3 eye; uniform float t,run,turn; uniform vec2 off,rot;
  float h(vec2 p){ return fract(sin(dot(p,vec2(41.3,289.1)))*43758.5453); }
  float n(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y); }
  vec3 rgb(float r,float g,float b){ return vec3(r,g,b)/255.; }
@@ -281,20 +291,22 @@ const back=new THREE.ShaderMaterial({depthTest:false,depthWrite:false,
     gl_FragColor=vec4(c,1.); return; }
   float k=-eye.y/d.y; vec2 p=(eye+d*k).xz;      // metres from own ship, world axes
   vec2 q=p+off;                                 // fixed to the water
-  // sea (smooth style): scrolling noise normals, fresnel sky reflection, sun glint, soft crest foam, haze - a handful of noise lookups per pixel
+  // sea (smooth style): three scrolling scales of one tileable map (mipmapped, so it softens by itself with distance)
   float hi=smoothstep(70.,320.,eye.y);
-  vec2 g=(vec2(n(q*.05+vec2(t*.1,0.)),n(q*.05+vec2(5.,t*.08)))-.5)*1.1;
-  g+=(vec2(n(q*vec2(.22,.3)+vec2(t*.3,0.)),n(q*vec2(.3,.22)+vec2(9.,t*.25)))-.5)*.7*(1.-smoothstep(100.,900.,k));
-  g+=(vec2(n(q*.9+t*.5),n(q*.9+13.-t*.4))-.5)*.22*(1.-smoothstep(40.,350.,k));
-  g*=1.-smoothstep(200.,2500.,k);
+  vec4 ta=texture2D(sea,q/170.+vec2(t*.010,t*.006));
+  vec2 wp=(ta.xy-.5)*.05;
+  vec4 tb=texture2D(sea,q/52.+vec2(-t*.022,t*.016)+wp), tc=texture2D(sea,q/15.+vec2(t*.05,-t*.04)-wp*2.), td=texture2D(sea,q/5.5+vec2(-t*.09,-t*.07)+wp*3.);
+  float fb=1.-smoothstep(300.,2500.,k), fc=1.-smoothstep(120.,1200.,k), fd=1.-smoothstep(40.,500.,k);
+  vec2 g=((ta.xy-.5)*2.4+(tb.xy-.5)*2.*fb+(tc.xy-.5)*1.3*fc+(td.xy-.5)*.7*fd)*(1.-.5*smoothstep(1500.,6000.,k));
   vec3 N=normalize(vec3(-g.x*.9,1.,-g.y*.9));
   float nv=clamp(dot(N,-d),0.,1.), fr=clamp(.03+pow(1.-nv,4.)*.97,0.,1.);
   vec3 wc=mix(vec3(.015,.11,.2),vec3(.04,.27,.41),clamp(.5+g.x*.5+g.y*.35,0.,1.));
   vec3 c=mix(wc,vec3(.42,.58,.72),fr*.7);
   vec3 L=normalize(vec3(.5,.8,.6)), Rf=reflect(d,N); float sp=pow(max(dot(Rf,L),0.),500.)*.8;
   c+=vec3(1.,.95,.85)*sp*(1.-smoothstep(1500.,8000.,k))*(1.-.7*hi);
-  float fm=n(q*vec2(.7,.9)+vec2(t*.25,t*.15))*n(q*.12+t*.04)*1.6+length(g)*.25; // whitecaps: small flecks in patches
-  c=mix(c,vec3(.9,.95,.97),smoothstep(.62,.8,fm)*.85*(1.-smoothstep(150.,1400.,k))*(1.-.5*hi));
+  float fm=tb.z*.5+tc.z*.35+td.z*.2*fd+(ta.w-.5)*.9+(tb.w-.5)*.5; // crests of the bigger swell carry the foam
+  c=mix(c,vec3(.9,.95,.97),smoothstep(.98,1.14,fm)*.8*(1.-smoothstep(200.,1600.,k))*(1.-.4*hi));
+  c*=.9+.2*clamp(dot(g,vec2(.5,.8))*.5+.5,0.,1.); // slope shading moves with the waves
   c=mix(c,vec3(.8,.87,.92),smoothstep(400.,6000.,k)*.8);
   vec2 l=vec2(p.x*rot.x-p.y*rot.y,p.x*rot.y+p.y*rot.x); // ship axes: bow is +x
   float z=abs(l.y);
