@@ -421,6 +421,8 @@ body.full #sensPage #scopeWrap,body.full #wpnPage #scopeWrap,body.full #defPage 
 </style>
 <style id="hud">
 #stName.held{color:var(--g)}
+#v3d .tag{display:none!important}
+body:has(.ov.show:not(#endOv)) #v3d,body.hud:has(.ov.show:not(#endOv)) #top,body.hud:has(.ov.show:not(#endOv)) #viewB,body.hud:has(.ov.show:not(#endOv)) #app{display:none!important}
 #spdB button.on{background:#fff;color:#000;border-color:#fff}
 body.onDC #keys{display:none}
 #pnlTabs{display:none}
@@ -454,6 +456,7 @@ body.onDC #keys{display:none}
  body.hud.pnl #viewB{transform:rotate(180deg)}
  body.hud .nav{display:none;z-index:20}body.hud.pnl .nav{display:block}
  body.hud #v3d button.x{display:none}
+ body.hud #v3d .v3look{display:none}
  body.hud #v3d .v3look{top:calc(env(safe-area-inset-top) + 40px);right:calc(env(safe-area-inset-right) + 230px)}
  body.hud #v3d .v3cam{top:calc(env(safe-area-inset-top) + 40px)}
  body.hud .nav{display:none!important}
@@ -477,10 +480,12 @@ body.onDC #keys{display:none}
  body.hud #keys .act .hz{min-width:0;width:100%;gap:3px;padding:3px;border-radius:6px;overflow:hidden}
  body.hud #keys #act2 .hz button,body.hud #keys #act3 .hz button{font-size:11px}
  body.hud #keys #act2{grid-auto-rows:auto;align-content:start;gap:8px}
- body.hud #keys #act2 .hz{display:contents}
- body.hud #keys #act2 #fireB{min-height:72px;font-size:14px;border-width:2px;border-radius:8px}
- body.hud #keys #act2 #salRow{min-height:46px;gap:4px}
- body.hud #keys #act2 #salRow button{min-height:46px}
+ body.hud #keys #act2 .hz{display:block;padding:5px;border-radius:6px}
+ body.hud #keys #act2 .hz button{background:#000;border:2px solid #fff;border-radius:3px;color:#fff;box-shadow:none;text-shadow:none;font-weight:normal;letter-spacing:1px;margin:0}
+ body.hud #keys #act2 #fireB{min-height:60px;font-size:13px;width:100%}
+ body.hud #keys #act2 #salRow{min-height:40px;gap:3px}
+ body.hud #keys #act2 .hz #salRow button{min-height:40px;font-size:12px;width:26px}
+ body.hud #keys #act2 .hz #salRow #salB{width:auto;font-size:9px}
  body.hud #keys .act .hz #salRow{gap:3px}
  body.hud #keys .act .hz #salRow button{width:26px;font-size:11px;padding:3px 0}
  body.hud #keys .act .hz #salRow #salB{width:auto;font-size:9px;white-space:nowrap}
@@ -600,7 +605,7 @@ body.onDC #keys{display:none}
           <div class="sec"><h5>TARGET</h5><div id="wtList" class="lst"></div><div id="wtInfo" class="note" style="margin:0">No contact selected</div></div>
           <div class="sec"><h5>WEAPON</h5><div id="wList" class="lst"></div></div>
           <div class="sec">
-            <div class="hz"><button id="fireB">FIRE</button><div id="salRow"><button id="salDec" aria-label="Fewer">-</button><button id="salB">SALVO 4</button><button id="salInc" aria-label="More">+</button></div></div>
+            <div class="hz"><button id="fireB">FIRE</button></div><div class="hz"><div id="salRow"><button id="salDec" aria-label="Fewer">-</button><button id="salB">SALVO 4</button><button id="salInc" aria-label="More">+</button></div></div>
             <div class="note" id="fireNote"></div><div class="note" id="fireMsg" style="color:#ffd83a"></div>
           </div>
           <div class="sec"><h5>IN FLIGHT</h5><div id="mList"></div></div>
@@ -713,7 +718,7 @@ $("ctrB").onclick=()=>{ const p=pans[stIdx]; if(p) p.x=p.y=0; };
 // combat controls are physical keys outside the screen: moved there once, ids and handlers unchanged
 { const put=(k,ids)=>ids.forEach(id=>{ const el=$(id), row=el.parentNode; $("act"+k).appendChild(el); if(!row.children.length) row.remove(); });
   put(0,["sRev","sStop","sCru","sFlk"]); $("act0").insertAdjacentHTML("beforeend",'<div id="thr"><div class="slot"></div><div id="thrH"></div></div><div id="hdgW"><div id="hdgWin">000</div><div id="knob"><i></i></div><small>HDG</small></div>'); put(1,["radB","linkB","idB","delB"]);
-  $("act2").appendChild($("fireB").parentNode); $("act3").appendChild($("counterB").parentNode); put(3,["c1B","c1A","ecmB","chaffB","noiseB"]); }
+  $("act2").appendChild($("fireB").parentNode); $("act2").appendChild($("salRow").parentNode); $("act3").appendChild($("counterB").parentNode); put(3,["c1B","c1A","ecmB","chaffB","noiseB"]); }
 // throttle lever (top = flank) and heading knob; both drive the same commands as before
 const THR=[["sFlk","FLANK"],["sCru","CRUISE"],["sStop","STOP"],["sRev","REV"]], thrY=i=>14+i*24;
 let thrDrag=null, knobDrag=null;
