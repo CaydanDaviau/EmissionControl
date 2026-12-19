@@ -253,6 +253,24 @@ const back=new THREE.ShaderMaterial({depthTest:false,depthWrite:false,
  float h(vec2 p){ return fract(sin(dot(p,vec2(41.3,289.1)))*43758.5453); }
  float n(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y); }
  vec3 rgb(float r,float g,float b){ return vec3(r,g,b)/255.; }
+ const float AMP=1.2;
+ float wv(vec2 p,vec2 d,float f,float a,float sp,float fade,inout vec2 g){
+  if(fade<.01) return 0.; float ph=dot(p,d)*f+t*sp, e=exp(sin(ph)-1.), A=a*fade;
+  g+=A*e*cos(ph)*f*d; return A*e; }
+ float hgt(vec2 p,float k,out vec2 g){
+  g=vec2(0.);
+  vec2 q=p+(vec2(n(p*.015),n(p*.015+9.))-.5)*30.;
+  float am=AMP*(.75+.5*n(p*.009+4.));
+  float f1=1.-smoothstep(300.,1800.,k),f2=1.-smoothstep(120.,900.,k),f3=1.-smoothstep(50.,420.,k);
+  float ht=0.;
+  ht+=wv(q,normalize(vec2(.8,.6)),.11,1.3*am,.85,1.,g);
+  ht+=wv(q,normalize(vec2(-.35,.94)),.19,.8*am,1.0,1.,g);
+  vec2 qf=p+(vec2(n(p*.05+3.),n(p*.05+11.))-.5)*45.; float pm=.3+1.3*n(p*.02+1.);   // finer waves: bent and patchy
+  ht+=wv(qf,normalize(vec2(.97,-.25)),.34,.4*am*pm,1.25,f1,g);
+  ht+=wv(qf,normalize(vec2(.3,-.95)),.58,.2*am*pm,1.5,f1,g);
+  ht+=wv(qf,normalize(vec2(-.8,-.6)),.95,.1*am*pm,1.8,f2,g);
+  ht+=wv(qf,normalize(vec2(.6,.8)),1.9,.05*am*pm,2.3,f3,g);
+  return ht; }
  float wv(vec2 q,float f1,float f2,out vec2 g){ vec2 ww=q+(vec2(n(q*.02),n(q*.02+7.))-.5)*30.; vec2 d1=vec2(.8,.6),d2=vec2(-.45,.89),d3=vec2(.96,-.28);
   float p1=dot(ww,d1)*.14+t*.8, p2=dot(ww,d2)*.27+t*1.1, p3=dot(ww,d3)*.62+t*1.5, a1=1.5,a2=.75*f1,a3=.35*f2;
   g=cos(p1)*a1*.14*d1+cos(p2)*a2*.27*d2+cos(p3)*a3*.62*d3; return sin(p1)*a1+sin(p2)*a2+sin(p3)*a3; }
@@ -264,19 +282,22 @@ const back=new THREE.ShaderMaterial({depthTest:false,depthWrite:false,
     gl_FragColor=vec4(c,1.); return; }
   float k=-eye.y/d.y; vec2 p=(eye+d*k).xz;      // metres from own ship, world axes
   vec2 q=p+off;                                 // fixed to the water
-  // three scales: long swell, mid wavelets, fine ripple (stretched across the view); the finer ones fade with distance so they do not shimmer
-  // lit wave field: height and slope from three crossing swells, normal lit by a low sun, banded (toon) so it stays pixel-art; foam only on the steepest crests
-  float f1=1.-smoothstep(500.,2000.,k), f2=1.-smoothstep(150.,700.,k); vec2 g;
-  float hh=wv(q,f1,f2,g);
-  vec3 N=normalize(vec3(-g.x*1.6,1.,-g.y*1.6)); vec3 V=-d;
-  float df=dot(N,normalize(vec3(.45,.6,.35))), fr=pow(1.-clamp(dot(N,V),0.,1.),3.);
-  float lv=floor(clamp(df*.9,0.,1.)*4.)/4.;                           // 4 light bands
-  vec3 c=mix(rgb(13.,50.,88.),rgb(52.,116.,164.),lv); c=mix(c,rgb(150.,190.,214.),fr*.55); // troughs dark, lit faces light, sky at grazing angles
-  float hn=hh/2.6, fN=n(q*vec2(.9,2.2)+vec2(t*.3,t*.15));
-  float cap=smoothstep(.72,.9,hn)*step(.45,fN);                       // foam caps on the crests
-  float fm=step(.7,n(q*vec2(.5,1.4)+vec2(t*.2,0.)))*smoothstep(.45,.75,hn); // streaks just below them
-  c=mix(c,rgb(238.,246.,250.),max(cap,fm)*(1.-smoothstep(300.,1500.,k))*.95);
-  c=mix(c,rgb(108.,156.,190.),smoothstep(400.,6000.,k)*.8);
+  // sea: mid-blue body, fine ripples, small sparkles, crest foam, pale haze (same look as the sea test page)
+  vec2 g; float hh=hgt(q,k,g);
+  float far, f2=1.-smoothstep(120.,900.,k);
+  vec2 rp=q*vec2(.38,.55);
+  g+=(vec2(n(rp+vec2(t*.35,0.)),n(rp+vec2(7.,t*.3)))-.5)*.55*f2;
+  far=1.-smoothstep(500.,4000.,k)*.85;
+  vec3 N=normalize(vec3(-g.x*far*1.2,1.,-g.y*far*1.2));
+  float nv=clamp(dot(N,-d),0.,1.), fr=clamp(.03+pow(1.-nv,4.)*.97,0.,1.);
+  float lt=clamp(.5+dot(g*far,normalize(vec2(.4,.9)))*1.6+hh*.05,0.,1.);
+  vec3 c=mix(vec3(.01,.1,.24),vec3(.06,.3,.54),lt);
+  c=mix(c,vec3(.5,.7,.86),fr*.5);
+  float sg=step(.9,n(q*vec2(.9,1.25)+vec2(t*.4,t*.25)))*step(.5,lt)*(1.-smoothstep(120.,800.,k));
+  c=mix(c,vec3(.95,.98,1.),sg*.9);
+  float hn=hh/(AMP*2.9);
+  c=mix(c,vec3(.85,.92,.95),smoothstep(.7,.85,hn)*step(.5,n(q*vec2(.5,1.3)+t*.15))*(1.-smoothstep(200.,900.,k))*.8);
+  c=mix(c,rgb(196.,213.,224.),smoothstep(500.,6000.,k)*.75);
   vec2 l=vec2(p.x*rot.x-p.y*rot.y,p.x*rot.y+p.y*rot.x); // ship axes: bow is +x
   float z=abs(l.y);
   if(run>.02){ float f=n(q*vec2(.3,.3)+t*.6);
