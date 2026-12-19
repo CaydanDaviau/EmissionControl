@@ -427,34 +427,40 @@ body.full #sensPage #scopeWrap,body.full #wpnPage #scopeWrap,body.full #defPage 
 /* landscape match HUD: the 3D view is the screen, the pages sit in a translucent panel over it (HD2) */
 #pnlHead{display:none}
 @media (orientation:landscape){
- body.hud #app{position:fixed;left:8px;right:8px;top:calc(env(safe-area-inset-top) + 50px);bottom:8px;width:auto;height:auto;margin:0;z-index:19;visibility:hidden;pointer-events:none;background:none;gap:6px 12px;grid-template-rows:auto auto minmax(0,1fr);padding:8px}
- body.hud.pnl #app{visibility:visible;pointer-events:auto;background:rgba(5,10,7,.62);border:1px solid var(--line-dim);border-radius:12px}
- body.hud #pnlTabs{display:flex;grid-column:1/-1;grid-row:2;gap:4px;background:rgba(0,0,0,.3);border-radius:8px;padding:3px}
- body.hud #pnlTabs button{flex:1;display:flex;align-items:center;justify-content:center;gap:8px;min-width:0;padding:8px 4px;font-size:13px;color:#fff;border:1px solid transparent;background:transparent;position:relative}
- body.hud #pnlTabs svg{width:20px;height:20px;flex:none}
+ body.hud #app{position:fixed;left:8px;right:8px;top:calc(env(safe-area-inset-top) + 36px);bottom:6px;width:auto;height:auto;margin:0;z-index:19;visibility:hidden;pointer-events:none;background:none;gap:4px 8px;grid-template-rows:auto auto minmax(0,1fr);padding:6px 8px}
+ body.hud.pnl #app{visibility:visible;pointer-events:auto;background:rgba(8,22,30,.66);backdrop-filter:blur(2px);border:1px solid #2a4a55;border-radius:10px}
+ body.pnl #v3d .v3look,body.pnl #v3d .v3cam,body.pnl #v3d .v3bar,body.pnl #v3d .tag{visibility:hidden}
+ body.hud #pnlTabs{display:flex;grid-column:1/-1;grid-row:2;gap:3px;background:rgba(0,0,0,.28);border-radius:6px;padding:2px}
+ body.hud #pnlTabs button{flex:1;display:flex;align-items:center;justify-content:center;gap:5px;min-width:0;min-height:0;padding:4px 2px;font-size:11px;white-space:nowrap;border-radius:5px;color:#fff;border:1px solid transparent;background:transparent;position:relative}
+ body.hud #pnlTabs svg{width:14px;height:14px;flex:none}
+ body.hud #pnlTabs span{overflow:hidden;text-overflow:ellipsis}
  body.hud #pnlTabs button.held{border-color:var(--g)}
- body.hud #pnlTabs button.held::after{content:"";position:absolute;top:4px;right:6px;width:6px;height:6px;border-radius:50%;background:var(--g)}
+ body.hud #pnlTabs button.held::after{content:"";position:absolute;top:3px;right:4px;width:4px;height:4px;border-radius:50%;background:var(--g)}
  body.hud #pnlTabs button.on{background:var(--g);color:#000;border-color:var(--g)}
  body.hud #pnlTabs button.on.held::after{background:#000}
- body.hud #pnlHead{display:flex;grid-column:1/-1;grid-row:1;align-items:center;justify-content:space-between;font-size:16px;color:#fff}
- body.hud #pnlX{width:40px;height:34px;padding:0;font-size:18px;color:#fff;border-color:#fff;background:transparent}
+ body.hud #pnlHead{display:flex;grid-column:1/-1;grid-row:1;align-items:center;justify-content:space-between;color:#fff;line-height:1.2}
+ body.hud #pnlName{font-size:13px;font-weight:bold}
+ body.hud #pnlSub{font-size:10px;color:var(--dim)}
+ body.hud #pnlX{width:30px;height:26px;min-width:0;padding:0;font-size:14px;color:#fff;border-color:#fff;background:transparent}
  body.hud #mon{display:flex;flex-direction:column;grid-column:1;grid-row:3;background:transparent}
  body.hud #main,body.hud .page{background:transparent}
- body.hud #keys{grid-row:3;margin-bottom:46px;background:transparent}
+ body.hud #keys{grid-row:3;margin-bottom:34px;background:transparent}
  body.hud #app.win #keys{padding-top:10px}
- body.hud #top{position:fixed;visibility:visible;pointer-events:auto;top:calc(env(safe-area-inset-top) + 4px);left:calc(env(safe-area-inset-left) + 8px);right:calc(env(safe-area-inset-right) + 91px);z-index:21;background:rgba(5,10,7,.6);border:1px solid var(--line-dim);border-radius:8px;padding:4px 8px}
- body.hud #viewB{z-index:22;visibility:visible}
+ body.hud #top{position:fixed;visibility:visible;pointer-events:auto;top:calc(env(safe-area-inset-top) + 4px);left:calc(env(safe-area-inset-left) + 8px);right:calc(env(safe-area-inset-right) + 64px);z-index:21;background:rgba(5,10,7,.6);border:1px solid var(--line-dim);border-radius:8px;padding:4px 8px}
+ body.hud #viewB{z-index:22;visibility:visible;width:48px;height:28px;line-height:28px;font-size:16px;margin:0;top:calc(env(safe-area-inset-top) + 4px);right:calc(env(safe-area-inset-right) + 8px)}
+ body.hud .nav{height:28px;width:56px;font-size:20px;line-height:20px;padding:0 0 3px;bottom:12px}
+ body.hud #navL{right:calc(env(safe-area-inset-right) + 74px)}body.hud #navR{right:calc(env(safe-area-inset-right) + 14px)}
  body.hud.pnl #viewB{transform:rotate(180deg)}
  body.hud .nav{display:none;z-index:20}body.hud.pnl .nav{display:block}
  body.hud #v3d button.x{display:none}
- body.hud #v3d .v3look{top:calc(env(safe-area-inset-top) + 54px);right:calc(env(safe-area-inset-right) + 230px)}
- body.hud #v3d .v3cam{top:calc(env(safe-area-inset-top) + 54px)}
+ body.hud #v3d .v3look{top:calc(env(safe-area-inset-top) + 40px);right:calc(env(safe-area-inset-right) + 230px)}
+ body.hud #v3d .v3cam{top:calc(env(safe-area-inset-top) + 40px)}
 }
 </style>
 </head>
 <body class="pre">
 <div id="app" class="win">
-  <div id="pnlHead"><span id="pnlName"></span><button id="pnlX" aria-label="Close panel">&#10005;</button></div>
+  <div id="pnlHead"><div><div id="pnlName"></div><div id="pnlSub"></div></div><button id="pnlX" aria-label="Close panel">&#10005;</button></div>
   <div id="pnlTabs"></div>
   <div id="mon">
   <div id="top">
@@ -1852,7 +1858,8 @@ function hudSync(){ const b=document.body, pre=b.classList.contains("pre");
   if(pre!==hudPre){ hudPre=pre; if(!pre&&hudMQ.matches&&!View3d.isOpen()){ View3d.open(); hudAuto=true; } }
   const hud=hudMQ.matches&&!pre&&View3d.isOpen(); if(!hud) hudPnl=false;
   b.classList.toggle("hud",hud); b.classList.toggle("pnl",hudPnl);
-  if(hud){ const t=Lobby.SHIP_TYPES.find(x=>x.id===(ship.type||SPO.ship)); $("pnlName").textContent=t?t.name:""; } }
+  if(hud){ const id=ship.type||SPO.ship, t=Lobby.SHIP_TYPES.find(x=>x.id===id), nat=Tech.nationOf(id), ti=Tech.tierOf(id);
+    $("pnlName").textContent=t?t.name.replace(/^\w+ \u00b7 /,""):""; $("pnlSub").textContent=[ti>=0?"Tier "+["I","II","III"][ti]:"",{US:"United States",RU:"Russia",CN:"China"}[nat]||""].filter(Boolean).join(" \u2022 "); } }
 hudMQ.addEventListener("change",()=>{ if(document.body.classList.contains("pre")) return;
   if(hudMQ.matches){ if(!View3d.isOpen()){ View3d.open(); hudAuto=true; } } else if(hudAuto&&View3d.isOpen()){ View3d.close(); hudAuto=false; } });
 function frame(t){
