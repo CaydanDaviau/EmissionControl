@@ -478,12 +478,6 @@ let wpm=null;
 function stepWp(s,q){ const w=q&&q.state==="air"&&q.wp; if(!w){ if(wpm) wpm.visible=false; return; }
   if(!wpm){ const mat=new THREE.MeshBasicMaterial({color:0xffb02e}); wpm=new THREE.Group(); const beam=new THREE.Mesh(new THREE.CylinderGeometry(6,6,500,6),mat); beam.position.y=250; const ring=new THREE.Mesh(new THREE.TorusGeometry(40,5,4,16),mat); ring.rotation.x=Math.PI/2; ring.position.y=3; wpm.add(beam,ring); scene.add(wpm); }
   wpm.visible=true; wpm.position.set(w.x*1852-px,0,-w.y*1852-pz); }
-// selected heading (HD4): a flat dashed line on the sea from the ship centre
-let hdl=null;
-function stepHdgLine(s){ const on=s.selHdg!==null&&s.selHdg!==undefined&&!s.sunk;
-  if(!hdl){ const g=new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0,0,0),new THREE.Vector3(1,0,0)]); hdl=new THREE.Line(g,new THREE.LineDashedMaterial({color:0xffffff,dashSize:45,gapSize:35,transparent:true,opacity:.8})); hdl.frustumCulled=false; scene.add(hdl); }
-  hdl.visible=!!on; if(!on) return; const h=hv(s.selHdg), L=4000;
-  hdl.geometry.setFromPoints([new THREE.Vector3(0,3,0),new THREE.Vector3(h[0]*L,3,h[1]*L)]); hdl.computeLineDistances(); }
 function stepHUnits(dt,s){ const live=new Set(); ship.updateMatrixWorld();
   for(const q of s.hunits||[]){ if(q.state==="lost"||q.state==="hangar") continue; live.add(q.id); let g=hunits.get(q.id); if(!g){ g=makeHUnit(); hunits.set(q.id,g); }
     const free=(q.state==="air"||q.state==="returning")&&!q.hold&&q.x!==undefined, d0=g.userData;
@@ -517,7 +511,7 @@ function draw(dt,s){
   const gdt=dt*Math.min(s.rate,4);
   stepWake(dt*s.rate,Math.min(1,Math.max(0,sp0)/30)); stepSpray(gdt,sp0,kind==="dd963"?77:kind==="ddg51"?79:kind==="cg47"?76:73);
   stepFx(gdt,dt,s); stepLand(s); stepUnits(dt,s);
-  sunkT=s.sunk?Math.min(40,sunkT+gdt):0; ship.position.y=-sunkT*1.25; stepHdgLine(s); // 50 m down: the mastheads go under too
+  sunkT=s.sunk?Math.min(40,sunkT+gdt):0; ship.position.y=-sunkT*1.25; // 50 m down: the mastheads go under too
   if(s.sunk) ship.rotation.set(0,yaw,0); ship.updateMatrixWorld();
   stepHUnits(dt,s); { const hg=s.hunitCam&&hunits.get(s.hunitCam)||null; if(!!hg!==hm){ hm=!!hg; dist=hm?70:280; preset=null; } if(hg) aim.set(hg.position.x,hg.position.y+2,hg.position.z); else aim.set(0,11,0);
     const hb=$(".hc"), t=s.hunitAir?(hm?"Ship":"{{huT}}"):""; hb.hidden=!t; if(t&&hb.textContent!==t) hb.textContent=t;
