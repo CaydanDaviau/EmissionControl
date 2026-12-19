@@ -21,7 +21,6 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--text);
 #spdB{display:flex;gap:2px;align-self:center;order:99;margin-left:auto}
 #spdB button{min-width:0;padding:3px 7px;font-size:11px;line-height:1.1}
 #spdB button.on{background:var(--act);color:#000}
-#dcB{display:none;order:100;width:auto;min-width:0;padding:3px 9px;font-size:11px;line-height:1.1;align-self:center;margin-left:6px}body.dccap #dcB{display:block}
 #dcOv{position:fixed;inset:0;z-index:14;background:rgba(0,0,0,.88);display:none;align-items:center;justify-content:center;padding:calc(env(safe-area-inset-top) + 8px) 8px 8px}#dcOv.show{display:flex}
 #dcBox{width:min(100%,520px);max-height:100%;overflow:auto;border:1px solid var(--dim);padding:8px;background:#0c0d0e}
 #dcBox h3{margin:0 0 6px;font-size:12px;letter-spacing:2px;font-weight:normal;color:#aaa;display:flex;justify-content:space-between}
@@ -337,6 +336,7 @@ body.full #sensPage #scopeWrap,body.full #wpnPage #scopeWrap,body.full #defPage 
 /* short info line, and on the Bridge the scope always fits, with the panels under it (portrait) */
 #top{padding:2px 6px;gap:0 9px;font-size:11px}
 #menuB{min-width:0;padding:2px 8px;font-size:13px}
+#menuB,#spdB button:not(.on){background:transparent;color:#fff;border-color:#fff}
 @media (orientation:portrait){
   #navPage #scopeWrap{flex:1 1 0;height:auto;min-height:0}
   #side{flex:0 0 36%;min-height:0}
@@ -426,7 +426,6 @@ body.full #sensPage #scopeWrap,body.full #wpnPage #scopeWrap,body.full #defPage 
   <div id="top">
     <button id="menuB">&#9776;</button>
     <div id="spdB"><button data-s="0" aria-label="Pause">||</button><button data-s="1" aria-label="1x">&gt;</button><button data-s="5" aria-label="5x">&gt;&gt;</button><button data-s="25" aria-label="25x">&gt;&gt;&gt;</button></div>
-    <button id="dcB" aria-label="Damage control">DC</button>
     <div class="st" id="stName">BRIDGE</div>
     <div><b>POS</b> <span id="pos"></span></div>
     <div class="hide-s"><b>UTC</b> <span id="utc"></span></div>
@@ -1743,7 +1742,7 @@ let deadKey="";
 let dcSel=-1, dcKey="";
 const DCN=["BRIDGE","SENSORS","WEAPONS","DEFENSE"], dcCol=p=>p>=70?"#3fbf8a":p>=40?"#d9a74a":"#d9534f";
 function dcUi(){ const show=!spectating&&!!ship.cap&&!document.body.classList.contains("pre"), ov=$("dcOv");
-  document.body.classList.toggle("dccap",show); $("dcB").style.marginLeft=$("spdB").offsetParent?"6px":"auto";
+  document.body.classList.toggle("dccap",show);
   if(!show){ ov.classList.remove("show"); return; } if(!ov.classList.contains("show")) return;
   const hp=ship.hp||[100,100,100,100], dc=ship.dc||{teams:2,busy:[],left:[]}, free=dc.teams-dc.busy.length, key=[hp.join(),dc.teams,dc.busy.join(),(dc.left||[]).join(),(ship.fixed||[]).join(),dcSel,!!ship.sunk].join("|"); if(key===dcKey) return; dcKey=key;
   const box=$("dcBox"); box.innerHTML="";
@@ -1757,7 +1756,6 @@ function dcUi(){ const show=!spectating&&!!ship.cap&&!document.body.classList.co
     const b=mk("button","","REPAIR"); b.disabled=!!why; b.onclick=()=>{ cmdr({type:"repair",stn:dcSel}); }; act.appendChild(b); if(why) act.appendChild(mk("div","note",why)); }
   else act.appendChild(mk("div","note","Tap a section."));
   const c=mk("button","","CLOSE"); c.style.marginLeft="auto"; c.onclick=()=>{ ov.classList.remove("show"); }; act.appendChild(c); box.appendChild(act); }
-$("dcB").onclick=()=>{ dcKey=""; $("dcOv").classList.add("show"); dcUi(); };
 // ---- hunit section (stage H1): count on deck, SEND HUNIT / CANCEL, status with countdown ----
 let hunitKey="";
 const hunitLeft=h=>h.left!==undefined?h.left:Math.ceil(h.t||0), hunitProg=h=>h.prog!==undefined?h.prog:h.state==="starting"?1-(h.t||0)/(h.total||1):h.state==="air"?1:0;

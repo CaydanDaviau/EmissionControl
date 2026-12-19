@@ -12,13 +12,14 @@ function dom(){
   '#v3d .tag{position:absolute;background:#eef2f4;border:2px solid #10181f;border-left:6px solid #2f6fe0;box-shadow:2px 2px 0 #10181f;padding:1px 6px;font-size:12px;font-weight:bold;color:#10181f;white-space:nowrap;pointer-events:none;text-transform:uppercase}#v3d .t2{border-left-color:#ffa51f}#v3d [hidden]{display:none}'+
   '#v3d .v3bar{position:absolute;left:0;right:0;bottom:calc(env(safe-area-inset-bottom) + 8px);display:flex;gap:6px;justify-content:center;flex-wrap:wrap;padding:0 12px}'+
   '#v3d button{font:bold 11px "Roboto Mono",monospace;text-transform:uppercase;background:#eef2f4;color:#10181f;border:2px solid #10181f;border-radius:0;box-shadow:2px 2px 0 #10181f;padding:10px 8px}'+
+  '#v3d .v3cam{position:absolute;right:calc(env(safe-area-inset-right) + 10px);top:calc(env(safe-area-inset-top) + 56px);display:flex;gap:6px}#v3d .v3cam button{padding:6px 8px;font-size:10px}'+
   '#v3d button.x{position:absolute;right:calc(env(safe-area-inset-right) + 10px);top:calc(env(safe-area-inset-top) + 8px);width:46px;height:42px;padding:0;font-size:20px}'+
   '#v3d .v3look{position:absolute;left:calc(env(safe-area-inset-left) + 10px);right:66px;top:calc(env(safe-area-inset-top) + 8px);display:flex;gap:6px}#v3d .v3look .who{min-width:0;min-height:42px}#v3d .v3look .prev,#v3d .v3look .next{width:42px;font-size:16px}'+
   '#v3d .err{position:absolute;top:40%;left:16px;right:16px;text-align:center;color:#eef2f4}</style>'+
   '<canvas></canvas><svg><polyline fill="none" stroke="#2f6fe0" stroke-width="2"/><polyline fill="none" stroke="#ffa51f" stroke-width="2"/></svg>'+
   '<div class="tag t1" hidden></div><div class="tag t2" hidden>RADAR ON</div><div class="err" hidden></div>'+
   '<div class="v3look"><button class="prev" aria-label="Previous contact">&#9664;</button><button class="who">Own ship</button><button class="next" aria-label="Next contact">&#9654;</button></div>'+
-  '<div class="v3bar"><button data-v="q">Quarter</button><button data-v="s">Side</button><button data-v="t">Top</button><button data-v="b">Bow</button><button class="hc" hidden></button><button class="ld" hidden></button><button class="cam"></button><button class="px"></button></div>'+
+  '<div class="v3bar"><button class="hc" hidden></button><button class="ld" hidden></button></div><div class="v3cam"><button class="cam"></button><button class="px"></button></div>'+
   '<button class="x" aria-label="Close">&#10005;</button>';
   document.body.appendChild(el);
   el.querySelector(".x").onclick=close;
@@ -535,7 +536,6 @@ cv.onpointermove=e=>{ const o=P.get(e.pointerId); if(!o) return; const dx=e.clie
   else { const [a,b]=[...P.values()], g=Math.hypot(a[0]-b[0],a[1]-b[1]); if(gap&&g) dist=clampD(dist*gap/g); gap=g; } };
 cv.onpointerup=cv.onpointercancel=e=>{ P.delete(e.pointerId); gap=0; };
 cv.onwheel=e=>{ e.preventDefault(); if(look!==null) zoom=Math.max(1,Math.min(40,zoom/(1+e.deltaY*.001))); else dist=clampD(dist*(1+e.deltaY*.001)); };
-el.querySelectorAll("[data-v]").forEach(b=>b.onclick=()=>{ look=null; preset=V[b.dataset.v]; [az,ev,dist]=preset; if(hm) dist*=.2; if(!follow) az-=yaw; });
 const camUi=()=>{ $(".cam").textContent="Cam: "+(follow?"follow":"free"); };
 $(".ld").onclick=()=>{ if(window.View3d.onLand) window.View3d.onLand(); };
 $(".hc").onclick=()=>{ if(window.View3d.onHUnit) window.View3d.onHUnit(); };
