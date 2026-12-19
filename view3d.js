@@ -472,10 +472,11 @@ function stepLand(s){
 const full=new THREE.PlaneGeometry(2,2), flat=new THREE.OrthographicCamera(-1,1,1,-1,0,1);
 const bg=new THREE.Scene(); bg.add(new THREE.Mesh(full,back));
 const rt=new THREE.WebGLRenderTarget(4,4,{minFilter:THREE.NearestFilter,magFilter:THREE.NearestFilter});
-const comp=new THREE.ShaderMaterial({transparent:true,depthTest:false,depthWrite:false,uniforms:{m:{value:rt.texture},px:{value:new THREE.Vector2()}},
+const comp=new THREE.ShaderMaterial({transparent:true,depthTest:false,depthWrite:false,uniforms:{m:{value:rt.texture},px:{value:new THREE.Vector2()},th:{value:0}},
  vertexShader:"varying vec2 v; void main(){ v=uv; gl_Position=vec4(position.xy,0.,1.); }",
- fragmentShader:"precision highp float; varying vec2 v; uniform sampler2D m; uniform vec2 px; void main(){ vec4 c=texture2D(m,v); if(c.a>.5){ gl_FragColor=vec4(floor(c.rgb*24.+.5)/24.,1.); return; } float a=max(max(texture2D(m,v+vec2(px.x,0.)).a,texture2D(m,v-vec2(px.x,0.)).a),max(texture2D(m,v+vec2(0.,px.y)).a,texture2D(m,v-vec2(0.,px.y)).a)); if(a<.9) discard; gl_FragColor=vec4(.07,.1,.13,1.); }"});
+ fragmentShader:"precision highp float; varying vec2 v; uniform sampler2D m; uniform vec2 px; uniform float th; void main(){ vec4 c=texture2D(m,v); if(c.a>.5){ if(th>0.){ float l=dot(c.rgb,vec3(.3,.59,.11)); gl_FragColor=vec4(vec3(min(1.,(th>1.5?.62:.5)+l*(th>1.5?.5:.4))),1.); return; } gl_FragColor=vec4(floor(c.rgb*24.+.5)/24.,1.); return; } float a=max(max(texture2D(m,v+vec2(px.x,0.)).a,texture2D(m,v-vec2(px.x,0.)).a),max(texture2D(m,v+vec2(0.,px.y)).a,texture2D(m,v-vec2(0.,px.y)).a)); if(a<.9) discard; gl_FragColor=vec4(.07,.1,.13,1.); }"});
 const top=new THREE.Scene(); top.add(new THREE.Mesh(full,comp));
+const dimM=new THREE.ShaderMaterial({transparent:true,depthTest:false,depthWrite:false,uniforms:{a:{value:0}},vertexShader:"void main(){ gl_Position=vec4(position.xy,0.,1.); }",fragmentShader:"precision highp float; uniform float a; void main(){ gl_FragColor=vec4(0.,0.,0.,a); }"}), dimS=new THREE.Scene(); dimS.add(new THREE.Mesh(full,dimM));
 let W=1,H=1;
 function size(){ const r=el.getBoundingClientRect(); if(!r.width||!r.height) return; W=r.width; H=r.height; const short=Math.min(LV[lv][1],Math.min(W,H)*(window.devicePixelRatio||1)), k=short/Math.min(W,H);
   const w=Math.round(W*k), h=Math.round(H*k); R.setSize(w,h,false); rt.setSize(w,h); comp.uniforms.px.value.set(1/w,1/h); cam.aspect=W/H; cam.updateProjectionMatrix();
@@ -538,13 +539,13 @@ function draw(dt,s){
   stepHUnits(dt,s); { const hg=s.hunitCam&&hunits.get(s.hunitCam)||null; if(!!hg!==hm){ hm=!!hg; dist=hm?70:280; preset=null; } if(hg) aim.set(hg.position.x,hg.position.y+2,hg.position.z); else aim.set(0,11,0);
     const hb=$(".hc"), t=s.hunitAir?(hm?"Ship":"{{huT}}"):""; hb.hidden=!t; if(t&&hb.textContent!==t) hb.textContent=t;
     const fq=hm&&(s.hunits||[]).find(q=>q.id===s.hunitCam), lb=$(".ld"), lt=fq?(fq.state==="returning"?"Cancel land":"Land"):""; lb.hidden=!lt; if(lt&&lb.textContent!==lt) lb.textContent=lt; stepWp(s,fq); }
-  scp=s.scope||null; cv.style.filter=scp&&scp.thermal?"grayscale(1) contrast(1.5) brightness(1.15)":""; place(); ship.updateMatrixWorld();
+  scp=s.scope||null; { const th=scp&&scp.thermal?(scp.gen>1?2:1):0; comp.uniforms.th.value=th; dimM.uniforms.a.value=th?(th>1?.72:.6):0; cv.style.filter=th===2?"grayscale(1) contrast(1.6) brightness(1.1)":th===1?"grayscale(1) sepia(1) hue-rotate(58deg) saturate(2.6) contrast(1.25) brightness(1.05) blur(.9px)":""; } place(); ship.updateMatrixWorld();
   const U=back.uniforms, wrap=x=>((x%20000)+20000)%20000;
   U.t.value=T%3600; U.off.value.set(wrap(px),wrap(pz)); U.rot.value.set(Math.cos(yaw),Math.sin(yaw));
   U.run.value=Math.min(1,Math.abs(s.spd)/30);
   U.eye.value.copy(cam.position); U.inv.value.multiplyMatrices(cam.matrixWorld,cam.projectionMatrixInverse);
   R.setRenderTarget(rt); R.setClearColor(0,0); R.clear(); R.render(scene,cam);
-  R.setRenderTarget(null); R.clear(); R.render(bg,flat); R.render(sea2,cam); R.render(top,flat);
+  R.setRenderTarget(null); R.clear(); R.render(bg,flat); R.render(sea2,cam); if(dimM.uniforms.a.value>0) R.render(dimS,flat); R.render(top,flat);
   { const u=look!==null&&others.get(look), t=u?(u.q.mine&&u.q.name?u.q.name+" \u00b7 ":"")+"BRG "+String(Math.round(brgOf(u))%360).padStart(3,"0")+" \u00b7 "+Math.round(zoom)+"\u00d7":"Own ship", e=$(".who"); if(e.textContent!==t) e.textContent=t; }
   const sp=kind==="dd963", t1=$(".t1"); if(t1.textContent!==s.name) t1.textContent=s.name;
   tag(t1,lines2[0],sp?[25.1,38.5,0]:kind==="ddg51"?[16,43,0]:kind==="cg47"?[22.5,35,0]:[12,33,0],-70,-30,!s.sunk&&look===null&&!hm); tag($(".t2"),lines2[1],sp?[-4.6,39.5,0]:kind==="ddg51"?[17,32,0]:kind==="cg47"?[-5,47,0]:[-10,19,0],170,-30,s.radar&&!s.sunk&&look===null&&!hm);

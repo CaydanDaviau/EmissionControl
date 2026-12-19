@@ -172,23 +172,23 @@
   const SHIPS = { dd963: { nation: "US", hunit: { type: "hu1", count: 1 }, radar: 55, md: 5, pq: 0.5, tq: 0.5, kt: 32.5, tubes: 6, rt: "RT-A", ld: [8, 45, 24, 0],
       rcs: 14000, counterReload: 7, lrReload: 12,
       guns: [{ cls: "close", idle: 0, lim: 150, rate: 25, elMin: -10, elMax: 65, elIdle: 7, ammo: 40 }, { cls: "close", idle: 180, lim: 150, rate: 25, elMin: -10, elMax: 65, elIdle: 7, ammo: 40 }] }, // guns: model order; idle / lim = bearing from the bow and the half-arc either side of it (the rest is blocked by the own ship); deg, deg/s
-    ddg51: { nation: "US", hunit: { type: "hu2", count: 2 }, radar: 70, md: 8, pq: 0.75, tq: 0.5, kt: 31, tubes: 6, rt: "RT-A", ld: [8, 16, 58, 16],
+    ddg51: { nation: "US", thermal: 2, hunit: { type: "hu2", count: 2 }, radar: 70, md: 8, pq: 0.75, tq: 0.5, kt: 31, tubes: 6, rt: "RT-A", ld: [8, 16, 58, 16],
       rcs: 8000, counterReload: 7, lrReload: 12,
       guns: [{ cls: "close", idle: 0, lim: 150, rate: 25, elMin: -10, elMax: 65, elIdle: 7, ammo: 40 }] }, // guns: one Mk 45 (view3d mk45), same data as dd963
-    cg47: { nation: "US", hunit: { type: "hu1", count: 2 }, radar: 80, md: 10, pq: 1, tq: 0.75, kt: 32.5, tubes: 6, rt: "RT-A", ld: [8, 26, 72, 24],
+    cg47: { nation: "US", thermal: 1, hunit: { type: "hu1", count: 2 }, radar: 80, md: 10, pq: 1, tq: 0.75, kt: 32.5, tubes: 6, rt: "RT-A", ld: [8, 26, 72, 24],
       rcs: 14000, counterReload: 5.5, lrReload: 9.5,
       guns: [{ cls: "close", idle: 0, lim: 150, rate: 25, elMin: -10, elMax: 65, elIdle: 7, ammo: 40 }, { cls: "close", idle: 180, lim: 150, rate: 25, elMin: -10, elMax: 65, elIdle: 7, ammo: 40 }] }, // guns: Mk 45 fore, Mk 45 aft (build order in view3d tico)
-    pr956: { nation: "RU", hunit: { type: "hr1", count: 1 }, radar: 50, md: 4, pq: 0.4, tq: 0.4, kt: 32.7, tubes: 4, ld: [8, 0, 48, 0],
+    pr956: { nation: "RU", thermal: 1, hunit: { type: "hr1", count: 1 }, radar: 50, md: 4, pq: 0.4, tq: 0.4, kt: 32.7, tubes: 4, ld: [8, 0, 48, 0],
       rcs: 15000, counterReload: 7, lrReload: 12, },
-    pr11551: { nation: "RU", hunit: { type: "hr1", count: 2 }, radar: 60, md: 6, pq: 0.7, tq: 0.65, kt: 29, tubes: 8, rt: "RT-B", rtRange: 27, ld: [8, 0, 64, 0],
+    pr11551: { nation: "RU", thermal: 1, hunit: { type: "hr1", count: 2 }, radar: 60, md: 6, pq: 0.7, tq: 0.65, kt: 29, tubes: 8, rt: "RT-B", rtRange: 27, ld: [8, 0, 64, 0],
       rcs: 13000, counterReload: 7, lrReload: 12, },
-    pr1164: { nation: "RU", hunit: { type: "hr1", count: 1 }, radar: 70, md: 7, pq: 0.8, tq: 0.75, kt: 32, tubes: 10, ld: [0, 16, 40, 64],
+    pr1164: { nation: "RU", thermal: 2, hunit: { type: "hr1", count: 1 }, radar: 70, md: 7, pq: 0.8, tq: 0.75, kt: 32, tubes: 10, ld: [0, 16, 40, 64],
       rcs: 20000, counterReload: 6.5, lrReload: 11, h1Cost: 4, salvoCap: 8, def: { h1: 8, counter: 24, lrcounter: 64 } },
-    t052c: { nation: "CN", hunit: { type: "hc1", count: 1 }, radar: 60, md: 6, pq: 0.7, tq: 0.65, kt: 29, tubes: 6, ld: [0, 8, 0, 48],
+    t052c: { nation: "CN", thermal: 1, hunit: { type: "hc1", count: 1 }, radar: 60, md: 6, pq: 0.7, tq: 0.65, kt: 29, tubes: 6, ld: [0, 8, 0, 48],
       rcs: 10000, counterReload: 7, lrReload: 12, },
-    t052d: { nation: "CN", hunit: { type: "hc1", count: 2 }, radar: 70, md: 8, pq: 0.9, tq: 0.85, kt: 30, tubes: 6, rt: "RT-C", ld: [0, 16, 16, 32],
+    t052d: { nation: "CN", thermal: 2, hunit: { type: "hc1", count: 2 }, radar: 70, md: 8, pq: 0.9, tq: 0.85, kt: 30, tubes: 6, rt: "RT-C", ld: [0, 16, 16, 32],
       rcs: 8000, counterReload: 7, lrReload: 12, },
-    t055: { nation: "CN", hunit: { type: "hc2", count: 2 }, radar: 80, md: 10, pq: 1, tq: 1, kt: 30, tubes: 6, rt: "RT-C", ld: [0, 24, 24, 64],
+    t055: { nation: "CN", thermal: 2, hunit: { type: "hc2", count: 2 }, radar: 80, md: 10, pq: 1, tq: 1, kt: 30, tubes: 6, rt: "RT-C", ld: [0, 24, 24, 64],
       rcs: 7000, counterReload: 5.5, lrReload: 9.5, } };
   for (const k in SHIPS) Object.assign(SHIPS[k], NAMES[k] || {}); // display names live in shipnames.js
   const classOf = u => SHIPS[u && u.type] || SHIPS.ddg51;

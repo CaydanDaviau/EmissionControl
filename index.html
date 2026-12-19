@@ -474,6 +474,7 @@ body.hud.scp #brHud,body.hud.scp #snHud,body.hud.scp #gunHud,body.hud.scp #viewB
 #scpZt{position:relative;width:56px;height:34vh;touch-action:none}
 #scpZt i{position:absolute;left:50%;top:0;bottom:0;width:2px;margin-left:-1px;background:rgba(255,255,255,.55);border-radius:1px}
 #scpZk{position:absolute;left:50%;width:40px;height:40px;margin:-20px 0 0 -20px;border-radius:50%;border:2px solid rgba(255,255,255,.8);background:rgba(20,30,38,.45) radial-gradient(#fff,#fff) center/20px 2px no-repeat;box-shadow:0 -7px 0 -5px #fff,0 7px 0 -5px #fff}
+#scpHud[data-th="1"]::after{content:"";position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(rgba(0,0,0,.18) 0 1px,transparent 1px 3px);z-index:-1}
 #scpMap{position:absolute;left:50%;margin-left:-55px;bottom:calc(env(safe-area-inset-bottom) + 14px);width:110px;height:110px;pointer-events:none}
 #scpMsg{position:absolute;left:50%;bottom:calc(env(safe-area-inset-bottom) + 26px);transform:translateX(-50%);font:bold 13px monospace;color:#fff;text-shadow:0 1px 3px #000;pointer-events:none}
 #scpBtns{position:absolute;top:calc(env(safe-area-inset-top) + 10px);right:calc(env(safe-area-inset-right) + 12px);display:flex;gap:8px}
@@ -1877,7 +1878,7 @@ View3d.init(()=>({hunitCam:(flown()||{}).id||null,hunitAir:hunitAirList().length
   close:document.body.classList.contains("pre")||!!document.querySelector(".ov.show:not(#menu)"),
   // events drawn in the view (only what this player's screen already receives)
   m0s,counters:ship.def.counters.concat(allies.flatMap(a=>a.def.counters),gFoeCounters),allies,hitSeq:ship.hitSeq||0,hitMsg:ship.hitMsg||"",strikeSeq:ship.strikeSeq||0,strikeMsg:ship.strikeMsg||"",
-  damage:ship.dead.filter(Boolean).length,sunk:!!ship.sunk,chaff:ship.def.chaff,noise:ship.def.noise,c1:ship.def.c1On,guns:ship.guns||null,gunSeq:ship.gunSeq||0,shells:ship.shells||[],gunImp:ship.gunImp||null,aimNow:ship.aim||null,scope:scpOn?{brg:scpBrg,el:scpEl,fov:32/scpZm,thermal:scpThm}:null}));
+  damage:ship.dead.filter(Boolean).length,sunk:!!ship.sunk,chaff:ship.def.chaff,noise:ship.def.noise,c1:ship.def.c1On,guns:ship.guns||null,gunSeq:ship.gunSeq||0,shells:ship.shells||[],gunImp:ship.gunImp||null,aimNow:ship.aim||null,scope:scpOn?{brg:scpBrg,el:scpEl,fov:32/scpZm,thermal:scpThm,gen:((Sim.SHIPS[ship.type||SPO.ship]||{}).thermal)||1}:null}));
 // ---- damage: destroyed stations show DESTROYED; ----
 const STN_SHORT=["BRG","SENS","WPN","DEF"];
 function applyDmg(){ const hd=i=>!ship.holds||ship.holds[i]; // stations you do not hold: view only
@@ -2020,7 +2021,7 @@ function gunUi(){ if(!document.body.classList.contains("hud")){ if(scpOn) scpClo
     const fb=$("scpFire"); if(fb.children.length!==gs.length) fb.innerHTML=gs.map((g,i)=>'<button data-i="'+i+'"></button>').join("");
     gs.forEach((g,i)=>{ const b=fb.children[i], why=g.blocked?"BLOCKED":!(g.ammo>0)?"NO AMMO":g.cd>0?"RELOAD "+Math.ceil(g.cd)+"s":""; b.disabled=!!why; b.innerHTML="FIRE G"+(i+1)+"<small>"+(why||"READY")+" \u00b7 "+g.ammo+" RDS \u00b7 "+g.reach+" NM"+"</small>"; });
     if(scpMsgT&&performance.now()>scpMsgT){ scpMsgT=0; $("scpMsg").textContent=""; }
-    $("scpThm").classList.toggle("on",scpThm);
+    $("scpThm").classList.toggle("on",scpThm); $("scpHud").dataset.th=scpThm?String(((Sim.SHIPS[ship.type||SPO.ship]||{}).thermal)||1):"";
     { const rel=Sim.norm((ship.hdg||0)-scpBrg), n=gs.length; // camera bearing is up; ship and turrets turn relative to it
       $("scpShip").setAttribute("transform","rotate("+rel+")");
       $("scpShip").innerHTML='<path d="M0-30L8-10L8 26L-8 26L-8-10Z" fill="rgba(255,255,255,.18)" stroke="#fff" stroke-width="1.4"/>'+gs.map((g,i)=>{ const y=n>1?-16+i*(40/(n-1)):0, r=(g.brg||0)*Math.PI/180, c=g.blocked?"#ff5a4a":"#3fe08a"; return '<circle cx="0" cy="'+y+'" r="3.5" fill="'+c+'"/><line x1="0" y1="'+y+'" x2="'+(Math.sin(r)*16).toFixed(1)+'" y2="'+(y-Math.cos(r)*16).toFixed(1)+'" stroke="'+c+'" stroke-width="2.4" stroke-linecap="round"/>'; }).join(""); } } }
