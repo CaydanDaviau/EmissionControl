@@ -461,9 +461,9 @@ body.hud:not(.pnl):not(.pre):not(.scp) #gunHud{display:flex;position:fixed;z-ind
 #scpHud{display:none}
 body.hud.scp:not(.pre) #scpHud{display:block;position:fixed;inset:0;z-index:25;touch-action:none;cursor:crosshair}
 body.hud.scp #brHud,body.hud.scp #snHud,body.hud.scp #gunHud,body.hud.scp #viewB,body.hud.scp #top,body.hud.scp #v3d .v3cam,body.hud.scp #v3d .v3look,body.hud.scp #v3d .v3bar{display:none!important}
-#scpVig{position:absolute;inset:0;pointer-events:none;--rx:62vw;--ry:70vh;background:radial-gradient(ellipse var(--rx) var(--ry) at 50% 50%,transparent 58%,rgba(0,0,0,.9) 85%,#000 100%)}
+#scpVig{position:absolute;left:50%;top:50%;width:140vw;height:140vh;margin:-70vh 0 0 -70vw;pointer-events:none;will-change:transform;box-shadow:0 0 0 100vmax #000;background:radial-gradient(ellipse 50% 50% at 50% 50%,transparent 58%,rgba(0,0,0,.9) 85%,#000 100%)}
 #scpCross{position:absolute;inset:0;pointer-events:none}
-#scpCross svg{--k:1;transform-origin:50% 50%;width:100%;height:100%;display:block;filter:drop-shadow(0 0 1.5px rgba(255,255,255,.75))}
+#scpCross svg{width:100%;height:100%;display:block}
 #scpInfo{position:absolute;top:calc(env(safe-area-inset-top) + 10px);left:50%;transform:translateX(-50%);display:flex;gap:14px;align-items:center;pointer-events:none;font:bold 12px monospace;color:#fff;text-shadow:0 1px 3px #000;background:rgba(0,0,0,.38);padding:4px 10px;border-radius:6px;border:1px solid rgba(255,255,255,.2)}
 #scpTur span{margin-left:8px;color:#3fe08a}#scpTur span.blk{color:#ff5a4a}
 #scpFire{position:absolute;right:calc(env(safe-area-inset-right) + 14px);bottom:calc(env(safe-area-inset-bottom) + 18px);display:flex;flex-direction:column;gap:10px}
@@ -1987,6 +1987,7 @@ $("hRad").onpointerdown=()=>{ $("radB").onpointerdown(); snUi(); };
 $("hChaff").onclick=()=>{ snSay(cmdr({type:"deploy_chaff"}).msg); snUi(); };
 $("hNoise").onclick=()=>{ snSay(cmdr({type:"deploy_noise"}).msg); snUi(); };
 // ---- HD6: gun AIM button and full-screen crosshair scope (no fire yet) ----
+const setH=(el,h)=>{ if(el._h!==h){ el._h=h; el.innerHTML=h; } };
 const SCP_U=62.5/4; let scpRk=0;
 function scpReticle(k){ // ticks in mils: step and tick height follow the zoom, so some stay on screen at any zoom; stroke is constant
   const U=SCP_U, L=['<path d="M-3000 0H3000M0-3000V3000" stroke="#000" stroke-width="0.6" vector-effect="non-scaling-stroke"/>'], st=k<2.5?4:k<6?1:0.25, lim=30.7/k+st, P=(d)=>L.push('<path d="'+d+'" stroke="#000" stroke-width="0.6" vector-effect="non-scaling-stroke"/>');
@@ -2016,15 +2017,15 @@ function gunUi(){ if(!document.body.classList.contains("hud")){ if(scpOn) scpClo
   $("gunHud").style.display=ok?"":"none"; $("hAim").disabled=!can;
   if(scpOn&&!can) scpClose();
   document.body.classList.toggle("scp",scpOn);
-  if(scpOn){ { const k=scpZm/2; if(Math.abs(k-scpRk)>scpRk*0.01){ scpRk=k; scpReticle(k); } $("scpVig").style.setProperty("--rx",(62*k).toFixed(1)+"vw"); $("scpVig").style.setProperty("--ry",(70*k).toFixed(1)+"vh"); } $("scpRd").textContent="BRG "+pad3(Sim.norm(Math.round(scpBrg)))+"\u00b0  EL "+(scpEl>=0?"+":"")+scpEl.toFixed(1)+"\u00b0";
-    $("scpTur").innerHTML=gs.map((g,i)=>'<span class="'+(g.blocked?"blk":"")+'">G'+(i+1)+" "+(g.blocked?"BLOCKED":pad3(Sim.norm(Math.round(g.brg)))+"\u00b0")+"</span>").join("");
+  if(scpOn){ { const k=scpZm/2; if(Math.abs(k-scpRk)>scpRk*0.01){ scpRk=k; scpReticle(k); } $("scpVig").style.transform="scale("+k.toFixed(3)+")"; } $("scpRd").textContent="BRG "+pad3(Sim.norm(Math.round(scpBrg)))+"\u00b0  EL "+(scpEl>=0?"+":"")+scpEl.toFixed(1)+"\u00b0";
+    setH($("scpTur"),gs.map((g,i)=>'<span class="'+(g.blocked?"blk":"")+'">G'+(i+1)+" "+(g.blocked?"BLOCKED":pad3(Sim.norm(Math.round(g.brg)))+"\u00b0")+"</span>").join(""));
     const fb=$("scpFire"); if(fb.children.length!==gs.length) fb.innerHTML=gs.map((g,i)=>'<button data-i="'+i+'"></button>').join("");
-    gs.forEach((g,i)=>{ const b=fb.children[i], why=g.blocked?"BLOCKED":!(g.ammo>0)?"NO AMMO":g.cd>0?"RELOAD "+Math.ceil(g.cd)+"s":""; b.disabled=!!why; b.innerHTML="FIRE G"+(i+1)+"<small>"+(why||"READY")+" \u00b7 "+g.ammo+" RDS \u00b7 "+g.reach+" NM"+"</small>"; });
+    gs.forEach((g,i)=>{ const b=fb.children[i], why=g.blocked?"BLOCKED":!(g.ammo>0)?"NO AMMO":g.cd>0?"RELOAD "+Math.ceil(g.cd)+"s":""; b.disabled=!!why; setH(b,"FIRE G"+(i+1)+"<small>"+(why||"READY")+" \u00b7 "+g.ammo+" RDS \u00b7 "+g.reach+" NM"+"</small>"); });
     if(scpMsgT&&performance.now()>scpMsgT){ scpMsgT=0; $("scpMsg").textContent=""; }
     $("scpThm").classList.toggle("on",scpThm); $("scpHud").dataset.th=scpThm?String(((Sim.SHIPS[ship.type||SPO.ship]||{}).thermal)||1):"";
     { const rel=Sim.norm((ship.hdg||0)-scpBrg), n=gs.length; // camera bearing is up; ship and turrets turn relative to it
       $("scpShip").setAttribute("transform","rotate("+rel+")");
-      $("scpShip").innerHTML='<path d="M0-30L8-10L8 26L-8 26L-8-10Z" fill="rgba(255,255,255,.18)" stroke="#fff" stroke-width="1.4"/>'+gs.map((g,i)=>{ const y=n>1?-16+i*(40/(n-1)):0, r=(g.brg||0)*Math.PI/180, c=g.blocked?"#ff5a4a":"#3fe08a"; return '<circle cx="0" cy="'+y+'" r="3.5" fill="'+c+'"/><line x1="0" y1="'+y+'" x2="'+(Math.sin(r)*16).toFixed(1)+'" y2="'+(y-Math.cos(r)*16).toFixed(1)+'" stroke="'+c+'" stroke-width="2.4" stroke-linecap="round"/>'; }).join(""); } } }
+      setH($("scpShip"),'<path d="M0-30L8-10L8 26L-8 26L-8-10Z" fill="rgba(255,255,255,.18)" stroke="#fff" stroke-width="1.4"/>'+gs.map((g,i)=>{ const y=n>1?-16+i*(40/(n-1)):0, r=(g.brg||0)*Math.PI/180, c=g.blocked?"#ff5a4a":"#3fe08a"; return '<circle cx="0" cy="'+y+'" r="3.5" fill="'+c+'"/><line x1="0" y1="'+y+'" x2="'+(Math.sin(r)*16).toFixed(1)+'" y2="'+(y-Math.cos(r)*16).toFixed(1)+'" stroke="'+c+'" stroke-width="2.4" stroke-linecap="round"/>'; }).join("")); } } }
 function hudSync(){ const b=document.body, pre=b.classList.contains("pre");
   if(pre!==hudPre){ hudPre=pre; if(!pre&&hudMQ.matches&&!View3d.isOpen()){ View3d.open(); hudAuto=true; } }
   const ovUp=!!document.querySelector(".ov.show"); // the menu closes the 3D view; bring it back when the menu goes away

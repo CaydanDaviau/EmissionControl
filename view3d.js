@@ -425,7 +425,7 @@ function stepFx(gdt,dt,s){
 const NM=1852, SEE=55000, FINE=14000, landM=new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide});
 const farM=new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide,transparent:true,opacity:.8,blending:THREE.NoBlending}); // alpha .8 = no dark outline far off
 const GROUND=[[9,0xc2b694],[120,0x7f8a5c],[320,0x6b7a50],[600,0x77735a],[950,0x8a8378],[1e9,0xaaa59c]].map(([h,c])=>[h,new THREE.Color(c).multiplyScalar(.68)]);
-scene.fog=new THREE.Fog(0xaac2d3,5000,SEE+5000);
+scene.fog=new THREE.Fog(0xaac2d3,SEE*.7,SEE+2000); const FOG_N=SEE*.7, FOG_F=SEE+2000; // fog only near the max render distance; thermal sees through it
 const tiles=new Map();
 function cut(p,axis,v,keep){ const out=[]; for(let i=0;i<p.length;i++){ const a=p[i], b=p[(i+1)%p.length], A=(a[axis]-v)*keep, B=(b[axis]-v)*keep;
   if(A>=0) out.push(a); if((A<0&&B>0)||(A>0&&B<0)){ const k=A/(A-B), q=[a[0]+(b[0]-a[0])*k,a[1]+(b[1]-a[1])*k]; q[axis]=v; out.push(q); } } return out; }
@@ -543,7 +543,7 @@ function draw(dt,s){
   stepHUnits(dt,s); { const hg=s.hunitCam&&hunits.get(s.hunitCam)||null; if(!!hg!==hm){ hm=!!hg; dist=hm?70:280; preset=null; } if(hg) aim.set(hg.position.x,hg.position.y+2,hg.position.z); else aim.set(0,11,0);
     const hb=$(".hc"), t=s.hunitAir?(hm?"Ship":"{{huT}}"):""; hb.hidden=!t; if(t&&hb.textContent!==t) hb.textContent=t;
     const fq=hm&&(s.hunits||[]).find(q=>q.id===s.hunitCam), lb=$(".ld"), lt=fq?(fq.state==="returning"?"Cancel land":"Land"):""; lb.hidden=!lt; if(lt&&lb.textContent!==lt) lb.textContent=lt; stepWp(s,fq); }
-  scp=s.scope||null; { const th=scp&&scp.thermal?Math.max(1,Math.min(3,scp.gen|0||1)):0; comp.uniforms.th.value=th; dimM.uniforms.a.value=th?(th>2?.72:.6):0; thM.uniforms.th.value=th; thM.uniforms.t.value=T; thermalOn=th>0; } place(); ship.updateMatrixWorld();
+  scp=s.scope||null; { const th=scp&&scp.thermal?Math.max(1,Math.min(3,scp.gen|0||1)):0; comp.uniforms.th.value=th; dimM.uniforms.a.value=th?(th>2?.72:.6):0; thM.uniforms.th.value=th; thM.uniforms.t.value=T; scene.fog.near=th?1e8:FOG_N; scene.fog.far=th?1e9:FOG_F; thermalOn=th>0; } place(); ship.updateMatrixWorld();
   const U=back.uniforms, wrap=x=>((x%20000)+20000)%20000;
   U.t.value=T%3600; U.off.value.set(wrap(px),wrap(pz)); U.rot.value.set(Math.cos(yaw),Math.sin(yaw));
   U.run.value=Math.min(1,Math.abs(s.spd)/30);
