@@ -253,6 +253,9 @@ const back=new THREE.ShaderMaterial({depthTest:false,depthWrite:false,
  float h(vec2 p){ return fract(sin(dot(p,vec2(41.3,289.1)))*43758.5453); }
  float n(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y); }
  vec3 rgb(float r,float g,float b){ return vec3(r,g,b)/255.; }
+ float wv(vec2 q,float f1,float f2,out vec2 g){ vec2 ww=q+(vec2(n(q*.02),n(q*.02+7.))-.5)*30.; vec2 d1=vec2(.8,.6),d2=vec2(-.45,.89),d3=vec2(.96,-.28);
+  float p1=dot(ww,d1)*.14+t*.8, p2=dot(ww,d2)*.27+t*1.1, p3=dot(ww,d3)*.62+t*1.5, a1=1.5,a2=.75*f1,a3=.35*f2;
+  g=cos(p1)*a1*.14*d1+cos(p2)*a2*.27*d2+cos(p3)*a3*.62*d3; return sin(p1)*a1+sin(p2)*a2+sin(p3)*a3; }
  void main(){
   vec4 w=inv*vec4(v,1.,1.); vec3 d=normalize(w.xyz/w.w-eye);
   if(d.y>-0.0015){ float y=d.y, a=atan(d.z,d.x);
@@ -262,17 +265,17 @@ const back=new THREE.ShaderMaterial({depthTest:false,depthWrite:false,
   float k=-eye.y/d.y; vec2 p=(eye+d*k).xz;      // metres from own ship, world axes
   vec2 q=p+off;                                 // fixed to the water
   // three scales: long swell, mid wavelets, fine ripple (stretched across the view); the finer ones fade with distance so they do not shimmer
-  // rolling waves: three crossing swells (domain-warped so the crests wander), lit from one side, foam on the crests
-  float fN=n(q*vec2(1.1,2.3)+vec2(t*.35,t*.2)), f1=1.-smoothstep(500.,2000.,k), f2=1.-smoothstep(150.,700.,k);
-  vec2 ww=q+(vec2(n(q*.025),n(q*.025+7.))-.5)*34.;
-  float p1=dot(ww,vec2(.8,.6))*.13+t*.8, p2=dot(ww,vec2(-.45,.89))*.27+t*1.1, p3=dot(ww,vec2(.96,-.28))*.62+t*1.5;
-  float hh=sin(p1)*.6+sin(p2)*.32*f1+sin(p3)*.14*f2;
-  vec2 g=cos(p1)*.6*.13*vec2(.8,.6)+cos(p2)*.32*f1*.27*vec2(-.45,.89)+cos(p3)*.14*f2*.62*vec2(.96,-.28);
-  float s=clamp(.5+dot(g,normalize(vec2(.35,.9)))*3.4+hh*.12,0.,1.);
-  vec3 c=mix(rgb(14.,52.,92.),rgb(34.,92.,140.),smoothstep(.15,.5,s)); c=mix(c,rgb(76.,140.,184.),smoothstep(.55,.85,s));
-  float fm=step(.62,n(q*vec2(.32,1.3)+vec2(t*.25,0.)))*smoothstep(.3,.6,hh)*(1.-smoothstep(300.,1400.,k)); // foam streaks along the crests
-  c=mix(c,rgb(238.,246.,250.),fm*.9);
-  c=mix(c,rgb(238.,246.,250.),step(.93,fN)*step(.6,s)*(1.-smoothstep(150.,600.,k))*.6); // sparse small sparkles
+  // lit wave field: height and slope from three crossing swells, normal lit by a low sun, banded (toon) so it stays pixel-art; foam only on the steepest crests
+  float f1=1.-smoothstep(500.,2000.,k), f2=1.-smoothstep(150.,700.,k); vec2 g;
+  float hh=wv(q,f1,f2,g);
+  vec3 N=normalize(vec3(-g.x*1.6,1.,-g.y*1.6)); vec3 V=-d;
+  float df=dot(N,normalize(vec3(.45,.6,.35))), fr=pow(1.-clamp(dot(N,V),0.,1.),3.);
+  float lv=floor(clamp(df*.9,0.,1.)*4.)/4.;                           // 4 light bands
+  vec3 c=mix(rgb(13.,50.,88.),rgb(52.,116.,164.),lv); c=mix(c,rgb(150.,190.,214.),fr*.55); // troughs dark, lit faces light, sky at grazing angles
+  float hn=hh/2.6, fN=n(q*vec2(.9,2.2)+vec2(t*.3,t*.15));
+  float cap=smoothstep(.72,.9,hn)*step(.45,fN);                       // foam caps on the crests
+  float fm=step(.7,n(q*vec2(.5,1.4)+vec2(t*.2,0.)))*smoothstep(.45,.75,hn); // streaks just below them
+  c=mix(c,rgb(238.,246.,250.),max(cap,fm)*(1.-smoothstep(300.,1500.,k))*.95);
   c=mix(c,rgb(108.,156.,190.),smoothstep(400.,6000.,k)*.8);
   vec2 l=vec2(p.x*rot.x-p.y*rot.y,p.x*rot.y+p.y*rot.x); // ship axes: bow is +x
   float z=abs(l.y);
