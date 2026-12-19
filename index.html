@@ -452,7 +452,7 @@ body.hud:not(.pnl):not(.pre) #snHud{display:flex;flex-direction:column;align-ite
 #snHud #snMsg{color:#ffd83a;font:bold 12px monospace;text-shadow:0 1px 3px #000;min-height:14px}
 #gunHud{display:none}
 body.hud:not(.pnl):not(.pre):not(.scp) #gunHud{display:flex;position:fixed;z-index:19;left:calc(50% + 186px);bottom:calc(env(safe-area-inset-bottom) + 10px)}
-#gunHud button{height:34px;padding:0 10px;font:bold 12px monospace;letter-spacing:1px;color:#fff;background:rgba(0,0,0,.35);border:1px solid rgba(255,255,255,.35);border-radius:8px;text-shadow:0 1px 3px #000}
+#gunHud button{width:46px;height:46px;padding:0;display:flex;align-items:center;justify-content:center;color:#fff;background:rgba(0,0,0,.35);border:1px solid rgba(255,255,255,.55);border-radius:50%}
 #gunHud button:disabled{opacity:.4}
 #scpHud{display:none}
 body.hud.scp:not(.pre) #scpHud{display:block;position:fixed;inset:0;z-index:25;touch-action:none;cursor:crosshair}
@@ -467,6 +467,9 @@ body.hud.scp #brHud,body.hud.scp #snHud,body.hud.scp #gunHud,body.hud.scp #viewB
 #scpFire button{min-width:140px;height:54px;font:bold 15px monospace;color:#fff;background:rgba(190,30,20,.55);border:2px solid #ff5a4a;border-radius:10px;text-shadow:0 1px 3px #000}
 #scpFire button:disabled{background:rgba(0,0,0,.4);border-color:rgba(255,255,255,.3);color:rgba(255,255,255,.55)}
 #scpFire button small{display:block;font-size:10px;font-weight:normal}
+#scpZ{position:absolute;left:calc(env(safe-area-inset-left) + 14px);top:50%;transform:translateY(-50%);display:flex;flex-direction:column;align-items:center;gap:8px;font:bold 12px monospace;color:#fff;text-shadow:0 1px 3px #000;background:rgba(0,0,0,.35);padding:10px 6px;border-radius:12px;border:1px solid rgba(255,255,255,.25)}
+#scpZ input{writing-mode:vertical-lr;direction:rtl;height:34vh;width:28px;accent-color:#3fe08a;touch-action:none}
+#scpMap{position:absolute;left:calc(env(safe-area-inset-left) + 14px);bottom:calc(env(safe-area-inset-bottom) + 14px);width:110px;height:110px;pointer-events:none}
 #scpMsg{position:absolute;left:50%;bottom:calc(env(safe-area-inset-bottom) + 26px);transform:translateX(-50%);font:bold 13px monospace;color:#fff;text-shadow:0 1px 3px #000;pointer-events:none}
 #scpBtns{position:absolute;top:calc(env(safe-area-inset-top) + 10px);right:calc(env(safe-area-inset-right) + 12px);display:flex;gap:8px}
 #scpBtns button{height:34px;padding:0 10px;font:bold 12px monospace;color:#fff;background:rgba(0,0,0,.45);border:1px solid rgba(255,255,255,.4);border-radius:8px;text-shadow:0 1px 3px #000}
@@ -677,7 +680,7 @@ body.onDC #keys{display:none}
 </div>
 <button id="navL" class="nav" aria-label="Previous station">&#8249;</button><button id="navR" class="nav" aria-label="Next station">&#8250;</button>
 <div id="deadOv"><button id="deadMenu" aria-label="Menu">&#9776;</button><svg viewBox="0 0 100 100" preserveAspectRatio="none"><path d="M8 8L92 92M92 8L8 92"/></svg><b id="deadStn"></b><span>DESTROYED</span></div>
-<canvas id="menuRadar"></canvas><div id="brHud"><div id="brKnobW"><div class="rd" id="brSel">000</div><div id="brKnob"></div></div><div id="brCW"><div class="rd" id="brRd">000</div><svg id="brCmp" viewBox="-40 -40 80 80"><circle r="38" fill="rgba(0,0,0,.35)" stroke="#fff" stroke-width="1.5"/><g id="brDial"></g><g id="brSelM"><path d="M0-42L-5-34L5-34Z" fill="#3fe08a" stroke="#000" stroke-width=".6"/></g><path d="M0-14L6 9L0 5L-6 9Z" fill="#fff" stroke="#000" stroke-width=".8"/></svg></div><div id="brSl"><div class="slot"></div><div id="brSlH"></div></div></div><div id="snHud"><div id="snMsg"></div><div id="snRow"><button id="hRad"></button><button id="hChaff"></button><button id="hNoise"></button></div></div><div id="gunHud"><button id="hAim">AIM</button></div><div id="scpHud"><div id="scpCross"></div><div id="scpInfo"><span id="scpRd"></span><span id="scpTur"></span></div><div id="scpFire"></div><div id="scpMsg"></div><div id="scpBtns"><button id="scpThm">THERMAL</button><button id="scpX">&#10005;</button></div></div>
+<canvas id="menuRadar"></canvas><div id="brHud"><div id="brKnobW"><div class="rd" id="brSel">000</div><div id="brKnob"></div></div><div id="brCW"><div class="rd" id="brRd">000</div><svg id="brCmp" viewBox="-40 -40 80 80"><circle r="38" fill="rgba(0,0,0,.35)" stroke="#fff" stroke-width="1.5"/><g id="brDial"></g><g id="brSelM"><path d="M0-42L-5-34L5-34Z" fill="#3fe08a" stroke="#000" stroke-width=".6"/></g><path d="M0-14L6 9L0 5L-6 9Z" fill="#fff" stroke="#000" stroke-width=".8"/></svg></div><div id="brSl"><div class="slot"></div><div id="brSlH"></div></div></div><div id="snHud"><div id="snMsg"></div><div id="snRow"><button id="hRad"></button><button id="hChaff"></button><button id="hNoise"></button></div></div><div id="gunHud"><button id="hAim" aria-label="Aim"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#fff" stroke-width="1.7" stroke-linejoin="round"><path d="M7 5h3v3H7zM14 5h3v3h-3z"/><path d="M7 8l-4 9a3 3 0 006 1l1-4h4l1 4a3 3 0 006-1l-4-9"/><path d="M10 14h4"/></svg></button></div><div id="scpHud"><div id="scpCross"></div><div id="scpInfo"><span id="scpRd"></span><span id="scpTur"></span></div><div id="scpZ"><span id="scpZv">2x</span><input id="scpZoom" type="range" min="0" max="100" value="19"><span>1x</span></div><svg id="scpMap" viewBox="-50 -50 100 100"><circle r="48" fill="rgba(0,0,0,.4)" stroke="rgba(255,255,255,.5)"/><path d="M0-48V-40" stroke="#3fe08a" stroke-width="2"/><g id="scpShip"></g></svg><div id="scpFire"></div><div id="scpMsg"></div><div id="scpBtns"><button id="scpThm">THERMAL</button><button id="scpX">&#10005;</button></div></div>
 
 <div class="ov show" id="menu"><h1><img src="art/title.webp" alt="Emission Control"></h1><button id="startB" style="display:none">RESUME</button><button id="leaveB">LEAVE</button><button id="spB">SINGLEPLAYER</button><button id="mpB">MULTIPLAYER</button><button id="techB">TECH TREE</button><button id="setB">SETTINGS</button><button id="credB">CREDITS</button></div>
 <div class="ov" id="credits"><h1>CREDITS</h1><div style="max-width:520px;padding:0 20px;text-align:center;line-height:1.5;font-size:14px;user-select:text;overflow-wrap:anywhere"><b>Arleigh Burke 3D model</b><br>Based on "1:1 Low poly US NAVY DDG-51 USS Arleigh Burke." by Yi Tsung Lee<br>sketchfab.com/3d-models/11-low-poly-us-navy-ddg-51-uss-arleigh-burke-17be09c31c6047e4a5969b68c29eba03<br>sketchfab.com/WTigerTw<br>Licensed under CC BY 4.0<br>creativecommons.org/licenses/by/4.0<br>Modified: simplified, recoloured, parts replaced.<br><br><b>Ticonderoga 3D model</b><br>Superstructure from "Ticonderoga {{m0T}} Cruiser" by waelXcm<br>sketchfab.com/3d-models/ticonderoga-{{m0}}-cruiser-397bd2b7bcd946e4b508869f4ca1e1cf<br>sketchfab.com/waelXcm<br>Licensed under CC BY 4.0<br>creativecommons.org/licenses/by/4.0<br>Modified: hull replaced, simplified, recoloured.</div><button id="credBack">BACK</button></div>
@@ -1866,7 +1869,7 @@ View3d.init(()=>({hunitCam:(flown()||{}).id||null,hunitAir:hunitAirList().length
   close:document.body.classList.contains("pre")||!!document.querySelector(".ov.show:not(#menu)"),
   // events drawn in the view (only what this player's screen already receives)
   m0s,counters:ship.def.counters.concat(allies.flatMap(a=>a.def.counters),gFoeCounters),allies,hitSeq:ship.hitSeq||0,hitMsg:ship.hitMsg||"",strikeSeq:ship.strikeSeq||0,strikeMsg:ship.strikeMsg||"",
-  damage:ship.dead.filter(Boolean).length,sunk:!!ship.sunk,chaff:ship.def.chaff,noise:ship.def.noise,c1:ship.def.c1On,guns:ship.guns||null,gunSeq:ship.gunSeq||0,shells:ship.shells||[],gunImp:ship.gunImp||null,aimNow:ship.aim||null,scope:scpOn?{brg:scpBrg,el:scpEl,fov:18,thermal:scpThm}:null}));
+  damage:ship.dead.filter(Boolean).length,sunk:!!ship.sunk,chaff:ship.def.chaff,noise:ship.def.noise,c1:ship.def.c1On,guns:ship.guns||null,gunSeq:ship.gunSeq||0,shells:ship.shells||[],gunImp:ship.gunImp||null,aimNow:ship.aim||null,scope:scpOn?{brg:scpBrg,el:scpEl,fov:32/scpZm,thermal:scpThm}:null}));
 // ---- damage: destroyed stations show DESTROYED; ----
 const STN_SHORT=["BRG","SENS","WPN","DEF"];
 function applyDmg(){ const hd=i=>!ship.holds||ship.holds[i]; // stations you do not hold: view only
@@ -1981,14 +1984,15 @@ const scpGunEl=()=>{ const R=(Sim.CFG.GUNS&&Sim.CFG.GUNS.RANGE&&Sim.CFG.GUNS.RAN
   const d=scpEl<-0.05?40/(1852*Math.tan(-scpEl*Math.PI/180)):R;
   return 0.5*Math.asin(Math.min(1,d/R))*180/Math.PI; };
 const scpSend=()=>{ cmdr({type:"aim_guns",brg:scpBrg,el:scpGunEl()}); };
+let scpZm=2; const scpZset=()=>{ scpZm=Math.pow(40,+$("scpZoom").value/100); $("scpZv").textContent=(scpZm<10?scpZm.toFixed(1):Math.round(scpZm))+"x"; };
 const scpClose=()=>{ if(!scpOn) return; scpOn=false; scpThm=false; scpDrag=null; cmdr({type:"aim_stop"}); };
-$("hAim").onclick=()=>{ if(!(ship.guns&&ship.guns.length)||!holdsStn(2)||(ship.dead&&ship.dead[2])) return; scpOn=true; scpThm=false; scpBrg=Sim.norm(Math.round(ship.hdg||0)); scpEl=-0.5; scpSend(); };
-$("scpX").onclick=scpClose;
+$("hAim").onclick=()=>{ if(!(ship.guns&&ship.guns.length)||!holdsStn(2)||(ship.dead&&ship.dead[2])) return; scpOn=true; scpThm=false; scpBrg=Sim.norm(Math.round(ship.hdg||0)); scpEl=-0.5; $("scpZoom").value=19; scpZset(); scpSend(); };
+$("scpX").onclick=scpClose; $("scpZoom").oninput=scpZset;
 let scpMsgT=0; $("scpFire").onclick=e=>{ const b=e.target.closest("button"); if(!b||b.disabled) return; const r=cmdr({type:"fire_gun",i:+b.dataset.i}); $("scpMsg").textContent=r.ok?"":r.msg||""; scpMsgT=r.ok?0:performance.now()+2500; };
 $("scpThm").onclick=()=>{ scpThm=!scpThm; };
 { const el=$("scpHud");
-  el.onpointerdown=e=>{ if(e.target.closest("#scpBtns,#scpFire")) return; el.setPointerCapture(e.pointerId); scpDrag={x:e.clientX,y:e.clientY,b:scpBrg,e:scpEl,t:0}; };
-  el.onpointermove=e=>{ if(!scpDrag) return; const dx=e.clientX-scpDrag.x, dy=e.clientY-scpDrag.y; scpBrg=Sim.norm(scpDrag.b+dx*0.18); scpEl=Math.max(-15,Math.min(10,scpDrag.e-dy*0.12)); if(performance.now()-scpDrag.t>100){ scpDrag.t=performance.now(); scpSend(); } };
+  el.onpointerdown=e=>{ if(e.target.closest("#scpBtns,#scpFire,#scpZ")) return; el.setPointerCapture(e.pointerId); scpDrag={x:e.clientX,y:e.clientY,b:scpBrg,e:scpEl,t:0}; };
+  el.onpointermove=e=>{ if(!scpDrag) return; const dx=e.clientX-scpDrag.x, dy=e.clientY-scpDrag.y; const k=Math.min(1.5,2/scpZm*1.8); scpBrg=Sim.norm(scpDrag.b+dx*0.18*k); scpEl=Math.max(-15,Math.min(10,scpDrag.e-dy*0.12*k)); if(performance.now()-scpDrag.t>100){ scpDrag.t=performance.now(); scpSend(); } };
   el.onpointerup=()=>{ if(!scpDrag) return; scpDrag=null; scpSend(); };
   el.onpointercancel=()=>{ scpDrag=null; }; }
 function gunUi(){ if(!document.body.classList.contains("hud")){ if(scpOn) scpClose(); return; }
@@ -2001,7 +2005,10 @@ function gunUi(){ if(!document.body.classList.contains("hud")){ if(scpOn) scpClo
     const fb=$("scpFire"); if(fb.children.length!==gs.length) fb.innerHTML=gs.map((g,i)=>'<button data-i="'+i+'"></button>').join("");
     gs.forEach((g,i)=>{ const b=fb.children[i], why=g.blocked?"BLOCKED":!(g.ammo>0)?"NO AMMO":g.cd>0?"RELOAD "+Math.ceil(g.cd)+"s":""; b.disabled=!!why; b.innerHTML="FIRE G"+(i+1)+"<small>"+(why||"READY")+" \u00b7 "+g.ammo+" RDS \u00b7 "+g.reach+" NM"+"</small>"; });
     if(scpMsgT&&performance.now()>scpMsgT){ scpMsgT=0; $("scpMsg").textContent=""; }
-    $("scpThm").classList.toggle("on",scpThm); } }
+    $("scpThm").classList.toggle("on",scpThm);
+    { const rel=Sim.norm((ship.hdg||0)-scpBrg), n=gs.length; // camera bearing is up; ship and turrets turn relative to it
+      $("scpShip").setAttribute("transform","rotate("+rel+")");
+      $("scpShip").innerHTML='<path d="M0-30L8-10L8 26L-8 26L-8-10Z" fill="rgba(255,255,255,.18)" stroke="#fff" stroke-width="1.4"/>'+gs.map((g,i)=>{ const y=n>1?-16+i*(40/(n-1)):0, r=(g.brg||0)*Math.PI/180, c=g.blocked?"#ff5a4a":"#3fe08a"; return '<circle cx="0" cy="'+y+'" r="3.5" fill="'+c+'"/><line x1="0" y1="'+y+'" x2="'+(Math.sin(r)*16).toFixed(1)+'" y2="'+(y-Math.cos(r)*16).toFixed(1)+'" stroke="'+c+'" stroke-width="2.4" stroke-linecap="round"/>'; }).join(""); } } }
 function hudSync(){ const b=document.body, pre=b.classList.contains("pre");
   if(pre!==hudPre){ hudPre=pre; if(!pre&&hudMQ.matches&&!View3d.isOpen()){ View3d.open(); hudAuto=true; } }
   const ovUp=!!document.querySelector(".ov.show"); // the menu closes the 3D view; bring it back when the menu goes away

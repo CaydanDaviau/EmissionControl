@@ -106,7 +106,7 @@ function gun(x,deck,dir){ // faceted shield, after the reference photo
  for(let i=0;i<R.length-1;i++) for(let k=0;k<6;k++) quad(t,R[i][k],R[i][(k+1)%6],R[i+1][(k+1)%6],R[i+1][k]);
  for(const r of [R[0],R[R.length-1]]) for(let k=1;k<5;k++) t.push(...r[0],...r[k],...r[k+1]);
  solid(t,supM);
- const el=new THREE.Group(); el.position.set(1.5,2.15,0); el.rotation.z=.12; g.add(el); P=el; (ship.userData.tur||(ship.userData.tur=[])).push({g,el});
+ const el=new THREE.Group(); el.position.set(1.5,2.15,0); el.rotation.z=.12; g.add(el); P=el; const mz=new THREE.Object3D(); mz.position.set(8,0,0); el.add(mz); (ship.userData.tur||(ship.userData.tur=[])).push({g,el,mz});
  o=mesh(new THREE.BoxGeometry(1.3,1.35,.6),blackM,false); o.position.set(.15,0,0);
  const tube=(r0,r1,l,x0,m)=>{const q=mesh(new THREE.CylinderGeometry(r1,r0,l,8),m,false);q.rotation.z=-Math.PI/2;q.position.x=x0+l/2};
  tube(.21,.19,2,.5,darkM); tube(.16,.11,5.3,2.5,darkM); tube(.14,.14,.35,7.8,blackM);
@@ -378,7 +378,8 @@ function stepFx(gdt,dt,s){
   if(aft){ const q=[...(s.counters||[])].reverse().find(q=>!q.lr&&Math.hypot(q.x-s.x,q.y-s.y)<25); const want=q?(90-q.hdg)*Math.PI/180-yaw:Math.PI;
     aft.rotation.y+=Math.atan2(Math.sin(want-aft.rotation.y),Math.cos(want-aft.rotation.y))*Math.min(1,dt*4); }
   // gun fire (HD7): muzzle flash on a new shot, a bright shell on an arc, splash or burst at the impact point
-  { const g=s.gunSeq||0; if(seen&&seen.gun!==undefined&&g!==seen.gun&&s.aimNow){ const b=hv(s.aimNow.brg); puff(wx(s)+b[0]*35,12,wz(s)+b[1]*35,22,FIRE,2,{side:6,up:5,life:.5}); puff(wx(s)+b[0]*35,13,wz(s)+b[1]*35,16,SMOKE,2.4,{side:5,up:4,life:3,grow:.5}); }
+  { const g=s.gunSeq||0; if(seen&&seen.gun!==undefined&&g!==seen.gun&&s.aimNow){ const sh=(s.shells||[])[(s.shells||[]).length-1], t=ship.userData.tur&&ship.userData.tur[sh?sh.i:0]; ship.updateMatrixWorld(true); const v=new THREE.Vector3(), d=new THREE.Vector3(); if(t){ t.mz.getWorldPosition(v); t.mz.getWorldDirection(d); } else v.set(0,12,0); const X=v.x+px, Y=v.y, Z=v.z+pz, b=hv(s.aimNow.brg);
+      puff(X,Y,Z,22,FIRE,2,{side:5,up:3,life:.5,vx:b[0]*14,vz:b[1]*14}); puff(X,Y+.5,Z,18,SMOKE,2.6,{side:5,up:4,life:3.5,grow:.5,vx:b[0]*10,vz:b[1]*10,spread:1.5}); }
     for(const q of s.shells||[]){ const f=q.f, h=4*f*(1-f)*Math.min(3500,q.d*1852*.35)+12; puff(wx(q),h,wz(q),2,FIRE,1.2,{side:0,up:0,life:.35}); }
     const im=s.gunImp; if(im&&seen&&seen.imp!==undefined&&im.seq!==seen.imp){ if(im.hit) explode(wx(im),9,wz(im)); else splash(wx(im),wz(im)); } }
   // hit and miss results arrive as messages
