@@ -219,3 +219,16 @@ Each hull lists its hunit type id and count (`SHIPS[hull].hunit = { type, count 
 Launch (H1): `START` is divided by the unit's timer factor `tk` like repairs, and does not run while the game is paused. Send is a captain command (`send_hunit`, `cancel_hunit`), the same for human and AI units.
 
 One deck spot (H2): only one hunit is on deck (`deck` / `starting`) at a time; the others wait in the hangar and are brought out by Send when the deck is free ("Deck occupied." otherwise). Flight (H2): commands `hunit_speed` (`thr`: max / half / hover / back, or `kt`), `hunit_course`, `hunit_alt`, same for human and AI. The first speed or course order ends the hold over the ship; after that the hunit flies on its own (hover stays where it is). Flight runs on the motion clock (`stepUnit`), climb on the timer clock.
+
+## Guns (`sim.js`, `SHIPS[hull].guns`, HD6)
+Only hulls with separated turret meshes list `guns` (currently `dd963`; `ddg51` and `cg47` have none yet). Array order matches the 3D model's turret order. Degrees and deg/s.
+| Key | `dd963` (G1 bow / G2 stern) | Meaning |
+|---|---|---|
+| `cls` | `"close"` / `"close"` | range class (`"close"` or `"long"`) |
+| `idle` | `0` / `180` deg | resting bearing relative to bow (0 = ahead, 180 = astern) |
+| `lim` | `150` / `150` deg | half-arc either side of `idle` (outside = blocked by own ship) |
+| `rate` | `25` / `25` deg/s | traverse and elevation rate |
+| `elMin` / `elMax` | `-10` / `65` deg | elevation limits |
+| `elIdle` | `7` / `7` deg | resting elevation |
+
+Aim state (`u.aim = { brg, el }`, true bearing) and turret state (`u.gun[] = { brg, want, el, blocked }`) are updated in `stepUnit` and sent in `viewFor` (`own.aim`, `own.guns`). Commands `aim_guns` and `aim_stop` belong to WEAPONS (index 2); destroying WEAPONS clears `u.aim` and returns turrets to idle.

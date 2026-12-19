@@ -1705,3 +1705,47 @@ test("viewFor: vis lists airborne H-Units of other ships (friend and foe) within
   assert.equal(hs.length, 2, "own H-Unit is drawn from own.hunits, not vis"); assert.deepEqual(hs.map(q => q.mine).sort(), [false, true]); assert.equal(hs[0].alt, 800);
   e.hunits[0].x = e.hunits[0].y = 60; assert.equal(Sim.viewFor([s, a, e], [], s, null).vis.filter(q => q.kind === "hunit").length, 1, "out of visual range");
 });
+
+// ---- HD6: gun data and turret aim (no fire yet) ----
+test("HD6: only dd963 has guns; aim_guns/aim_stop obey Weapons role, limits, rate, idle return and view", () => {
+  const mk = type => { const s = Sim.newShip(); s.type = type; s.hdg = 0; s.ordHdg = 0; s.spd = 0; s.ordSpd = 0; return s; };
+  const noG = mk("ddg51"); assert.equal(cmd(noG, { type: "aim_guns", brg: 45, el: 5 }).ok, false);
+  const s = mk("dd963");
+  assert.equal(cmd(s, { type: "aim_guns", brg: "x", el: 5 }).ok, false);
+  // first step initialises turret state at idle
+  Sim.stepUnit(s, 0.1, 0.1);
+  assert.equal(s.gun.length, 2);
+  assert.equal(s.gun[0].brg, 0); assert.equal(s.gun[1].brg, 180);
+  // aim abeam starboard (090): both turrets can reach, rate-limited (25 deg/s)
+  assert.equal(cmd(s, { type: "aim_guns", brg: 90, el: 20 }).ok, true);
+  run(dt => Sim.stepUnit(s, dt, dt), 1);
+  assert.ok(s.gun[0].brg > 20 && s.gun[0].brg < 30, "G1 rate-limited toward 090");
+  assert.ok(s.gun[1].brg < 160 && s.gun[1].brg > 150, "G2 rate-limited toward 090");
+  assert.equal(s.gun[0].blocked, false); assert.equal(s.gun[1].blocked, false);
+  run(dt => Sim.stepUnit(s, dt, dt), 5);
+  assert.ok(Math.abs(Sim.diff(s.gun[0].brg, 90)) < 0.01); assert.ok(Math.abs(Sim.diff(s.gun[1].brg, 90)) < 0.01);
+  // aim near astern starboard (170): G1 (idle 0, lim 150) is blocked and stops at limit (150); G2 is on target
+  assert.equal(cmd(s, { type: "aim_guns", brg: 170, el: 10 }).ok, true);
+  run(dt => Sim.stepUnit(s, dt, dt), 10);
+  assert.equal(s.gun[0].blocked, true); assert.ok(Math.abs(Sim.diff(s.gun[0].brg, 150)) < 0.01);
+  assert.equal(s.gun[1].blocked, false); assert.ok(Math.abs(Sim.diff(s.gun[1].brg, 170)) < 0.01);
+  // view exposes own.guns and own.aim
+  const v = Sim.viewFor([s], [], s, null, false).own;
+  assert.equal(v.guns.length, 2); assert.equal(v.guns[0].blocked, true); assert.equal(v.aim.brg, 170);
+  // elevation above elMax marks blocked and clamps at 65
+  assert.equal(cmd(s, { type: "aim_guns", brg: 0, el: 80 }).ok, true);
+  run(dt => Sim.stepUnit(s, dt, dt), 10);
+  assert.equal(s.gun[0].blocked, true); assert.ok(Math.abs(s.gun[0].el - 65) < 0.01);
+  // aim_stop returns turrets to idle
+  assert.equal(cmd(s, { type: "aim_stop" }).ok, true); assert.equal(s.aim, null);
+  run(dt => Sim.stepUnit(s, dt, dt), 10);
+  assert.ok(Math.abs(Sim.diff(s.gun[0].brg, 0)) < 0.01); assert.equal(s.gun[0].blocked, false);
+  // Weapons destroyed clears aim and refuses aim_guns
+  cmd(s, { type: "aim_guns", brg: 45, el: 5 });
+  s.dead[2] = true; Sim.stepUnit(s, 0.1, 0.1);
+  assert.equal(s.aim, null);
+  assert.equal(cmd(s, { type: "aim_guns", brg: 45, el: 5 }).ok, false);
+  // resetShip clears gun and aim state
+  s.dead[2] = false; Sim.resetShip(s);
+  assert.equal(s.aim, null); assert.equal(s.gun, null);
+});
