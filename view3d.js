@@ -263,10 +263,11 @@ const back=new THREE.ShaderMaterial({depthTest:false,depthWrite:false,
   vec2 q=p+off;                                 // fixed to the water
   // three scales of ripple (about 15 m, 5 m, 1.5 m); the finer ones fade with distance so they do not shimmer
   float s=.5+(n(q*vec2(.06,.14)+vec2(0.,t*.08))-.5)*.7+(n(q*vec2(.2,.45)-vec2(t*.12,0.))-.5)*.6*(1.-smoothstep(450.,1500.,k))+(n(q*vec2(.7,1.5)+vec2(t*.2,t*.1))-.5)*.5*(1.-smoothstep(120.,450.,k));
+  s+=(sin(dot(q,vec2(.33,.21))-t*.9)+sin(dot(q,vec2(-.18,.41))-t*.7)*.8+sin(dot(q,vec2(.52,-.09))-t*1.3)*.5)*.045*(1.-smoothstep(350.,1800.,k)); // small travelling swells
   s=mix(clamp(s,0.,1.),.5,smoothstep(700.,2600.,k));
   vec3 c= s<.34?rgb(29.,64.,94.): s<.55?rgb(39.,85.,122.): s<.68?rgb(50.,104.,143.): rgb(74.,127.,164.);
-  if(n(q*vec2(.9,1.8)+vec2(t*.15,0.))>.86&&s>.56&&k<450.) c=rgb(205.,226.,238.); // crest sparkles
-  else if(n(q*vec2(.16,.55))>.85&&s>.62&&k<900.) c=rgb(164.,198.,218.);
+  if(n(q*vec2(.9,1.8)+vec2(t*.15,0.))>.95&&s>.6&&k<300.) c=rgb(205.,226.,238.); // crest sparkles
+  else if(n(q*vec2(.16,.55))>.92&&s>.64&&k<600.) c=rgb(164.,198.,218.);
   c=mix(c,rgb(108.,152.,183.),smoothstep(900.,5000.,k));
   vec2 l=vec2(p.x*rot.x-p.y*rot.y,p.x*rot.y+p.y*rot.x); // ship axes: bow is +x
   float z=abs(l.y), f=n(q*vec2(.3,.3)+t*.6);
@@ -275,9 +276,13 @@ const back=new THREE.ShaderMaterial({depthTest:false,depthWrite:false,
     float hw=l.x>30.?8.*clamp((76.-l.x)/46.,0.,1.):8.;
     float o=-sign(l.y)*turn, m=clamp(1.+.9*o,.3,2.); // turning: the outer side digs in (more foam), the inner side less
     if(l.x>-70.&&l.x<70.&&z>hw&&z<hw+7.&&f>.2) c*=1.-.12*run*m; // water pushed aside along the hull
-    if(l.x>-84.&&l.x<74.&&z>hw-1.&&z<hw+.4+(1.1+max(0.,62.-l.x)*.025)*run*m&&f>.38+max(0.,36.-l.x)/400.+(1.-run)*.25) c=rgb(232.,241.,244.);
+    float nf=.8+.4*(n(vec2(l.x*.09-t*.25,l.y*.35))-.5)+.2*(n(vec2(l.x*.3-t*.5,l.y*.9))-.5); // foam texture in ship axes, stretched along the hull
+    float bw=(1.1+max(0.,62.-l.x)*.025)*run*m, zz=z-(hw-1.);
+    float hf=smoothstep(0.,.6,zz)*(1.-smoothstep(bw*.5,bw+1.4,zz))*smoothstep(-84.,-60.,l.x)*(1.-smoothstep(62.,74.,l.x))*smoothstep(.02,.25,run);
+    c=mix(c,rgb(232.,241.,244.),smoothstep(.3,.55,hf*nf)); // continuous foam band along the hull
     float bd=76.-l.x, bz=7.+bd*.28*(1.+.25*o); // bow wave: a V of foam running aft from the stem
-    if(bd>0.&&bd<46.*run*m&&abs(z-bz)<.9+bd*.025&&f>.42+bd/120.) c=rgb(190.,220.,234.);
+    float bl=46.*run*m, bwid=.9+bd*.025, bf=(1.-smoothstep(bwid*.3,bwid,abs(z-bz)))*smoothstep(0.,4.,bd)*(1.-smoothstep(.55*bl,bl,bd));
+    c=mix(c,rgb(190.,220.,234.),smoothstep(.25,.5,bf*nf)); // continuous bow wave V
   }
   gl_FragColor=vec4(c,1.); }`});
 // stern wake: points dropped on the water as the ship passes, so it curves through a turn and stays there
@@ -292,7 +297,6 @@ const wakeM=new THREE.ShaderMaterial({depthTest:false,depthWrite:false,side:THRE
  float n(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y); }
  void main(){ float run=k.z; if(run<.02) discard; float u=k.x/run, z=abs(k.y), f=n((p+off)*.3+t*.6);
   if(z<6.+u*.07*run&&f>.3+u/650.) gl_FragColor=vec4(vec3(232.,241.,244.)/255.,1.);
-  else if(abs(z-(7.+u*.3*run))<1.6+u*.008&&f>.5+u/900.) gl_FragColor=vec4(vec3(150.,190.,212.)/255.,1.);
   else discard; }`});
 const wakeO=new THREE.Mesh(wakeG,wakeM); wakeO.frustumCulled=false;
 const sea2=new THREE.Scene(); sea2.add(wakeO);
@@ -314,7 +318,7 @@ const sC=[0xf0f6f8,0xd7e7ee,0xb3cfdd].map(c=>new THREE.Color(c));
 sprayO.frustumCulled=false; sprayO.count=0; sprayO.setColorAt(0,sC[0]); scene.add(sprayO);
 const sM=new THREE.Matrix4(), sV=new THREE.Vector3(); let owe=0;
 function stepSpray(gdt,kn,bow){
-  const run=Math.min(1,Math.max(0,kn-3)/27); owe=Math.min(30,owe+gdt*400*Math.pow(run,.4));
+  const run=Math.min(1,Math.max(0,kn-3)/27); owe=Math.min(30,owe+gdt*220*Math.pow(run,.4));
   const c=Math.cos(yaw), n=Math.sin(yaw), r=Math.random;
   for(;owe>=1;owe--){ if(spray.length>=SN) continue;
     const side=r()<.5?-1:1, len=32+run*50, u=Math.pow(r(),1.5), back=u*len, stem=Math.max(0,1-back/14);
@@ -323,7 +327,7 @@ function stepSpray(gdt,kn,bow){
   let k=0;
   for(let i=spray.length-1;i>=0;i--){ const q=spray[i]; q.a+=gdt; q.vy-=9.8*gdt; q.x+=q.vx*gdt; q.y+=q.vy*gdt; q.z+=q.vz*gdt;
     if(q.y<0||q.a>2){ spray.splice(i,1); continue; }
-    const z=q.s*(1+q.a); sM.makeRotationY(yaw).scale(sV.set(z*q.l,z*.8,z*.85)).setPosition(q.x-px,q.y,q.z-pz); sprayO.setMatrixAt(k,sM); sprayO.setColorAt(k++,q.t); }
+    const z=q.s*(1+q.a); sM.makeRotationY(yaw).scale(sV.set(z*q.l,z*.5,z*.5)).setPosition(q.x-px,q.y,q.z-pz); sprayO.setMatrixAt(k,sM); sprayO.setColorAt(k++,q.t); }
   sprayO.count=k; sprayO.instanceMatrix.needsUpdate=sprayO.instanceColor.needsUpdate=true;
 }
 // ---- events: launches, smoke, splashes, hits, damage. Read from the state each frame; effects live in world metres ----
