@@ -232,3 +232,15 @@ Only hulls with separated turret meshes list `guns` (currently `dd963`; `ddg51` 
 | `elIdle` | `7` / `7` deg | resting elevation |
 
 Aim state (`u.aim = { brg, el }`, true bearing) and turret state (`u.gun[] = { brg, want, el, blocked }`) are updated in `stepUnit` and sent in `viewFor` (`own.aim`, `own.guns`). Commands `aim_guns` and `aim_stop` belong to WEAPONS (index 2); destroying WEAPONS clears `u.aim` and returns turrets to idle.
+
+### Gun fire (HD7, `CFG.GUNS`)
+| Key | Value | Meaning |
+|---|---|---|
+| `RANGE.close` / `RANGE.long` | `8` / `20` nm | ground range at 45 deg; reach = RANGE x sin(2 x elevation) |
+| `SPEED` | `0.4` nm/s | shell speed (game time) |
+| `RELOAD` | `4` s | per turret |
+| `HIT_R` | `0.06` nm | other-team ship within this of the impact point is rolled (`DAMAGE.P_HIT`) |
+| `ALIGN` | `2` deg | turret must be this close to the aim to fire |
+| `HP` | `12` | damage points per hit (split over the 4 sections as for any hit) |
+| `guns[].ammo` | `40` | rounds per turret (in `SHIPS`) |
+Command `fire_gun` (`i` = turret index, Weapons role). Refusals: No aim, Blocked, No ammo, Reloading, Turning, Aim above the horizon, Weapons out of action. AI ships with `guns` aim at the nearest other-team ship inside close reach and fire the close turrets (`aiGunStep`).

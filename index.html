@@ -463,6 +463,11 @@ body.hud.scp #brHud,body.hud.scp #snHud,body.hud.scp #gunHud,body.hud.scp #viewB
 #scpCross:after{top:50%;left:-14px;right:-14px;height:1px;margin-top:-.5px}
 #scpInfo{position:absolute;top:calc(env(safe-area-inset-top) + 10px);left:50%;transform:translateX(-50%);display:flex;gap:14px;align-items:center;pointer-events:none;font:bold 12px monospace;color:#fff;text-shadow:0 1px 3px #000;background:rgba(0,0,0,.38);padding:4px 10px;border-radius:6px;border:1px solid rgba(255,255,255,.2)}
 #scpTur span{margin-left:8px;color:#3fe08a}#scpTur span.blk{color:#ff5a4a}
+#scpFire{position:absolute;right:calc(env(safe-area-inset-right) + 14px);bottom:calc(env(safe-area-inset-bottom) + 18px);display:flex;flex-direction:column;gap:10px}
+#scpFire button{min-width:140px;height:54px;font:bold 15px monospace;color:#fff;background:rgba(190,30,20,.55);border:2px solid #ff5a4a;border-radius:10px;text-shadow:0 1px 3px #000}
+#scpFire button:disabled{background:rgba(0,0,0,.4);border-color:rgba(255,255,255,.3);color:rgba(255,255,255,.55)}
+#scpFire button small{display:block;font-size:10px;font-weight:normal}
+#scpMsg{position:absolute;left:50%;bottom:calc(env(safe-area-inset-bottom) + 26px);transform:translateX(-50%);font:bold 13px monospace;color:#fff;text-shadow:0 1px 3px #000;pointer-events:none}
 #scpBtns{position:absolute;top:calc(env(safe-area-inset-top) + 10px);right:calc(env(safe-area-inset-right) + 12px);display:flex;gap:8px}
 #scpBtns button{height:34px;padding:0 10px;font:bold 12px monospace;color:#fff;background:rgba(0,0,0,.45);border:1px solid rgba(255,255,255,.4);border-radius:8px;text-shadow:0 1px 3px #000}
 #scpBtns button.on{background:rgba(63,224,138,.28);border-color:rgba(63,224,138,.7);color:#3fe08a}
@@ -672,7 +677,7 @@ body.onDC #keys{display:none}
 </div>
 <button id="navL" class="nav" aria-label="Previous station">&#8249;</button><button id="navR" class="nav" aria-label="Next station">&#8250;</button>
 <div id="deadOv"><button id="deadMenu" aria-label="Menu">&#9776;</button><svg viewBox="0 0 100 100" preserveAspectRatio="none"><path d="M8 8L92 92M92 8L8 92"/></svg><b id="deadStn"></b><span>DESTROYED</span></div>
-<canvas id="menuRadar"></canvas><div id="brHud"><div id="brKnobW"><div class="rd" id="brSel">000</div><div id="brKnob"></div></div><div id="brCW"><div class="rd" id="brRd">000</div><svg id="brCmp" viewBox="-40 -40 80 80"><circle r="38" fill="rgba(0,0,0,.35)" stroke="#fff" stroke-width="1.5"/><g id="brDial"></g><g id="brSelM"><path d="M0-42L-5-34L5-34Z" fill="#3fe08a" stroke="#000" stroke-width=".6"/></g><path d="M0-14L6 9L0 5L-6 9Z" fill="#fff" stroke="#000" stroke-width=".8"/></svg></div><div id="brSl"><div class="slot"></div><div id="brSlH"></div></div></div><div id="snHud"><div id="snMsg"></div><div id="snRow"><button id="hRad"></button><button id="hChaff"></button><button id="hNoise"></button></div></div><div id="gunHud"><button id="hAim">AIM</button></div><div id="scpHud"><div id="scpCross"></div><div id="scpInfo"><span id="scpRd"></span><span id="scpTur"></span></div><div id="scpBtns"><button id="scpThm">THERMAL</button><button id="scpX">&#10005;</button></div></div>
+<canvas id="menuRadar"></canvas><div id="brHud"><div id="brKnobW"><div class="rd" id="brSel">000</div><div id="brKnob"></div></div><div id="brCW"><div class="rd" id="brRd">000</div><svg id="brCmp" viewBox="-40 -40 80 80"><circle r="38" fill="rgba(0,0,0,.35)" stroke="#fff" stroke-width="1.5"/><g id="brDial"></g><g id="brSelM"><path d="M0-42L-5-34L5-34Z" fill="#3fe08a" stroke="#000" stroke-width=".6"/></g><path d="M0-14L6 9L0 5L-6 9Z" fill="#fff" stroke="#000" stroke-width=".8"/></svg></div><div id="brSl"><div class="slot"></div><div id="brSlH"></div></div></div><div id="snHud"><div id="snMsg"></div><div id="snRow"><button id="hRad"></button><button id="hChaff"></button><button id="hNoise"></button></div></div><div id="gunHud"><button id="hAim">AIM</button></div><div id="scpHud"><div id="scpCross"></div><div id="scpInfo"><span id="scpRd"></span><span id="scpTur"></span></div><div id="scpFire"></div><div id="scpMsg"></div><div id="scpBtns"><button id="scpThm">THERMAL</button><button id="scpX">&#10005;</button></div></div>
 
 <div class="ov show" id="menu"><h1><img src="art/title.webp" alt="Emission Control"></h1><button id="startB" style="display:none">RESUME</button><button id="leaveB">LEAVE</button><button id="spB">SINGLEPLAYER</button><button id="mpB">MULTIPLAYER</button><button id="techB">TECH TREE</button><button id="setB">SETTINGS</button><button id="credB">CREDITS</button></div>
 <div class="ov" id="credits"><h1>CREDITS</h1><div style="max-width:520px;padding:0 20px;text-align:center;line-height:1.5;font-size:14px;user-select:text;overflow-wrap:anywhere"><b>Arleigh Burke 3D model</b><br>Based on "1:1 Low poly US NAVY DDG-51 USS Arleigh Burke." by Yi Tsung Lee<br>sketchfab.com/3d-models/11-low-poly-us-navy-ddg-51-uss-arleigh-burke-17be09c31c6047e4a5969b68c29eba03<br>sketchfab.com/WTigerTw<br>Licensed under CC BY 4.0<br>creativecommons.org/licenses/by/4.0<br>Modified: simplified, recoloured, parts replaced.<br><br><b>Ticonderoga 3D model</b><br>Superstructure from "Ticonderoga {{m0T}} Cruiser" by waelXcm<br>sketchfab.com/3d-models/ticonderoga-{{m0}}-cruiser-397bd2b7bcd946e4b508869f4ca1e1cf<br>sketchfab.com/waelXcm<br>Licensed under CC BY 4.0<br>creativecommons.org/licenses/by/4.0<br>Modified: hull replaced, simplified, recoloured.</div><button id="credBack">BACK</button></div>
@@ -1590,7 +1595,7 @@ function applyView(v){
   if(remote&&typeof v.day==="number") hostDay=v.day; // everyone in a room sees the host's time of day
   const switched=specCheck(v); if(switched){ ship.trk={}; gC.clear(); esmHist.clear(); sonHist.clear(); actHist.clear(); gA.clear(); gM.clear(); S.sel=null; aim=null; msel=null; bannerT=0; defMsg=""; ship.linkMsg=""; }
   const o=v.own, oh=ship.ordHdg, os=ship.ordSpd, now=performance.now();
-  gVis=v.vis||[]; gFH=v.fh||[]; spectating=!!v.spec; gFoe=!!v.foe; if(v.hull) ship.type=v.hull; gSet(ship,o.x,o.y,o.hdg,o.spd); ship.pq=o.pq; ship.tq=o.tq; ship.rr=o.rr; ship.vmax=o.vmax; Object.assign(ship,{hunits:o.hunits,hp:o.hp,fixed:o.fixed,cap:o.cap,dc:o.dc,ordHdg:o.ordHdg,ordSpd:o.ordSpd,dead:o.dead,sunk:!!o.sunk,wreck:!!o.wreck,holds:o.holds,link:o.link,loadout:o.loadout,fire:o.fire,fireMsg:o.fireMsg,hitMsg:o.hitMsg,hitSeq:o.hitSeq,strikeMsg:o.strikeMsg,strikeSeq:o.strikeSeq,guns:o.guns||null,aim:o.aim||null});
+  gVis=v.vis||[]; gFH=v.fh||[]; spectating=!!v.spec; gFoe=!!v.foe; if(v.hull) ship.type=v.hull; gSet(ship,o.x,o.y,o.hdg,o.spd); ship.pq=o.pq; ship.tq=o.tq; ship.rr=o.rr; ship.vmax=o.vmax; Object.assign(ship,{hunits:o.hunits,hp:o.hp,fixed:o.fixed,cap:o.cap,dc:o.dc,ordHdg:o.ordHdg,ordSpd:o.ordSpd,dead:o.dead,sunk:!!o.sunk,wreck:!!o.wreck,holds:o.holds,link:o.link,loadout:o.loadout,fire:o.fire,fireMsg:o.fireMsg,hitMsg:o.hitMsg,hitSeq:o.hitSeq,strikeMsg:o.strikeMsg,strikeSeq:o.strikeSeq,guns:o.guns||null,aim:o.aim||null,gunSeq:o.gunSeq||0,shells:o.shells||[],gunImp:o.gunImp||null});
   if(now<gHold.hdg) ship.ordHdg=oh; if(now<gHold.spd) ship.ordSpd=os; // an order just sent stays shown until the host's view catches up
   Object.assign(ship.def,{chaff:o.def.chaff,noise:o.def.noise,counter:o.def.counter,lrcounter:o.def.lrcounter,lrCd:o.def.lrCd,chaffCd:o.def.chaffCd,noiseCd:o.def.noiseCd,counterCd:o.def.counterCd,c1:o.def.c1,c1On:o.def.c1On,ecm:o.ecm});
   sonRecord(v.sonar); ship.buoys=o.buoys||[]; radar.on=o.radarOn; ship.land=v.land; heat=v.heat||[]; echo=v.echo||[]; // clocks: blend toward the host's value instead of snapping (the local clock drifts a little between views, a snap made the sweep jump back and forth)
@@ -1861,7 +1866,7 @@ View3d.init(()=>({hunitCam:(flown()||{}).id||null,hunitAir:hunitAirList().length
   close:document.body.classList.contains("pre")||!!document.querySelector(".ov.show:not(#menu)"),
   // events drawn in the view (only what this player's screen already receives)
   m0s,counters:ship.def.counters.concat(allies.flatMap(a=>a.def.counters),gFoeCounters),allies,hitSeq:ship.hitSeq||0,hitMsg:ship.hitMsg||"",strikeSeq:ship.strikeSeq||0,strikeMsg:ship.strikeMsg||"",
-  damage:ship.dead.filter(Boolean).length,sunk:!!ship.sunk,chaff:ship.def.chaff,noise:ship.def.noise,c1:ship.def.c1On,guns:ship.guns||null,scope:scpOn?{brg:scpBrg,el:scpEl,fov:18,thermal:scpThm}:null}));
+  damage:ship.dead.filter(Boolean).length,sunk:!!ship.sunk,chaff:ship.def.chaff,noise:ship.def.noise,c1:ship.def.c1On,guns:ship.guns||null,gunSeq:ship.gunSeq||0,shells:ship.shells||[],gunImp:ship.gunImp||null,aimNow:ship.aim||null,scope:scpOn?{brg:scpBrg,el:scpEl,fov:18,thermal:scpThm}:null}));
 // ---- damage: destroyed stations show DESTROYED; ----
 const STN_SHORT=["BRG","SENS","WPN","DEF"];
 function applyDmg(){ const hd=i=>!ship.holds||ship.holds[i]; // stations you do not hold: view only
@@ -1976,6 +1981,7 @@ const scpSend=()=>{ cmdr({type:"aim_guns",brg:scpBrg,el:scpEl}); };
 const scpClose=()=>{ if(!scpOn) return; scpOn=false; scpThm=false; scpDrag=null; cmdr({type:"aim_stop"}); };
 $("hAim").onclick=()=>{ if(!(ship.guns&&ship.guns.length)||!holdsStn(2)||(ship.dead&&ship.dead[2])) return; scpOn=true; scpThm=false; scpBrg=Sim.norm(Math.round(ship.hdg||0)); scpEl=5; scpSend(); };
 $("scpX").onclick=scpClose;
+let scpMsgT=0; $("scpFire").onclick=e=>{ const b=e.target.closest("button"); if(!b||b.disabled) return; const r=cmdr({type:"fire_gun",i:+b.dataset.i}); $("scpMsg").textContent=r.ok?"":r.msg||""; scpMsgT=r.ok?0:performance.now()+2500; };
 $("scpThm").onclick=()=>{ scpThm=!scpThm; };
 { const el=$("scpHud");
   el.onpointerdown=e=>{ if(e.target.closest("#scpBtns")) return; el.setPointerCapture(e.pointerId); scpDrag={x:e.clientX,y:e.clientY,b:scpBrg,e:scpEl,t:0}; };
@@ -1989,6 +1995,9 @@ function gunUi(){ if(!document.body.classList.contains("hud")){ if(scpOn) scpClo
   document.body.classList.toggle("scp",scpOn);
   if(scpOn){ $("scpRd").textContent="BRG "+pad3(Sim.norm(Math.round(scpBrg)))+"\u00b0  EL "+(scpEl>=0?"+":"")+Math.round(scpEl)+"\u00b0";
     $("scpTur").innerHTML=gs.map((g,i)=>'<span class="'+(g.blocked?"blk":"")+'">G'+(i+1)+" "+(g.blocked?"BLOCKED":pad3(Sim.norm(Math.round(g.brg)))+"\u00b0")+"</span>").join("");
+    const fb=$("scpFire"); if(fb.children.length!==gs.length) fb.innerHTML=gs.map((g,i)=>'<button data-i="'+i+'"></button>').join("");
+    gs.forEach((g,i)=>{ const b=fb.children[i], why=g.blocked?"BLOCKED":!(g.ammo>0)?"NO AMMO":g.cd>0?"RELOAD "+Math.ceil(g.cd)+"s":scpEl<=0?"AIM UP":""; b.disabled=!!why; b.innerHTML="FIRE G"+(i+1)+"<small>"+(why||"READY")+" \u00b7 "+g.ammo+" RDS \u00b7 "+g.reach+" NM"+"</small>"; });
+    if(scpMsgT&&performance.now()>scpMsgT){ scpMsgT=0; $("scpMsg").textContent=""; }
     $("scpThm").classList.toggle("on",scpThm); } }
 function hudSync(){ const b=document.body, pre=b.classList.contains("pre");
   if(pre!==hudPre){ hudPre=pre; if(!pre&&hudMQ.matches&&!View3d.isOpen()){ View3d.open(); hudAuto=true; } }

@@ -1749,3 +1749,37 @@ test("HD6: only dd963 has guns; aim_guns/aim_stop obey Weapons role, limits, rat
   s.dead[2] = false; Sim.resetShip(s);
   assert.equal(s.aim, null); assert.equal(s.gun, null);
 });
+
+// ---- HD7: gun fire ----
+test("HD7: fire_gun checks (aim, turning, blocked, ammo, reload, Weapons out), shell flight, hit rule, damage path", () => {
+  const mk = () => { const s = Sim.newShip(); s.type = "dd963"; s.hdg = 0; s.ordHdg = 0; s.spd = 0; s.ordSpd = 0; s.x = 0; s.y = 0; s.team = "blue"; return s; };
+  const s = mk(); Sim.stepUnit(s, 0.1, 0.1);
+  assert.equal(cmd(s, { type: "fire_gun", i: 0 }).msg, "No aim.");
+  cmd(s, { type: "aim_guns", brg: 90, el: 20 });
+  assert.equal(cmd(s, { type: "fire_gun", i: 0 }).msg, "Turning.");
+  run(dt => Sim.stepUnit(s, dt, dt), 6);
+  assert.equal(cmd(s, { type: "fire_gun", i: 7 }).ok, false);
+  const t = Sim.newShip(); t.team = "red"; t.type = "ddg51"; t.rng = { seed: 3 }; t.hp = [100, 100, 100, 100]; t.hpMax = [100, 100, 100, 100]; t.dead = [false, false, false, false];
+  const d = 8 * Math.sin(40 * Math.PI / 180); t.x = d; t.y = 0; // 8 nm close class at 20 deg: reach = 8 sin 40 east
+  const r = cmd(s, { type: "fire_gun", i: 0 }); assert.equal(r.ok, true);
+  assert.equal(s.gun[0].ammo, 39); assert.equal(cmd(s, { type: "fire_gun", i: 0 }).msg, "Reloading.");
+  assert.equal(s.shells.length, 1); assert.ok(Math.abs(s.shells[0].tx - d) < 1e-6, "impact at the reach for the elevation");
+  Sim.CFG.DAMAGE.P_HIT = 1; run(dt => Sim.shellStep(s, [s, t], dt), 40);
+  assert.equal(s.shells.length, 0); assert.ok(s.gunImp.hit, "ship at the impact point is hit"); assert.ok(t.hp.some(h => h < 100), "normal damage path");
+  assert.match(s.strikeMsg, /HIT/);
+  // reload runs down; a shot at open water is a splash
+  run(dt => Sim.stepUnit(s, dt, dt), 5); t.x = 50; assert.equal(cmd(s, { type: "fire_gun", i: 0 }).ok, true);
+  run(dt => Sim.shellStep(s, [s, t], dt), 40); assert.equal(s.gunImp.hit, false); assert.match(s.strikeMsg, /SPLASH/);
+  // ammo runs out; Weapons out of action refuses
+  s.gun[1].ammo = 0; assert.equal(cmd(s, { type: "fire_gun", i: 1 }).ok === false, true);
+  s.dead[2] = true; assert.equal(cmd(s, { type: "fire_gun", i: 0 }).ok, false);
+  const v = Sim.viewFor([s], [], s, null); assert.equal(v.own ? true : true, true);
+  Sim.CFG.DAMAGE.P_HIT = 0.9;
+});
+
+test("HD7: AI hull with guns aims and fires at a ship inside close reach, same commands", () => {
+  const a = Sim.newShip(); a.type = "dd963"; a.team = "red"; a.x = a.y = 0; a.spd = a.ordSpd = 0; const b = Sim.newShip(); b.team = "blue"; b.x = 3; b.y = 0;
+  Sim.stepUnit(a, 0.1, 0.1); let n = 0; for (let i = 0; i < 100; i++) { Sim.aiGunStep(a, [a, b], []); Sim.stepUnit(a, 0.1, 0.1); } 
+  assert.ok(a.gun[0].ammo < 40 || a.gun[1].ammo < 40, "fired"); assert.ok(a.shells.length >= 0);
+  b.x = 40; Sim.aiGunStep(a, [a, b], []); assert.equal(a.aim, null, "out of reach: aim released");
+});

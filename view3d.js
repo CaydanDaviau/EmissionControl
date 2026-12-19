@@ -377,6 +377,10 @@ function stepFx(gdt,dt,s){
   if(ship.userData.tur&&s.guns) ship.userData.tur.forEach((t,i)=>{ const q=s.guns[i]; if(q){ t.g.rotation.y=-q.brg*Math.PI/180; t.el.rotation.z=q.el*Math.PI/180; } }); // turret bearing from the bow (clockwise), barrel elevation
   if(aft){ const q=[...(s.counters||[])].reverse().find(q=>!q.lr&&Math.hypot(q.x-s.x,q.y-s.y)<25); const want=q?(90-q.hdg)*Math.PI/180-yaw:Math.PI;
     aft.rotation.y+=Math.atan2(Math.sin(want-aft.rotation.y),Math.cos(want-aft.rotation.y))*Math.min(1,dt*4); }
+  // gun fire (HD7): muzzle flash on a new shot, a bright shell on an arc, splash or burst at the impact point
+  { const g=s.gunSeq||0; if(seen&&seen.gun!==undefined&&g!==seen.gun&&s.aimNow){ const b=hv(s.aimNow.brg); puff(wx(s)+b[0]*35,12,wz(s)+b[1]*35,22,FIRE,2,{side:6,up:5,life:.5}); puff(wx(s)+b[0]*35,13,wz(s)+b[1]*35,16,SMOKE,2.4,{side:5,up:4,life:3,grow:.5}); }
+    for(const q of s.shells||[]){ const f=q.f, h=4*f*(1-f)*Math.min(3500,q.d*1852*.35)+12; puff(wx(q),h,wz(q),2,FIRE,1.2,{side:0,up:0,life:.35}); }
+    const im=s.gunImp; if(im&&seen&&seen.imp!==undefined&&im.seq!==seen.imp){ if(im.hit) explode(wx(im),9,wz(im)); else splash(wx(im),wz(im)); } }
   // hit and miss results arrive as messages
   const onShip=u=>{ const h=hv(u.hdg), k=rnd(-50,50); return [wx(u)+h[0]*k,wz(u)+h[1]*k]; };
   if(seen){
@@ -386,7 +390,7 @@ function stepFx(gdt,dt,s){
     if(s.chaff<seen.chaff){ chaffT=2; }
     if(s.noise<seen.noise){ const h=hv(s.hdg); puff(wx(s)-h[0]*120,0,wz(s)-h[1]*120,70,FOAM,1.8,{side:7,up:5,g:3,life:9,spread:8}); }
   }
-  seen={hit:s.hitSeq,strike:s.strikeSeq,chaff:s.chaff,noise:s.noise};
+  seen={gun:s.gunSeq||0,imp:s.gunImp?s.gunImp.seq:0,hit:s.hitSeq,strike:s.strikeSeq,chaff:s.chaff,noise:s.noise};
   const h=hv(s.hdg);
   if(chaffT>0&&gdt){ chaffT-=gdt; for(const [k,m] of [[-1,0],[1,0],[0,-1],[0,1]]) puff(wx(s)-h[1]*90*k+h[0]*120*m,70,wz(s)+h[0]*90*k+h[1]*120*m,3,SMOKE,2.2,{side:7,up:6,g:.6,life:9,spread:14}); }
   // close-in gun: tracers toward the engaged m0
