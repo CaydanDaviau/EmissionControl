@@ -384,7 +384,7 @@ function stepFx(gdt,dt,s){
   // gun fire (HD7): muzzle flash on a new shot, a bright shell on an arc, splash or burst at the impact point
   { const g=s.gunSeq||0; if(seen&&seen.gun!==undefined&&g!==seen.gun&&s.aimNow){ const sh=(s.shells||[])[(s.shells||[]).length-1], t=ship.userData.tur&&ship.userData.tur[sh?sh.i:0]; ship.updateMatrixWorld(true); const v=new THREE.Vector3(), d=new THREE.Vector3(); if(t){ t.mz.getWorldPosition(v); t.mz.getWorldDirection(d); } else v.set(0,12,0); const X=v.x+px, Y=v.y, Z=v.z+pz, b=hv(s.aimNow.brg);
       puff(X,Y,Z,22,FIRE,2,{side:5,up:3,life:.5,vx:b[0]*14,vz:b[1]*14}); puff(X,Y+.5,Z,18,SMOKE,2.6,{side:5,up:4,life:3.5,grow:.5,vx:b[0]*10,vz:b[1]*10,spread:1.5}); }
-    for(const q of s.shells||[]){ const f=q.f, h=4*f*(1-f)*(q.pk||0)+12, x=wx(q), z=wz(q), r=Math.max(1.6,Math.hypot(x-cam.position.x,h-cam.position.y,z-cam.position.z)*.005); puff(x,h,z,3,FIRE,r,{side:0,up:0,life:.5,spread:r*.3}); puff(x,h,z,2,SMOKE,r*.8,{side:0,up:0,life:1.6,grow:.3,spread:r*.3}); }
+    for(const q of s.shells||[]){ const f=q.f, h=4*f*(1-f)*(q.pk||0)+12; puff(wx(q),h,wz(q),1,FIRE,.6,{side:0,up:0,life:.2}); }
     const im=s.gunImp; if(im&&seen&&seen.imp!==undefined&&im.seq!==seen.imp){ if(im.hit) explode(wx(im),9,wz(im)); else splash(wx(im),wz(im)); } }
   // hit and miss results arrive as messages
   const onShip=u=>{ const h=hv(u.hdg), k=rnd(-50,50); return [wx(u)+h[0]*k,wz(u)+h[1]*k]; };
