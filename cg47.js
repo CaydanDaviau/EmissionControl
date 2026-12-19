@@ -8,8 +8,9 @@ const DEC=[{"p":[68,3.6,3.703,75,3.6,2.402,75,4.5,2.479,68,3.6,3.703,75,4.5,2.47
 const g=new THREE.Group(), E=new THREE.LineBasicMaterial({color:0x4a545c});
 const geo=s=>{const a=atob(s),b=new Uint8Array(a.length);for(let i=0;i<a.length;i++)b[i]=a.charCodeAt(i);
  const q=new THREE.BufferGeometry();q.setAttribute("position",new THREE.BufferAttribute(Float32Array.from(new Int16Array(b.buffer),v=>v/100),3));return q;};
+const RM={bcc2c5:0x929aa1,"7b8288":0x676e73}; // hull and superstructure one grey, deck a darker grey; white stays for radar plates, CIWS and radomes
 for(const c in D){const q=geo(D[c]);q.computeVertexNormals();
- const m=new THREE.Mesh(q,new THREE.MeshLambertMaterial({color:parseInt(c,16),flatShading:true,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:1,polygonOffsetUnits:1}));
+ const m=new THREE.Mesh(q,new THREE.MeshLambertMaterial({color:RM[c]??parseInt(c,16),flatShading:true,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:1,polygonOffsetUnits:1}));
  if(!c.endsWith("!"))m.add(new THREE.LineSegments(new THREE.EdgesGeometry(q,30),E));g.add(m);}
 g.add(new THREE.LineSegments(geo(RL),new THREE.LineBasicMaterial({color:0x39434b})));
 // hull number

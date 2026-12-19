@@ -34,7 +34,7 @@ let ship=null;
 const clip=[new THREE.Plane(new THREE.Vector3(0,1,0),0.2)];
 const M=c=>new THREE.MeshLambertMaterial({color:c,flatShading:true,clippingPlanes:clip,side:THREE.DoubleSide});
 const mastM=new THREE.MeshBasicMaterial({color:0xd6dbde,clippingPlanes:clip,transparent:true,opacity:.8,blending:THREE.NoBlending}), pipeM=M(0x8b807a);
-const hullM=M(0x929aa1), deckM=M(0x7b8288), supM=M(0xbcc2c5), darkM=M(0x4a5157), blackM=M(0x22272c), lightM=M(0xe4e8ea);
+const hullM=M(0x929aa1), deckM=M(0x676e73), supM=M(0x929aa1), darkM=M(0x4a5157), blackM=M(0x22272c), lightM=M(0xe4e8ea);
 const lineM=new THREE.LineBasicMaterial({color:0x39434b,clippingPlanes:clip,transparent:true,opacity:.8,blending:THREE.NoBlending}), edgeM=new THREE.LineBasicMaterial({color:0x5b646b,clippingPlanes:clip,transparent:true,opacity:.8,blending:THREE.NoBlending});
 function mesh(g,m,x,y,z){ const o=new THREE.Mesh(g,m); o.position.set(x||0,y||0,z||0); o.add(new THREE.LineSegments(new THREE.EdgesGeometry(g,30),edgeM)); ship.add(o); return o; }
 const box=(x,y,z,l,h,w,m)=>mesh(new THREE.BoxGeometry(l,h,w),m||supM,x,y+h/2,z); // y = base height
@@ -305,7 +305,7 @@ const back=new THREE.ShaderMaterial({depthTest:false,depthWrite:false,
   vec3 L=normalize(vec3(.5,.8,.6)), Rf=reflect(d,N); float sp=pow(max(dot(Rf,L),0.),500.)*.8;
   c+=vec3(1.,.95,.85)*sp*(1.-smoothstep(1500.,8000.,k))*(1.-.7*hi);
   float fm=tb.z*.6+tc.z*.55+(ta.w-.5)*.9+(tb.w-.5)*.5; // crests of the bigger swell carry the foam
-  c=mix(c,vec3(.9,.95,.97),smoothstep(.98,1.14,fm)*.8*(1.-smoothstep(200.,1600.,k))*(1.-.4*hi));
+  c=mix(c,vec3(.9,.95,.97),smoothstep(1.17,1.32,fm)*.8*(1.-smoothstep(200.,1600.,k))*(1.-.4*hi));
   c*=.9+.2*clamp(dot(g,vec2(.5,.8))*.5+.5,0.,1.); // slope shading moves with the waves
   c=mix(c,vec3(.8,.87,.92),smoothstep(400.,6000.,k)*.8);
   vec2 l=vec2(p.x*rot.x-p.y*rot.y,p.x*rot.y+p.y*rot.x); // ship axes: bow is +x
@@ -468,7 +468,7 @@ function stepFx(gdt,dt,s){
 const NM=1852, SEE=55000, FINE=14000, landM=new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide});
 const farM=new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide,transparent:true,opacity:.8,blending:THREE.NoBlending}); // alpha .8 = no dark outline far off
 const GROUND=[[9,0xc2b694],[120,0x7f8a5c],[320,0x6b7a50],[600,0x77735a],[950,0x8a8378],[1e9,0xaaa59c]].map(([h,c])=>[h,new THREE.Color(c).multiplyScalar(.68)]);
-scene.fog=new THREE.Fog(0xaac2d3,SEE*.7,SEE+2000); const FOG_N=SEE*.7, FOG_F=SEE+2000; // fog only near the max render distance; thermal sees through it
+scene.fog=new THREE.Fog(0xccdeeb,400,9000); const FOG_N=400, FOG_F=9000; // same haze colour and onset as the sea shader, so far ships and land fade with the water; thermal sees through it
 const tiles=new Map();
 function cut(p,axis,v,keep){ const out=[]; for(let i=0;i<p.length;i++){ const a=p[i], b=p[(i+1)%p.length], A=(a[axis]-v)*keep, B=(b[axis]-v)*keep;
   if(A>=0) out.push(a); if((A<0&&B>0)||(A>0&&B<0)){ const k=A/(A-B), q=[a[0]+(b[0]-a[0])*k,a[1]+(b[1]-a[1])*k]; q[axis]=v; out.push(q); } } return out; }

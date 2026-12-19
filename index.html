@@ -425,6 +425,7 @@ body.full #sensPage #scopeWrap,body.full #wpnPage #scopeWrap,body.full #defPage 
 body.pre:has(.ov.show:not(#endOv)) #v3d,body:has(.ov.show:not(#endOv,#menu)) #v3d,body.hud:has(.ov.show:not(#endOv)) #top,body.hud:has(.ov.show:not(#endOv)) #viewB,body.hud:has(.ov.show:not(#endOv)) #app{display:none!important}
 /* pause menu: the 3D view stays behind it, blurred (no menu radar) */
 body:not(.pre):has(#menu.show) #v3d{filter:blur(7px) brightness(.55)}
+body:not(.pre):has(#menu.show) #brHud,body:not(.pre):has(#menu.show) #snHud,body:not(.pre):has(#menu.show) #gunHud,body:not(.pre):has(#menu.show) #scpBtns,body:not(.pre):has(#menu.show) #top,body:not(.pre):has(#menu.show) #viewB,body:not(.pre):has(#menu.show) .v3look,body:not(.pre):has(#menu.show) .v3cam,body:not(.pre):has(#menu.show) .v3bar{visibility:hidden}
 
 /* HD4: bridge controls and compass over the 3D view (hidden while the panel is open) */
 #brHud{display:none}
