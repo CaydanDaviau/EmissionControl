@@ -205,7 +205,7 @@ function stepUnits(dt,s){
     u.x+=Math.sin(r)*v; u.z-=Math.cos(r)*v; u.x+=(tx-u.x)*e; u.z+=(tz-u.z)*e;
     u.h+=(((q.hdg-u.h)%360+540)%360-180)*Math.min(1,dt*4);
     u.sink=q.sunk?Math.min(40,u.sink+dt*Math.min(s.rate,4)):0;
-    u.y=u.k==="hunit"?150:-u.sink*1.6;
+    u.y=u.k==="hunit"?(q.alt!==undefined?(u.y||0)+(Math.max(8,q.alt*.3048)-(u.y||0))*e:150):-u.sink*1.6;
     u.g.visible=u.sink<40; u.g.position.set(u.x-px,u.y,u.z-pz); u.g.rotation.y=(90-u.h)*Math.PI/180;
     if(u.spin){ if(u.k==="hunit") u.spin.rotation.y+=dt*25; } }
   for(const [id,u] of others) if(!live.has(id)){ scene.remove(u.g); others.delete(id); }

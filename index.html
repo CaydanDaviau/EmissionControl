@@ -1248,8 +1248,8 @@ function draw(){
     if(S.labels&&!c.sunk){ g.globalAlpha=Math.max(al,0.3); g.fillStyle=COL[TK(c).cls]; g.textAlign="left"; g.textBaseline="middle"; g.fillText(tn(c),14,0); }
     g.restore();
   }
-  for(const fh of gFH){ const dx=fh.x-C.x, dy=fh.y-C.y, r=Math.hypot(dx,dy); if(r>vis) continue; const b=Math.atan2(dx,dy)-rot*Math.PI/180, sx=cx+Math.sin(b)*r*px, sy=cy-Math.cos(b)*r*px; // friendly H-Units: small blue diamond
-    g.save(); g.strokeStyle=g.fillStyle=COL.ally; g.lineWidth=1.6; g.beginPath(); g.moveTo(sx,sy-6); g.lineTo(sx+6,sy); g.lineTo(sx,sy+6); g.lineTo(sx-6,sy); g.closePath(); g.stroke(); if(S.labels){ g.textAlign="left"; g.textBaseline="middle"; g.fillText(String(fh.id).toUpperCase(),sx+10,sy); } g.restore(); }
+  for(const fh of gFH){ const dx=fh.x-C.x, dy=fh.y-C.y, r=Math.hypot(dx,dy); if(r>vis) continue; const b=Math.atan2(dx,dy)-rot*Math.PI/180, sx=cx+Math.sin(b)*r*px, sy=cy-Math.cos(b)*r*px; // friendly H-Units: the same symbol as any H-Unit track, in the ally colour
+    g.save(); g.translate(sx,sy); g.strokeStyle=COL.ally; g.lineWidth=1.6; hunitMark(); if(S.labels){ g.fillStyle=COL.ally; g.textAlign="left"; g.textBaseline="middle"; g.fillText(String(fh.id).toUpperCase(),11,0); } g.restore(); }
   for(const ally of drawAllies()){ const dx=ally.x-C.x, dy=ally.y-C.y, r=Math.hypot(dx,dy); if(r<=vis){ const b=Math.atan2(dx,dy)-rot*Math.PI/180, sx=cx+Math.sin(b)*r*px, sy=cy-Math.cos(b)*r*px; // allies A1..: blue circle
     g.save(); const dd=ally.sunk; g.strokeStyle=dd?"#ff4a4a":COL.ally; g.fillStyle=g.strokeStyle; g.lineWidth=1.6; g.beginPath();
     if(ally.wreck){ g.moveTo(sx-7,sy-7); g.lineTo(sx+7,sy+7); g.moveTo(sx+7,sy-7); g.lineTo(sx-7,sy+7); g.stroke(); } else allyMark(sx,sy,ally.sunk?null:A(ally.hdg)); // destroyed: red circle while drifting, red X as a wreck
@@ -1841,7 +1841,7 @@ $("dayIn").onchange=()=>{ const h=parseTime($("dayIn").value); if(h!==null){ con
 dayUi();
 // ---- external 3D view (view3d.js), opened with ^ ----
 View3d.onHUnit=()=>toggleHUnit(); View3d.onLand=()=>hunitLandToggle();
-View3d.init(()=>({hunitCam:(flown()||{}).id||null,hunitAir:hunitAirList().length>0,hunits:(ship.hunits||[]).map(h=>Object.assign({},h,{prog:hunitProg(h)})),land:!!ship.land,units:gVis.map(q=>q.mine?Object.assign({},q,{name:shipName(q.type)}):q),type:ship.type||SPO.ship,name:shipName(ship.type||SPO.ship),x:ship.x,y:ship.y,hdg:ship.hdg,spd:ship.sunk?0:ship.spd||0,rate:remote?gTs:S.paused?0:speed,radar:radar.on&&!ship.dead[1],sway:swayOn,
+View3d.init(()=>({hunitCam:(flown()||{}).id||null,hunitAir:hunitAirList().length>0,hunits:(ship.hunits||[]).map(h=>Object.assign({},h,{prog:hunitProg(h)})),land:!!ship.land,units:gVis.map(q=>q.mine&&q.kind==="ship"?Object.assign({},q,{name:shipName(q.type)}):q),type:ship.type||SPO.ship,name:shipName(ship.type||SPO.ship),x:ship.x,y:ship.y,hdg:ship.hdg,spd:ship.sunk?0:ship.spd||0,rate:remote?gTs:S.paused?0:speed,radar:radar.on&&!ship.dead[1],sway:swayOn,
   close:document.body.classList.contains("pre")||!!document.querySelector(".ov.show:not(#menu)"),
   // events drawn in the view (only what this player's screen already receives)
   m0s,counters:ship.def.counters.concat(allies.flatMap(a=>a.def.counters),gFoeCounters),allies,hitSeq:ship.hitSeq||0,hitMsg:ship.hitMsg||"",strikeSeq:ship.strikeSeq||0,strikeMsg:ship.strikeMsg||"",

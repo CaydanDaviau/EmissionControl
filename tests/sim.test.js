@@ -1698,3 +1698,10 @@ test("viewFor: airborne H-Units of friendly ships are listed in fh (no radar nee
   const v = Sim.viewFor([s, a, e], [], s, null);
   assert.equal(v.fh.length, 1); assert.equal(v.fh[0].id, a.hunits[0].id); assert.equal(v.fh[0].alt, 500);
 });
+test("viewFor: vis lists airborne H-Units of other ships (friend and foe) within visual range, as kind hunit with alt", () => {
+  const s = hunitShip(), a = Sim.newShip(), e = Sim.newShip(); s.team = a.team = "a"; e.team = "b"; a.x = 5; a.y = 5; e.x = 8; e.y = 8;
+  for (const u of [s, a, e]) { u.type = "ddg51"; Sim.resetShip(u); u.hunits[0].state = "air"; u.hunits[0].alt = 800; u.hunits[0].x = u.x; u.hunits[0].y = u.y; }
+  const hs = Sim.viewFor([s, a, e], [], s, null).vis.filter(q => q.kind === "hunit");
+  assert.equal(hs.length, 2, "own H-Unit is drawn from own.hunits, not vis"); assert.deepEqual(hs.map(q => q.mine).sort(), [false, true]); assert.equal(hs[0].alt, 800);
+  e.hunits[0].x = e.hunits[0].y = 60; assert.equal(Sim.viewFor([s, a, e], [], s, null).vis.filter(q => q.kind === "hunit").length, 1, "out of visual range");
+});
