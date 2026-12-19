@@ -15,6 +15,7 @@ function dom(){
   '#v3d .v3cam{position:absolute;right:calc(env(safe-area-inset-right) + 10px);top:calc(env(safe-area-inset-top) + 56px);display:flex;gap:6px}#v3d .v3cam button{width:40px;height:40px;min-width:0;display:flex;align-items:center;justify-content:center}#v3d .v3cam svg{z-index:1;position:static;width:22px;height:22px;inset:auto}'+
   '#v3d button.x{position:absolute;right:calc(env(safe-area-inset-right) + 10px);top:calc(env(safe-area-inset-top) + 8px);width:46px;height:42px;padding:0;font-size:20px}'+
   '#v3d .v3look{position:absolute;left:calc(env(safe-area-inset-left) + 10px);right:66px;top:calc(env(safe-area-inset-top) + 8px);display:flex;gap:6px}#v3d .v3look .who{min-width:0;min-height:42px}#v3d .v3look .prev,#v3d .v3look .next{width:42px;font-size:16px}'+
+  '#v3d.menu{pointer-events:none}#v3d.menu .v3look,#v3d.menu .v3cam,#v3d.menu .v3bar,#v3d.menu button.x,#v3d.menu .tag{display:none!important}'+
   '#v3d .err{position:absolute;top:40%;left:16px;right:16px;text-align:center;color:#eef2f4}</style>'+
   '<canvas></canvas><svg><polyline fill="none" stroke="#2f6fe0" stroke-width="2"/><polyline fill="none" stroke="#ffa51f" stroke-width="2"/></svg>'+
   '<div class="tag t1" hidden></div><div class="tag t2" hidden>RADAR ON</div><div class="err" hidden></div>'+
@@ -233,7 +234,7 @@ scene.add(new THREE.HemisphereLight(0xffffff,0x6d7884,3.0)); const sun=new THREE
 R.localClippingEnabled=true;
 const cam=new THREE.PerspectiveCamera(32,1,2,70000);
 const V={q:[.72,.2,280],s:[Math.PI/2,.07,300],t:[Math.PI/2,1.25,420],b:[.12,.1,270]};
-let [az,ev,dist]=V.q, yaw=0, follow=false, preset=V.q;
+let [az,ev,dist]=V.q, yaw=0, follow=false, preset=V.q, mFrame=false;
 try{ follow=localStorage.getItem("emcon.cam3d")==="follow"; }catch(e){}
 const aim=new THREE.Vector3(0,11,0); let hm=false; // hm: camera follows the hunit being flown
 let scp=null; // aim scope (HD6): the camera sits above the bridge and looks along the aim bearing / elevation through a narrow lens
@@ -575,6 +576,7 @@ function draw(dt,s){
   // turning tilt: the ship leans out of the turn (right turn = lean to port), more at speed
   const lean=s.rate&&dt?Math.max(-.14,Math.min(.14,-dh/(dt*s.rate)*Math.abs(sp0)*.0018)):0; heel+=(lean-heel)*Math.min(1,dt*1.5);
   yaw=(90-hd)*Math.PI/180;
+  if(s.menu){ if(!mFrame){ mFrame=true; follow=false; preset=null; ev=.1; dist=185; az=.85; } az+=dt*.05; } // menu scene: bow-quarter view that orbits slowly
   if(preset){ az=follow?preset[0]:preset[0]-yaw; preset=null; }
   const sw=s.sway&&!still?1:0; ship.rotation.set(heel+Math.sin(T*.8)*.022*sw,yaw,Math.sin(T*.55)*.006*sw);
   if(spin&&s.radar) spin.rotation.y+=dt*1.6;
@@ -583,7 +585,7 @@ function draw(dt,s){
   stepFx(gdt,dt,s); stepLand(s); stepUnits(dt,s);
   sunkT=s.sunk?Math.min(40,sunkT+gdt):0; ship.position.y=-sunkT*1.25; // 50 m down: the mastheads go under too
   if(s.sunk) ship.rotation.set(0,yaw,0); ship.updateMatrixWorld();
-  stepHUnits(dt,s); { const hg=s.hunitCam&&hunits.get(s.hunitCam)||null; if(!!hg!==hm){ hm=!!hg; dist=hm?70:280; preset=null; } if(hg) aim.set(hg.position.x,hg.position.y+2,hg.position.z); else aim.set(0,11,0);
+  stepHUnits(dt,s); { const hg=s.hunitCam&&hunits.get(s.hunitCam)||null; if(!!hg!==hm){ hm=!!hg; dist=hm?70:280; preset=null; } if(hg) aim.set(hg.position.x,hg.position.y+2,hg.position.z); else aim.set(0,s.menu?26:11,0);
     const hb=$(".hc"), t=s.hunitAir?(hm?"Ship":"{{huT}}"):""; hb.hidden=!t||!s.cap; if(t&&hb.textContent!==t) hb.textContent=t;
     const fq=hm&&(s.hunits||[]).find(q=>q.id===s.hunitCam), lb=$(".ld"), lt=fq?(fq.state==="returning"?"Cancel land":"Land"):""; lb.hidden=!lt||!s.cap; if(lt&&lb.textContent!==lt) lb.textContent=lt; stepWp(s,fq); }
   scp=s.scope||null; { const th=scp&&scp.thermal?Math.max(1,Math.min(3,scp.gen|0||1)):0; comp.uniforms.th.value=th; dimM.uniforms.a.value=th?(th>2?.72:.6):0; thM.uniforms.th.value=th; thM.uniforms.t.value=T; scene.fog.near=th?1e8:FOG_N; scene.fog.far=th?1e9:FOG_F; thermalOn=th>0; } place(); ship.updateMatrixWorld();
@@ -613,10 +615,15 @@ $(".cam").onclick=()=>{ az+=follow?-yaw:yaw; follow=!follow; try{ localStorage.s
 $(".prev").onclick=()=>cycleLook(-1); $(".next").onclick=()=>cycleLook(1); $(".who").onclick=()=>{ look=null; };
 return {draw,size,setQ(){ size(); },dispose(){ tiles.forEach(drop); ro.disconnect(); R.dispose(); R.forceContextLoss(); }};
 }
+// main menu scene: the selected hull sails a fixed course (no sim); menuF() returns its type id
+let menuF=null, mS=null;
+function menuState(dt){ const t=menuF()||"dd963"; if(!mS) mS={menu:true,type:t,name:t,x:0,y:0,hdg:80,spd:15,rate:1,sway:true,radar:false,land:false,close:false,sunk:false,cap:false,hunitAir:false,hunits:[],units:[],counters:[],m0s:[],allies:[],shells:[],guns:null,damage:0,noise:0,chaff:0,c1:null,hitSeq:0,hitMsg:"",strikeSeq:0,strikeMsg:"",gunSeq:0,gunImp:null,aimNow:null,scope:null,hunitCam:null};
+  mS.type=mS.name=t; const r=mS.hdg*Math.PI/180; mS.x+=Math.sin(r)*mS.spd/3600*dt; mS.y+=Math.cos(r)*mS.spd/3600*dt; return mS; }
+function menu(on,f){ if(on){ if(menuF){ menuF=f||menuF; return; } if(raf) close(); menuF=f; mS=null; open(); if(el) el.classList.add("menu"); } else if(menuF){ menuF=null; mS=null; close(); } }
 let last=0;
 function frame(ms){
   raf=requestAnimationFrame(frame); if(ms-last<11) return; /* 60 fps (90 on a 90 Hz screen) */ const dt=Math.min(.1,(ms-last)/1000); last=ms;
-  const s=get(); if(s.close) return close();
+  const s=menuF?menuState(dt):get(); if(s.close) return close();
   if(!gl){ if(!window.THREE) return; try{ gl=build(); gl.size(); }catch(e){ console.warn(e); cancelAnimationFrame(raf); raf=0; return fail("This device could not start 3D graphics."); } }
   gl.draw(dt,s);
 }
@@ -629,5 +636,5 @@ function open(){
 function close(){ cancelAnimationFrame(raf); raf=0;
   if(gl){ gl.dispose(); gl=null; } // give the WebGL context and its memory back while the 2D screens are up
   if(el){ el.remove(); el=null; } }
-window.View3d={init(f){ get=f; }, quality:()=>lv, setQuality(i){ lv=Math.max(0,Math.min(2,i|0)); try{ localStorage.setItem("emcon.pix",String(lv)); }catch(e){} if(gl) gl.setQ(); }, open, close, isOpen:()=>!!raf};
+window.View3d={init(f){ get=f; }, quality:()=>lv, setQuality(i){ lv=Math.max(0,Math.min(2,i|0)); try{ localStorage.setItem("emcon.pix",String(lv)); }catch(e){} if(gl) gl.setQ(); }, open, close, menu, isOpen:()=>!!raf};
 })();
