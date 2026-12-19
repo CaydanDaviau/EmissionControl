@@ -539,7 +539,7 @@ function draw(dt,s){
   stepHUnits(dt,s); { const hg=s.hunitCam&&hunits.get(s.hunitCam)||null; if(!!hg!==hm){ hm=!!hg; dist=hm?70:280; preset=null; } if(hg) aim.set(hg.position.x,hg.position.y+2,hg.position.z); else aim.set(0,11,0);
     const hb=$(".hc"), t=s.hunitAir?(hm?"Ship":"{{huT}}"):""; hb.hidden=!t; if(t&&hb.textContent!==t) hb.textContent=t;
     const fq=hm&&(s.hunits||[]).find(q=>q.id===s.hunitCam), lb=$(".ld"), lt=fq?(fq.state==="returning"?"Cancel land":"Land"):""; lb.hidden=!lt; if(lt&&lb.textContent!==lt) lb.textContent=lt; stepWp(s,fq); }
-  scp=s.scope||null; { const th=scp&&scp.thermal?Math.max(1,Math.min(3,scp.gen|0||1)):0; comp.uniforms.th.value=th; dimM.uniforms.a.value=th?(th>2?.72:.6):0; thermalOn=th>0; cv.style.filter=th===3?"grayscale(1) contrast(1.6) brightness(1.1)":th===2?"grayscale(1) contrast(1.15) brightness(1.05) blur(1.3px)":th===1?"grayscale(1) sepia(1) hue-rotate(58deg) saturate(2.6) contrast(1.2) brightness(1.05) blur(1.1px)":""; } place(); ship.updateMatrixWorld();
+  scp=s.scope||null; { const th=scp&&scp.thermal?Math.max(1,Math.min(3,scp.gen|0||1)):0; comp.uniforms.th.value=th; dimM.uniforms.a.value=th?(th>2?.72:.6):0; thermalOn=th>0; cv.style.filter=th===3?"grayscale(1) contrast(1.6) brightness(1.1)":th===2?"grayscale(1) contrast(1.15) brightness(1.05)":th===1?"grayscale(1) sepia(1) hue-rotate(58deg) saturate(2.6) contrast(1.2) brightness(1.05)":""; } place(); ship.updateMatrixWorld();
   const U=back.uniforms, wrap=x=>((x%20000)+20000)%20000;
   U.t.value=T%3600; U.off.value.set(wrap(px),wrap(pz)); U.rot.value.set(Math.cos(yaw),Math.sin(yaw));
   U.run.value=Math.min(1,Math.abs(s.spd)/30);
