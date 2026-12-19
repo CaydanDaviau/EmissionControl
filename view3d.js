@@ -283,21 +283,22 @@ const back=new THREE.ShaderMaterial({depthTest:false,depthWrite:false,
   float k=-eye.y/d.y; vec2 p=(eye+d*k).xz;      // metres from own ship, world axes
   vec2 q=p+off;                                 // fixed to the water
   // sea: mid-blue body, fine ripples, small sparkles, crest foam, pale haze (same look as the sea test page)
-  vec2 g; float hh=hgt(q,k,g);
-  float far, f2=1.-smoothstep(120.,900.,k);
+  float ks=k*min(1.,70./eye.y); // detail fades as seen from the 40-70 m camera, so every view gets that look
+  vec2 g; float hh=hgt(q,ks,g);
+  float far, f2=1.-smoothstep(120.,900.,ks);
   vec2 rp=q*vec2(.38,.55);
   g+=(vec2(n(rp+vec2(t*.35,0.)),n(rp+vec2(7.,t*.3)))-.5)*.55*f2;
   far=1.-smoothstep(500.,4000.,k)*.85;
   vec3 N=normalize(vec3(-g.x*far*1.2,1.,-g.y*far*1.2));
   float nv=clamp(dot(N,-d),0.,1.), fr=clamp(.03+pow(1.-nv,4.)*.97,0.,1.);
-  float hi=smoothstep(70.,320.,eye.y); // high camera: world-scale sparkles/foam turn into pixel streaks, and there is no grazing-angle sheen
-  float lt=clamp(.5+.22*hi+dot(g*far,normalize(vec2(.4,.9)))*1.6+hh*.05,0.,1.);
+  float hi=smoothstep(70.,320.,eye.y);
+  float lt=clamp(.5+dot(g*far,normalize(vec2(.4,.9)))*1.6+hh*.05,0.,1.);
   vec3 c=mix(vec3(.01,.1,.24),vec3(.06,.3,.54),lt);
-  c=mix(c,vec3(.5,.7,.86),max(fr*.5,.18*hi));
-  float sg=step(.9,n(q*vec2(.9,1.25)+vec2(t*.4,t*.25)))*step(.5,lt)*(1.-smoothstep(120.,800.,k))*(1.-hi);
+  c=mix(c,vec3(.5,.7,.86),fr*.5);
+  float sg=step(.9,n(q*vec2(.9,1.25)+vec2(t*.4,t*.25)))*step(.5,lt)*(1.-smoothstep(120.,800.,ks))*(1.-.7*hi);
   c=mix(c,vec3(.95,.98,1.),sg*.9);
   float hn=hh/(AMP*2.9);
-  c=mix(c,vec3(.85,.92,.95),smoothstep(.7,.85,hn)*step(.5,n(q*vec2(.5,1.3)+t*.15))*(1.-smoothstep(200.,900.,k))*.8*(1.-.8*hi));
+  c=mix(c,vec3(.85,.92,.95),smoothstep(.7,.85,hn)*step(.5,n(q*vec2(.5,1.3)+t*.15))*(1.-smoothstep(200.,900.,ks))*.8*(1.-.5*hi));
   c=mix(c,rgb(196.,213.,224.),smoothstep(500.,6000.,k)*.75);
   vec2 l=vec2(p.x*rot.x-p.y*rot.y,p.x*rot.y+p.y*rot.x); // ship axes: bow is +x
   float z=abs(l.y);
