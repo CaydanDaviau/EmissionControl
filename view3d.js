@@ -4,11 +4,11 @@
 (function(){
 "use strict";
 let get=null, gl=null, el=null, raf=0;
-const LV=[["low",260],["medium",360],["high",540]]; let lv=1; try{ const q=localStorage.getItem("emcon.pix"); if(q==="0"||q==="1"||q==="2") lv=+q; }catch(e){}
+const LV=[["low",480],["medium",720],["high",1080]]; let lv=1; try{ const q=localStorage.getItem("emcon.pix"); if(q==="0"||q==="1"||q==="2") lv=+q; }catch(e){}
 function dom(){
   el=document.createElement("div"); el.id="v3d"; el.hidden=true;
   el.innerHTML='<style>#v3d{position:fixed;inset:0;z-index:18;background:#1d4668;touch-action:none;font-family:"Roboto Mono",monospace}#v3d[hidden]{display:none}'+
-  '#v3d canvas{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated}#v3d svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}'+
+  '#v3d canvas{position:absolute;inset:0;width:100%;height:100%;}#v3d svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}'+
   '#v3d .tag{position:absolute;background:#eef2f4;border:2px solid #10181f;border-left:6px solid #2f6fe0;box-shadow:2px 2px 0 #10181f;padding:1px 6px;font-size:12px;font-weight:bold;color:#10181f;white-space:nowrap;pointer-events:none;text-transform:uppercase}#v3d .t2{border-left-color:#ffa51f}#v3d [hidden]{display:none}'+
   '#v3d .v3bar{position:absolute;left:auto;right:calc(50% + 66px);bottom:calc(env(safe-area-inset-bottom) + 10px);display:flex;gap:6px;justify-content:flex-end;flex-wrap:nowrap;padding:0}'+
   '#v3d button{font:bold 11px "Roboto Mono",monospace;text-transform:uppercase;color:#fff;border-radius:50%;padding:0;min-width:44px;height:44px;text-shadow:0 1px 3px #000}'+
@@ -277,28 +277,24 @@ const back=new THREE.ShaderMaterial({depthTest:false,depthWrite:false,
  void main(){
   vec4 w=inv*vec4(v,1.,1.); vec3 d=normalize(w.xyz/w.w-eye);
   if(d.y>-0.0015){ float y=d.y, a=atan(d.z,d.x);
-    vec3 c= y<.02?rgb(226.,234.,238.): y<.07?rgb(196.,213.,224.): rgb(160.,189.,211.);
-    float cl=n(vec2(a*9.+t*.004,y*55.)); if(y>.085&&cl>.72) c=rgb(143.,161.,177.); if(y<.005) c=rgb(112.,158.,188.);
+    vec3 c=mix(vec3(.8,.87,.92),vec3(.34,.56,.82),smoothstep(0.,.5,y)); float cl=n(vec2(a*6.+t*.004,y*30.)); c=mix(c,vec3(.96,.98,1.),smoothstep(.6,.85,cl)*smoothstep(.04,.22,y)*.5);
     gl_FragColor=vec4(c,1.); return; }
   float k=-eye.y/d.y; vec2 p=(eye+d*k).xz;      // metres from own ship, world axes
   vec2 q=p+off;                                 // fixed to the water
-  // sea: mid-blue body, fine ripples, small sparkles, crest foam, pale haze (same look as the sea test page)
-    vec2 g; float hh=hgt(q,k,g);
-  float far, f2=1.-smoothstep(120.,900.,k);
-  vec2 rp=q*vec2(.38,.55);
-  g+=(vec2(n(rp+vec2(t*.35,0.)),n(rp+vec2(7.,t*.3)))-.5)*.55*f2;
-  far=1.-smoothstep(500.,4000.,k)*.85;
-  vec3 N=normalize(vec3(-g.x*far*1.2,1.,-g.y*far*1.2));
-  float nv=clamp(dot(N,-d),0.,1.), fr=clamp(.03+pow(1.-nv,4.)*.97,0.,1.);
+  // sea (smooth style): scrolling noise normals, fresnel sky reflection, sun glint, soft crest foam, haze - a handful of noise lookups per pixel
   float hi=smoothstep(70.,320.,eye.y);
-  float lt=clamp(.5+dot(g*far,normalize(vec2(.4,.9)))*1.6+hh*.05,0.,1.);
-  vec3 c=mix(vec3(.01,.1,.24),vec3(.06,.3,.54),lt);
-  c=mix(c,vec3(.5,.7,.86),fr*.5);
-  float sg=step(.9,n(q*vec2(.9,1.25)+vec2(t*.4,t*.25)))*step(.5,lt)*(1.-smoothstep(120.,800.,k))*(1.-hi);
-  c=mix(c,vec3(.95,.98,1.),sg*.9);
-  float hn=hh/(AMP*2.9);
-  c=mix(c,vec3(.85,.92,.95),smoothstep(.7,.85,hn)*step(.5,n(q*vec2(.5,1.3)+t*.15))*(1.-smoothstep(200.,900.,k))*.8*(1.-hi));
-  c=mix(c,rgb(196.,213.,224.),smoothstep(500.,6000.,k)*.75);
+  vec2 g=(vec2(n(q*.05+vec2(t*.1,0.)),n(q*.05+vec2(5.,t*.08)))-.5)*1.1;
+  g+=(vec2(n(q*vec2(.22,.3)+vec2(t*.3,0.)),n(q*vec2(.3,.22)+vec2(9.,t*.25)))-.5)*.7*(1.-smoothstep(100.,900.,k));
+  g+=(vec2(n(q*.9+t*.5),n(q*.9+13.-t*.4))-.5)*.4*(1.-smoothstep(40.,350.,k));
+  g*=1.-smoothstep(200.,2500.,k);
+  vec3 N=normalize(vec3(-g.x*.9,1.,-g.y*.9));
+  float nv=clamp(dot(N,-d),0.,1.), fr=clamp(.03+pow(1.-nv,4.)*.97,0.,1.);
+  vec3 wc=mix(vec3(.02,.17,.3),vec3(.05,.33,.5),clamp(.5+g.x*.5+g.y*.35,0.,1.));
+  vec3 c=mix(wc,vec3(.5,.68,.84),fr*.8);
+  vec3 L=normalize(vec3(.5,.8,.6)), Rf=reflect(d,N); float sp=pow(max(dot(Rf,L),0.),200.)*1.2+pow(max(dot(Rf,L),0.),30.)*.1;
+  c+=vec3(1.,.95,.85)*sp*(1.-smoothstep(1500.,8000.,k));
+  c=mix(c,vec3(.92,.96,.98),smoothstep(.6,1.,length(g))*.4*(1.-smoothstep(300.,1500.,k)));
+  c=mix(c,vec3(.8,.87,.92),smoothstep(400.,6000.,k)*.8);
   vec2 l=vec2(p.x*rot.x-p.y*rot.y,p.x*rot.y+p.y*rot.x); // ship axes: bow is +x
   float z=abs(l.y);
   if(run>.02){ float f=n(q*vec2(.3,.3)+t*.6);
@@ -505,10 +501,10 @@ function stepLand(s){
 }
 const full=new THREE.PlaneGeometry(2,2), flat=new THREE.OrthographicCamera(-1,1,1,-1,0,1);
 const bg=new THREE.Scene(); bg.add(new THREE.Mesh(full,back));
-const rt=new THREE.WebGLRenderTarget(4,4,{minFilter:THREE.NearestFilter,magFilter:THREE.NearestFilter});
-const comp=new THREE.ShaderMaterial({transparent:true,depthTest:false,depthWrite:false,uniforms:{m:{value:rt.texture},px:{value:new THREE.Vector2()},th:{value:0}},
+const rt=new THREE.WebGLRenderTarget(4,4,{samples:4,minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter});
+const comp=new THREE.ShaderMaterial({transparent:true,blending:THREE.CustomBlending,blendSrc:THREE.OneFactor,blendDst:THREE.OneMinusSrcAlphaFactor,depthTest:false,depthWrite:false,uniforms:{m:{value:rt.texture},px:{value:new THREE.Vector2()},th:{value:0}},
  vertexShader:"varying vec2 v; void main(){ v=uv; gl_Position=vec4(position.xy,0.,1.); }",
- fragmentShader:"precision highp float; varying vec2 v; uniform sampler2D m; uniform vec2 px; uniform float th; void main(){ vec4 c=texture2D(m,v); if(c.a>.5){ if(th>0.){ float l=dot(c.rgb,vec3(.3,.59,.11)); gl_FragColor=vec4(vec3(min(1.,(th>2.5?.62:.5)+l*(th>2.5?.5:.4))),1.); return; } gl_FragColor=vec4(floor(c.rgb*24.+.5)/24.,1.); return; } float a=max(max(texture2D(m,v+vec2(px.x,0.)).a,texture2D(m,v-vec2(px.x,0.)).a),max(texture2D(m,v+vec2(0.,px.y)).a,texture2D(m,v-vec2(0.,px.y)).a)); if(a<.9) discard; gl_FragColor=vec4(.07,.1,.13,1.); }"});
+ fragmentShader:"precision highp float; varying vec2 v; uniform sampler2D m; uniform vec2 px; uniform float th; void main(){ vec4 c=texture2D(m,v); if(th<.5){ gl_FragColor=c; return; } if(c.a>.5){ if(th>0.){ float l=dot(c.rgb,vec3(.3,.59,.11)); gl_FragColor=vec4(vec3(min(1.,(th>2.5?.62:.5)+l*(th>2.5?.5:.4))),1.); return; } gl_FragColor=vec4(floor(c.rgb*24.+.5)/24.,1.); return; } float a=max(max(texture2D(m,v+vec2(px.x,0.)).a,texture2D(m,v-vec2(px.x,0.)).a),max(texture2D(m,v+vec2(0.,px.y)).a,texture2D(m,v-vec2(0.,px.y)).a)); if(a<.9) discard; gl_FragColor=vec4(.07,.1,.13,1.); }"});
 const top=new THREE.Scene(); top.add(new THREE.Mesh(full,comp));
 const rt2=new THREE.WebGLRenderTarget(4,4,{minFilter:THREE.NearestFilter,magFilter:THREE.NearestFilter});
 const thM=new THREE.ShaderMaterial({depthTest:false,depthWrite:false,uniforms:{m:{value:rt2.texture},th:{value:1},t:{value:0},res:{value:new THREE.Vector2(360,200)}},
