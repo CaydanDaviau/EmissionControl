@@ -81,7 +81,7 @@ function draw(){
   if(gl) blur();
 }
 function frame(now){ requestAnimationFrame(frame); if(now-last<15) return; const dt=Math.min(.1,(now-last)/1000); last=now;
-  const on=!!document.querySelector(".ov.show:not(#endOv)"); cv.style.display=on?"":"none"; if(!on) return;
+  const on=!!document.querySelector(".ov.show:not(#endOv)")&&!(!document.body.classList.contains("pre")&&document.querySelector(".ov.show:not(#endOv)")===document.getElementById("menu")&&window.View3d&&View3d.isOpen()); cv.style.display=on?"":"none"; if(!on) return;
   if(!W||quiet>25||!centre()) start();
   if(warm>0){ for(let i=0;i<12&&warm>0;i++){ Sim.stepWorld(W,1,SPEED); warm=W.m0s.length?0:warm-1; } // open when the shooting starts
     if(warm>0||!centre()) return; paint(0,360); for(const t of trk.values()) t.hits=3; }
