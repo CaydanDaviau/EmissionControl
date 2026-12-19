@@ -339,7 +339,7 @@ function mount(s,o,p){ let u=s, bd=1e9; for(const v of [s,...(s.allies||[])]){ c
   if(u.type==="cg47") p=p===AFT?[-59,8,0]:p===VLS?[41.6,8,0]:p; // VLS decks
   if(u===s){ const w=ship.localToWorld(new THREE.Vector3(...p)); return {x:w.x+px,y:w.y,z:w.z+pz,ox:wx(u),oz:wz(u)}; }
   const h=hv(u.hdg); return {x:wx(u)+h[0]*p[0],y:p[1],z:wz(u)+h[1]*p[0],ox:wx(u),oz:wz(u)}; }
-const flying=new Map(); let counters=[], gone=[], seen=null, chaffT=0;
+const shots=new Map(), flying=new Map(); let counters=[], gone=[], seen=null, chaffT=0;
 const ARC=1200, PEAK=170, XAXIS=new THREE.Vector3(1,0,0), DIR=new THREE.Vector3(); // vertical launch: ARC = metres until it settles to cruise
 // nose along the path since the last frame (unchanged while paused); returns the direction
 function point(f,x,y,z){ if(f.p){ DIR.set(x-f.p[0],y-f.p[1],z-f.p[2]); if(DIR.lengthSq()>.01) f.mesh.quaternion.setFromUnitVectors(XAXIS,DIR.normalize()); } f.p=[x,y,z]; f.mesh.position.set(x-px,y,z-pz); return DIR.set(1,0,0).applyQuaternion(f.mesh.quaternion); }
@@ -347,7 +347,7 @@ const HGT={m1:70,h1:100,rt:180}, wx=o=>o.x*1852, wz=o=>-o.y*1852, hv=h=>{ const 
 function trail(f,x,y,z,pal,r,life){ const d=Math.hypot(x-f.x,y-f.y,z-f.z); if(d<6) return; const n=d>800?0:Math.min(40,Math.ceil(d/9));
   for(let i=0;i<n;i++){ const k=i/n; puff(f.x+(x-f.x)*k,f.y+(y-f.y)*k,f.z+(z-f.z)*k,1,pal,r,{life,grow:.35,spread:1,side:.6,up:.8}); }
   f.x=x; f.y=y; f.z=z; }
-function reset(){ for(const f of flying.values()) if(f.mesh) scene.remove(f.mesh); for(const q of counters) scene.remove(q.mesh); flying.clear(); counters=[]; gone=[]; parts.length=0; seen=null; }
+function reset(){ for(const e of shots.values()){ scene.remove(e.l); e.l.geometry.dispose(); } shots.clear(); for(const f of flying.values()) if(f.mesh) scene.remove(f.mesh); for(const q of counters) scene.remove(q.mesh); flying.clear(); counters=[]; gone=[]; parts.length=0; seen=null; }
 function stepFx(gdt,dt,s){
   const ships=[s,...(s.allies||[])], nearShip=o=>ships.some(u=>Math.hypot(o.x-u.x,o.y-u.y)<.5), first=!seen;
   const launch=(x,y,z)=>{ puff(x,y,z,30,SMOKE,3,{side:9,up:7,life:5,grow:.5,spread:4}); puff(x,y+1,z,12,FIRE,2,{side:5,up:12,life:.6}); };
@@ -384,7 +384,11 @@ function stepFx(gdt,dt,s){
   // gun fire (HD7): muzzle flash on a new shot, a bright shell on an arc, splash or burst at the impact point
   { const g=s.gunSeq||0; if(seen&&seen.gun!==undefined&&g!==seen.gun&&s.aimNow){ const sh=(s.shells||[])[(s.shells||[]).length-1], t=ship.userData.tur&&ship.userData.tur[sh?sh.i:0]; ship.updateMatrixWorld(true); const v=new THREE.Vector3(), d=new THREE.Vector3(); if(t){ t.mz.getWorldPosition(v); t.mz.getWorldDirection(d); } else v.set(0,12,0); const X=v.x+px, Y=v.y, Z=v.z+pz, b=hv(s.aimNow.brg);
       puff(X,Y,Z,22,FIRE,2,{side:5,up:3,life:.5,vx:b[0]*14,vz:b[1]*14}); puff(X,Y+.5,Z,18,SMOKE,2.6,{side:5,up:4,life:3.5,grow:.5,vx:b[0]*10,vz:b[1]*10,spread:1.5}); }
-    for(const q of s.shells||[]){ const f=q.f, h=4*f*(1-f)*(q.pk||0)+12; puff(wx(q),h,wz(q),1,FIRE,.6,{side:0,up:0,life:.2}); }
+    { const NP=24, now=new Set(); // shell streak: a thin white line along the whole arc from the muzzle to the shell, held after impact, f advances every frame between sim updates
+      for(const q of s.shells||[]){ now.add(q.id); let e=shots.get(q.id); if(!e){ const g=new THREE.BufferGeometry(); g.setAttribute("position",new THREE.BufferAttribute(new Float32Array(NP*3+3),3)); const l=new THREE.Line(g,new THREE.LineBasicMaterial({color:0xffffff,transparent:true,opacity:.85,depthWrite:false,fog:false})); l.frustumCulled=false; scene.add(l); e={l,f:q.f,fade:0}; shots.set(q.id,e); }
+        Object.assign(e,{sx:q.sx,sy:q.sy,tx:q.tx,ty:q.ty,pk:q.pk}); e.f=Math.min(1,e.f+gdt*q.r); e.f+=(q.f-e.f)*.25; }
+      for(const [id,e] of shots){ if(!now.has(id)){ e.f=1; e.fade+=dt; e.l.material.opacity=.85*Math.max(0,1-e.fade/2); if(e.fade>=2){ scene.remove(e.l); e.l.geometry.dispose(); shots.delete(id); continue; } }
+        const a=e.l.geometry.attributes.position; for(let k=0;k<=NP;k++){ const f=e.f*k/NP, X=(e.sx+(e.tx-e.sx)*f)*1852, Z=-(e.sy+(e.ty-e.sy)*f)*1852; a.setXYZ(k,X-px,4*f*(1-f)*e.pk+12,Z-pz); } a.needsUpdate=true; } }
     const im=s.gunImp; if(im&&seen&&seen.imp!==undefined&&im.seq!==seen.imp){ if(im.hit) explode(wx(im),9,wz(im)); else splash(wx(im),wz(im)); } }
   // hit and miss results arrive as messages
   const onShip=u=>{ const h=hv(u.hdg), k=rnd(-50,50); return [wx(u)+h[0]*k,wz(u)+h[1]*k]; };
