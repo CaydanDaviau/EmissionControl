@@ -798,7 +798,7 @@ let wContacts=WORLD.units.filter(u=>u.team!==wShip.team), wAllies=WORLD.units.fi
 const ship=Sim.newShip(); ship.pq=1; ship.tq=1; // CLIENT side: shadow objects the UI reads, filled from viewFor (same code for the host's own screen and for guests)
 const LAT0=Sim.MAP_ORIGIN.lat, LON0=Sim.MAP_ORIGIN.lon;
 const TK=c=>c.marker?c:Sim.trkOf(ship,c); // the player's track record for a contact (fix markers carry their own fields)
-const contacts=[], allies=[], gA=new Map(), drawAllies=()=>allies, all=()=>aim?contacts.concat(aim):contacts; let aim=null; // aim = the manual aim point (WEAPONS tab: tap the scope)
+let gFH=[]; const contacts=[], allies=[], gA=new Map(), drawAllies=()=>allies, all=()=>aim?contacts.concat(aim):contacts; let aim=null; // aim = the manual aim point (WEAPONS tab: tap the scope)
 const cid=v=>/^\d+$/.test(String(v))?+v:v, lbl=c=>c.marker?"AIM":c.no||/^\d+$/.test(String(c.id))?tn(c):String(c.id).toUpperCase(), tn=c=>String(c.no||c.id).padStart(4,"0"), spdTxt=c=>c.marker?"":"SPD "+(c.spd==null?"--":Math.round(c.spd))+" KT  "; 
 const radar=ship.radar, esm=ship.esmS;
 let sweepOn=true; try{ sweepOn=localStorage.getItem("emcon.sweep")!=="0"; }catch(e){}
@@ -1248,6 +1248,8 @@ function draw(){
     if(S.labels&&!c.sunk){ g.globalAlpha=Math.max(al,0.3); g.fillStyle=COL[TK(c).cls]; g.textAlign="left"; g.textBaseline="middle"; g.fillText(tn(c),14,0); }
     g.restore();
   }
+  for(const fh of gFH){ const dx=fh.x-C.x, dy=fh.y-C.y, r=Math.hypot(dx,dy); if(r>vis) continue; const b=Math.atan2(dx,dy)-rot*Math.PI/180, sx=cx+Math.sin(b)*r*px, sy=cy-Math.cos(b)*r*px; // friendly H-Units: small blue diamond
+    g.save(); g.strokeStyle=g.fillStyle=COL.ally; g.lineWidth=1.6; g.beginPath(); g.moveTo(sx,sy-6); g.lineTo(sx+6,sy); g.lineTo(sx,sy+6); g.lineTo(sx-6,sy); g.closePath(); g.stroke(); if(S.labels){ g.textAlign="left"; g.textBaseline="middle"; g.fillText(String(fh.id).toUpperCase(),sx+10,sy); } g.restore(); }
   for(const ally of drawAllies()){ const dx=ally.x-C.x, dy=ally.y-C.y, r=Math.hypot(dx,dy); if(r<=vis){ const b=Math.atan2(dx,dy)-rot*Math.PI/180, sx=cx+Math.sin(b)*r*px, sy=cy-Math.cos(b)*r*px; // allies A1..: blue circle
     g.save(); const dd=ally.sunk; g.strokeStyle=dd?"#ff4a4a":COL.ally; g.fillStyle=g.strokeStyle; g.lineWidth=1.6; g.beginPath();
     if(ally.wreck){ g.moveTo(sx-7,sy-7); g.lineTo(sx+7,sy+7); g.moveTo(sx+7,sy-7); g.lineTo(sx-7,sy+7); g.stroke(); } else allyMark(sx,sy,ally.sunk?null:A(ally.hdg)); // destroyed: red circle while drifting, red X as a wreck
@@ -1572,7 +1574,7 @@ function applyView(v){
   if(remote&&typeof v.day==="number") hostDay=v.day; // everyone in a room sees the host's time of day
   const switched=specCheck(v); if(switched){ ship.trk={}; gC.clear(); esmHist.clear(); sonHist.clear(); actHist.clear(); gA.clear(); gM.clear(); S.sel=null; aim=null; msel=null; bannerT=0; defMsg=""; ship.linkMsg=""; }
   const o=v.own, oh=ship.ordHdg, os=ship.ordSpd, now=performance.now();
-  gVis=v.vis||[]; spectating=!!v.spec; gFoe=!!v.foe; if(v.hull) ship.type=v.hull; gSet(ship,o.x,o.y,o.hdg,o.spd); ship.pq=o.pq; ship.tq=o.tq; ship.rr=o.rr; ship.vmax=o.vmax; Object.assign(ship,{hunits:o.hunits,hp:o.hp,fixed:o.fixed,cap:o.cap,dc:o.dc,ordHdg:o.ordHdg,ordSpd:o.ordSpd,dead:o.dead,sunk:!!o.sunk,wreck:!!o.wreck,holds:o.holds,link:o.link,loadout:o.loadout,fire:o.fire,fireMsg:o.fireMsg,hitMsg:o.hitMsg,hitSeq:o.hitSeq,strikeMsg:o.strikeMsg,strikeSeq:o.strikeSeq});
+  gVis=v.vis||[]; gFH=v.fh||[]; spectating=!!v.spec; gFoe=!!v.foe; if(v.hull) ship.type=v.hull; gSet(ship,o.x,o.y,o.hdg,o.spd); ship.pq=o.pq; ship.tq=o.tq; ship.rr=o.rr; ship.vmax=o.vmax; Object.assign(ship,{hunits:o.hunits,hp:o.hp,fixed:o.fixed,cap:o.cap,dc:o.dc,ordHdg:o.ordHdg,ordSpd:o.ordSpd,dead:o.dead,sunk:!!o.sunk,wreck:!!o.wreck,holds:o.holds,link:o.link,loadout:o.loadout,fire:o.fire,fireMsg:o.fireMsg,hitMsg:o.hitMsg,hitSeq:o.hitSeq,strikeMsg:o.strikeMsg,strikeSeq:o.strikeSeq});
   if(now<gHold.hdg) ship.ordHdg=oh; if(now<gHold.spd) ship.ordSpd=os; // an order just sent stays shown until the host's view catches up
   Object.assign(ship.def,{chaff:o.def.chaff,noise:o.def.noise,counter:o.def.counter,lrcounter:o.def.lrcounter,lrCd:o.def.lrCd,chaffCd:o.def.chaffCd,noiseCd:o.def.noiseCd,counterCd:o.def.counterCd,c1:o.def.c1,c1On:o.def.c1On,ecm:o.ecm});
   sonRecord(v.sonar); ship.buoys=o.buoys||[]; radar.on=o.radarOn; ship.land=v.land; heat=v.heat||[]; echo=v.echo||[]; // clocks: blend toward the host's value instead of snapping (the local clock drifts a little between views, a snap made the sweep jump back and forth)

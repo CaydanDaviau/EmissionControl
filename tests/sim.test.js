@@ -1692,3 +1692,9 @@ test("H4: an enemy airborne {{hu}} is a valid {{counter}} target (id string); a 
   run(dt => Sim.stepDefense(ship, [], dt, [h]), 120); Sim.CFG.DEFENSE.COUNTER.P = P;
   assert.equal(h.state, "lost"); assert.equal(h.hp, 0); assert.equal(ship.def.counters.length, 0);
 });
+test("viewFor: airborne H-Units of friendly ships are listed in fh (no radar needed), enemy ones are not", () => {
+  const s = hunitShip(), a = Sim.newShip(), e = Sim.newShip(); s.team = a.team = "a"; e.team = "b"; a.x = 10; a.y = 10; e.x = 20; e.y = 20;
+  for (const u of [a, e]) { u.type = "ddg51"; Sim.resetShip(u); u.hunits[0].state = "air"; u.hunits[0].alt = 500; u.hunits[0].x = u.x; u.hunits[0].y = u.y; }
+  const v = Sim.viewFor([s, a, e], [], s, null);
+  assert.equal(v.fh.length, 1); assert.equal(v.fh[0].id, a.hunits[0].id); assert.equal(v.fh[0].alt, 500);
+});
