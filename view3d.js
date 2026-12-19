@@ -261,10 +261,12 @@ const back=new THREE.ShaderMaterial({depthTest:false,depthWrite:false,
     gl_FragColor=vec4(c,1.); return; }
   float k=-eye.y/d.y; vec2 p=(eye+d*k).xz;      // metres from own ship, world axes
   vec2 q=p+off;                                 // fixed to the water
-  q+=vec2(sin(q.y*.11+t*.7),sin(q.x*.09-t*.6))*2.2*(1.-smoothstep(300.,1500.,k)); // swells push the whole pattern around
+  float sf=1.-smoothstep(350.,1800.,k);
+  q+=(vec2(n(q*.045+vec2(t*.07,0.)),n(q*.045+vec2(5.,t*.06)))-.5)*7.*(1.-smoothstep(300.,1500.,k)); // uneven swells push the pattern around
   // three scales of ripple (about 15 m, 5 m, 1.5 m); the finer ones fade with distance so they do not shimmer
   float s=.5+(n(q*vec2(.06,.14)+vec2(0.,t*.08))-.5)*.7+(n(q*vec2(.2,.45)-vec2(t*.12,0.))-.5)*.6*(1.-smoothstep(450.,1500.,k))+(n(q*vec2(.7,1.5)+vec2(t*.2,t*.1))-.5)*.5*(1.-smoothstep(120.,450.,k));
-  s+=(sin(dot(q,vec2(.33,.21))-t*.9)+sin(dot(q,vec2(-.18,.41))-t*.7)*.8+sin(dot(q,vec2(.52,-.09))-t*1.3)*.5)*.1*(1.-smoothstep(350.,1800.,k)); // small travelling swells
+  float ph=n(q*.013+t*.01)*6.283, ph2=n(q*.017+9.)*6.283, am=.35+.9*n(q*.02-t*.03); // phase and strength vary from place to place, so the swells never line up
+  s+=(sin(dot(q,vec2(.33,.21))*(1.+.35*n(q*.03))-t*.9+ph)+sin(dot(q,vec2(-.18,.41))-t*.7+ph2)*.8+sin(dot(q,vec2(.52,-.09))-t*1.3+ph*1.7)*.5)*.1*am*sf;
   s=mix(clamp(s,0.,1.),.5,smoothstep(700.,2600.,k));
   vec3 c= s<.34?rgb(29.,64.,94.): s<.55?rgb(39.,85.,122.): s<.68?rgb(50.,104.,143.): rgb(74.,127.,164.);
   if(n(q*vec2(.9,1.8)+vec2(t*.15,0.))>.95&&s>.6&&k<300.) c=rgb(205.,226.,238.); // crest sparkles
@@ -310,8 +312,28 @@ function stepWake(gdt,run,st){
 const SN=1100, spray=[], sprayO=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1,1),new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.8,blending:THREE.NoBlending}),SN);
 const sC=[0xf0f6f8,0xd7e7ee,0xb3cfdd].map(c=>new THREE.Color(c));
 sprayO.frustumCulled=false; sprayO.count=0; sprayO.setColorAt(0,sC[0]); scene.add(sprayO);
+// bow wave: one continuous ribbon of foam per side, curling out from the stem and along the hull, raised a little above the water
+const BU=28, BV=4, bAt=[], bIx=[];
+for(const sd of [-1,1]){ const b0=bAt.length/3; for(let i=0;i<=BU;i++) for(let j=0;j<=BV;j++) bAt.push(i/BU,j/BV*2-1,sd); for(let i=0;i<BU;i++) for(let j=0;j<BV;j++){ const a=b0+i*(BV+1)+j, b=a+BV+1; bIx.push(a,b,a+1,a+1,b,b+1); } }
+const bowG=new THREE.BufferGeometry(); bowG.setAttribute("position",new THREE.Float32BufferAttribute(new Float32Array(bAt.length),3)); bowG.setAttribute("a",new THREE.Float32BufferAttribute(bAt,3)); bowG.setIndex(bIx);
+const bowM=new THREE.ShaderMaterial({side:THREE.DoubleSide,uniforms:{t:back.uniforms.t,run:back.uniforms.run,turn:back.uniforms.turn,rot:back.uniforms.rot,bow:{value:76}},
+ vertexShader:`uniform float t,run,turn,bow; uniform vec2 rot; attribute vec3 a; varying vec3 k; varying vec2 lp;
+ void main(){ float sd=a.z, o=-sd*turn, m=clamp(1.+.9*o,.3,2.), L=(12.+36.*run)*m, bk=a.x*L, hw=8.*clamp(bk/46.,0.,1.);
+  float wd=(.6+bk*.06)*(.5+.5*run), lz=sd*(hw+.7+bk*.13*(1.+.25*o))+a.y*wd, lx=bow-bk;
+  float y=(1.-a.y*a.y)*(1.-a.x*a.x)*(.2+.9*run); k=a; lp=vec2(lx,lz);
+  gl_Position=projectionMatrix*viewMatrix*vec4(lx*rot.x+lz*rot.y,y,-lx*rot.y+lz*rot.x,1.); }`,
+ fragmentShader:`precision highp float; uniform float t,run; varying vec3 k; varying vec2 lp;
+ float h(vec2 p){ return fract(sin(dot(p,vec2(41.3,289.1)))*43758.5453); }
+ float n(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y); }
+ void main(){ if(run<.02) discard;
+  float nz=.8+.5*(n(vec2(lp.x*.07+t*.5,lp.y*.35))-.5)+.25*(n(vec2(lp.x*.22+t*.9,lp.y*1.))-.5);
+  float v=(1.-smoothstep(.3,1.,abs(k.y)))*(1.-smoothstep(.3,1.,k.x))*smoothstep(.02,.25,run)*nz;
+  if(v<.3) discard;
+  gl_FragColor=vec4(mix(vec3(190.,220.,234.),vec3(240.,247.,249.),smoothstep(.45,.8,v))/255.,1.); }`});
+const bowO=new THREE.Mesh(bowG,bowM); bowO.frustumCulled=false; scene.add(bowO);
 const sM=new THREE.Matrix4(), sV=new THREE.Vector3(); let owe=0;
 function stepSpray(gdt,kn,bow){
+  bowM.uniforms.bow.value=bow-1;
   const run=Math.min(1,Math.max(0,kn-3)/27); owe=Math.min(60,owe+gdt*650*Math.pow(run,.4));
   const c=Math.cos(yaw), n=Math.sin(yaw), r=Math.random;
   for(;owe>=1;owe--){ if(spray.length>=SN) continue;
@@ -546,8 +568,8 @@ function draw(dt,s){
   sunkT=s.sunk?Math.min(40,sunkT+gdt):0; ship.position.y=-sunkT*1.25; // 50 m down: the mastheads go under too
   if(s.sunk) ship.rotation.set(0,yaw,0); ship.updateMatrixWorld();
   stepHUnits(dt,s); { const hg=s.hunitCam&&hunits.get(s.hunitCam)||null; if(!!hg!==hm){ hm=!!hg; dist=hm?70:280; preset=null; } if(hg) aim.set(hg.position.x,hg.position.y+2,hg.position.z); else aim.set(0,11,0);
-    const hb=$(".hc"), t=s.hunitAir?(hm?"Ship":"{{huT}}"):""; hb.hidden=!t; if(t&&hb.textContent!==t) hb.textContent=t;
-    const fq=hm&&(s.hunits||[]).find(q=>q.id===s.hunitCam), lb=$(".ld"), lt=fq?(fq.state==="returning"?"Cancel land":"Land"):""; lb.hidden=!lt; if(lt&&lb.textContent!==lt) lb.textContent=lt; stepWp(s,fq); }
+    const hb=$(".hc"), t=s.hunitAir?(hm?"Ship":"{{huT}}"):""; hb.hidden=!t||!s.cap; if(t&&hb.textContent!==t) hb.textContent=t;
+    const fq=hm&&(s.hunits||[]).find(q=>q.id===s.hunitCam), lb=$(".ld"), lt=fq?(fq.state==="returning"?"Cancel land":"Land"):""; lb.hidden=!lt||!s.cap; if(lt&&lb.textContent!==lt) lb.textContent=lt; stepWp(s,fq); }
   scp=s.scope||null; { const th=scp&&scp.thermal?Math.max(1,Math.min(3,scp.gen|0||1)):0; comp.uniforms.th.value=th; dimM.uniforms.a.value=th?(th>2?.72:.6):0; thM.uniforms.th.value=th; thM.uniforms.t.value=T; scene.fog.near=th?1e8:FOG_N; scene.fog.far=th?1e9:FOG_F; thermalOn=th>0; } place(); ship.updateMatrixWorld();
   const U=back.uniforms, wrap=x=>((x%20000)+20000)%20000;
   U.t.value=T%3600; U.off.value.set(wrap(px),wrap(pz)); U.rot.value.set(Math.cos(yaw),Math.sin(yaw));

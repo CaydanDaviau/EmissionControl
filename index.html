@@ -34,13 +34,13 @@ body.guest #spdB,body.mp #spdB{display:none}
 .stb:first-child{border-right:1px solid var(--line-dim)}.stb:last-child{border-left:1px solid var(--line-dim)}
 .stc{flex:1;text-align:center;align-self:center;color:var(--dim);letter-spacing:2px}
 .page.pl{flex-direction:column}
-#top,#side,#sensPage,#wpnPage,#defPage,.page.pl{zoom:.8}
+#top,#side,#sensPage,#wpnPage,#defPage,.page.pl,#airPage{zoom:.8}
 #pages{flex:1;min-width:0;display:flex;min-height:0}
 .page{flex:1;display:none;min-height:0;min-width:0}
 .page.active{display:flex}
 #navPage{flex-direction:row}
-#sensPage,#wpnPage,#defPage{flex:1;overflow-y:auto;touch-action:pan-y;background:var(--panel);max-width:560px}
-#sensPage .stRow,#wpnPage .stRow,#defPage .stRow{position:sticky;top:0;z-index:3}
+#sensPage,#wpnPage,#defPage,#airPage{flex:1;overflow-y:auto;touch-action:pan-y;background:var(--panel);max-width:560px}
+#sensPage .stRow,#wpnPage .stRow,#defPage .stRow,#airPage .stRow{position:sticky;top:0;z-index:3}
 .note{color:var(--dim);font-size:12px;line-height:1.4;margin-top:6px}
 .srow{display:flex;gap:10px;padding:5px 0}.srow .n{min-width:52px;color:var(--dim)}.srow .s{margin-left:auto}
 .bar{height:6px;background:#1a1d1f;border:1px solid var(--line-dim);margin:8px 0 2px}
@@ -116,7 +116,7 @@ tr.sel{background:#2a2f33}
 #room .rsec{border:1px solid var(--dim);padding:8px}#room .rsec h3{margin:0 0 6px;font-size:12px;letter-spacing:2px;font-weight:normal;color:#aaa;display:flex;justify-content:space-between}#room .rp{display:flex;justify-content:space-between;align-items:center;padding:4px 0;font-size:14px;color:#ddd}#room .rp button{width:auto;padding:5px 14px;margin-left:6px;font-size:13px}#room .rp .me{color:#3fbf8a}#room .shp{border:1px solid #2a2d30;margin-top:6px;padding:6px;background:#0c0d0e}#room .shp .sh{display:flex;justify-content:space-between;gap:8px;font-size:12px;color:#ccc;margin-bottom:4px}#room .slot{display:flex;justify-content:space-between;align-items:center;padding:4px 6px;font-size:13px;color:#ddd;border:1px solid transparent}#room .slot.free{color:#666}#room .slot.tap{border:1px dashed #3fbf8a;color:#3fbf8a;cursor:pointer}#room .slot.sel{background:var(--act);border-color:#3fbf8a}#room .roles{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}#room .roles button,#room .ctl button{width:auto;padding:5px 8px;font-size:11px}#room .ctl{display:flex;gap:4px;margin-top:6px;flex-wrap:wrap}#room .ready{color:#3fbf8a}#room .none{font-size:12px;color:#666}
 #room .ropts{display:flex;flex-direction:column;gap:8px}
 @media (orientation:landscape){#room #rmBody{width:min(96%,960px)!important;flex-direction:row!important;align-items:flex-start}#room .rsec{flex:1;min-width:0}#room .rp{flex-wrap:wrap;gap:4px}#room #rmBody{flex-wrap:wrap;align-content:flex-start}#room .ropts{flex:0 0 100%;flex-direction:row}#room .ropts>*{flex:1;min-width:0}#room .ropts button{width:auto;padding:8px 4px;font-size:11px}}
-#sensPage #scopeWrap,#wpnPage #scopeWrap,#defPage #scopeWrap{flex:none;height:min(100vw,305px,70vh)}
+#sensPage #scopeWrap,#wpnPage #scopeWrap,#defPage #scopeWrap,#airPage #scopeWrap{flex:none;height:min(100vw,305px,70vh)}
 #room>*{flex:none}#room #rmBody{flex:1 1 0;min-height:0;overflow-y:auto}#rmBtns{display:flex;gap:8px;width:300px}#room #rmBtns button{flex:1;width:auto;padding:10px}
 @media (orientation:landscape){#rmBtns{width:min(96%,600px)!important}}
 #room .shp .sh.fold{cursor:pointer;padding:6px 0;margin:0}
@@ -244,8 +244,8 @@ body:has(:is(#shipSel,#loadSel,#shipInfo,#mapSel).show) .ov:not(#shipSel,#loadSe
 #top{border-bottom:1px solid var(--line-dim)}
 #main{border-top:0;overflow:hidden}
 #main:after{content:"";position:absolute;inset:0;pointer-events:none;z-index:12;background:linear-gradient(115deg,#ffffff08,transparent 30%);box-shadow:inset 0 0 22px #000b}
-.stb{display:none}#sensPage .stRow,#wpnPage .stRow,#defPage .stRow{display:none}
-#side,#sensPage,#wpnPage,#defPage{background:#000}
+.stb{display:none}#sensPage .stRow,#wpnPage .stRow,#defPage .stRow,#airPage .stRow{display:none}
+#side,#sensPage,#wpnPage,#defPage,#airPage{background:#000}
 /* flat screen UI */
 .sec{margin:6px;border:1px solid var(--line-dim);border-radius:12px;background:#050b08}
 .sec h5{display:inline-block;border:1px solid var(--line-dim);border-radius:12px;padding:2px 12px;color:var(--text);margin-bottom:8px}
@@ -272,15 +272,15 @@ body:has(:is(#shipSel,#loadSel,#shipInfo,#mapSel).show) .ov:not(#shipSel,#loadSe
 #pg0 #fullB,#pg1 #fullB,#pg2 #fullB,#pg3 #fullB{display:block}
 #ctrB{position:absolute;right:44px;bottom:6px;z-index:13;width:32px;min-width:0;height:32px;padding:7px;background:#000c;border-radius:4px;display:none}
 #ctrB svg{display:block;width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:1.6}
-#wpnPage #cv,#defPage #cv,body.full #sensPage #cv,body.full #navPage #cv{touch-action:none}
+#wpnPage #cv,#defPage #cv,body.full #sensPage #cv,body.full #navPage #cv,#airPage #cv{touch-action:none}
 #fullR{display:none;position:absolute;left:6px;bottom:6px;z-index:13;align-items:center;gap:8px;font-size:12px;text-shadow:0 0 4px #000}
 #fullR button{width:40px;height:36px;padding:0;font-size:20px;background:#000c;border-radius:4px}
 body.full #pg0 #fullR,body.full #pg1 #fullR,body.full #pg2 #fullR,body.full #pg3 #fullR{display:flex}
 body.full #side{display:none}
 body.full #navPage #scopeWrap{flex:1;height:auto;min-height:0}
-body.full #sensPage,body.full #wpnPage,body.full #defPage{display:flex;flex-direction:column;max-width:none;overflow:hidden}
-body.full #sensPage>.sec,body.full #wpnPage>.sec,body.full #defPage>.sec{display:none}
-body.full #sensPage #scopeWrap,body.full #wpnPage #scopeWrap,body.full #defPage #scopeWrap{flex:1;height:auto;min-height:0;position:relative;align-self:stretch}
+body.full #sensPage,body.full #wpnPage,body.full #defPage,body.full #airPage{display:flex;flex-direction:column;max-width:none;overflow:hidden}
+body.full #sensPage>.sec,body.full #wpnPage>.sec,body.full #defPage>.sec,body.full #airPage>.sec{display:none}
+body.full #sensPage #scopeWrap,body.full #wpnPage #scopeWrap,body.full #defPage #scopeWrap,body.full #airPage #scopeWrap{flex:1;height:auto;min-height:0;position:relative;align-self:stretch}
 #acts{flex:1;min-width:0}
 .act{display:none;gap:8px;height:100%}.act.active{display:grid}
 .act.nothold::before,.act.navnot::before{display:none}
@@ -327,10 +327,10 @@ body.full #sensPage #scopeWrap,body.full #wpnPage #scopeWrap,body.full #defPage 
   #act2{grid-auto-rows:minmax(90px,130px)}#act2 .hz button{flex:1}
   #act3{grid-template-columns:1fr 1fr;grid-auto-rows:minmax(44px,54px)}#act3 .hz{display:contents}
   #side{width:min(300px,45%)}
-  #sensPage,#wpnPage,#defPage{max-width:none;container-type:size}
-  #sensPage,#wpnPage,#defPage{display:grid;grid-template-columns:minmax(0,1fr) min(340px,48%);align-content:start}
-  #sensPage>.sec,#wpnPage>.sec,#defPage>.sec{grid-column:2}
-  #sensPage #scopeWrap,#wpnPage #scopeWrap,#defPage #scopeWrap{grid-column:1;grid-row:1/span 20;position:sticky;top:0;align-self:start;height:100cqh;min-height:0}
+  #sensPage,#wpnPage,#defPage,#airPage{max-width:none;container-type:size}
+  #sensPage,#wpnPage,#defPage,#airPage{display:grid;grid-template-columns:minmax(0,1fr) min(340px,48%);align-content:start}
+  #sensPage>.sec,#wpnPage>.sec,#defPage>.sec,#airPage>.sec{grid-column:2}
+  #sensPage #scopeWrap,#wpnPage #scopeWrap,#defPage #scopeWrap,#airPage #scopeWrap{grid-column:1;grid-row:1/span 20;position:sticky;top:0;align-self:start;height:100cqh;min-height:0}
   .page.pl.nothold::before,.page.pl.dead::after{grid-column:1/-1}
 }
 /* short info line, and on the Bridge the scope always fits, with the panels under it (portrait) */
@@ -523,15 +523,15 @@ body.onDC #keys{display:none}
  body.hud #pnlSil svg{display:block;width:84px;height:auto;fill:#fff}
  body.hud #pnlTabs button:not(.held){color:#8da2aa}
  body.hud #pnlTabs button.on{color:#fff}
- body.hud #side,body.hud #tList,body.hud .stRow,body.hud #sensPage,body.hud #wpnPage,body.hud #defPage,body.hud #navPage{background:transparent}
- body.hud #sensPage,body.hud #wpnPage,body.hud #defPage,body.hud #side{zoom:.62}
+ body.hud #side,body.hud #tList,body.hud .stRow,body.hud #sensPage,body.hud #wpnPage,body.hud #defPage,body.hud #navPage,body.hud #airPage{background:transparent}
+ body.hud #sensPage,body.hud #wpnPage,body.hud #defPage,body.hud #side,body.hud #airPage{zoom:.62}
  body.hud .page.pl{zoom:.7}
  body.hud .sec{padding:4px 6px;margin:0 0 4px;background:rgba(0,0,0,.22)}
  body.hud .sec h5{margin:0 0 3px;font-size:11px}
  body.hud .page button{padding:5px 6px;min-height:0}
  body.hud .page .row{margin:3px 0;gap:4px}
  body.hud #idList,body.hud #wtList,body.hud #wList,body.hud #mList,body.hud #dmList,body.hud #counterList,body.hud #esmList,body.hud .lst{background:rgba(0,0,0,.3)}
- body.hud #wpnPage #scopeWrap,body.hud #defPage #scopeWrap{border:2px solid transparent;border-radius:14px;overflow:hidden;background:linear-gradient(#000,#000) padding-box,linear-gradient(135deg,#6a7276,#fff) border-box}
+ body.hud #wpnPage #scopeWrap,body.hud #defPage #scopeWrap,body.hud #airPage #scopeWrap{border:2px solid transparent;border-radius:14px;overflow:hidden;background:linear-gradient(#000,#000) padding-box,linear-gradient(135deg,#6a7276,#fff) border-box}
  body.hud #keys{padding:4px;gap:4px}
  body.hud #act1,body.hud #act2,body.hud #act3{grid-auto-rows:minmax(30px,auto)}
  body.hud #act2{grid-auto-rows:minmax(50px,auto)}
@@ -747,15 +747,13 @@ const $=id=>document.getElementById(id);
 const pad3=n=>String(Math.round(n)).padStart(3,"0");
 
 // ---- stations (tabs) ----
-const STATIONS=["BRIDGE","SENSORS","WEAPONS","DEFENSE","DAMAGE CONTROL"]; // 0-3 = roles (STN index), 4 = damage control (captain)
+const STATIONS=["BRIDGE","SENSORS","WEAPONS","DEFENSE","DAMAGE CONTROL","AIRCRAFT"]; // 0-3 = roles (STN index), 4 = damage control (captain), 5 = aircraft (captain)
 let stIdx=0;
-STATIONS.forEach((n,i)=>{ if(i<=4) return;
-  const d=document.createElement("div"); d.className="page pl"; d.id="pg"+i;
-  d.innerHTML='<div class="stRow"><button class="stb" data-d="-1">&lsaquo;</button><div class="stc">'+n+'</div><button class="stb" data-d="1">&rsaquo;</button></div><div class="ph">'+n+'<br>not built yet</div>'; $("pages").appendChild(d); });
+{ const d=document.createElement("div"); d.className="page"; d.id="pg5"; d.innerHTML='<div id="airPage"><div class="stRow"><button class="stb" data-d="-1">&lsaquo;</button><div class="stc">AIRCRAFT</div><button class="stb" data-d="1">&rsaquo;</button></div></div>'; $("pages").appendChild(d); $("airPage").appendChild($("secHUnit")); } // the H-Unit section left the bridge: it lives on the aircraft page
 // ---- tab bar (landscape panel): DC first, then the four roles. Held roles carry a dot, the open tab is green ----
-const TABS=[[4,"Damage Control",'<path d="M12 2l8 3v6c0 5-3.5 9-8 11-4.5-2-8-6-8-11V5z"/><path d="M12 8v7M8.5 11.5h7"/>'],[0,"Bridge",'<circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="9"/><path d="M12 3v6M12 15v6M3 12h6M15 12h6"/>'],[1,"Sensors",'<path d="M4 20a12 12 0 0 1 0-16M8 17a7 7 0 0 1 0-10"/><circle cx="14" cy="12" r="2"/><path d="M14 12l7-5"/>'],[2,"Weapons",'<circle cx="12" cy="12" r="8"/><path d="M12 2v6M12 16v6M2 12h6M16 12h6"/>'],[3,"Defense",'<path d="M12 2l8 3v6c0 5-3.5 9-8 11-4.5-2-8-6-8-11V5z"/>']];
+const TABS=[[4,"Damage Control",'<path d="M12 2l8 3v6c0 5-3.5 9-8 11-4.5-2-8-6-8-11V5z"/><path d="M12 8v7M8.5 11.5h7"/>'],[0,"Bridge",'<circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="9"/><path d="M12 3v6M12 15v6M3 12h6M15 12h6"/>'],[1,"Sensors",'<path d="M4 20a12 12 0 0 1 0-16M8 17a7 7 0 0 1 0-10"/><circle cx="14" cy="12" r="2"/><path d="M14 12l7-5"/>'],[2,"Weapons",'<circle cx="12" cy="12" r="8"/><path d="M12 2v6M12 16v6M2 12h6M16 12h6"/>'],[3,"Defense",'<path d="M12 2l8 3v6c0 5-3.5 9-8 11-4.5-2-8-6-8-11V5z"/>'],[5,"Aircraft",'<path d="M3 12h7l3-7h2l-1.5 7H20l1 2-6 .5L13.5 19h-2L10 14.5 3 14z"/>']];
 (()=>{ const bar=$("pnlTabs"); TABS.forEach(([i,n,ic])=>{ const b=document.createElement("button"); b.dataset.i=i; b.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'+ic+'</svg><span>'+n+'</span>'; b.onclick=()=>selTab(i); bar.appendChild(b); }); })();
-const holdsStn=i=>!spectating&&(i===4?!!ship.cap:!ship.holds||!!ship.holds[i]);
+const holdsStn=i=>!spectating&&(i>=4?!!ship.cap:!ship.holds||!!ship.holds[i]);
 function tabsUi(){ document.querySelectorAll("#pnlTabs button").forEach(b=>{ const i=Number(b.dataset.i); b.classList.toggle("on",i===stIdx); b.classList.toggle("held",holdsStn(i)); });
   $("stName").classList.toggle("held",holdsStn(stIdx)); }
 function showStation(i){
@@ -767,7 +765,7 @@ function showStation(i){
   placeScope(); tabsUi();
 }
 function placeScope(){ // one scope: sensors, weapons and defense borrow it
-  const sw=$("scopeWrap"); if(stIdx>=1&&stIdx<=3){ const pg=$(["sensPage","wpnPage","defPage"][stIdx-1]); pg.insertBefore(sw,pg.children[1]); } else if(sw.parentNode!==$("navPage")) $("navPage").prepend(sw);
+  const sw=$("scopeWrap"); if((stIdx>=1&&stIdx<=3)||stIdx===5){ const pg=$(["sensPage","wpnPage","defPage","","airPage"][stIdx-1]); pg.insertBefore(sw,pg.children[1]); } else if(sw.parentNode!==$("navPage")) $("navPage").prepend(sw);
   resize();
 }
 $("viewB").setAttribute("aria-label","External view"); $("viewB").onclick=()=>{ if(document.body.classList.contains("hud")) hudPnl=!hudPnl; else View3d.open(); };
@@ -840,8 +838,8 @@ let spectating=false, remote=false, gFoeCounters=[], gFoe=false, gVis=[]; // rem
 try{ const t=Number(localStorage.getItem("emcon.tab")); if(t>=0&&t<STATIONS.length&&t!==stIdx) selTab(t); }catch(e){}
 let hostDay=null; const gHold={hdg:0,spd:0}, gC=new Map(), gPend={}, gM=new Map(); let gTs=1; const gCap=()=>!remote&&WORLD.uniform?gTs:Math.min(gTs,Sim.CFG.MSL_WARP); // gTs = host time scale (0 = paused); gM = guest m0 objects by uid (kept so they move smoothly)
 const angD=(a,b)=>((b-a+540)%360)-180;
-function gSet(e,x,y,hdg,spd){ if(e.bx===undefined||Math.hypot(x-e.x,y-e.y)>2){ e.x=x; e.y=y; e.hdg=hdg; } e.bx=x; e.by=y; e.bh=hdg; e.spd=spd; } // new host sample: becomes the base; the displayed position eases toward the moving base
-function gMove(e,dt,still){ if(e.bx===undefined) return; if(e.spd&&!still){ const r=e.bh*Math.PI/180, d=e.spd*dt*(e.uid===undefined?gTs:gCap())/3600; e.bx+=Math.sin(r)*d; e.by+=Math.cos(r)*d; } const k=Math.min(1,dt*8); e.x+=(e.bx-e.x)*k; e.y+=(e.by-e.y)*k; e.hdg=Sim.norm(e.hdg+angD(e.hdg,e.bh)*k); } // guest mode: the sim does not run here, shadow objects are filled from the host view (see applyView)
+function gSet(e,x,y,hdg,spd){ if(e.bx===undefined||Math.hypot(x-e.x,y-e.y)>2){ e.x=x; e.y=y; e.hdg=hdg; e.ox=e.oy=e.oh=0; } else { e.ox=e.x-x; e.oy=e.y-y; e.oh=angD(hdg,e.hdg); } e.bx=x; e.by=y; e.bh=hdg; e.spd=spd; } // the shown position is the dead-reckoned base plus an offset that fades out, so a new sample never makes a step // new host sample: becomes the base; the displayed position eases toward the moving base
+function gMove(e,dt,still){ if(e.bx===undefined) return; if(e.spd&&!still){ const r=e.bh*Math.PI/180, d=e.spd*dt*(e.uid===undefined?gTs:gCap())/3600; e.bx+=Math.sin(r)*d; e.by+=Math.cos(r)*d; } const f=Math.exp(-dt/.7); e.ox*=f; e.oy*=f; e.oh*=f; e.x=e.bx+e.ox; e.y=e.by+e.oy; e.hdg=Sim.norm(e.bh+e.oh); } // guest mode: the sim does not run here, shadow objects are filled from the host view (see applyView)
 const COL={own:"#fff",ally:"#4da3ff",neutral:"#3fdf6a",unk:"#ffd83a",host:"#ff4a4a"};
 
 const cv=$("cv"),g=cv.getContext("2d");
@@ -859,7 +857,7 @@ function niceStep(range){ const t=range/4, p=Math.pow(10,Math.floor(Math.log10(t
 let hunitOn=false, hunitId=null, wpPend=null, hSel=null; // wpPend: place picked on the scope, not yet sent
 const hunitAirList=()=>(ship.hunits||[]).filter(q=>q.state==="air"||q.state==="returning");
 function flown(){ if(!hunitOn||spectating) return null; const l=hunitAirList(), h=l.find(q=>q.id===hunitId)||l[0]; if(!h){ hunitOn=false; return null; } hunitId=h.id; return h; } // the hunit being flown (any station: the 3D camera follows it)
-const flying=()=>stIdx===0?flown():null; // ...and on the navigation page its controls and scope are the active ones
+const flying=()=>stIdx===5?flown():null; // ...and on the aircraft page its controls and scope are the active ones
 const rng=c=>{ const o=flying()||ship; return Math.hypot(TK(c).px-o.x,TK(c).py-o.y); };
 const brg=c=>{ const o=flying()||ship; return Sim.norm(Math.atan2(TK(c).px-o.x,TK(c).py-o.y)*180/Math.PI); };
 function scopeGeom(){ const full=stIdx===2||stIdx===3||(document.body.classList.contains("full")&&stIdx<2), // WEAPONS and DEFENSE are always a rectangle
@@ -1321,7 +1319,7 @@ function draw(){
     g.beginPath(); g.moveTo(cx,cy); g.lineTo(cx+Math.cos(a)*24,cy+Math.sin(a)*24); g.stroke();
     for(const h of hunitAirList()){ const dx=h.x-C.x, dy=h.y-C.y, r=Math.hypot(dx,dy); if(r>vis) continue; const b=Math.atan2(dx,dy)-rot*Math.PI/180, sx=cx+Math.sin(b)*r*px, sy=cy-Math.cos(b)*r*px, ha=A(h.hdg||0); g.save(); g.translate(sx,sy); g.strokeStyle=COL.own; g.lineWidth=1.6; hunitMark(); g.beginPath(); g.moveTo(0,0); g.lineTo(Math.cos(ha)*18,Math.sin(ha)*18); g.stroke(); if(S.labels){ g.fillStyle=COL.own; g.textAlign="left"; g.textBaseline="middle"; g.fillText(h.id.split(".").pop().toUpperCase(),12,0); } g.restore(); }
     for(const u of (ship.buoys||[])){ const dx=u.x-C.x, dy=u.y-C.y, r=Math.hypot(dx,dy); if(r>vis+u.range) continue; const b=Math.atan2(dx,dy)-rot*Math.PI/180, sx=cx+Math.sin(b)*r*px, sy=cy-Math.cos(b)*r*px; g.save(); g.translate(sx,sy); g.strokeStyle="rgba(77,163,255,0.45)"; g.lineWidth=1; g.setLineDash([4,4]); g.beginPath(); g.arc(0,0,u.range*px,0,Math.PI*2); g.stroke(); g.setLineDash([]); g.fillStyle="#4da3ff"; g.beginPath(); g.arc(0,0,3,0,Math.PI*2); g.fill(); if(S.labels){ g.textAlign="left"; g.textBaseline="middle"; g.fillText(u.id.split(".").pop().toUpperCase()+" "+u.bat+"s",7,0); } g.restore(); } }
-  { const HF2=stIdx===0&&flying(); if(HF2){ const mk=(p,col,fill)=>{ const q=proj({marker:true,px:p.x,py:p.y},G,px,rot); g.strokeStyle=g.fillStyle=col; g.lineWidth=1.6; g.beginPath(); g.moveTo(q.x,q.y-9); g.lineTo(q.x+9,q.y); g.lineTo(q.x,q.y+9); g.lineTo(q.x-9,q.y); g.closePath(); if(fill) g.fill(); else g.stroke(); return q; };
+  { const HF2=flying(); if(HF2){ const mk=(p,col,fill)=>{ const q=proj({marker:true,px:p.x,py:p.y},G,px,rot); g.strokeStyle=g.fillStyle=col; g.lineWidth=1.6; g.beginPath(); g.moveTo(q.x,q.y-9); g.lineTo(q.x+9,q.y); g.lineTo(q.x,q.y+9); g.lineTo(q.x-9,q.y); g.closePath(); if(fill) g.fill(); else g.stroke(); return q; };
       if(HF2.wp){ const q=mk(HF2.wp,"#ffb02e",true); g.setLineDash([4,5]); g.beginPath(); g.moveTo(cx,cy); g.lineTo(q.x,q.y); g.stroke(); g.setLineDash([]); }
       if(wpPend) mk(wpPend,"#4cf",false); } }
   if(stIdx===0&&!ship.wreck){ const a=A(bugHdg()); g.save(); g.translate(cx,cy); g.rotate(a); g.strokeStyle=g.fillStyle="#ffb02e"; g.lineWidth=1; g.setLineDash([3,6]); g.beginPath(); g.moveTo(26,0); g.lineTo(R-10,0); g.stroke();
@@ -1555,7 +1553,7 @@ function tapScope(e){
   if(altView()===4){ if(sonMode===2) return; if(sonMode) fanTap(mx,my); else sonTap(mx,my); return; }
   for(const c of altView()?[]:all()){ if(!TK(c).seen||c.sunk||rng(c)>vis) continue; const p=proj(c,G,px,rot), d=Math.hypot(p.x-mx,p.y-my); if(d<bd){bd=d;best=c;} }
   const sx=mx-G.cx, sy=G.cy-my;
-  { const HF=stIdx===0&&flying(); if(HF&&!best&&Math.hypot(sx,sy)<=G.V){ const b=Math.atan2(sx,sy)+rot*Math.PI/180, d=Math.hypot(sx,sy)/px; wpPend={x:HF.x+Math.sin(b)*d,y:HF.y+Math.cos(b)*d}; return; } }
+  { const HF=flying(); if(HF&&!best&&Math.hypot(sx,sy)<=G.V){ const b=Math.atan2(sx,sy)+rot*Math.PI/180, d=Math.hypot(sx,sy)/px; wpPend={x:HF.x+Math.sin(b)*d,y:HF.y+Math.cos(b)*d}; return; } }
   if(!best&&(stIdx===2||altView())&&Math.hypot(sx,sy)<=G.V){ const b=Math.atan2(sx,sy)+rot*Math.PI/180, d=Math.hypot(sx,sy)/px; aim={id:"AIM",marker:true,seen:true,tracked:true,identified:true,cls:"unk",q:1,t:99,px:ship.x+Math.sin(b)*d,py:ship.y+Math.cos(b)*d}; S.sel="AIM"; wpnRefresh(); return; }
   if(altView()) return;
   if(stIdx===2){ let bm=null,md=bd; for(const m of m0s){ if(m.state||m.w==="tor"||m.side==="ally"||Math.hypot(m.x-ship.x,m.y-ship.y)>vis) continue; const p=proj({px:m.x,py:m.y,id:"m"},G,px,rot), d=Math.hypot(p.x-mx,p.y-my); if(d<md){ md=d; bm=m; } }
@@ -1874,7 +1872,7 @@ $("dayIn").onchange=()=>{ const h=parseTime($("dayIn").value); if(h!==null){ con
 dayUi();
 // ---- external 3D view (view3d.js), opened with ^ ----
 View3d.onHUnit=()=>toggleHUnit(); View3d.onLand=()=>hunitLandToggle();
-View3d.init(()=>({hunitCam:(flown()||{}).id||null,hunitAir:hunitAirList().length>0,hunits:(ship.hunits||[]).map(h=>Object.assign({},h,{prog:hunitProg(h)})),land:!!ship.land,units:gVis.map(q=>q.mine&&q.kind==="ship"?Object.assign({},q,{name:shipName(q.type)}):q),type:ship.type||SPO.ship,name:shipName(ship.type||SPO.ship),x:ship.x,y:ship.y,hdg:ship.hdg,spd:ship.sunk?0:ship.spd||0,rate:remote?gTs:S.paused?0:speed,radar:radar.on&&!ship.dead[1],sway:swayOn,
+View3d.init(()=>({cap:!!ship.cap,hunitCam:(flown()||{}).id||null,hunitAir:hunitAirList().length>0,hunits:(ship.hunits||[]).map(h=>Object.assign({},h,{prog:hunitProg(h)})),land:!!ship.land,units:gVis.map(q=>q.mine&&q.kind==="ship"?Object.assign({},q,{name:shipName(q.type)}):q),type:ship.type||SPO.ship,name:shipName(ship.type||SPO.ship),x:ship.x,y:ship.y,hdg:ship.hdg,spd:ship.sunk?0:ship.spd||0,rate:remote?gTs:S.paused?0:speed,radar:radar.on&&!ship.dead[1],sway:swayOn,
   close:document.body.classList.contains("pre")||!!document.querySelector(".ov.show:not(#menu)"),
   // events drawn in the view (only what this player's screen already receives)
   m0s,counters:ship.def.counters.concat(allies.flatMap(a=>a.def.counters),gFoeCounters),allies,hitSeq:ship.hitSeq||0,hitMsg:ship.hitMsg||"",strikeSeq:ship.strikeSeq||0,strikeMsg:ship.strikeMsg||"",
@@ -1917,7 +1915,7 @@ $("hunitFlare").onclick=()=>{ const h=flown(); if(h) cmdr({type:"hunit_flare",id
 $("hunitBuoy").onclick=()=>{ const h=flown(); if(h) cmdr({type:"hunit_buoy",id:h.id}); };
 function hunitFlyUi(){ const air=hunitAirList(), HF=flying(), CH=Sim.CFG.HUNIT;
   $("hunitBar").style.display=HF?"flex":"none"; if(!HF) wpPend=null; else { $("hunitGo").disabled=!wpPend||HF.state==="returning"; $("hunitLand").textContent=HF.state==="returning"?"CANCEL LAND":"LAND"; const eb=$("hunitEcm"), eOn=HF.ecm&&HF.alt>=CH.ECM_MIN_ALT; eb.textContent=HF.ecm?(eOn?"ECM ON":"ECM LOW"):"ECM"; eb.style.color=eOn?"#ffd83a":HF.ecm?"#aaa":""; eb.style.borderColor=eOn?"#ffd83a":""; const fb=$("hunitFlare"); fb.textContent="FLARE "+(HF.flares!=null?HF.flares:0); fb.disabled=!(HF.flares>0)||HF.flareCd>0; const bb=$("hunitBuoy"); bb.textContent="BUOY "+(HF.sonobuoys!=null?HF.sonobuoys:0); bb.disabled=!(HF.sonobuoys>0); }
-  $("hunitCtl").style.display=air.length&&stIdx===0?"":"none"; $("hunitCtl").textContent=HF?"BACK TO SHIP":"{{huU}}"; $("hunitFly").style.display=HF?"":"none"; if(!HF) return;
+  $("hunitCtl").style.display="none"; $("hunitCtl").textContent=HF?"BACK TO SHIP":"{{huU}}"; $("hunitFly").style.display=HF?"":"none"; if(!HF) return;
   const pk=$("hunitPick"), ids=air.map(q=>q.id).join(); if(pk.dataset.k!==ids){ pk.dataset.k=ids; pk.innerHTML=""; air.forEach(q=>{ const o=document.createElement("option"); o.value=q.id; o.textContent=q.id.split(".").pop().toUpperCase(); pk.appendChild(o); }); } pk.value=HF.id; pk.style.display=air.length>1?"":"none";
   $("altA").textContent=Math.round(HF.alt); $("altO").textContent=HF.goalAlt;
   if(document.activeElement!==$("altS")) $("altS").value=HF.goalAlt; if(document.activeElement!==$("altIn")) $("altIn").value=HF.goalAlt;
@@ -1927,7 +1925,8 @@ const setAlt=v=>{ const h=flying(); if(h&&isFinite(v)) cmdr({type:"hunit_alt",al
 $("altS").oninput=()=>{ $("altIn").value=$("altS").value; }; $("altS").onchange=()=>setAlt(+$("altS").value);
 { const ai=$("altIn"), go=()=>{ const v=parseInt(ai.value,10); if(!isNaN(v)) setAlt(v); ai.blur(); };
   ai.addEventListener("focus",()=>ai.select()); ai.addEventListener("input",()=>{ ai.value=ai.value.replace(/\D/g,""); }); ai.addEventListener("keydown",e=>{ if(e.key==="Enter") go(); }); ai.addEventListener("blur",()=>{ const v=parseInt(ai.value,10); if(!isNaN(v)&&flying()&&v!==flying().goalAlt) setAlt(v); }); }
-function hunitUi(){ const hs=ship.hunits||[], sec=$("secHUnit"), show=hs.length>0&&!spectating&&!document.body.classList.contains("pre"); sec.style.display=show?"":"none"; if(!show) return; hunitFlyUi();
+function airSync(){ if(stIdx!==5) return; if(!hunitOn&&!spectating&&hunitAirList().length){ hunitOn=true; if(!hunitAirList().some(q=>q.id===hunitId)) hunitId=hunitAirList()[0].id; hunitKey=""; } $("act0").classList.toggle("active",!!flown()); } // aircraft page: an airborne unit is flown from here, with the throttle keys and heading knob
+function hunitUi(){ airSync(); const hs=ship.hunits||[], sec=$("secHUnit"), show=hs.length>0&&!spectating&&!document.body.classList.contains("pre"); sec.style.display=show?"":"none"; if(!show) return; hunitFlyUi();
   const deck=hs.filter(h=>h.state==="deck"), hang=hs.filter(h=>h.state==="hangar"), start=hs.find(h=>h.state==="starting"), canSend=deck.length>0||(!start&&hang.length>0);
   const key=hs.map(h=>h.state+(h.state==="starting"?hunitLeft(h):"")+(h.state==="air"?Math.round(h.alt/10):"")).join()+"|"+ship.sunk+ship.cap+"|"+$("hunitSel").value; if(key===hunitKey) return; hunitKey=key;
   $("hunitN").textContent=deck.length+"/"+hs.length; const sel=$("hunitSel"), cur=sel.value; sel.innerHTML=""; deck.forEach(h=>{ const o=document.createElement("option"); o.value=h.id; o.textContent=h.id.split(".").pop().toUpperCase(); sel.appendChild(o); }); if(deck.some(h=>h.id===cur)) sel.value=cur; sel.style.display=deck.length>1?"":"none";
