@@ -1976,16 +1976,19 @@ $("hRad").onpointerdown=()=>{ $("radB").onpointerdown(); snUi(); };
 $("hChaff").onclick=()=>{ snSay(cmdr({type:"deploy_chaff"}).msg); snUi(); };
 $("hNoise").onclick=()=>{ snSay(cmdr({type:"deploy_noise"}).msg); snUi(); };
 // ---- HD6: gun AIM button and full-screen crosshair scope (no fire yet) ----
-let scpOn=false, scpThm=false, scpBrg=0, scpEl=5, scpDrag=null;
-const scpSend=()=>{ cmdr({type:"aim_guns",brg:scpBrg,el:scpEl}); };
+let scpOn=false, scpThm=false, scpBrg=0, scpEl=-0.5, scpDrag=null;
+const scpGunEl=()=>{ const R=(Sim.CFG.GUNS&&Sim.CFG.GUNS.RANGE&&Sim.CFG.GUNS.RANGE[((ship.guns||[])[0]||{}).cls||"close"])||10;
+  const d=scpEl<-0.05?40/(1852*Math.tan(-scpEl*Math.PI/180)):R;
+  return 0.5*Math.asin(Math.min(1,d/R))*180/Math.PI; };
+const scpSend=()=>{ cmdr({type:"aim_guns",brg:scpBrg,el:scpGunEl()}); };
 const scpClose=()=>{ if(!scpOn) return; scpOn=false; scpThm=false; scpDrag=null; cmdr({type:"aim_stop"}); };
-$("hAim").onclick=()=>{ if(!(ship.guns&&ship.guns.length)||!holdsStn(2)||(ship.dead&&ship.dead[2])) return; scpOn=true; scpThm=false; scpBrg=Sim.norm(Math.round(ship.hdg||0)); scpEl=5; scpSend(); };
+$("hAim").onclick=()=>{ if(!(ship.guns&&ship.guns.length)||!holdsStn(2)||(ship.dead&&ship.dead[2])) return; scpOn=true; scpThm=false; scpBrg=Sim.norm(Math.round(ship.hdg||0)); scpEl=-0.5; scpSend(); };
 $("scpX").onclick=scpClose;
 let scpMsgT=0; $("scpFire").onclick=e=>{ const b=e.target.closest("button"); if(!b||b.disabled) return; const r=cmdr({type:"fire_gun",i:+b.dataset.i}); $("scpMsg").textContent=r.ok?"":r.msg||""; scpMsgT=r.ok?0:performance.now()+2500; };
 $("scpThm").onclick=()=>{ scpThm=!scpThm; };
 { const el=$("scpHud");
-  el.onpointerdown=e=>{ if(e.target.closest("#scpBtns")) return; el.setPointerCapture(e.pointerId); scpDrag={x:e.clientX,y:e.clientY,b:scpBrg,e:scpEl,t:0}; };
-  el.onpointermove=e=>{ if(!scpDrag) return; const dx=e.clientX-scpDrag.x, dy=e.clientY-scpDrag.y; scpBrg=Sim.norm(scpDrag.b+dx*0.18); scpEl=Math.max(-10,Math.min(65,scpDrag.e-dy*0.12)); if(performance.now()-scpDrag.t>100){ scpDrag.t=performance.now(); scpSend(); } };
+  el.onpointerdown=e=>{ if(e.target.closest("#scpBtns,#scpFire")) return; el.setPointerCapture(e.pointerId); scpDrag={x:e.clientX,y:e.clientY,b:scpBrg,e:scpEl,t:0}; };
+  el.onpointermove=e=>{ if(!scpDrag) return; const dx=e.clientX-scpDrag.x, dy=e.clientY-scpDrag.y; scpBrg=Sim.norm(scpDrag.b+dx*0.18); scpEl=Math.max(-15,Math.min(10,scpDrag.e-dy*0.12)); if(performance.now()-scpDrag.t>100){ scpDrag.t=performance.now(); scpSend(); } };
   el.onpointerup=()=>{ if(!scpDrag) return; scpDrag=null; scpSend(); };
   el.onpointercancel=()=>{ scpDrag=null; }; }
 function gunUi(){ if(!document.body.classList.contains("hud")){ if(scpOn) scpClose(); return; }
@@ -1993,10 +1996,10 @@ function gunUi(){ if(!document.body.classList.contains("hud")){ if(scpOn) scpClo
   $("gunHud").style.display=ok?"":"none"; $("hAim").disabled=!can;
   if(scpOn&&!can) scpClose();
   document.body.classList.toggle("scp",scpOn);
-  if(scpOn){ $("scpRd").textContent="BRG "+pad3(Sim.norm(Math.round(scpBrg)))+"\u00b0  EL "+(scpEl>=0?"+":"")+Math.round(scpEl)+"\u00b0";
+  if(scpOn){ $("scpRd").textContent="BRG "+pad3(Sim.norm(Math.round(scpBrg)))+"\u00b0  EL "+(scpEl>=0?"+":"")+scpEl.toFixed(1)+"\u00b0";
     $("scpTur").innerHTML=gs.map((g,i)=>'<span class="'+(g.blocked?"blk":"")+'">G'+(i+1)+" "+(g.blocked?"BLOCKED":pad3(Sim.norm(Math.round(g.brg)))+"\u00b0")+"</span>").join("");
     const fb=$("scpFire"); if(fb.children.length!==gs.length) fb.innerHTML=gs.map((g,i)=>'<button data-i="'+i+'"></button>').join("");
-    gs.forEach((g,i)=>{ const b=fb.children[i], why=g.blocked?"BLOCKED":!(g.ammo>0)?"NO AMMO":g.cd>0?"RELOAD "+Math.ceil(g.cd)+"s":scpEl<=0?"AIM UP":""; b.disabled=!!why; b.innerHTML="FIRE G"+(i+1)+"<small>"+(why||"READY")+" \u00b7 "+g.ammo+" RDS \u00b7 "+g.reach+" NM"+"</small>"; });
+    gs.forEach((g,i)=>{ const b=fb.children[i], why=g.blocked?"BLOCKED":!(g.ammo>0)?"NO AMMO":g.cd>0?"RELOAD "+Math.ceil(g.cd)+"s":""; b.disabled=!!why; b.innerHTML="FIRE G"+(i+1)+"<small>"+(why||"READY")+" \u00b7 "+g.ammo+" RDS \u00b7 "+g.reach+" NM"+"</small>"; });
     if(scpMsgT&&performance.now()>scpMsgT){ scpMsgT=0; $("scpMsg").textContent=""; }
     $("scpThm").classList.toggle("on",scpThm); } }
 function hudSync(){ const b=document.body, pre=b.classList.contains("pre");
