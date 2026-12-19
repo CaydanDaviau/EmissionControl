@@ -4,22 +4,22 @@
 (function(){
 "use strict";
 let get=null, gl=null, el=null, raf=0;
-const LV=[["low",260],["medium",360],["high",540]]; let lv=1;
+const LV=[["low",260],["medium",360],["high",540]]; let lv=1; try{ const q=localStorage.getItem("emcon.pix"); if(q==="0"||q==="1"||q==="2") lv=+q; }catch(e){}
 function dom(){
   el=document.createElement("div"); el.id="v3d"; el.hidden=true;
   el.innerHTML='<style>#v3d{position:fixed;inset:0;z-index:18;background:#1d4668;touch-action:none;font-family:"Roboto Mono",monospace}#v3d[hidden]{display:none}'+
   '#v3d canvas{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated}#v3d svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}'+
   '#v3d .tag{position:absolute;background:#eef2f4;border:2px solid #10181f;border-left:6px solid #2f6fe0;box-shadow:2px 2px 0 #10181f;padding:1px 6px;font-size:12px;font-weight:bold;color:#10181f;white-space:nowrap;pointer-events:none;text-transform:uppercase}#v3d .t2{border-left-color:#ffa51f}#v3d [hidden]{display:none}'+
   '#v3d .v3bar{position:absolute;left:0;right:0;bottom:calc(env(safe-area-inset-bottom) + 8px);display:flex;gap:6px;justify-content:center;flex-wrap:wrap;padding:0 12px}'+
-  '#v3d button{font:bold 11px "Roboto Mono",monospace;text-transform:uppercase;background:#eef2f4;color:#10181f;border:2px solid #10181f;border-radius:0;box-shadow:2px 2px 0 #10181f;padding:10px 8px}'+
-  '#v3d .v3cam{position:absolute;right:calc(env(safe-area-inset-right) + 10px);top:calc(env(safe-area-inset-top) + 56px);display:flex;gap:6px}#v3d .v3cam button{padding:6px 8px;font-size:10px}'+
+  '#v3d button{font:bold 11px "Roboto Mono",monospace;text-transform:uppercase;background:rgba(10,20,28,.55);color:#fff;border:2px solid rgba(255,255,255,.75);border-radius:50%;padding:0;min-width:44px;height:44px;text-shadow:0 1px 3px #000}#v3d button.on{background:rgba(63,224,138,.3);border-color:#3fe08a}'+
+  '#v3d .v3cam{position:absolute;right:calc(env(safe-area-inset-right) + 10px);top:calc(env(safe-area-inset-top) + 56px);display:flex;gap:6px}#v3d .v3cam button{width:40px;height:40px;min-width:0;display:flex;align-items:center;justify-content:center}#v3d .v3cam svg{position:static;width:22px;height:22px;inset:auto}'+
   '#v3d button.x{position:absolute;right:calc(env(safe-area-inset-right) + 10px);top:calc(env(safe-area-inset-top) + 8px);width:46px;height:42px;padding:0;font-size:20px}'+
   '#v3d .v3look{position:absolute;left:calc(env(safe-area-inset-left) + 10px);right:66px;top:calc(env(safe-area-inset-top) + 8px);display:flex;gap:6px}#v3d .v3look .who{min-width:0;min-height:42px}#v3d .v3look .prev,#v3d .v3look .next{width:42px;font-size:16px}'+
   '#v3d .err{position:absolute;top:40%;left:16px;right:16px;text-align:center;color:#eef2f4}</style>'+
   '<canvas></canvas><svg><polyline fill="none" stroke="#2f6fe0" stroke-width="2"/><polyline fill="none" stroke="#ffa51f" stroke-width="2"/></svg>'+
   '<div class="tag t1" hidden></div><div class="tag t2" hidden>RADAR ON</div><div class="err" hidden></div>'+
   '<div class="v3look"><button class="prev" aria-label="Previous contact">&#9664;</button><button class="who">Own ship</button><button class="next" aria-label="Next contact">&#9654;</button></div>'+
-  '<div class="v3bar"><button class="hc" hidden></button><button class="ld" hidden></button></div><div class="v3cam"><button class="cam"></button><button class="px"></button></div>'+
+  '<div class="v3bar"><button class="hc" hidden></button><button class="ld" hidden></button></div><div class="v3cam"><button class="cam" aria-label="Camera: free / follow"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linejoin="round"><path d="M3 8h4l1.5-2.5h7L17 8h4v11H3z"/><circle cx="12" cy="13" r="3.6"/></svg></button></div>'+
   '<button class="x" aria-label="Close">&#10005;</button>';
   document.body.appendChild(el);
   el.querySelector(".x").onclick=close;
@@ -479,7 +479,7 @@ const top=new THREE.Scene(); top.add(new THREE.Mesh(full,comp));
 let W=1,H=1;
 function size(){ const r=el.getBoundingClientRect(); if(!r.width||!r.height) return; W=r.width; H=r.height; const short=Math.min(LV[lv][1],Math.min(W,H)*(window.devicePixelRatio||1)), k=short/Math.min(W,H);
   const w=Math.round(W*k), h=Math.round(H*k); R.setSize(w,h,false); rt.setSize(w,h); comp.uniforms.px.value.set(1/w,1/h); cam.aspect=W/H; cam.updateProjectionMatrix();
-  $(".px").textContent="Pixels: "+LV[lv][0]; }
+ }
 const ro=new ResizeObserver(size); ro.observe(el);
 const lines2=el.querySelectorAll("polyline");
 function tag(e,line,pt,dx,dy,on){ e.hidden=!on; line.style.display=on?"":"none"; if(!on) return;
@@ -558,13 +558,12 @@ cv.onpointermove=e=>{ const o=P.get(e.pointerId); if(!o) return; const dx=e.clie
   else { const [a,b]=[...P.values()], g=Math.hypot(a[0]-b[0],a[1]-b[1]); if(gap&&g) dist=clampD(dist*gap/g); gap=g; } };
 cv.onpointerup=cv.onpointercancel=e=>{ P.delete(e.pointerId); gap=0; };
 cv.onwheel=e=>{ e.preventDefault(); if(look!==null) zoom=Math.max(1,Math.min(40,zoom/(1+e.deltaY*.001))); else dist=clampD(dist*(1+e.deltaY*.001)); };
-const camUi=()=>{ $(".cam").textContent="Cam: "+(follow?"follow":"free"); };
+const camUi=()=>{ $(".cam").classList.toggle("on",follow); $(".cam").title=follow?"Camera: follow":"Camera: free"; };
 $(".ld").onclick=()=>{ if(window.View3d.onLand) window.View3d.onLand(); };
 $(".hc").onclick=()=>{ if(window.View3d.onHUnit) window.View3d.onHUnit(); };
 $(".cam").onclick=()=>{ az+=follow?-yaw:yaw; follow=!follow; try{ localStorage.setItem("emcon.cam3d",follow?"follow":"free"); }catch(e){} camUi(); }; camUi();
 $(".prev").onclick=()=>cycleLook(-1); $(".next").onclick=()=>cycleLook(1); $(".who").onclick=()=>{ look=null; };
-$(".px").onclick=()=>{ lv=(lv+1)%3; size(); };
-return {draw,size,dispose(){ tiles.forEach(drop); ro.disconnect(); R.dispose(); R.forceContextLoss(); }};
+return {draw,size,setQ(){ size(); },dispose(){ tiles.forEach(drop); ro.disconnect(); R.dispose(); R.forceContextLoss(); }};
 }
 let last=0;
 function frame(ms){
@@ -582,5 +581,5 @@ function open(){
 function close(){ cancelAnimationFrame(raf); raf=0;
   if(gl){ gl.dispose(); gl=null; } // give the WebGL context and its memory back while the 2D screens are up
   if(el){ el.remove(); el=null; } }
-window.View3d={init(f){ get=f; }, open, close, isOpen:()=>!!raf};
+window.View3d={init(f){ get=f; }, quality:()=>lv, setQuality(i){ lv=Math.max(0,Math.min(2,i|0)); try{ localStorage.setItem("emcon.pix",String(lv)); }catch(e){} if(gl) gl.setQ(); }, open, close, isOpen:()=>!!raf};
 })();
