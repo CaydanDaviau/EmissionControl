@@ -434,13 +434,13 @@ body.hud:not(.pnl):not(.pre) #brHud{display:block;position:fixed;inset:0;z-index
 #brHud #brKnob{position:relative;width:92px;height:92px;border-radius:50%;border:2px solid #fff;background:rgba(0,0,0,.3) repeating-conic-gradient(rgba(255,255,255,.5) 0 1deg,transparent 1deg 15deg)}
 #brHud #brKnob:after{content:"";position:absolute;inset:14px;border-radius:50%;background:rgba(0,0,0,.45);border:1px solid rgba(255,255,255,.6)}
 #brHud #brKnob i{position:absolute;z-index:1;left:50%;top:3px;width:5px;height:24px;margin-left:-2.5px;border-radius:2px;background:#ffb02e}
-#brHud #brSl{position:absolute;right:calc(env(safe-area-inset-right) + 14px);bottom:calc(env(safe-area-inset-bottom) + 10px);width:84px;height:150px;pointer-events:auto;touch-action:none;background:rgba(0,0,0,.3);border:1px solid #fff;border-radius:8px}
+#brHud #brSl{position:absolute;right:calc(env(safe-area-inset-right) + 14px);bottom:calc(env(safe-area-inset-bottom) + 10px);width:84px;height:150px;pointer-events:auto;touch-action:none}
 #brHud #brSl .slot{position:absolute;left:16px;top:9%;bottom:9%;width:3px;background:#fff;opacity:.6}
 #brHud #brSl .lb{position:absolute;right:6px;transform:translateY(-50%);font-size:9px;color:#ddd;text-shadow:0 1px 2px #000}#brHud #brSl .lb.on{color:#3fe08a;font-weight:bold}
 #brHud #brSlH{position:absolute;left:4px;width:26px;height:20px;margin-top:-10px;border-radius:5px;background:repeating-linear-gradient(#ddd 0 2px,#777 2px 5px);border:1px solid #eee;transition:top .12s}
 #brHud.off #brKnobW,#brHud.off #brSl{opacity:.35;pointer-events:none}
 #brHud #brCW{position:absolute;left:50%;bottom:calc(env(safe-area-inset-bottom) + 8px);transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:2px}
-#brHud #brCmp{width:96px;height:96px;opacity:.75}
+#brHud #brCW{perspective:260px}#brHud #brCmp{width:104px;height:104px;opacity:.75;transform:rotateX(58deg);margin-top:-18px;transform-origin:50% 60%}
 #spdB button.on{background:#fff;color:#000;border-color:#fff}
 body.onDC #keys{display:none}
 #pnlTabs{display:none}
@@ -647,7 +647,7 @@ body.onDC #keys{display:none}
 </div>
 <button id="navL" class="nav" aria-label="Previous station">&#8249;</button><button id="navR" class="nav" aria-label="Next station">&#8250;</button>
 <div id="deadOv"><button id="deadMenu" aria-label="Menu">&#9776;</button><svg viewBox="0 0 100 100" preserveAspectRatio="none"><path d="M8 8L92 92M92 8L8 92"/></svg><b id="deadStn"></b><span>DESTROYED</span></div>
-<canvas id="menuRadar"></canvas><div id="brHud"><div id="brKnobW"><div class="rd" id="brSel">000</div><div id="brKnob"><i></i></div></div><div id="brCW"><div class="rd" id="brRd">000</div><svg id="brCmp" viewBox="-40 -40 80 80"><circle r="38" fill="rgba(0,0,0,.35)" stroke="#fff" stroke-width="1.5"/><g id="brDial"></g><path d="M0-14L6 9L0 5L-6 9Z" fill="#fff" stroke="#000" stroke-width=".8"/></svg></div><div id="brSl"><div class="slot"></div><div id="brSlH"></div></div></div>
+<canvas id="menuRadar"></canvas><div id="brHud"><div id="brKnobW"><div class="rd" id="brSel">000</div><div id="brKnob"></div></div><div id="brCW"><div class="rd" id="brRd">000</div><svg id="brCmp" viewBox="-40 -40 80 80"><circle r="38" fill="rgba(0,0,0,.35)" stroke="#fff" stroke-width="1.5"/><g id="brDial"></g><path d="M0-14L6 9L0 5L-6 9Z" fill="#fff" stroke="#000" stroke-width=".8"/></svg></div><div id="brSl"><div class="slot"></div><div id="brSlH"></div></div></div>
 
 <div class="ov show" id="menu"><h1><img src="art/title.webp" alt="Emission Control"></h1><button id="startB" style="display:none">RESUME</button><button id="leaveB">LEAVE</button><button id="spB">SINGLEPLAYER</button><button id="mpB">MULTIPLAYER</button><button id="techB">TECH TREE</button><button id="setB">SETTINGS</button><button id="credB">CREDITS</button></div>
 <div class="ov" id="credits"><h1>CREDITS</h1><div style="max-width:520px;padding:0 20px;text-align:center;line-height:1.5;font-size:14px;user-select:text;overflow-wrap:anywhere"><b>Arleigh Burke 3D model</b><br>Based on "1:1 Low poly US NAVY DDG-51 USS Arleigh Burke." by Yi Tsung Lee<br>sketchfab.com/3d-models/11-low-poly-us-navy-ddg-51-uss-arleigh-burke-17be09c31c6047e4a5969b68c29eba03<br>sketchfab.com/WTigerTw<br>Licensed under CC BY 4.0<br>creativecommons.org/licenses/by/4.0<br>Modified: simplified, recoloured, parts replaced.<br><br><b>Ticonderoga 3D model</b><br>Superstructure from "Ticonderoga {{m0T}} Cruiser" by waelXcm<br>sketchfab.com/3d-models/ticonderoga-{{m0}}-cruiser-397bd2b7bcd946e4b508869f4ca1e1cf<br>sketchfab.com/waelXcm<br>Licensed under CC BY 4.0<br>creativecommons.org/licenses/by/4.0<br>Modified: hull replaced, simplified, recoloured.</div><button id="credBack">BACK</button></div>
@@ -1830,7 +1830,7 @@ $("dayIn").onchange=()=>{ const h=parseTime($("dayIn").value); if(h!==null){ con
 dayUi();
 // ---- external 3D view (view3d.js), opened with ^ ----
 View3d.onHUnit=()=>toggleHUnit(); View3d.onLand=()=>hunitLandToggle();
-View3d.init(()=>({hunitCam:(flown()||{}).id||null,hunitAir:hunitAirList().length>0,hunits:(ship.hunits||[]).map(h=>Object.assign({},h,{prog:hunitProg(h)})),land:!!ship.land,units:gVis.map(q=>q.mine?Object.assign({},q,{name:shipName(q.type)}):q),type:ship.type||SPO.ship,name:shipName(ship.type||SPO.ship),x:ship.x,y:ship.y,hdg:ship.hdg,spd:ship.sunk?0:ship.spd||0,rate:remote?gTs:S.paused?0:speed,radar:radar.on&&!ship.dead[1],sway:swayOn,
+View3d.init(()=>({hunitCam:(flown()||{}).id||null,hunitAir:hunitAirList().length>0,hunits:(ship.hunits||[]).map(h=>Object.assign({},h,{prog:hunitProg(h)})),land:!!ship.land,units:gVis.map(q=>q.mine?Object.assign({},q,{name:shipName(q.type)}):q),type:ship.type||SPO.ship,name:shipName(ship.type||SPO.ship),x:ship.x,y:ship.y,hdg:ship.hdg,selHdg:flying()?null:Sim.norm(Math.round(typeof brKnobD!=="undefined"&&brKnobD?brKnobD.v:oH())),spd:ship.sunk?0:ship.spd||0,rate:remote?gTs:S.paused?0:speed,radar:radar.on&&!ship.dead[1],sway:swayOn,
   close:document.body.classList.contains("pre")||!!document.querySelector(".ov.show:not(#menu)"),
   // events drawn in the view (only what this player's screen already receives)
   m0s,counters:ship.def.counters.concat(allies.flatMap(a=>a.def.counters),gFoeCounters),allies,hitSeq:ship.hitSeq||0,hitMsg:ship.hitMsg||"",strikeSeq:ship.strikeSeq||0,strikeMsg:ship.strikeMsg||"",
@@ -1917,7 +1917,7 @@ $("pnlX").onclick=()=>{ hudPnl=false; };
   let h=""; for(let a=0;a<360;a+=10){ const m=a%90===0, l=a%30===0; h+='<line y1="-38" y2="'+(m?-31:l?-33:-35)+'" stroke="#fff" stroke-width="'+(m?1.4:.7)+'" transform="rotate('+a+')"/>'; if(l&&!m) h+='<g transform="rotate('+a+')">'+t(0,-26,7,"#ddd",String(a/10).padStart(2,"0"))+'</g>'; }
   for(const [a,n] of [[0,"N"],[90,"E"],[180,"S"],[270,"W"]]) h+='<g transform="rotate('+a+')">'+t(0,-25,10,a?"#fff":"#ff5a4a",n)+'</g>'; d.innerHTML=h; }
 let brThrD=null, brKnobD=null;
-THR.forEach(([,n],i)=>{ const l=document.createElement("span"); l.className="lb"; l.textContent=n; l.style.top=thrY(i)+"%"; $("brSl").appendChild(l); });
+THR.forEach(([,n],i)=>{ const l=document.createElement("span"); l.className="lb"; l.textContent=["FULL","1/2","STOP","R"][i]; l.style.top=thrY(i)+"%"; $("brSl").appendChild(l); });
 { const el=$("brSl"), at=e=>{ const r=el.getBoundingClientRect(); return Math.max(0,Math.min(3,((e.clientY-r.top)/r.height*100-14)/24)); };
   el.onpointerdown=e=>{ el.setPointerCapture(e.pointerId); brThrD=at(e); };
   el.onpointermove=e=>{ if(brThrD!==null) brThrD=at(e); };
