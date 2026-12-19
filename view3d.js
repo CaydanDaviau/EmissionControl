@@ -10,7 +10,7 @@ function dom(){
   el.innerHTML='<style>#v3d{position:fixed;inset:0;z-index:18;background:#1d4668;touch-action:none;font-family:"Roboto Mono",monospace}#v3d[hidden]{display:none}'+
   '#v3d canvas{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated}#v3d svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}'+
   '#v3d .tag{position:absolute;background:#eef2f4;border:2px solid #10181f;border-left:6px solid #2f6fe0;box-shadow:2px 2px 0 #10181f;padding:1px 6px;font-size:12px;font-weight:bold;color:#10181f;white-space:nowrap;pointer-events:none;text-transform:uppercase}#v3d .t2{border-left-color:#ffa51f}#v3d [hidden]{display:none}'+
-  '#v3d .v3bar{position:absolute;left:0;right:0;bottom:calc(env(safe-area-inset-bottom) + 8px);display:flex;gap:6px;justify-content:center;flex-wrap:wrap;padding:0 12px}'+
+  '#v3d .v3bar{position:absolute;left:auto;right:calc(50% + 66px);bottom:calc(env(safe-area-inset-bottom) + 10px);display:flex;gap:6px;justify-content:flex-end;flex-wrap:nowrap;padding:0}'+
   '#v3d button{font:bold 11px "Roboto Mono",monospace;text-transform:uppercase;color:#fff;border-radius:50%;padding:0;min-width:44px;height:44px;text-shadow:0 1px 3px #000}'+
   '#v3d .v3cam{position:absolute;right:calc(env(safe-area-inset-right) + 10px);top:calc(env(safe-area-inset-top) + 56px);display:flex;gap:6px}#v3d .v3cam button{width:40px;height:40px;min-width:0;display:flex;align-items:center;justify-content:center}#v3d .v3cam svg{z-index:1;position:static;width:22px;height:22px;inset:auto}'+
   '#v3d button.x{position:absolute;right:calc(env(safe-area-inset-right) + 10px);top:calc(env(safe-area-inset-top) + 8px);width:46px;height:42px;padding:0;font-size:20px}'+
@@ -261,9 +261,10 @@ const back=new THREE.ShaderMaterial({depthTest:false,depthWrite:false,
     gl_FragColor=vec4(c,1.); return; }
   float k=-eye.y/d.y; vec2 p=(eye+d*k).xz;      // metres from own ship, world axes
   vec2 q=p+off;                                 // fixed to the water
+  q+=vec2(sin(q.y*.11+t*.7),sin(q.x*.09-t*.6))*2.2*(1.-smoothstep(300.,1500.,k)); // swells push the whole pattern around
   // three scales of ripple (about 15 m, 5 m, 1.5 m); the finer ones fade with distance so they do not shimmer
   float s=.5+(n(q*vec2(.06,.14)+vec2(0.,t*.08))-.5)*.7+(n(q*vec2(.2,.45)-vec2(t*.12,0.))-.5)*.6*(1.-smoothstep(450.,1500.,k))+(n(q*vec2(.7,1.5)+vec2(t*.2,t*.1))-.5)*.5*(1.-smoothstep(120.,450.,k));
-  s+=(sin(dot(q,vec2(.33,.21))-t*.9)+sin(dot(q,vec2(-.18,.41))-t*.7)*.8+sin(dot(q,vec2(.52,-.09))-t*1.3)*.5)*.045*(1.-smoothstep(350.,1800.,k)); // small travelling swells
+  s+=(sin(dot(q,vec2(.33,.21))-t*.9)+sin(dot(q,vec2(-.18,.41))-t*.7)*.8+sin(dot(q,vec2(.52,-.09))-t*1.3)*.5)*.1*(1.-smoothstep(350.,1800.,k)); // small travelling swells
   s=mix(clamp(s,0.,1.),.5,smoothstep(700.,2600.,k));
   vec3 c= s<.34?rgb(29.,64.,94.): s<.55?rgb(39.,85.,122.): s<.68?rgb(50.,104.,143.): rgb(74.,127.,164.);
   if(n(q*vec2(.9,1.8)+vec2(t*.15,0.))>.95&&s>.6&&k<300.) c=rgb(205.,226.,238.); // crest sparkles
@@ -276,11 +277,6 @@ const back=new THREE.ShaderMaterial({depthTest:false,depthWrite:false,
     float hw=l.x>30.?8.*clamp((76.-l.x)/46.,0.,1.):8.;
     float o=-sign(l.y)*turn, m=clamp(1.+.9*o,.3,2.); // turning: the outer side digs in (more foam), the inner side less
     if(l.x>-70.&&l.x<70.&&z>hw&&z<hw+7.&&f>.2) c*=1.-.12*run*m; // water pushed aside along the hull
-    float nf=.8+.4*(n(vec2(l.x*.09-t*.25,l.y*.35))-.5)+.2*(n(vec2(l.x*.3-t*.5,l.y*.9))-.5); // foam texture in ship axes, stretched along the hull
-    float bw=(1.1+max(0.,62.-l.x)*.025)*run*m, zz=z-(hw-1.);
-    float hf=smoothstep(0.,.6,zz)*(1.-smoothstep(bw*.5,bw+1.4,zz))*smoothstep(-84.,-60.,l.x)*(1.-smoothstep(62.,74.,l.x))*smoothstep(.02,.25,run);
-    c=mix(c,rgb(232.,241.,244.),smoothstep(.3,.55,hf*nf)); // continuous foam band along the hull
-    float bd=76.-l.x, bz=7.+bd*.28*(1.+.25*o); // bow wave: a V of foam running aft from the stem
   }
   gl_FragColor=vec4(c,1.); }`});
 // stern wake: points dropped on the water as the ship passes, so it curves through a turn and stays there

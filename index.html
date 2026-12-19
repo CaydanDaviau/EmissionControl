@@ -445,14 +445,14 @@ body.hud:not(.pnl):not(.pre) #brHud{display:block;position:fixed;inset:0;z-index
 #snHud{display:none}
 body.hud:not(.pnl):not(.pre) #snHud{display:flex;flex-direction:column;align-items:flex-start;gap:3px;position:fixed;z-index:19;left:calc(50% + 62px);bottom:calc(env(safe-area-inset-bottom) + 10px)}
 #snHud #snRow{display:flex;gap:10px}
-#snHud button{width:48px;height:48px;padding:0;font:bold 15px monospace;line-height:1;color:#fff;border-radius:50%;text-shadow:0 1px 3px #000}
+#snHud button{width:64px;height:44px;padding:0;font:bold 15px monospace;line-height:1;color:#fff;border-radius:10px;text-shadow:0 1px 3px #000}
 #v3d .v3cam button.on::after,#snHud button.on::after{background:rgba(63,224,138,.35)}
 #snHud button:disabled{opacity:.4}
 #snHud button small{display:block;font-size:9px;margin-top:1px}
 #snHud #snMsg{color:#ffd83a;font:bold 12px monospace;text-shadow:0 1px 3px #000;min-height:14px}
-#snHud button,#gunHud button,#scpBtns button,#v3d .v3cam button{position:relative;overflow:hidden;isolation:isolate;border:1px solid rgba(255,255,255,.28)!important;background:rgba(70,95,115,.35)!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 2px 6px rgba(0,0,0,.3)!important}
-#snHud button::before,#gunHud button::before,#scpBtns button::before,#v3d .v3cam button::before{content:"";position:absolute;inset:0;z-index:-1;background:url(art/hudtex.jpg) center/cover;opacity:.6}
-#snHud button::after,#gunHud button::after,#scpBtns button::after,#v3d .v3cam button::after{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none}
+#snHud button,#gunHud button,#scpBtns button,#v3d .v3cam button,#v3d .v3bar button{position:relative;overflow:hidden;isolation:isolate;border:1px solid rgba(255,255,255,.28)!important;background:rgba(70,95,115,.35)!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 2px 6px rgba(0,0,0,.3)!important}
+#snHud button::before,#gunHud button::before,#scpBtns button::before,#v3d .v3cam button::before,#v3d .v3bar button::before{content:"";position:absolute;inset:0;z-index:-1;background:url(art/hudtex.jpg) center/cover;opacity:.6}
+#snHud button::after,#gunHud button::after,#scpBtns button::after,#v3d .v3cam button::after,#v3d .v3bar button::after{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none}
 #gunHud img{width:30px;height:30px;display:block}#snHud #hNoise img,#snHud #hChaff img{width:24px;height:24px;display:block;margin:0 auto}#snHud #hRad svg{width:28px;height:28px;display:block;margin:auto}
 #gunHud{display:none}
 body.hud:not(.pnl):not(.pre):not(.scp) #gunHud{display:flex;position:fixed;z-index:19;right:calc(env(safe-area-inset-right) + 33px);bottom:calc(env(safe-area-inset-bottom) + 168px)}
@@ -478,6 +478,7 @@ body.hud.scp #brHud,body.hud.scp #snHud,body.hud.scp #gunHud,body.hud.scp #viewB
 #scpMsg{position:absolute;left:50%;bottom:calc(env(safe-area-inset-bottom) + 26px);transform:translateX(-50%);font:bold 13px monospace;color:#fff;text-shadow:0 1px 3px #000;pointer-events:none}
 #scpBtns{position:absolute;top:calc(env(safe-area-inset-top) + 10px);right:calc(env(safe-area-inset-right) + 12px);display:flex;gap:8px}
 #scpBtns button{height:40px;min-width:40px;padding:0 12px;font:bold 12px monospace;color:#fff;border-radius:20px;text-shadow:0 1px 3px #000}
+#scpBtns #scpX{position:fixed;right:calc(env(safe-area-inset-right) + 33px);bottom:calc(env(safe-area-inset-bottom) + 168px);width:52px;height:52px;min-width:0;padding:0;border-radius:50%}
 #scpBtns button.on::after{background:rgba(63,224,138,.35)}
 #spdB button.on{background:#fff;color:#000;border-color:#fff}
 body.onDC #keys{display:none}
