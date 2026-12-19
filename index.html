@@ -421,14 +421,14 @@ body.full #sensPage #scopeWrap,body.full #wpnPage #scopeWrap,body.full #defPage 
 </style>
 <style id="hud">
 #stName.held{color:var(--g)}
-#v3d .tag{display:none!important}
+#v3d .tag,#v3d polyline{display:none!important}
 body.pre:has(.ov.show:not(#endOv)) #v3d,body:has(.ov.show:not(#endOv,#menu)) #v3d,body.hud:has(.ov.show:not(#endOv)) #top,body.hud:has(.ov.show:not(#endOv)) #viewB,body.hud:has(.ov.show:not(#endOv)) #app{display:none!important}
 /* pause menu: the 3D view stays behind it, blurred (no menu radar) */
 body:not(.pre):has(#menu.show) #v3d{filter:blur(7px) brightness(.55)}
 
 /* HD4: bridge controls and compass over the 3D view (hidden while the panel is open) */
 #brHud{display:none}
-body.hud:not(.pnl):not(.pre) #brHud{display:block;position:fixed;inset:0;z-index:12;pointer-events:none}
+body.hud:not(.pnl):not(.pre) #brHud{display:block;position:fixed;inset:0;z-index:19;pointer-events:none}
 #brHud .grp{position:absolute;bottom:calc(env(safe-area-inset-bottom) + 10px);display:flex;gap:6px;pointer-events:auto}
 #brHud #brThr{left:calc(env(safe-area-inset-left) + 10px)}#brHud #brHdg{right:calc(env(safe-area-inset-right) + 10px);align-items:center}
 #brHud button{min-width:44px;min-height:40px;padding:4px 8px;font-size:12px;color:#fff;background:rgba(0,0,0,.35);border:1px solid #fff;border-radius:6px}
