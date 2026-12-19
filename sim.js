@@ -169,7 +169,7 @@
   // ship classes: radar = detection range (nm) at the reference RCS, md = guaranteed m0 detection range (nm, radar must be on), pq = passive radar picture quality (below 0.6 it is drawn blocky), tq = thermal quality (range, sharpness). Older hulls are worse on all three.
   // per hull: radar nm, passive/thermal picture quality, kt = top speed, tubes = torpedo tubes, ld = default m0s [m1, h1, counter, lrcounter].
   // The sum of ld = the m0s the real ship carries (launcher cells and canisters; point-defense mounts not counted) = its m0 slots.
-  const SHIPS = { dd963: { nation: "US", hunit: { type: "hu1", count: 1 }, radar: 55, md: 5, pq: 0.5, tq: 0.5, kt: 32.5, tubes: 6, rt: "RT-A", ld: [8, 45, 24, 0],
+  const SHIPS = { dd963: { nation: "US", thermal: 1, hunit: { type: "hu1", count: 1 }, radar: 55, md: 5, pq: 0.5, tq: 0.5, kt: 32.5, tubes: 6, rt: "RT-A", ld: [8, 45, 24, 0],
       rcs: 14000, counterReload: 7, lrReload: 12,
       guns: [{ cls: "close", idle: 0, lim: 150, rate: 25, elMin: -10, elMax: 65, elIdle: 7, ammo: 40 }, { cls: "close", idle: 180, lim: 150, rate: 25, elMin: -10, elMax: 65, elIdle: 7, ammo: 40 }] }, // guns: model order; idle / lim = bearing from the bow and the half-arc either side of it (the rest is blocked by the own ship); deg, deg/s
     ddg51: { nation: "US", thermal: 2, hunit: { type: "hu2", count: 2 }, radar: 70, md: 8, pq: 0.75, tq: 0.5, kt: 31, tubes: 6, rt: "RT-A", ld: [8, 16, 58, 16],
