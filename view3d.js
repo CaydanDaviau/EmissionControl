@@ -4,7 +4,7 @@
 (function(){
 "use strict";
 let get=null, gl=null, el=null, raf=0;
-const LV=[["low",480],["medium",720],["high",1080]]; let lv=1; try{ const q=localStorage.getItem("emcon.pix"); if(q==="0"||q==="1"||q==="2") lv=+q; }catch(e){}
+const LV=[["low",400],["medium",540],["high",900]]; let lv=1; try{ const q=localStorage.getItem("emcon.pix"); if(q==="0"||q==="1"||q==="2") lv=+q; }catch(e){}
 function dom(){
   el=document.createElement("div"); el.id="v3d"; el.hidden=true;
   el.innerHTML='<style>#v3d{position:fixed;inset:0;z-index:18;background:#1d4668;touch-action:none;font-family:"Roboto Mono",monospace}#v3d[hidden]{display:none}'+
@@ -293,18 +293,18 @@ const back=new THREE.ShaderMaterial({depthTest:false,depthWrite:false,
   vec2 q=p+off;                                 // fixed to the water
   // sea (smooth style): three scrolling scales of one tileable map (mipmapped, so it softens by itself with distance)
   float hi=smoothstep(70.,320.,eye.y);
-  vec4 ta=texture2D(sea,q/170.+vec2(t*.010,t*.006));
+  vec4 ta=texture2D(sea,q/170.+vec2(t*.024,t*.014));
   vec2 wp=(ta.xy-.5)*.05;
-  vec4 tb=texture2D(sea,q/52.+vec2(-t*.022,t*.016)+wp), tc=texture2D(sea,q/15.+vec2(t*.05,-t*.04)-wp*2.), td=texture2D(sea,q/5.5+vec2(-t*.09,-t*.07)+wp*3.);
-  float fb=1.-smoothstep(300.,2500.,k), fc=1.-smoothstep(120.,1200.,k), fd=1.-smoothstep(40.,500.,k);
-  vec2 g=((ta.xy-.5)*2.4+(tb.xy-.5)*2.*fb+(tc.xy-.5)*1.3*fc+(td.xy-.5)*.7*fd)*(1.-.5*smoothstep(1500.,6000.,k));
+  vec4 tb=texture2D(sea,q/52.+vec2(-t*.055,t*.04)+wp), tc=texture2D(sea,q/15.+vec2(t*.12,-t*.095)-wp*2.);
+  float fb=1.-smoothstep(300.,2500.,k), fc=1.-smoothstep(120.,1200.,k);
+  vec2 g=((ta.xy-.5)*3.4+(tb.xy-.5)*3.*fb+(tc.xy-.5)*2.*fc)*(1.-.5*smoothstep(1500.,6000.,k));
   vec3 N=normalize(vec3(-g.x*.9,1.,-g.y*.9));
   float nv=clamp(dot(N,-d),0.,1.), fr=clamp(.03+pow(1.-nv,4.)*.97,0.,1.);
   vec3 wc=mix(vec3(.015,.11,.2),vec3(.04,.27,.41),clamp(.5+g.x*.5+g.y*.35,0.,1.));
   vec3 c=mix(wc,vec3(.42,.58,.72),fr*.7);
   vec3 L=normalize(vec3(.5,.8,.6)), Rf=reflect(d,N); float sp=pow(max(dot(Rf,L),0.),500.)*.8;
   c+=vec3(1.,.95,.85)*sp*(1.-smoothstep(1500.,8000.,k))*(1.-.7*hi);
-  float fm=tb.z*.5+tc.z*.35+td.z*.2*fd+(ta.w-.5)*.9+(tb.w-.5)*.5; // crests of the bigger swell carry the foam
+  float fm=tb.z*.6+tc.z*.55+(ta.w-.5)*.9+(tb.w-.5)*.5; // crests of the bigger swell carry the foam
   c=mix(c,vec3(.9,.95,.97),smoothstep(.98,1.14,fm)*.8*(1.-smoothstep(200.,1600.,k))*(1.-.4*hi));
   c*=.9+.2*clamp(dot(g,vec2(.5,.8))*.5+.5,0.,1.); // slope shading moves with the waves
   c=mix(c,vec3(.8,.87,.92),smoothstep(400.,6000.,k)*.8);
@@ -514,7 +514,7 @@ function stepLand(s){
 }
 const full=new THREE.PlaneGeometry(2,2), flat=new THREE.OrthographicCamera(-1,1,1,-1,0,1);
 const bg=new THREE.Scene(); bg.add(new THREE.Mesh(full,back));
-const rt=new THREE.WebGLRenderTarget(4,4,{samples:4,minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter});
+const rt=new THREE.WebGLRenderTarget(4,4,{samples:2,minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter});
 const comp=new THREE.ShaderMaterial({transparent:true,blending:THREE.CustomBlending,blendSrc:THREE.OneFactor,blendDst:THREE.OneMinusSrcAlphaFactor,depthTest:false,depthWrite:false,uniforms:{m:{value:rt.texture},px:{value:new THREE.Vector2()},th:{value:0}},
  vertexShader:"varying vec2 v; void main(){ v=uv; gl_Position=vec4(position.xy,0.,1.); }",
  fragmentShader:"precision highp float; varying vec2 v; uniform sampler2D m; uniform vec2 px; uniform float th; void main(){ vec4 c=texture2D(m,v); if(th<.5){ gl_FragColor=c; return; } if(c.a>.5){ if(th>0.){ float l=dot(c.rgb,vec3(.3,.59,.11)); gl_FragColor=vec4(vec3(min(1.,(th>2.5?.62:.5)+l*(th>2.5?.5:.4))),1.); return; } gl_FragColor=vec4(floor(c.rgb*24.+.5)/24.,1.); return; } float a=max(max(texture2D(m,v+vec2(px.x,0.)).a,texture2D(m,v-vec2(px.x,0.)).a),max(texture2D(m,v+vec2(0.,px.y)).a,texture2D(m,v-vec2(0.,px.y)).a)); if(a<.9) discard; gl_FragColor=vec4(.07,.1,.13,1.); }"});
