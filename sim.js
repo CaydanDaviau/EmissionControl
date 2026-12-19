@@ -340,7 +340,7 @@
         const first = !t.tracked;
         t.q += (1 - t.q) * CFG.RADAR.Q_HIT; t.lastHit = r.t;
         t.px = c.x; t.py = c.y; t.spd = Math.abs(c.spd || 0); t.seen = true; t.lk = false; if (c.kind === "rotor") { t.mk = true; t.no = false; } // an aircraft is tracked at once (no echo to tap)
-        if (first) { t.tracked = true; if (u.ctl === "human" && !t.identified) t.cls = c.side === "ally" ? "ally" : "unk"; }
+        if (first) { t.tracked = true; if (u.ctl === "human" && !t.identified) t.cls = (c.parent || c).side === "ally" ? "ally" : "unk"; }
       } else if (t.tracked) {
         t.q -= CFG.RADAR.Q_MISS;
         if (t.q < CFG.RADAR.Q_DROP) { t.tracked = false; t.q = 0; if (!t.identified) t.cls = "unk"; }
@@ -474,7 +474,7 @@
   }
   function identifyTime(c, ship) { return identTime(ship, c); }
   function cancelIdentify(c) { c.idActive = false; c.idProg = 0; c.idNote = ""; }
-  const truthOf = (u, f) => u.ctl === "human" ? (f.side === "ally" ? "ally" : f.side === "enemy" ? "host" : "neutral") : relOf(f); // what identification reveals to this unit
+  const truthOf = (u, f) => { const o = f.parent || f; return u.ctl === "human" ? (o.side === "ally" ? "ally" : o.side === "enemy" ? "host" : "neutral") : relOf(f); }; // what identification reveals to this unit
   function identifySweep(u, foes, dt, radarOn) { // REAL dt. Radar silent (EMCON) interrupts at once; track lost interrupts and resets progress
     if (radarOn === undefined) radarOn = u.radar ? u.radar.on : true;
     for (const c of foes) {
@@ -1040,7 +1040,7 @@
     for (const u of U) if (!u.civ) { sonarStep(u, U, M, rdt); buoyStep(u, U, M, rdt); }
     for (const u of U) { if (u.civ) continue; repairStep(u, rdt); rotorStep(u, rdt); if (u.hunits && u.hunits.length) hunitRadarStep(u, foesOfU(u).concat(airHUnits(U, u)), rdt); if (u.ai) { aiRepairStep(u); aiStep(u, ref, rdt, null, rest, M); aiFireStep(u, ref, M, rdt, null, rest); aiDefStep(u, M, rdt, airHUnits(U, u)); aiHUnitStep(u, U, M); aiGunStep(u, U, M); continue; }
       const foes = foesOfU(u); if (u.dead[1]) u.radar.on = false;
-      radarSweep(u, u.radar, foes.concat(airHUnits(U, u)), rdt); if (!u.dead[1]) esmSweep(u, u.esmS, foes, rdt, "esm"); identifySweep(u, foes, rdt, u.radar.on); mslIdStep(u, M, rdt); ghostIdStep(u, rdt);
+      radarSweep(u, u.radar, foes.concat(airHUnits(U, u)), rdt); if (!u.dead[1]) esmSweep(u, u.esmS, foes, rdt, "esm"); identifySweep(u, foes.concat(airHUnits(U, u)), rdt, u.radar.on); mslIdStep(u, M, rdt); ghostIdStep(u, rdt);
       fireStep(u, foes.concat(u.fixes || []), M, rdt, ref); reloadStep(u, rdt); ecmStep(u, M, rdt); c1Step(u, M, rdt, m => !m.state && hostileTo(u, m), true); }
     teamLinkStep(W, rdt); reap(M, rdt);
     if (W.goal) W.goal.left = Math.max(0, W.goal.left - rdt); // match clock (split: real seconds; uniform: game seconds)
@@ -1242,8 +1242,8 @@
       case "unmark": { const g = (u.ghosts || []).findIndex(x => x.id === cmd.id); if (g >= 0) { u.ghosts.splice(g, 1); return R(true); } // delete a track: mine only; no = stay hidden even if a LINK partner holds it
         const c = byId(ctx.contacts, cmd.id) || (ctx.contacts || []).find(k => k.id === cmd.id); if (!c) return R(false, "Select a contact."); const t = trkOf(u, c); cancelIdentify(t); t.mk = false; t.no = true; return R(true); }
       case "identify": { const gh = ghostOf(u, cmd.id); if (gh) { if (gh.done || gh.idp !== undefined || !(u.radar && u.radar.on)) return R(false); gh.idp = 0; return R(true); }
-        const c = byId(ctx.contacts, cmd.id); if (!c || !c.seen) return R(false, "Select a contact."); return R(startIdent(trkOf(u, c))); }
-      case "cancel_identify": { const gh = ghostOf(u, cmd.id); if (gh) { delete gh.idp; return R(true); } const c = byId(ctx.contacts, cmd.id); if (!c) return R(false); cancelIdentify(trkOf(u, c)); return R(true); }
+        const c = byId(ctx.contacts.concat(ctx.hunits || []), cmd.id); if (!c || !(c.seen || trkOf(u, c).seen)) return R(false, "Select a contact."); return R(startIdent(trkOf(u, c))); }
+      case "cancel_identify": { const gh = ghostOf(u, cmd.id); if (gh) { delete gh.idp; return R(true); } const c = byId(ctx.contacts.concat(ctx.hunits || []), cmd.id); if (!c) return R(false); cancelIdentify(trkOf(u, c)); return R(true); }
       case "tag": { const gh = ghostOf(u, cmd.id); if (gh) { gh.cls = cmd.cls; return R(true); } const c = byId(ctx.contacts, cmd.id); return R(!!c && setTag(c.marker ? c : trkOf(u, c), cmd.cls)); }
       case "fire": { const aim = cmd.x !== undefined; if (aim && !(isFinite(cmd.x) && isFinite(cmd.y))) return R(false, "Bad aim point."); const c = aim ? { id: "AIM", marker: true, seen: true, tracked: true, px: +cmd.x, py: +cmd.y } : ghostOf(u, cmd.id) ? { id: "AIM", marker: true, seen: true, tracked: true, px: ghostOf(u, cmd.id).x, py: ghostOf(u, cmd.id).y } : ctx.contacts.find(k => k.id === cmd.id && k.seen && !k.sunk), why = fireCheck(u, cmd.slot, c); if (why) return R(false, why); return R(startFire(u, cmd.slot, c, cmd.n)); }
       case "cancel_fire": cancelFire(u); return R(true);
