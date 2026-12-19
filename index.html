@@ -421,6 +421,7 @@ body.full #sensPage #scopeWrap,body.full #wpnPage #scopeWrap,body.full #defPage 
 </style>
 <style id="hud">
 #stName.held{color:var(--g)}
+#spdB button.on{background:#fff;color:#000;border-color:#fff}
 body.onDC #keys{display:none}
 #pnlTabs{display:none}
 #dcPage{flex:1;min-height:0;overflow:auto;padding:8px;touch-action:pan-y}
@@ -428,7 +429,7 @@ body.onDC #keys{display:none}
 /* landscape match HUD: the 3D view is the screen, the pages sit in a translucent panel over it (HD2) */
 #pnlHead{display:none}
 @media (orientation:landscape){
- body.hud #app{position:fixed;left:max(11vw,calc(env(safe-area-inset-left) + 8px));right:max(11vw,calc(env(safe-area-inset-right) + 8px));top:calc(env(safe-area-inset-top) + 38px);bottom:9vh;width:auto;height:auto;margin:0;z-index:19;visibility:hidden;pointer-events:none;background:none;gap:4px 8px;grid-template-columns:minmax(0,1fr) 140px;grid-template-rows:auto auto minmax(0,1fr);padding:6px 8px}
+ body.hud #app{position:fixed;left:max(11vw,calc(env(safe-area-inset-left) + 8px));right:max(11vw,calc(env(safe-area-inset-right) + 8px));top:calc(env(safe-area-inset-top) + 38px);bottom:5vh;width:auto;height:auto;margin:0;z-index:19;visibility:hidden;pointer-events:none;background:none;gap:4px 8px;grid-template-columns:minmax(0,1fr) 140px;grid-template-rows:auto auto minmax(0,1fr);padding:6px 8px}
  body.hud.onDC #app{grid-template-columns:minmax(0,1fr)}body.hud.onDC #keys{display:none}
  body.hud #dcBox{background:rgba(0,0,0,.3);border-color:#2a4a55}
  body.hud.pnl #app{visibility:visible;pointer-events:auto;background:rgba(6,18,26,.74);border:1px solid rgba(130,200,220,.35);border-radius:12px;box-shadow:0 4px 18px rgba(0,0,0,.45)}
@@ -437,7 +438,6 @@ body.onDC #keys{display:none}
  body.hud #pnlTabs button{flex:1;display:flex;align-items:center;justify-content:center;gap:5px;min-width:0;min-height:0;padding:4px 2px;font-size:11px;white-space:nowrap;border-radius:5px;color:#fff;border:0;border-bottom:2px solid transparent;background:transparent;position:relative}
  body.hud #pnlTabs svg{width:14px;height:14px;flex:none}
  body.hud #pnlTabs span{overflow:hidden;text-overflow:ellipsis}
- body.hud #pnlTabs button.held::after{content:"";position:absolute;top:3px;right:4px;width:4px;height:4px;border-radius:50%;background:var(--g)}
  body.hud #pnlTabs button.on{background:rgba(47,224,122,.2);color:#fff;border-bottom-color:var(--g);font-weight:bold}
  body.hud #pnlHead{display:flex;grid-column:1/-1;grid-row:1;align-items:center;justify-content:space-between;color:#fff;line-height:1.2}
  body.hud #pnlName{font-size:13px;font-weight:bold}
@@ -447,7 +447,7 @@ body.onDC #keys{display:none}
  body.hud #main,body.hud .page{background:transparent}
  body.hud #keys{grid-row:3;margin-bottom:34px;background:transparent}
  body.hud #app.win #keys{padding-top:10px}
- body.hud #top{position:fixed;visibility:visible;pointer-events:auto;top:calc(env(safe-area-inset-top) + 4px);left:calc(env(safe-area-inset-left) + 8px);right:calc(env(safe-area-inset-right) + 64px);z-index:21;background:rgba(6,18,26,.74);border:1px solid rgba(130,200,220,.35);border-radius:8px;padding:4px 8px}
+ body.hud #top{position:fixed;visibility:visible;pointer-events:auto;top:calc(env(safe-area-inset-top) + 4px);left:calc(env(safe-area-inset-left) + 8px);right:calc(env(safe-area-inset-right) + 76px);z-index:21;background:rgba(6,18,26,.74);border:1px solid rgba(130,200,220,.35);border-radius:8px;padding:4px 8px}
  body.hud #viewB{z-index:22;visibility:visible;width:48px;height:28px;line-height:28px;font-size:16px;margin:0;top:calc(env(safe-area-inset-top) + 4px);right:calc(env(safe-area-inset-right) + 8px)}
  body.hud .nav{height:28px;width:56px;font-size:20px;line-height:20px;padding:0 0 3px;bottom:12px}
  body.hud #navL{right:calc(env(safe-area-inset-right) + 74px)}body.hud #navR{right:calc(env(safe-area-inset-right) + 14px)}
@@ -456,6 +456,25 @@ body.onDC #keys{display:none}
  body.hud #v3d button.x{display:none}
  body.hud #v3d .v3look{top:calc(env(safe-area-inset-top) + 40px);right:calc(env(safe-area-inset-right) + 230px)}
  body.hud #v3d .v3cam{top:calc(env(safe-area-inset-top) + 40px)}
+ body.hud .nav{display:none!important}
+ body.hud #keys{margin-bottom:0}
+ body.hud #pnlHead>div{display:flex;align-items:baseline;gap:8px}
+ body.hud #pnlTabs button:not(.held){color:#8da2aa}
+ body.hud #pnlTabs button.on{color:#fff}
+ body.hud #side,body.hud #tList,body.hud .stRow,body.hud #sensPage,body.hud #wpnPage,body.hud #defPage,body.hud #navPage{background:transparent}
+ body.hud #sensPage,body.hud #wpnPage,body.hud #defPage,body.hud #side{zoom:.62}
+ body.hud .page.pl{zoom:.7}
+ body.hud .sec{padding:4px 6px;margin:0 0 4px;background:rgba(0,0,0,.22)}
+ body.hud .sec h5{margin:0 0 3px;font-size:11px}
+ body.hud .page button{padding:5px 6px;min-height:0}
+ body.hud .page .row{margin:3px 0;gap:4px}
+ body.hud #idList,body.hud #wtList,body.hud #wList,body.hud #mList,body.hud #dmList,body.hud #counterList,body.hud #esmList,body.hud .lst{background:rgba(0,0,0,.3)}
+ body.hud #scopeWrap{border:2px solid transparent;border-radius:14px;overflow:hidden;background:linear-gradient(#000,#000) padding-box,linear-gradient(135deg,#6a7276,#fff) border-box}
+ body.hud #keys{padding:4px;gap:4px}
+ body.hud #act1,body.hud #act2,body.hud #act3{grid-auto-rows:minmax(28px,34px)}
+ body.hud #act2{grid-auto-rows:minmax(50px,70px)}
+ body.hud #keys button{min-height:28px;padding:4px 2px;font-size:10px}
+ body.hud #act0 button{min-height:0}
 }
 </style>
 </head>
