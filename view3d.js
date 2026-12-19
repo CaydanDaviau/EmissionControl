@@ -385,7 +385,7 @@ function stepFx(gdt,dt,s){
   }
   seen={hit:s.hitSeq,strike:s.strikeSeq,chaff:s.chaff,noise:s.noise};
   const h=hv(s.hdg);
-  if(chaffT>0&&gdt){ chaffT-=gdt; for(const k of [-1,1]) puff(wx(s)-h[1]*90*k,35,wz(s)+h[0]*90*k,3,SMOKE,2.2,{side:7,up:3,g:.6,life:9,spread:14}); }
+  if(chaffT>0&&gdt){ chaffT-=gdt; for(const [k,m] of [[-1,0],[1,0],[0,-1],[0,1]]) puff(wx(s)-h[1]*90*k+h[0]*120*m,70,wz(s)+h[0]*90*k+h[1]*120*m,3,SMOKE,2.2,{side:7,up:6,g:.6,life:9,spread:14}); }
   // close-in gun: tracers toward the engaged m0
   const tg=s.c1!=null&&flying.get(s.c1);
   if(tg&&!tg.dead&&gdt){ const x=wx(s)+h[0]*30, z=wz(s)+h[1]*30, dx=tg.x-x, dy=tg.y-18, dz=tg.z-z, d=Math.hypot(dx,dy,dz)||1, v=900;

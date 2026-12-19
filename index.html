@@ -443,10 +443,12 @@ body.hud:not(.pnl):not(.pre) #brHud{display:block;position:fixed;inset:0;z-index
 #brHud #brCW{perspective:260px}#brHud #brCmp{width:104px;height:104px;opacity:.75;transform:rotateX(58deg);margin-top:-18px;transform-origin:50% 60%}
 /* HD5: radar, chaff and noisemaker over the 3D view (hidden while the panel is open) */
 #snHud{display:none}
-body.hud:not(.pnl):not(.pre) #snHud{display:flex;flex-direction:column;align-items:flex-end;gap:6px;position:fixed;z-index:19;right:calc(env(safe-area-inset-right) + 14px);bottom:calc(env(safe-area-inset-bottom) + 170px)}
-#snHud button{min-width:116px;padding:7px 10px;font:bold 12px monospace;letter-spacing:.5px;color:#fff;background:rgba(0,0,0,.35);border:1.5px solid #fff;border-radius:8px;text-shadow:0 1px 3px #000}
-#snHud button.on{background:rgba(63,224,138,.28);border-color:#3fe08a;color:#3fe08a}
+body.hud:not(.pnl):not(.pre) #snHud{display:flex;flex-direction:column;align-items:flex-start;gap:3px;position:fixed;z-index:19;left:calc(50% + 62px);bottom:calc(env(safe-area-inset-bottom) + 10px)}
+#snHud #snRow{display:flex;gap:6px}
+#snHud button{width:34px;height:34px;padding:0;font:bold 16px monospace;line-height:1;color:#fff;background:rgba(0,0,0,.35);border:1px solid rgba(255,255,255,.25);border-radius:8px;text-shadow:0 1px 3px #000}
+#snHud button.on{background:rgba(63,224,138,.28);border-color:rgba(63,224,138,.6);color:#3fe08a}
 #snHud button:disabled{opacity:.4}
+#snHud button small{display:block;font-size:9px;margin-top:1px}
 #snHud #snMsg{color:#ffd83a;font:bold 12px monospace;text-shadow:0 1px 3px #000;min-height:14px}
 #spdB button.on{background:#fff;color:#000;border-color:#fff}
 body.onDC #keys{display:none}
@@ -654,7 +656,7 @@ body.onDC #keys{display:none}
 </div>
 <button id="navL" class="nav" aria-label="Previous station">&#8249;</button><button id="navR" class="nav" aria-label="Next station">&#8250;</button>
 <div id="deadOv"><button id="deadMenu" aria-label="Menu">&#9776;</button><svg viewBox="0 0 100 100" preserveAspectRatio="none"><path d="M8 8L92 92M92 8L8 92"/></svg><b id="deadStn"></b><span>DESTROYED</span></div>
-<canvas id="menuRadar"></canvas><div id="brHud"><div id="brKnobW"><div class="rd" id="brSel">000</div><div id="brKnob"></div></div><div id="brCW"><div class="rd" id="brRd">000</div><svg id="brCmp" viewBox="-40 -40 80 80"><circle r="38" fill="rgba(0,0,0,.35)" stroke="#fff" stroke-width="1.5"/><g id="brDial"></g><g id="brSelM"><path d="M0-42L-5-34L5-34Z" fill="#3fe08a" stroke="#000" stroke-width=".6"/></g><path d="M0-14L6 9L0 5L-6 9Z" fill="#fff" stroke="#000" stroke-width=".8"/></svg></div><div id="brSl"><div class="slot"></div><div id="brSlH"></div></div></div><div id="snHud"><div id="snMsg"></div><button id="hRad"></button><button id="hChaff"></button><button id="hNoise"></button></div>
+<canvas id="menuRadar"></canvas><div id="brHud"><div id="brKnobW"><div class="rd" id="brSel">000</div><div id="brKnob"></div></div><div id="brCW"><div class="rd" id="brRd">000</div><svg id="brCmp" viewBox="-40 -40 80 80"><circle r="38" fill="rgba(0,0,0,.35)" stroke="#fff" stroke-width="1.5"/><g id="brDial"></g><g id="brSelM"><path d="M0-42L-5-34L5-34Z" fill="#3fe08a" stroke="#000" stroke-width=".6"/></g><path d="M0-14L6 9L0 5L-6 9Z" fill="#fff" stroke="#000" stroke-width=".8"/></svg></div><div id="brSl"><div class="slot"></div><div id="brSlH"></div></div></div><div id="snHud"><div id="snMsg"></div><div id="snRow"><button id="hRad"></button><button id="hChaff"></button><button id="hNoise"></button></div></div>
 
 <div class="ov show" id="menu"><h1><img src="art/title.webp" alt="Emission Control"></h1><button id="startB" style="display:none">RESUME</button><button id="leaveB">LEAVE</button><button id="spB">SINGLEPLAYER</button><button id="mpB">MULTIPLAYER</button><button id="techB">TECH TREE</button><button id="setB">SETTINGS</button><button id="credB">CREDITS</button></div>
 <div class="ov" id="credits"><h1>CREDITS</h1><div style="max-width:520px;padding:0 20px;text-align:center;line-height:1.5;font-size:14px;user-select:text;overflow-wrap:anywhere"><b>Arleigh Burke 3D model</b><br>Based on "1:1 Low poly US NAVY DDG-51 USS Arleigh Burke." by Yi Tsung Lee<br>sketchfab.com/3d-models/11-low-poly-us-navy-ddg-51-uss-arleigh-burke-17be09c31c6047e4a5969b68c29eba03<br>sketchfab.com/WTigerTw<br>Licensed under CC BY 4.0<br>creativecommons.org/licenses/by/4.0<br>Modified: simplified, recoloured, parts replaced.<br><br><b>Ticonderoga 3D model</b><br>Superstructure from "Ticonderoga {{m0T}} Cruiser" by waelXcm<br>sketchfab.com/3d-models/ticonderoga-{{m0}}-cruiser-397bd2b7bcd946e4b508869f4ca1e1cf<br>sketchfab.com/waelXcm<br>Licensed under CC BY 4.0<br>creativecommons.org/licenses/by/4.0<br>Modified: hull replaced, simplified, recoloured.</div><button id="credBack">BACK</button></div>
@@ -1942,9 +1944,9 @@ function brUi(){ if(!document.body.classList.contains("hud")) return; const h=fl
   $("brHud").classList.toggle("off",!holdsStn(0)||!!(ship.dead&&ship.dead[0]&&!h)); }
 let snMsgT=0;
 function snUi(){ if(!document.body.classList.contains("hud")) return; const df=ship.def, r=$("hRad"), c=$("hChaff"), n=$("hNoise"), dS=!!ship.dead[3], rl=holdsStn(1)&&!ship.dead[1], dl=holdsStn(3)&&!dS;
-  r.textContent="RADAR "+(radar.on?"ON":"OFF"); r.classList.toggle("on",!!radar.on); r.disabled=!rl;
-  c.textContent=df.chaffCd>0?"CHAFF RELOADING "+Math.ceil(df.chaffCd):"CHAFF "+df.chaff; c.disabled=!dl||df.chaff<=0||df.chaffCd>0;
-  n.textContent=df.noiseCd>0?"NOISE RELOADING "+Math.ceil(df.noiseCd):"NOISE "+df.noise; n.disabled=!dl||df.noise<=0||df.noiseCd>0;
+  r.textContent="\u25ce"; r.title="Radar "+(radar.on?"ON":"OFF"); r.classList.toggle("on",!!radar.on); r.disabled=!rl;
+  c.innerHTML="\u2234<small>"+(df.chaffCd>0?Math.ceil(df.chaffCd)+"s":df.chaff)+"</small>"; c.disabled=!dl||df.chaff<=0||df.chaffCd>0;
+  n.innerHTML="\u266a<small>"+(df.noiseCd>0?Math.ceil(df.noiseCd)+"s":df.noise)+"</small>"; n.disabled=!dl||df.noise<=0||df.noiseCd>0;
   if(snMsgT&&performance.now()>snMsgT){ snMsgT=0; $("snMsg").textContent=""; } }
 const snSay=m=>{ $("snMsg").textContent=m||""; snMsgT=m?performance.now()+3000:0; };
 $("hRad").onpointerdown=()=>{ $("radB").onpointerdown(); snUi(); };
