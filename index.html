@@ -471,9 +471,17 @@ body.onDC #keys{display:none}
  body.hud #idList,body.hud #wtList,body.hud #wList,body.hud #mList,body.hud #dmList,body.hud #counterList,body.hud #esmList,body.hud .lst{background:rgba(0,0,0,.3)}
  body.hud #scopeWrap{border:2px solid transparent;border-radius:14px;overflow:hidden;background:linear-gradient(#000,#000) padding-box,linear-gradient(135deg,#6a7276,#fff) border-box}
  body.hud #keys{padding:4px;gap:4px}
- body.hud #act1,body.hud #act2,body.hud #act3{grid-auto-rows:minmax(28px,34px)}
- body.hud #act2{grid-auto-rows:minmax(50px,70px)}
- body.hud #keys button{min-height:28px;padding:4px 2px;font-size:10px}
+ body.hud #act1,body.hud #act2,body.hud #act3{grid-auto-rows:minmax(30px,auto)}
+ body.hud #act2{grid-auto-rows:minmax(50px,auto)}
+ body.hud #keys #act1 button,body.hud #keys #act2 button,body.hud #keys #act3 button{min-height:28px;padding:3px 2px;font-size:10px;line-height:1.15;letter-spacing:0;overflow:hidden;overflow-wrap:anywhere;margin:0;box-shadow:none;border-width:1px}
+ body.hud #keys .act .hz{min-width:0;width:100%;gap:3px;padding:3px;border-radius:6px;overflow:hidden}
+ body.hud #keys #act2 .hz button,body.hud #keys #act3 .hz button{font-size:11px}
+ body.hud #keys .act .hz #salRow{gap:3px}
+ body.hud #keys .act .hz #salRow button{width:26px;font-size:11px;padding:3px 0}
+ body.hud #keys .act .hz #salRow #salB{width:auto;font-size:9px;white-space:nowrap}
+ body.hud:not(.pnl) #top{background:rgba(6,18,26,.22);border-color:rgba(130,200,220,.1)}
+ body.hud #pnlTabs button.on{box-shadow:0 0 10px rgba(47,224,122,.5),0 5px 12px -4px rgba(47,224,122,.8),inset 0 -9px 10px -8px rgba(47,224,122,.55);text-shadow:0 0 6px rgba(130,255,185,.85)}
+ body.hud #pnlTabs button.on svg{filter:drop-shadow(0 0 3px #2fe07a)}
  body.hud #act0 button{min-height:0}
 }
 </style>
