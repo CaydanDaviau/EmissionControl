@@ -281,8 +281,6 @@ const back=new THREE.ShaderMaterial({depthTest:false,depthWrite:false,
     float hf=smoothstep(0.,.6,zz)*(1.-smoothstep(bw*.5,bw+1.4,zz))*smoothstep(-84.,-60.,l.x)*(1.-smoothstep(62.,74.,l.x))*smoothstep(.02,.25,run);
     c=mix(c,rgb(232.,241.,244.),smoothstep(.3,.55,hf*nf)); // continuous foam band along the hull
     float bd=76.-l.x, bz=7.+bd*.28*(1.+.25*o); // bow wave: a V of foam running aft from the stem
-    float bl=46.*run*m, bwid=.9+bd*.025, bf=(1.-smoothstep(bwid*.3,bwid,abs(z-bz)))*smoothstep(0.,4.,bd)*(1.-smoothstep(.55*bl,bl,bd));
-    c=mix(c,rgb(190.,220.,234.),smoothstep(.25,.5,bf*nf)); // continuous bow wave V
   }
   gl_FragColor=vec4(c,1.); }`});
 // stern wake: points dropped on the water as the ship passes, so it curves through a turn and stays there
@@ -313,17 +311,17 @@ function stepWake(gdt,run,st){
   wP.needsUpdate=wD.needsUpdate=true; wakeG.setDrawRange(0,(L.length-1)*(C-1)*6);
 }
 // bow foam: a pool of small flat streaks lying along the hull, more of it and further aft with speed (alpha .8 = no dark outline)
-const SN=420, spray=[], sprayO=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1,1),new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.8,blending:THREE.NoBlending}),SN);
+const SN=1100, spray=[], sprayO=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1,1),new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.8,blending:THREE.NoBlending}),SN);
 const sC=[0xf0f6f8,0xd7e7ee,0xb3cfdd].map(c=>new THREE.Color(c));
 sprayO.frustumCulled=false; sprayO.count=0; sprayO.setColorAt(0,sC[0]); scene.add(sprayO);
 const sM=new THREE.Matrix4(), sV=new THREE.Vector3(); let owe=0;
 function stepSpray(gdt,kn,bow){
-  const run=Math.min(1,Math.max(0,kn-3)/27); owe=Math.min(30,owe+gdt*220*Math.pow(run,.4));
+  const run=Math.min(1,Math.max(0,kn-3)/27); owe=Math.min(60,owe+gdt*650*Math.pow(run,.4));
   const c=Math.cos(yaw), n=Math.sin(yaw), r=Math.random;
   for(;owe>=1;owe--){ if(spray.length>=SN) continue;
     const side=r()<.5?-1:1, len=32+run*50, u=Math.pow(r(),1.5), back=u*len, stem=Math.max(0,1-back/14);
     const lx=bow-back, lz=side*(Math.min(8,back*.16)+.3+r()*(.8+run*1.8)), out=side*(.8+r()*2.6)*(.5+run), fw=kn*.514*(.45+r()*.3);
-    spray.push({x:px+lx*c+lz*n,z:pz-lx*n+lz*c,y:.25,vx:fw*c+out*n,vz:-fw*n+out*c,vy:(.8+r()*2.2+stem*r()*4.2)*(1.25+.3*run),s:(.4+r()*.5)*(.95+.3*run)*(1-.4*u),l:2+r()*2.5,t:sC[r()<.55?0:r()<.7?1:2],a:0}); }
+    spray.push({x:px+lx*c+lz*n,z:pz-lx*n+lz*c,y:.25,vx:fw*c+out*n,vz:-fw*n+out*c,vy:(.8+r()*2.2+stem*r()*4.2)*(1.25+.3*run),s:(.22+r()*.25)*(.95+.3*run)*(1-.4*u),l:2+r()*2.5,t:sC[r()<.55?0:r()<.7?1:2],a:0}); }
   let k=0;
   for(let i=spray.length-1;i>=0;i--){ const q=spray[i]; q.a+=gdt; q.vy-=9.8*gdt; q.x+=q.vx*gdt; q.y+=q.vy*gdt; q.z+=q.vz*gdt;
     if(q.y<0||q.a>2){ spray.splice(i,1); continue; }
