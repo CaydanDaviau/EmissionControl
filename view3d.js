@@ -247,9 +247,9 @@ function place(){ const u=look!==null&&others.get(look);
   cam.position.set(aim.x+d*Math.cos(ev)*Math.cos(a),aim.y+d*Math.sin(ev),aim.z+d*Math.cos(ev)*Math.sin(a)); if(window.Terrain&&tiles.size) cam.position.y=Math.max(cam.position.y,window.Terrain.height((px+cam.position.x)/NM,-(pz+cam.position.z)/NM)+15); // not inside a hill
   cam.lookAt(aim); cam.updateMatrixWorld(); }
 const back=new THREE.ShaderMaterial({depthTest:false,depthWrite:false,
- uniforms:{inv:{value:new THREE.Matrix4()},eye:{value:new THREE.Vector3()},t:{value:0},off:{value:new THREE.Vector2()},rot:{value:new THREE.Vector2(1,0)},run:{value:0}},
+ uniforms:{inv:{value:new THREE.Matrix4()},eye:{value:new THREE.Vector3()},t:{value:0},off:{value:new THREE.Vector2()},rot:{value:new THREE.Vector2(1,0)},run:{value:0},turn:{value:0}},
  vertexShader:"varying vec2 v; void main(){ v=position.xy; gl_Position=vec4(position.xy,0.,1.); }",
- fragmentShader:`precision highp float; varying vec2 v; uniform mat4 inv; uniform vec3 eye; uniform float t,run; uniform vec2 off,rot;
+ fragmentShader:`precision highp float; varying vec2 v; uniform mat4 inv; uniform vec3 eye; uniform float t,run,turn; uniform vec2 off,rot;
  float h(vec2 p){ return fract(sin(dot(p,vec2(41.3,289.1)))*43758.5453); }
  float n(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y); }
  vec3 rgb(float r,float g,float b){ return vec3(r,g,b)/255.; }
@@ -261,16 +261,23 @@ const back=new THREE.ShaderMaterial({depthTest:false,depthWrite:false,
     gl_FragColor=vec4(c,1.); return; }
   float k=-eye.y/d.y; vec2 p=(eye+d*k).xz;      // metres from own ship, world axes
   vec2 q=p+off;                                 // fixed to the water
-  float s=n(q*vec2(.035,.085)+vec2(0.,t*.05))*.65+n(q*vec2(.1,.22)-vec2(t*.06,0.))*.35;
-  s=mix(s,.5,smoothstep(700.,2600.,k));
+  // three scales of ripple (about 15 m, 5 m, 1.5 m); the finer ones fade with distance so they do not shimmer
+  float s=.5+(n(q*vec2(.06,.14)+vec2(0.,t*.08))-.5)*.7+(n(q*vec2(.2,.45)-vec2(t*.12,0.))-.5)*.6*(1.-smoothstep(450.,1500.,k))+(n(q*vec2(.7,1.5)+vec2(t*.2,t*.1))-.5)*.5*(1.-smoothstep(120.,450.,k));
+  s=mix(clamp(s,0.,1.),.5,smoothstep(700.,2600.,k));
   vec3 c= s<.34?rgb(29.,64.,94.): s<.55?rgb(39.,85.,122.): s<.68?rgb(50.,104.,143.): rgb(74.,127.,164.);
-  if(n(q*vec2(.16,.55))>.83&&s>.6&&k<900.) c=rgb(164.,198.,218.);
+  if(n(q*vec2(.9,1.8)+vec2(t*.15,0.))>.86&&s>.56&&k<450.) c=rgb(205.,226.,238.); // crest sparkles
+  else if(n(q*vec2(.16,.55))>.85&&s>.62&&k<900.) c=rgb(164.,198.,218.);
   c=mix(c,rgb(108.,152.,183.),smoothstep(900.,5000.,k));
   vec2 l=vec2(p.x*rot.x-p.y*rot.y,p.x*rot.y+p.y*rot.x); // ship axes: bow is +x
   float z=abs(l.y), f=n(q*vec2(.3,.3)+t*.6);
   if(run>.02){
+    if(l.x<-62.&&l.x>-62.-90.*run&&z<9.+(-62.-l.x)*.09&&f>.2) c*=.8; // dark disturbed water behind the stern
     float hw=l.x>30.?8.*clamp((76.-l.x)/46.,0.,1.):8.;
-    if(l.x>-84.&&l.x<74.&&z>hw-1.&&z<hw+.4+(1.1+max(0.,62.-l.x)*.025)*run&&f>.38+max(0.,36.-l.x)/400.+(1.-run)*.25) c=rgb(232.,241.,244.);
+    float o=-sign(l.y)*turn, m=clamp(1.+.9*o,.3,2.); // turning: the outer side digs in (more foam), the inner side less
+    if(l.x>-70.&&l.x<70.&&z>hw&&z<hw+7.&&f>.2) c*=1.-.12*run*m; // water pushed aside along the hull
+    if(l.x>-84.&&l.x<74.&&z>hw-1.&&z<hw+.4+(1.1+max(0.,62.-l.x)*.025)*run*m&&f>.38+max(0.,36.-l.x)/400.+(1.-run)*.25) c=rgb(232.,241.,244.);
+    float bd=76.-l.x, bz=7.+bd*.28*(1.+.25*o); // bow wave: a V of foam running aft from the stem
+    if(bd>0.&&bd<46.*run*m&&abs(z-bz)<.9+bd*.025&&f>.42+bd/120.) c=rgb(190.,220.,234.);
   }
   gl_FragColor=vec4(c,1.); }`});
 // stern wake: points dropped on the water as the ship passes, so it curves through a turn and stays there
@@ -546,7 +553,7 @@ function draw(dt,s){
   scp=s.scope||null; { const th=scp&&scp.thermal?Math.max(1,Math.min(3,scp.gen|0||1)):0; comp.uniforms.th.value=th; dimM.uniforms.a.value=th?(th>2?.72:.6):0; thM.uniforms.th.value=th; thM.uniforms.t.value=T; scene.fog.near=th?1e8:FOG_N; scene.fog.far=th?1e9:FOG_F; thermalOn=th>0; } place(); ship.updateMatrixWorld();
   const U=back.uniforms, wrap=x=>((x%20000)+20000)%20000;
   U.t.value=T%3600; U.off.value.set(wrap(px),wrap(pz)); U.rot.value.set(Math.cos(yaw),Math.sin(yaw));
-  U.run.value=Math.min(1,Math.abs(s.spd)/30);
+  U.run.value=Math.min(1,Math.abs(s.spd)/30); U.turn.value=Math.max(-1,Math.min(1,-heel/.1));
   U.eye.value.copy(cam.position); U.inv.value.multiplyMatrices(cam.matrixWorld,cam.projectionMatrixInverse);
   R.setRenderTarget(rt); R.setClearColor(0,0); R.clear(); R.render(scene,cam);
   const tm=thM.uniforms.th.value>0; R.setRenderTarget(tm?rt2:null); R.clear(); R.render(bg,flat); R.render(sea2,cam); if(dimM.uniforms.a.value>0) R.render(dimS,flat); R.render(top,flat); if(tm){ R.setRenderTarget(null); R.clear(); R.render(thS,flat); }
