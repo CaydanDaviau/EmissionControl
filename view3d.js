@@ -264,8 +264,8 @@ const back=new THREE.ShaderMaterial({depthTest:false,depthWrite:false,
   // three scales: long swell, mid wavelets, fine ripple (stretched across the view); the finer ones fade with distance so they do not shimmer
   // rolling waves: three crossing swells (domain-warped so the crests wander), lit from one side, foam on the crests
   float fN=n(q*vec2(1.1,2.3)+vec2(t*.35,t*.2)), f1=1.-smoothstep(500.,2000.,k), f2=1.-smoothstep(150.,700.,k);
-  vec2 w=q+(vec2(n(q*.025),n(q*.025+7.))-.5)*34.;
-  float p1=dot(w,vec2(.8,.6))*.13+t*.8, p2=dot(w,vec2(-.45,.89))*.27+t*1.1, p3=dot(w,vec2(.96,-.28))*.62+t*1.5;
+  vec2 ww=q+(vec2(n(q*.025),n(q*.025+7.))-.5)*34.;
+  float p1=dot(ww,vec2(.8,.6))*.13+t*.8, p2=dot(ww,vec2(-.45,.89))*.27+t*1.1, p3=dot(ww,vec2(.96,-.28))*.62+t*1.5;
   float hh=sin(p1)*.6+sin(p2)*.32*f1+sin(p3)*.14*f2;
   vec2 g=cos(p1)*.6*.13*vec2(.8,.6)+cos(p2)*.32*f1*.27*vec2(-.45,.89)+cos(p3)*.14*f2*.62*vec2(.96,-.28);
   float s=clamp(.5+dot(g,normalize(vec2(.35,.9)))*3.4+hh*.12,0.,1.);
