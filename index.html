@@ -421,23 +421,24 @@ body.full #sensPage #scopeWrap,body.full #wpnPage #scopeWrap,body.full #defPage 
 </style>
 <style id="hud">
 #stName.held{color:var(--g)}
+body.onDC #keys{display:none}
 #pnlTabs{display:none}
 #dcPage{flex:1;min-height:0;overflow:auto;padding:8px;touch-action:pan-y}
 @media (orientation:portrait){#top .st.held::before{content:"\25CF  ";font-size:8px}}
 /* landscape match HUD: the 3D view is the screen, the pages sit in a translucent panel over it (HD2) */
 #pnlHead{display:none}
 @media (orientation:landscape){
- body.hud #app{position:fixed;left:8px;right:8px;top:calc(env(safe-area-inset-top) + 36px);bottom:6px;width:auto;height:auto;margin:0;z-index:19;visibility:hidden;pointer-events:none;background:none;gap:4px 8px;grid-template-rows:auto auto minmax(0,1fr);padding:6px 8px}
- body.hud.pnl #app{visibility:visible;pointer-events:auto;background:rgba(8,22,30,.66);backdrop-filter:blur(2px);border:1px solid #2a4a55;border-radius:10px}
+ body.hud #app{position:fixed;left:max(11vw,calc(env(safe-area-inset-left) + 8px));right:max(11vw,calc(env(safe-area-inset-right) + 8px));top:calc(env(safe-area-inset-top) + 38px);bottom:9vh;width:auto;height:auto;margin:0;z-index:19;visibility:hidden;pointer-events:none;background:none;gap:4px 8px;grid-template-columns:minmax(0,1fr) 140px;grid-template-rows:auto auto minmax(0,1fr);padding:6px 8px}
+ body.hud.onDC #app{grid-template-columns:minmax(0,1fr)}body.hud.onDC #keys{display:none}
+ body.hud #dcBox{background:rgba(0,0,0,.3);border-color:#2a4a55}
+ body.hud.pnl #app{visibility:visible;pointer-events:auto;background:rgba(6,18,26,.74);border:1px solid rgba(130,200,220,.35);border-radius:12px;box-shadow:0 4px 18px rgba(0,0,0,.45)}
  body.pnl #v3d .v3look,body.pnl #v3d .v3cam,body.pnl #v3d .v3bar,body.pnl #v3d .tag{visibility:hidden}
- body.hud #pnlTabs{display:flex;grid-column:1/-1;grid-row:2;gap:3px;background:rgba(0,0,0,.28);border-radius:6px;padding:2px}
- body.hud #pnlTabs button{flex:1;display:flex;align-items:center;justify-content:center;gap:5px;min-width:0;min-height:0;padding:4px 2px;font-size:11px;white-space:nowrap;border-radius:5px;color:#fff;border:1px solid transparent;background:transparent;position:relative}
+ body.hud #pnlTabs{display:flex;grid-column:1/-1;grid-row:2;gap:2px;background:rgba(0,0,0,.25);border-radius:6px;padding:2px;border:1px solid rgba(130,200,220,.18)}
+ body.hud #pnlTabs button{flex:1;display:flex;align-items:center;justify-content:center;gap:5px;min-width:0;min-height:0;padding:4px 2px;font-size:11px;white-space:nowrap;border-radius:5px;color:#fff;border:0;border-bottom:2px solid transparent;background:transparent;position:relative}
  body.hud #pnlTabs svg{width:14px;height:14px;flex:none}
  body.hud #pnlTabs span{overflow:hidden;text-overflow:ellipsis}
- body.hud #pnlTabs button.held{border-color:var(--g)}
  body.hud #pnlTabs button.held::after{content:"";position:absolute;top:3px;right:4px;width:4px;height:4px;border-radius:50%;background:var(--g)}
- body.hud #pnlTabs button.on{background:var(--g);color:#000;border-color:var(--g)}
- body.hud #pnlTabs button.on.held::after{background:#000}
+ body.hud #pnlTabs button.on{background:rgba(47,224,122,.2);color:#fff;border-bottom-color:var(--g);font-weight:bold}
  body.hud #pnlHead{display:flex;grid-column:1/-1;grid-row:1;align-items:center;justify-content:space-between;color:#fff;line-height:1.2}
  body.hud #pnlName{font-size:13px;font-weight:bold}
  body.hud #pnlSub{font-size:10px;color:var(--dim)}
@@ -446,7 +447,7 @@ body.full #sensPage #scopeWrap,body.full #wpnPage #scopeWrap,body.full #defPage 
  body.hud #main,body.hud .page{background:transparent}
  body.hud #keys{grid-row:3;margin-bottom:34px;background:transparent}
  body.hud #app.win #keys{padding-top:10px}
- body.hud #top{position:fixed;visibility:visible;pointer-events:auto;top:calc(env(safe-area-inset-top) + 4px);left:calc(env(safe-area-inset-left) + 8px);right:calc(env(safe-area-inset-right) + 64px);z-index:21;background:rgba(5,10,7,.6);border:1px solid var(--line-dim);border-radius:8px;padding:4px 8px}
+ body.hud #top{position:fixed;visibility:visible;pointer-events:auto;top:calc(env(safe-area-inset-top) + 4px);left:calc(env(safe-area-inset-left) + 8px);right:calc(env(safe-area-inset-right) + 64px);z-index:21;background:rgba(6,18,26,.74);border:1px solid rgba(130,200,220,.35);border-radius:8px;padding:4px 8px}
  body.hud #viewB{z-index:22;visibility:visible;width:48px;height:28px;line-height:28px;font-size:16px;margin:0;top:calc(env(safe-area-inset-top) + 4px);right:calc(env(safe-area-inset-right) + 8px)}
  body.hud .nav{height:28px;width:56px;font-size:20px;line-height:20px;padding:0 0 3px;bottom:12px}
  body.hud #navL{right:calc(env(safe-area-inset-right) + 74px)}body.hud #navR{right:calc(env(safe-area-inset-right) + 14px)}
@@ -665,6 +666,7 @@ function showStation(i){
   stIdx=(i+STATIONS.length)%STATIONS.length;
   STATIONS.forEach((_,k)=>$("pg"+k).classList.toggle("active",k===stIdx));
   $("stName").textContent=STATIONS[stIdx]; $("app").classList.toggle("win",stIdx===0);
+  document.body.classList.toggle("onDC",stIdx===4);
   try{ localStorage.setItem("emcon.tab",String(stIdx)); }catch(e){}
   placeScope(); tabsUi();
 }
@@ -1852,10 +1854,12 @@ $("specPrev").onclick=()=>specGo(-1); $("specNext").onclick=()=>specGo(1);
 function viewOf(pid){ const u=Sim.unitOf(WORLD,pid), w=u?null:specPick(pid), v=u?Sim.viewFor(WORLD.units,wM0s,u,pid):Sim.viewFor(WORLD.units,wM0s,w,pid,true); if(w) v.watch=watchInfo(w); v.over=WORLD.over||null; v.goal=Sim.goalView(WORLD,u||w,!u); v.day=dayHour(); return v; }
 function pumpView(){ if(remote) return; gTs=S.paused?0:speed; applyView(viewOf(localPid)); }
 // ---- landscape HUD (HD2): 3D view is the screen, the panel opens over it; the sim never pauses for it ----
-const hudMQ=matchMedia("(orientation:landscape)"); let hudPnl=false, hudAuto=false, hudPre=true;
+const hudMQ=matchMedia("(orientation:landscape)"); let hudPnl=false, hudAuto=false, hudPre=true, hudHad=false;
 $("pnlX").onclick=()=>{ hudPnl=false; };
 function hudSync(){ const b=document.body, pre=b.classList.contains("pre");
   if(pre!==hudPre){ hudPre=pre; if(!pre&&hudMQ.matches&&!View3d.isOpen()){ View3d.open(); hudAuto=true; } }
+  const ovUp=!!document.querySelector(".ov.show"); // the menu closes the 3D view; bring it back when the menu goes away
+  if(hudMQ.matches&&!pre){ if(View3d.isOpen()) hudHad=true; else if(hudHad&&!ovUp) View3d.open(); } else hudHad=false;
   const hud=hudMQ.matches&&!pre&&View3d.isOpen(); if(!hud) hudPnl=false;
   b.classList.toggle("hud",hud); b.classList.toggle("pnl",hudPnl);
   if(hud){ const id=ship.type||SPO.ship, t=Lobby.SHIP_TYPES.find(x=>x.id===id), nat=Tech.nationOf(id), ti=Tech.tierOf(id);
