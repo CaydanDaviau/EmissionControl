@@ -261,14 +261,13 @@ const back=new THREE.ShaderMaterial({depthTest:false,depthWrite:false,
     gl_FragColor=vec4(c,1.); return; }
   float k=-eye.y/d.y; vec2 p=(eye+d*k).xz;      // metres from own ship, world axes
   vec2 q=p+off;                                 // fixed to the water
-  // two scales of ripple (about 15 m and 5 m), the finer one fading with distance
-  float s=.5+(n(q*vec2(.06,.14)+vec2(0.,t*.08))-.5)*.7+(n(q*vec2(.2,.45)-vec2(t*.12,0.))-.5)*.6*(1.-smoothstep(450.,1500.,k));
-  s=mix(clamp(s,0.,1.),.5,smoothstep(700.,2600.,k));
-  // smooth shading instead of flat bands: deep blue to lighter swell faces, paler toward the horizon, a few soft sky glints
-  vec3 c=mix(rgb(19.,43.,64.),rgb(28.,61.,88.),smoothstep(.15,.55,s)); c=mix(c,rgb(46.,86.,114.),smoothstep(.5,.9,s));
-  float gl=n(q*vec2(.3,.8)+vec2(t*.15,t*.07))*s;
-  c=mix(c,rgb(120.,158.,182.),smoothstep(.55,.85,gl)*.45*(1.-smoothstep(120.,800.,k)));
-  c=mix(c,rgb(78.,112.,139.),smoothstep(300.,5000.,k)*.85);
+  // three scales: long swell, mid wavelets, fine ripple (stretched across the view); the finer ones fade with distance so they do not shimmer
+  float fN=n(q*vec2(1.1,2.3)+vec2(t*.35,t*.2)), f1=1.-smoothstep(500.,2000.,k), f2=1.-smoothstep(150.,700.,k);
+  float s=.5+(n(q*vec2(.05,.12)+vec2(0.,t*.06))-.5)*.4+(n(q*vec2(.25,.55)-vec2(t*.15,0.))-.5)*.6*f1+(fN-.5)*.65*f2;
+  s=clamp(s,0.,1.);
+  vec3 c=mix(rgb(20.,62.,100.),rgb(38.,98.,143.),smoothstep(.2,.5,s)); c=mix(c,rgb(70.,134.,178.),smoothstep(.55,.85,s));
+  c=mix(c,rgb(238.,246.,250.),step(.93,fN)*step(.52,s)*(1.-smoothstep(150.,600.,k))*.85); // sparse small sparkles
+  c=mix(c,rgb(108.,156.,190.),smoothstep(400.,6000.,k)*.8);
   vec2 l=vec2(p.x*rot.x-p.y*rot.y,p.x*rot.y+p.y*rot.x); // ship axes: bow is +x
   float z=abs(l.y);
   if(run>.02){ float f=n(q*vec2(.3,.3)+t*.6);
