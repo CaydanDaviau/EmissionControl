@@ -856,7 +856,7 @@ function niceStep(range){ const t=range/4, p=Math.pow(10,Math.floor(Math.log10(t
 // hunit flight (stage H2): while flying the hunit, the navigation scope and track table are centred on it
 let hunitOn=false, hunitId=null, wpPend=null, hSel=null; // wpPend: place picked on the scope, not yet sent
 const hunitAirList=()=>(ship.hunits||[]).filter(q=>q.state==="air"||q.state==="returning");
-function flown(){ if(!hunitOn||spectating) return null; const l=hunitAirList(), h=l.find(q=>q.id===hunitId)||l[0]; if(!h){ hunitOn=false; return null; } hunitId=h.id; return h; } // the hunit being flown (any station: the 3D camera follows it)
+function flown(){ if(!hunitOn||spectating||!ship.cap) return null; const l=hunitAirList(), h=l.find(q=>q.id===hunitId)||l[0]; if(!h){ hunitOn=false; return null; } hunitId=h.id; return h; } // the hunit being flown (any station: the 3D camera follows it)
 const flying=()=>stIdx===5?flown():null; // ...and on the aircraft page its controls and scope are the active ones
 const rng=c=>{ const o=flying()||ship; return Math.hypot(TK(c).px-o.x,TK(c).py-o.y); };
 const brg=c=>{ const o=flying()||ship; return Sim.norm(Math.atan2(TK(c).px-o.x,TK(c).py-o.y)*180/Math.PI); };
@@ -1888,7 +1888,7 @@ function applyDmg(){ const hd=i=>!ship.holds||ship.holds[i]; // stations you do 
   $("navPage").classList.toggle("navnot",!hd(0)); $("sensPage").classList.toggle("nothold",!hd(1)&&!ship.dead[1]); $("wpnPage").classList.toggle("nothold",!hd(2)&&!ship.dead[2]); $("defPage").classList.toggle("nothold",!hd(3)&&!ship.dead[3]);
   $("sensPage").classList.toggle("dead",ship.dead[1]); $("wpnPage").classList.toggle("dead",ship.dead[2]);
   $("defPage").classList.toggle("dead",ship.dead[3]); $("navPage").classList.toggle("navdead",ship.dead[0]);
-  [0,1,2,3].forEach(i=>{ const a=$("act"+i); a.classList.toggle(i?"nothold":"navnot",!hd(i)); a.classList.toggle("gone",!!ship.dead[i]); }); }
+  [0,1,2,3].forEach(i=>{ const a=$("act"+i); const air=i===0&&stIdx===5; a.classList.toggle(i?"nothold":"navnot",!hd(i)&&!air); a.classList.toggle("gone",!!ship.dead[i]&&!air); }); } // on the aircraft page the throttle and heading keys belong to the aircraft, not to the BRIDGE role
 
 // a destroyed station (or a sunk ship) blacks out the screen; spectators keep their view
 let deadKey="";
@@ -1930,7 +1930,8 @@ const setAlt=v=>{ const h=flying(); if(h&&isFinite(v)) cmdr({type:"hunit_alt",al
 $("altS").oninput=()=>{ $("altIn").value=$("altS").value; }; $("altS").onchange=()=>setAlt(+$("altS").value);
 { const ai=$("altIn"), go=()=>{ const v=parseInt(ai.value,10); if(!isNaN(v)) setAlt(v); ai.blur(); };
   ai.addEventListener("focus",()=>ai.select()); ai.addEventListener("input",()=>{ ai.value=ai.value.replace(/\D/g,""); }); ai.addEventListener("keydown",e=>{ if(e.key==="Enter") go(); }); ai.addEventListener("blur",()=>{ const v=parseInt(ai.value,10); if(!isNaN(v)&&flying()&&v!==flying().goalAlt) setAlt(v); }); }
-function airSync(){ if(stIdx!==5) return; if(!hunitOn&&!spectating&&hunitAirList().length){ hunitOn=true; if(!hunitAirList().some(q=>q.id===hunitId)) hunitId=hunitAirList()[0].id; hunitKey=""; } $("act0").classList.toggle("active",!!flown()); } // aircraft page: an airborne unit is flown from here, with the throttle keys and heading knob
+let airPrev=-1;
+function airSync(){ const entered=stIdx===5&&airPrev!==5; airPrev=stIdx; if(stIdx!==5) return; if(entered&&ship.cap&&!hunitOn&&!spectating&&hunitAirList().length){ hunitOn=true; if(!hunitAirList().some(q=>q.id===hunitId)) hunitId=hunitAirList()[0].id; hunitKey=""; } $("act0").classList.toggle("active",!!flown()); } // aircraft page: an airborne unit is flown from here, with the throttle keys and heading knob
 function hunitUi(){ airSync(); const hs=ship.hunits||[], sec=$("secHUnit"), show=hs.length>0&&!spectating&&!document.body.classList.contains("pre"); sec.style.display=show?"":"none"; if(!show) return; hunitFlyUi();
   const deck=hs.filter(h=>h.state==="deck"), hang=hs.filter(h=>h.state==="hangar"), start=hs.find(h=>h.state==="starting"), canSend=deck.length>0||(!start&&hang.length>0);
   const key=hs.map(h=>h.state+(h.state==="starting"?hunitLeft(h):"")+(h.state==="air"?Math.round(h.alt/10):"")).join()+"|"+ship.sunk+ship.cap+"|"+$("hunitSel").value; if(key===hunitKey) return; hunitKey=key;
