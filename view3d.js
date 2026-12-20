@@ -33,7 +33,18 @@ R.autoClear=false; R.outputColorSpace=THREE.LinearSRGBColorSpace; THREE.ColorMan
 const scene=new THREE.Scene();
 let ship=null;
 const clip=[new THREE.Plane(new THREE.Vector3(0,1,0),0.2)];
-const M=c=>new THREE.MeshLambertMaterial({color:c,flatShading:true,clippingPlanes:clip,side:THREE.DoubleSide});
+// ship shading added to every ship material: dark boot stripe at the waterline, darker toward the sea, a sun-side highlight with warm sun / cool shade, and a sky-vs-sea term (faces turned down are darker)
+const SUNW={value:new THREE.Vector3(.5,.8,.6).normalize()};
+function shade(sh){ sh.uniforms.sunW=SUNW;
+  sh.vertexShader=sh.vertexShader.replace("void main() {","varying float vWY;\nvoid main() {").replace("#include <begin_vertex>","#include <begin_vertex>\nvWY=(modelMatrix*vec4(transformed,1.)).y;");
+  sh.fragmentShader=sh.fragmentShader.replace("void main() {","varying float vWY;\nuniform vec3 sunW;\nvoid main() {").replace("#include <opaque_fragment>",`
+  { float sd=max(dot(normal,normalize((viewMatrix*vec4(sunW,0.)).xyz)),0.), up=dot(normal,normalize((viewMatrix*vec4(0.,1.,0.,0.)).xyz))*.5+.5;
+    outgoingLight*=mix(vec3(.93,.97,1.04),vec3(1.05,1.01,.95),sd)*mix(.78,1.08,up);
+    outgoingLight+=diffuseColor.rgb*.28*smoothstep(.5,1.,sd);
+    outgoingLight*=mix(.58,1.,smoothstep(0.,9.,vWY));
+    outgoingLight=mix(vec3(.133,.153,.173),outgoingLight,smoothstep(.85,1.15,vWY)); }
+  #include <opaque_fragment>`); }
+const M=c=>{ const m=new THREE.MeshLambertMaterial({color:c,flatShading:true,clippingPlanes:clip,side:THREE.DoubleSide}); m.onBeforeCompile=shade; return m; };
 const mastM=new THREE.MeshBasicMaterial({color:0xd6dbde,clippingPlanes:clip,transparent:true,opacity:.8,blending:THREE.NoBlending}), pipeM=M(0x8b807a);
 const hullM=M(0x929aa1), deckM=M(0x676e73), supM=M(0x929aa1), darkM=M(0x4a5157), blackM=M(0x22272c), lightM=M(0xe4e8ea);
 const lineM=new THREE.LineBasicMaterial({color:0x39434b,clippingPlanes:clip,transparent:true,opacity:.8,blending:THREE.NoBlending}), edgeM=new THREE.LineBasicMaterial({color:0x5b646b,clippingPlanes:clip,transparent:true,opacity:.8,blending:THREE.NoBlending});
