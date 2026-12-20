@@ -576,7 +576,7 @@ function draw(dt,s){
   // turning tilt: the ship leans out of the turn (right turn = lean to port), more at speed
   const lean=s.rate&&dt?Math.max(-.14,Math.min(.14,-dh/(dt*s.rate)*Math.abs(sp0)*.0018)):0; heel+=(lean-heel)*Math.min(1,dt*1.5);
   yaw=(90-hd)*Math.PI/180;
-  if(s.menu){ if(!mFrame){ mFrame=true; follow=false; preset=null; ev=.1; dist=185; az=.85; } az+=dt*.05; } // menu scene: bow-quarter view that orbits slowly
+  if(s.menu){ if(!mFrame){ mFrame=true; follow=false; preset=null; ev=.1; dist=185; const r=s.hdg*Math.PI/180; az=Math.atan2(-Math.cos(r),Math.sin(r))+.55; } } // menu scene: fixed bow-quarter view, the ship comes toward the screen
   if(preset){ az=follow?preset[0]:preset[0]-yaw; preset=null; }
   const sw=s.sway&&!still?1:0; ship.rotation.set(heel+Math.sin(T*.8)*.022*sw,yaw,Math.sin(T*.55)*.006*sw);
   if(spin&&s.radar) spin.rotation.y+=dt*1.6;
