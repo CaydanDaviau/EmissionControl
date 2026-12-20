@@ -243,38 +243,39 @@ function bake(root){ root.updateMatrixWorld(true); const nm=new THREE.Matrix3(),
       B[i]=n.y<-.35?Math.min(.5,-n.y*.55):Math.abs(n.y)<.6&&v.y>8?.24*(1-S(10,26,v.y)):0; }
     g.setAttribute("bk",new THREE.BufferAttribute(B,1)); }); }
 // hull-contact foam: a flat white strip along the waterline contour (cut from the hull triangles at y=.3), wider toward the bow
-function foam(root){ root.updateMatrixWorld(true); const Y0=.3, seg=[], q=[new THREE.Vector3(),new THREE.Vector3(),new THREE.Vector3()]; let x0=1e9, x1=-1e9;
-  root.traverse(o=>{ if(!o.isMesh||!o.material||!o.material.userData.ship) return; const g=o.geometry, P=g.attributes.position, I=g.index, nT=(I?I.count:P.count)/3;
+function foam(root,all){ root.updateMatrixWorld(true); const Y0=.3, seg=[], q=[new THREE.Vector3(),new THREE.Vector3(),new THREE.Vector3()]; let x0=1e9, x1=-1e9;
+  root.traverse(o=>{ if(!o.isMesh||!o.material||!(all||o.material.userData.ship)) return; const g=o.geometry, P=g.attributes.position, I=g.index, nT=(I?I.count:P.count)/3;
     for(let t=0;t<nT;t++){ for(let k=0;k<3;k++) q[k].fromBufferAttribute(P,I?I.getX(t*3+k):t*3+k).applyMatrix4(o.matrixWorld);
       const c=[]; for(let k=0;k<3;k++){ const a=q[k], b=q[(k+1)%3]; if((a.y-Y0)*(b.y-Y0)<0){ const f=(Y0-a.y)/(b.y-a.y); c.push([a.x+(b.x-a.x)*f,a.z+(b.z-a.z)*f]); } }
       if(c.length===2&&(c[0][0]!==c[1][0]||c[0][1]!==c[1][1])){ seg.push(c); x0=Math.min(x0,c[0][0],c[1][0]); x1=Math.max(x1,c[0][0],c[1][0]); } } });
   if(!seg.length) return; const cx=(x0+x1)/2, pos=[];
   for(const [a,b] of seg){ let dx=b[0]-a[0], dz=b[1]-a[1]; const l=Math.hypot(dx,dz); let nx=-dz/l, nz=dx/l; if(nx*((a[0]+b[0])/2-cx)+nz*(a[1]+b[1])/2<0){ nx=-nx; nz=-nz; }
     const w=k=>.5+1.8*Math.pow(Math.max(0,((k-x0)/(x1-x0)-.6)/.4),1.5), wa=w(a[0]), wb=w(b[0]), y=.12;
-    const ax=Math.min(a[0]+nx*wa,x1+.3), bx2=Math.min(b[0]+nx*wb,x1+.3); pos.push(a[0],y,a[1],b[0],y,b[1],ax,y,a[1]+nz*wa, b[0],y,b[1],bx2,y,b[1]+nz*wb,ax,y,a[1]+nz*wa); }
+    const ax=Math.min(a[0]+nx*wa,x1+2.5), bx2=Math.min(b[0]+nx*wb,x1+2.5); pos.push(a[0],y,a[1],b[0],y,b[1],ax,y,a[1]+nz*wa, b[0],y,b[1],bx2,y,b[1]+nz*wb,ax,y,a[1]+nz*wa); }
+  { let hT=0; for(const [a,b] of seg) for(const e of [a,b]) if(e[0]>x1-4) hT=Math.max(hT,Math.abs(e[1])); hT+=.8; pos.push(x1-4,.12,hT,x1-4,.12,-hT,x1+2.5,.12,0); } // cap over the stem
   const g=new THREE.BufferGeometry(); g.setAttribute("position",new THREE.Float32BufferAttribute(pos,3));
   const m=new THREE.Mesh(g,new THREE.MeshBasicMaterial({color:0xeaf2f5,transparent:true,opacity:.8,blending:THREE.NoBlending,side:THREE.DoubleSide,depthWrite:false})); m.frustumCulled=false; root.add(m);
   const BS=2, hwT=new Float32Array(Math.ceil((x1-x0)/BS)+2); for(const [a,b] of seg) for(const e of [a,b]){ const i=Math.round((e[0]-x0)/BS); hwT[i]=Math.max(hwT[i],Math.abs(e[1])); }
   return {x0,x1,hw:x=>{ const i=Math.max(0,Math.min(hwT.length-1,Math.round((x-x0)/BS))); let k=i; while(k>0&&!hwT[k]) k--; return hwT[k]; }}; }
 // bow wave: a raised sheet of white water on each side, climbing the hull at the stem and falling away aft; its height follows speed and the turn (scale.y, set every frame)
-function bowWave(root,F){ const L=34, NU=22, NV=4, out=[];
+function bowWave(root,F){ const L=44, NU=26, NV=4, out=[];
   const mat=new THREE.ShaderMaterial({side:THREE.DoubleSide,transparent:true,blending:THREE.NoBlending,uniforms:{t:back.uniforms.t},
     vertexShader:"attribute float hv; varying vec3 vp; varying float vh; void main(){ vp=position; vh=hv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }",
     fragmentShader:`precision highp float; varying vec3 vp; varying float vh; uniform float t;
     float h(vec2 p){ return fract(sin(dot(p,vec2(41.3,289.1)))*43758.5453); }
     float n(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y); }
-    void main(){ float f=n(vp.xz*.8+vec2(-t*1.2,0.))*.65+n(vp.xz*2.4+t*.7)*.35; if(f+vh*.75<.62) discard;
+    void main(){ float f=n(vp.xz*.8+vec2(-t*1.2,0.))*.65+n(vp.xz*2.4+t*.7)*.35; if(f+vh*1.15<.5) discard;
       gl_FragColor=vec4(mix(vec3(.62,.8,.9),vec3(.95,.98,1.),smoothstep(.3,1.,vh*.8+f*.5)),.8); }`});
   for(const side of [-1,1]){ const pos=[], hv=[], ix=[];
-    for(let i=0;i<=NU;i++){ const u=i/NU, x=F.x1-.4-u*L, hw=F.hw(x), h=Math.pow(1-u,1.3), wo=1.2+3.6*Math.pow(1-u,.8);
-      for(let j=0;j<=NV;j++){ const tt=j/NV; pos.push(x,.1+Math.pow(1-tt,1.6)*h,side*(hw-.2+tt*wo)); hv.push(1-tt); } }
+    for(let i=0;i<=NU;i++){ const u=i/NU, x=F.x1-.4-u*L, hw=F.hw(x), h=Math.pow(1-u,1.3), wo=1.6+5*Math.pow(1-u,.8);
+      for(let j=0;j<=NV;j++){ const tt=j/NV; pos.push(x,.1+Math.pow(1-tt,1.6)*h,side*(hw-.2+tt*wo+2.5*Math.pow(1-tt,1.6)*h)); hv.push(1-tt); } }
     for(let i=0;i<NU;i++) for(let j=0;j<NV;j++){ const a=i*(NV+1)+j, b=a+NV+1; ix.push(a,b,a+1,a+1,b,b+1); }
     const g=new THREE.BufferGeometry(); g.setAttribute("position",new THREE.Float32BufferAttribute(pos,3)); g.setAttribute("hv",new THREE.Float32BufferAttribute(hv,1)); g.setIndex(ix);
     const m=new THREE.Mesh(g,mat); m.frustumCulled=false; m.visible=false; root.add(m); out.push(m); }
   return out; }
 function use(type){
   const k=MODEL(type)||"other";
-  if(!made[k]){ ship=new THREE.Group(); ship.rotation.order="YXZ"; aft=null; (BUILD[k]||placeholder)(); bake(ship); const F=foam(ship); made[k]={g:ship,spin,aft,bow:F&&F.x1,bw:F&&bowWave(ship,F)}; scene.add(ship); }
+  if(!made[k]){ ship=new THREE.Group(); ship.rotation.order="YXZ"; aft=null; (BUILD[k]||placeholder)(); bake(ship); const F=foam(ship,k==="ddg51"||k==="cg47"); made[k]={g:ship,spin,aft,bow:F&&F.x1,fh:F&&F.hw,bw:F&&bowWave(ship,F)}; scene.add(ship); }
   for(const n in made) made[n].g.visible=n===k;
   ship=made[k].g; spin=made[k].spin; aft=made[k].aft; return k;
 }
@@ -361,7 +362,7 @@ const back=new THREE.ShaderMaterial({depthTest:false,depthWrite:false,
   float z=abs(l.y);
   if(run>.02){ float f=n(q*vec2(.3,.3)+t*.6);
     if(l.x<-62.&&l.x>-62.-90.*run&&z<9.+(-62.-l.x)*.09&&f>.2) c*=.8; // dark disturbed water behind the stern
-    float hw=l.x>30.?8.*clamp((76.-l.x)/46.,0.,1.):8.;
+    float hw=l.x>bow-46.?8.*clamp((bow+3.-l.x)/46.,0.,1.):8.;
     float o=-sign(l.y)*turn, m=clamp(1.+.9*o,.3,2.); // turning: the outer side digs in (more foam), the inner side less
     if(l.x>-70.&&l.x<70.&&z>hw&&z<hw+7.&&f>.2) c*=1.-.12*run*m; // water pushed aside along the hull
     float bx=l.x-bow; // metres behind the stem
@@ -407,11 +408,11 @@ const spray=[], mist=[], sM=new THREE.Matrix4(), sV=new THREE.Vector3(), sC=[0xf
 function dots(N,size){ const g=new THREE.BufferGeometry(), P=new THREE.BufferAttribute(new Float32Array(N*3),3).setUsage(THREE.DynamicDrawUsage), C=new THREE.BufferAttribute(new Float32Array(N*3),3).setUsage(THREE.DynamicDrawUsage);
   g.setAttribute("position",P); g.setAttribute("color",C); const o=new THREE.Points(g,new THREE.PointsMaterial({size,sizeAttenuation:false,vertexColors:true,transparent:true,opacity:.8,blending:THREE.NoBlending})); o.frustumCulled=false; scene.add(o); return {o,P,C,N}; }
 const sprayD=dots(1300,2.4), mistD=dots(2400,1.5);
-function stepSpray(gdt,kn,bow){
+function stepSpray(gdt,kn,bow,hwf){
   const run=Math.min(1,Math.max(0,kn-3)/27), c=Math.cos(yaw), n=Math.sin(yaw), r=Math.random, turn=Math.max(-1,Math.min(1,-heel/.1)), v=kn*.514;
   const emit=(list,D,k,rate,big)=>{ oweS[k]=Math.min(40,oweS[k]+gdt*rate);
     for(;oweS[k]>=1;oweS[k]--){ if(list.length>=D.N) continue;
-      const side=r()<.5?-1:1, m=Math.max(.3,Math.min(2,1-.9*side*turn)), back=Math.pow(r(),2.2)*(big?30:48), lx=bow-back, hw=lx>30?8*Math.max(0,Math.min(1,(76-lx)/46)):8,
+      const side=r()<.5?-1:1, m=Math.max(.3,Math.min(2,1-.9*side*turn)), back=Math.pow(r(),2.2)*(big?30:48), lx=bow-back, hw=hwf?hwf(lx):lx>bow-46?8*Math.max(0,Math.min(1,(bow+3-lx)/46)):8,
         lz=side*(hw+1.2+2.6*run+back*.03+r()*1.6), fade=1-back/70, up=(big?2.5+r()*5.5:1+r()*2.5)*(.5+run)*m*fade, out=side*(big?1+r()*3.5:.5+r()*2.2)*(.4+run)*m, fw=v*(.35+r()*.35);
       list.push({x:px+lx*c+lz*n,z:pz-lx*n+lz*c,y:.4+r()*.5,vx:fw*c+out*n,vz:-fw*n+out*c,vy:up,a:0,l:big?.7+r()*.9:.4+r()*.6,t:r()<.6?0:r()<.7?1:2}); } };
   emit(spray,sprayD,0,260*Math.pow(run,2.2),true); emit(mist,mistD,1,900*Math.pow(run,1.6),false);
@@ -640,8 +641,8 @@ function draw(dt,s){
   if(spin&&s.radar) spin.rotation.y+=dt*1.6;
   const gdt=dt*Math.min(s.rate,4);
   const bowX=(made[kind]&&made[kind].bow)||73;
-  { const bw=made[kind]&&made[kind].bw; if(bw){ const rn=Math.min(1,Math.max(0,sp0-3)/27), tn=Math.max(-1,Math.min(1,-heel/.1)); bw.forEach((o,j)=>{ const m=Math.max(.3,Math.min(2,1-.9*(j?1:-1)*tn)); o.visible=rn>.04; o.scale.y=Math.max(.01,2.6*rn*rn*m); }); } }
-  stepWake(dt*s.rate,Math.min(1,Math.max(0,sp0)/30),kind==="ddg51"?64:82); stepSpray(gdt,sp0,bowX);
+  { const bw=made[kind]&&made[kind].bw; if(bw){ const rn=Math.min(1,Math.max(0,sp0-3)/27), tn=Math.max(-1,Math.min(1,-heel/.1)); bw.forEach((o,j)=>{ const m=Math.max(.2,Math.min(2.6,1-1.4*(j?1:-1)*tn)); o.visible=rn>.04; o.scale.y=Math.max(.01,7.5*rn*rn*m); }); } }
+  stepWake(dt*s.rate,Math.min(1,Math.max(0,sp0)/30),kind==="ddg51"?64:82); stepSpray(gdt,sp0,bowX,made[kind]&&made[kind].fh);
   stepFx(gdt,dt,s); stepLand(s); stepUnits(dt,s);
   sunkT=s.sunk?Math.min(40,sunkT+gdt):0; ship.position.y=-sunkT*1.25; // 50 m down: the mastheads go under too
   if(s.sunk) ship.rotation.set(0,yaw,0); ship.updateMatrixWorld();
