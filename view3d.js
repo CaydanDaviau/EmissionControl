@@ -35,12 +35,24 @@ let ship=null;
 const clip=[new THREE.Plane(new THREE.Vector3(0,1,0),0.2)];
 // ship shading added to every ship material: dark boot stripe at the waterline, darker toward the sea, a sun-side highlight with warm sun / cool shade, and a sky-vs-sea term (faces turned down are darker)
 const SUNW={value:new THREE.Vector3(.5,.8,.6).normalize()};
-function shade(sh){ sh.uniforms.sunW=SUNW;
-  sh.vertexShader=sh.vertexShader.replace("void main() {","varying float vWY;\nattribute float bk;\nvarying float vBk;\nvoid main() {").replace("#include <begin_vertex>","#include <begin_vertex>\nvWY=(modelMatrix*vec4(transformed,1.)).y; vBk=bk;");
-  sh.fragmentShader=sh.fragmentShader.replace("void main() {","varying float vWY;\nvarying float vBk;\nuniform vec3 sunW;\nvoid main() {").replace("#include <opaque_fragment>",`
-  { float sd=max(dot(normal,normalize((viewMatrix*vec4(sunW,0.)).xyz)),0.), up=dot(normal,normalize((viewMatrix*vec4(0.,1.,0.,0.)).xyz))*.5+.5;
-    outgoingLight*=mix(.9,1.05,up)*mix(.95,1.05,sd); // matte paint: one even colour, only a faint sun / sky difference between faces, no tint, no height gradient, no glow
-    outgoingLight*=(1.-vBk);
+// worn paint grain: one tileable map (mottling, fine grain, scratches, a few specks), grey 50% = no change; seeded, built once; mapped on the hull by object-space position (triplanar), 5 m per tile
+const SHIPTEX=(()=>{ const N=512, c=document.createElement("canvas"); c.width=c.height=N; const x=c.getContext("2d"); let sd=777; const r=()=>(sd=(sd*1664525+1013904223)>>>0)/4294967296;
+  x.fillStyle="#808080"; x.fillRect(0,0,N,N);
+  const wrap=f=>{ for(let i=-1;i<=1;i++) for(let j=-1;j<=1;j++){ x.save(); x.translate(i*N,j*N); f(); x.restore(); } };
+  for(let k=0;k<90;k++){ const px=r()*N, py=r()*N, rd=30+r()*90, v=r()<.5?255:0, a=.03+r()*.04; wrap(()=>{ const g=x.createRadialGradient(px,py,0,px,py,rd); g.addColorStop(0,"rgba("+v+","+v+","+v+","+a+")"); g.addColorStop(1,"rgba("+v+","+v+","+v+",0)"); x.fillStyle=g; x.fillRect(px-rd,py-rd,rd*2,rd*2); }); }
+  const im=x.getImageData(0,0,N,N), d=im.data; for(let i=0;i<d.length;i+=4){ const n=(r()-.5)*24; d[i]+=n; d[i+1]+=n; d[i+2]+=n; } x.putImageData(im,0,0);
+  x.lineCap="round";
+  for(let k=0;k<320;k++){ const px=r()*N, py=r()*N, an=r()<.55?Math.PI/2+(r()-.5)*.9:r()*Math.PI, len=25+Math.pow(r(),2)*260, dx=Math.cos(an)*len, dy=Math.sin(an)*len, lt=r()<.72, a=lt?.12+r()*.33:.12+r()*.2, w=.5+r()*.8;
+    wrap(()=>{ x.strokeStyle=lt?"rgba(255,255,255,"+a+")":"rgba(0,0,0,"+a+")"; x.lineWidth=w; x.beginPath(); x.moveTo(px,py); x.lineTo(px+dx,py+dy); x.stroke(); }); }
+  for(let k=0;k<14;k++){ const px=r()*N, py=r()*N; x.fillStyle="rgba(255,255,255,.45)"; x.beginPath(); x.ellipse(px,py,1.2+r()*1.6,.8+r()*1.2,r()*3,0,6.283); x.fill(); }
+  const t=new THREE.CanvasTexture(c); t.wrapS=t.wrapT=THREE.RepeatWrapping; t.anisotropy=4; t.needsUpdate=true; return t; })();
+function shade(sh){ sh.uniforms.sunW=SUNW; sh.uniforms.shipTex={value:SHIPTEX};
+  sh.vertexShader=sh.vertexShader.replace("void main() {","varying float vWY;\nattribute float bk;\nvarying float vBk;\nvarying vec3 vLP;\nvoid main() {").replace("#include <begin_vertex>","#include <begin_vertex>\nvWY=(modelMatrix*vec4(transformed,1.)).y; vBk=bk; vLP=transformed;");
+  sh.fragmentShader=sh.fragmentShader.replace("void main() {","varying float vWY;\nvarying float vBk;\nvarying vec3 vLP;\nuniform sampler2D shipTex;\nuniform vec3 sunW;\nvoid main() {").replace("#include <opaque_fragment>",`
+  { outgoingLight=mix(outgoingLight,diffuseColor.rgb*1.15,.6); // matte paint: the lighting only partly shows, so faces and curved plating read as one even colour
+    vec3 an=pow(abs(normalize(cross(dFdx(vLP),dFdy(vLP)))),vec3(4.)); an/=an.x+an.y+an.z;
+    float tx=texture2D(shipTex,vLP.zy*.2).r*an.x+texture2D(shipTex,vLP.xz*.2).r*an.y+texture2D(shipTex,vLP.xy*.2).r*an.z;
+    outgoingLight*=1.+(tx-.5)*1.1;
     outgoingLight=mix(vec3(.133,.153,.173),outgoingLight,smoothstep(.85,1.15,vWY)); }
   #include <opaque_fragment>`); }
 const M=c=>{ const m=new THREE.MeshLambertMaterial({color:c,flatShading:true,clippingPlanes:clip,side:THREE.DoubleSide}); m.onBeforeCompile=shade; m.userData.ship=true; return m; };
