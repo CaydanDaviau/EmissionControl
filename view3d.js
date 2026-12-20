@@ -243,32 +243,37 @@ function bake(root){ root.updateMatrixWorld(true); const nm=new THREE.Matrix3(),
       B[i]=n.y<-.35?Math.min(.5,-n.y*.55):Math.abs(n.y)<.6&&v.y>8?.24*(1-S(10,26,v.y)):0; }
     g.setAttribute("bk",new THREE.BufferAttribute(B,1)); }); }
 // hull-contact foam: a flat white strip along the waterline contour (cut from the hull triangles at y=.3), wider toward the bow
+// the sea's own foam pattern (same maps and weights as the sea shader), scrolled so it streams aft along the hull
+const FOAMGLSL=`uniform sampler2D sea; uniform float t;
+ float seaFoam(vec2 p){ vec4 ta=texture2D(sea,p/170.+vec2(-t*.02,0.)), tb=texture2D(sea,p/52.+vec2(-t*.09,.04)), tc=texture2D(sea,p/15.+vec2(-t*.25,-.09));
+  return tb.z*.6+tc.z*.55+(ta.w-.5)*.9+(tb.w-.5)*.5; }`;
 function foam(root){ root.updateMatrixWorld(true); const Y0=.3, seg=[], q=[new THREE.Vector3(),new THREE.Vector3(),new THREE.Vector3()]; let x0=1e9, x1=-1e9;
   root.traverse(o=>{ if(!o.isMesh||!o.material||!o.material.userData.ship) return; const g=o.geometry, P=g.attributes.position, I=g.index, nT=(I?I.count:P.count)/3;
     for(let t=0;t<nT;t++){ for(let k=0;k<3;k++) q[k].fromBufferAttribute(P,I?I.getX(t*3+k):t*3+k).applyMatrix4(o.matrixWorld);
       const c=[]; for(let k=0;k<3;k++){ const a=q[k], b=q[(k+1)%3]; if((a.y-Y0)*(b.y-Y0)<0){ const f=(Y0-a.y)/(b.y-a.y); c.push([a.x+(b.x-a.x)*f,a.z+(b.z-a.z)*f]); } }
       if(c.length===2&&(c[0][0]!==c[1][0]||c[0][1]!==c[1][1])){ seg.push(c); x0=Math.min(x0,c[0][0],c[1][0]); x1=Math.max(x1,c[0][0],c[1][0]); } } });
-  if(!seg.length) return; const cx=(x0+x1)/2, pos=[];
+  if(!seg.length) return; const cx=(x0+x1)/2, pos=[], fo=[];
   for(const [a,b] of seg){ let dx=b[0]-a[0], dz=b[1]-a[1]; const l=Math.hypot(dx,dz); let nx=-dz/l, nz=dx/l; if(nx*((a[0]+b[0])/2-cx)+nz*(a[1]+b[1])/2<0){ nx=-nx; nz=-nz; }
     const w=k=>.5+1.8*Math.pow(Math.max(0,((k-x0)/(x1-x0)-.6)/.4),1.5), wa=w(a[0]), wb=w(b[0]), y=.12;
-    pos.push(a[0],y,a[1],b[0],y,b[1],a[0]+nx*wa,y,a[1]+nz*wa, b[0],y,b[1],b[0]+nx*wb,y,b[1]+nz*wb,a[0]+nx*wa,y,a[1]+nz*wa); }
-  const g=new THREE.BufferGeometry(); g.setAttribute("position",new THREE.Float32BufferAttribute(pos,3));
-  const m=new THREE.Mesh(g,new THREE.MeshBasicMaterial({color:0xeaf2f5,transparent:true,opacity:.8,blending:THREE.NoBlending,side:THREE.DoubleSide,depthWrite:false})); m.frustumCulled=false; root.add(m);
+    pos.push(a[0],y,a[1],b[0],y,b[1],a[0]+nx*wa,y,a[1]+nz*wa, b[0],y,b[1],b[0]+nx*wb,y,b[1]+nz*wb,a[0]+nx*wa,y,a[1]+nz*wa); fo.push(0,0,1,0,1,1); }
+  const g=new THREE.BufferGeometry(); g.setAttribute("position",new THREE.Float32BufferAttribute(pos,3)); g.setAttribute("fo",new THREE.Float32BufferAttribute(fo,1));
+  const m=new THREE.Mesh(g,new THREE.ShaderMaterial({side:THREE.DoubleSide,uniforms:{sea:back.uniforms.sea,t:back.uniforms.t},
+    vertexShader:"attribute float fo; varying float vf; varying vec2 vp; void main(){ vf=fo; vp=position.xz; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }",
+    fragmentShader:"precision highp float; varying float vf; varying vec2 vp; "+FOAMGLSL+" void main(){ float fm=seaFoam(vp); if(fm+(1.-vf)*.62<1.2) discard; gl_FragColor=vec4(mix(vec3(.78,.9,.95),vec3(.95,.98,.99),smoothstep(1.2,1.5,fm+(1.-vf)*.5)),1.); }"})); m.frustumCulled=false; root.add(m);
   const BS=2, hwT=new Float32Array(Math.ceil((x1-x0)/BS)+2); for(const [a,b] of seg) for(const e of [a,b]){ const i=Math.round((e[0]-x0)/BS); hwT[i]=Math.max(hwT[i],Math.abs(e[1])); }
   return {x0,x1,hw:x=>{ const i=Math.max(0,Math.min(hwT.length-1,Math.round((x-x0)/BS))); let k=i; while(k>0&&!hwT[k]) k--; return hwT[k]; }}; }
 // bow wave: a raised sheet of white water on each side, climbing the hull at the stem and falling away aft; its height follows speed and the turn (scale.y, set every frame)
-function bowWave(root,F){ const L=34, NU=22, NV=4, out=[], mk=()=>new THREE.ShaderMaterial({side:THREE.DoubleSide,transparent:true,blending:THREE.NoBlending,uniforms:{t:back.uniforms.t,H:{value:1}},
-    vertexShader:"attribute float hv; attribute float sd; varying vec3 vp; varying float vh; uniform float H; void main(){ vec3 p=position; p.y=.1+p.y*H; p.z+=sd*(1.-hv)*H*.75; vp=p; vh=hv; gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.); }",
-    fragmentShader:`precision highp float; varying vec3 vp; varying float vh; uniform float t;
-    float h(vec2 p){ return fract(sin(dot(p,vec2(41.3,289.1)))*43758.5453); }
-    float n(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y); }
-    void main(){ float f=n(vp.xz*.8+vec2(-t*1.2,0.))*.65+n(vp.xz*2.4+t*.7)*.35; if(f+vh*.9<.55) discard;
-      gl_FragColor=vec4(mix(vec3(.78,.9,.95),vec3(.97,.99,1.),smoothstep(.2,1.,vh*.7+f*.6)),.8); }`});
-  for(const side of [-1,1]){ const pos=[], hv=[], sdv=[], ix=[];
-    for(let i=0;i<=NU;i++){ const u=i/NU, x=F.x1-.4-u*L, hw=F.hw(x), h=Math.pow(1-u,1.3);
-      for(let j=0;j<=NV;j++){ const tt=j/NV; pos.push(x,Math.pow(1-tt,1.4)*h,side*(hw-.2)); hv.push(1-tt); sdv.push(side); } }
+function bowWave(root,F){ const NU=52, NV=9, out=[], X1=F.x1,
+  mk=()=>new THREE.ShaderMaterial({side:THREE.DoubleSide,uniforms:{sea:back.uniforms.sea,t:back.uniforms.t,H:{value:1}},
+    vertexShader:"attribute float s; attribute float hw0; attribute float pf; attribute float sd; varying float vs,vy,vh; varying vec2 vp; uniform float H; void main(){ vec3 p=position; float W=(1.8+1.25*H*pf)*(.45+.55*pf); p.z=sd*(hw0+s*W); p.y=.08+H*pf*pow(1.-s,1.7); vs=s; vh=pf*pow(1.-s,1.7); vp=p.xz; gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.); }",
+    fragmentShader:"precision highp float; varying float vs,vy,vh; varying vec2 vp; "+FOAMGLSL+` void main(){ float fm=seaFoam(vp), k=1.05*vh*vh+(1.-vs)*.22;
+      float fa=smoothstep(1.17-k,1.32-k,fm); if(fa<(vs-.5)*2.2) discard;
+      vec3 w=mix(vec3(.04,.26,.38),vec3(.26,.58,.66),clamp(vh*1.3,0.,1.)); gl_FragColor=vec4(mix(w,vec3(.92,.96,.98),fa*.9),1.); }`});
+  for(const side of [-1,1]){ const pos=[], sv=[], hv=[], pv=[], dv=[], ix=[];
+    for(let i=0;i<=NU;i++){ const dd=-5+i/NU*51, x=X1-dd, hw=dd<0?F.hw(X1)*Math.max(0,1+dd/5):F.hw(x), t1=Math.max(0,Math.min(1,(dd+5)/7)), t2=Math.max(0,Math.min(1,(dd-4)/42)), pf=t1*t1*(3-2*t1)*(1-t2*t2*(3-2*t2));
+      for(let j=0;j<=NV;j++){ pos.push(x,0,0); sv.push(j/NV); hv.push(hw); pv.push(pf); dv.push(side); } }
     for(let i=0;i<NU;i++) for(let j=0;j<NV;j++){ const a=i*(NV+1)+j, b=a+NV+1; ix.push(a,b,a+1,a+1,b,b+1); }
-    const g=new THREE.BufferGeometry(); g.setAttribute("position",new THREE.Float32BufferAttribute(pos,3)); g.setAttribute("hv",new THREE.Float32BufferAttribute(hv,1)); g.setAttribute("sd",new THREE.Float32BufferAttribute(sdv,1)); g.setIndex(ix);
+    const g=new THREE.BufferGeometry(); g.setAttribute("position",new THREE.Float32BufferAttribute(pos,3)); g.setAttribute("s",new THREE.Float32BufferAttribute(sv,1)); g.setAttribute("hw0",new THREE.Float32BufferAttribute(hv,1)); g.setAttribute("pf",new THREE.Float32BufferAttribute(pv,1)); g.setAttribute("sd",new THREE.Float32BufferAttribute(dv,1)); g.setIndex(ix);
     const m=new THREE.Mesh(g,mk()); m.frustumCulled=false; m.visible=false; root.add(m); out.push(m); }
   return out; }
 function use(type){
@@ -363,15 +368,6 @@ const back=new THREE.ShaderMaterial({depthTest:false,depthWrite:false,
     float hw=l.x>30.?8.*clamp((76.-l.x)/46.,0.,1.):8.;
     float o=-sign(l.y)*turn, m=clamp(1.+.9*o,.3,2.); // turning: the outer side digs in (more foam), the inner side less
     if(l.x>-70.&&l.x<70.&&z>hw&&z<hw+7.&&f>.2) c*=1.-.12*run*m; // water pushed aside along the hull
-    float bx=l.x-bow; // metres behind the stem
-    if(bx<4.&&bx>-75.){ // bow wave: a raised, foaming crest that runs back along the hull and fans out a little, a rolled arc ahead of the stem; bigger with speed and on the outer side of a turn
-      float zz=bx>0.?length(vec2(bx*1.6,z)):z, zc=hw+1.6+2.6*run+max(0.,-bx)*.04, wd=1.6+2.2*run*m;
-      float cr=exp(-pow((zz-zc)/wd,2.)), tr=exp(-pow((zz-zc-wd*1.7)/(wd*1.1),2.));
-      float amt=run*m*cr*smoothstep(-75.,-8.,bx)*(1.-smoothstep(0.,4.,bx));
-      float fn=n(q*.55+t*.9)*.65+n(q*1.8-t*1.3)*.45;
-      c=mix(c,vec3(.04,.2,.3),clamp(run*m*tr*smoothstep(-70.,-15.,bx)*.35,0.,.4));   // trough outside the crest
-      c+=vec3(.05,.1,.13)*amt;                                                           // raised, lit water
-      c=mix(c,vec3(.93,.97,.99),smoothstep(.45,.8,fn+amt*.75-.15)*clamp(amt*1.4,0.,1.)*.6); }
   }
   gl_FragColor=vec4(c,1.); }`});
 // stern wake: points dropped on the water as the ship passes, so it curves through a turn and stays there
