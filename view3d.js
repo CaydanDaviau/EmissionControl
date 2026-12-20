@@ -267,7 +267,7 @@ function foam(root){ root.updateMatrixWorld(true); const Y0=.3, seg=[], q=[new T
 function bowWave(root,F){ const L=F.x1-F.x0, NU=96, NV=12, out=[], X1=F.x1, DM=L*1.1,
   mk=()=>new THREE.ShaderMaterial({side:THREE.DoubleSide,uniforms:{sea:back.uniforms.sea,t:back.uniforms.t,off:back.uniforms.off,H:{value:1}},
     // arch profile across the wave (zero slope at both edges): sea level at the hull, a crest a few metres out, back to sea level further out. Runs the whole ship length, widening gradually aft.
-    vertexShader:"attribute float s; attribute float hw0; attribute float pf; attribute float sd; attribute float wv; varying float vh; varying vec3 vW,vN; uniform float H; void main(){ vec3 p=position; float a=pow(s,.6), sn=sin(3.14159*a), pr=sn*sn; p.z=sd*(hw0+s*wv); p.y=-.1+H*pf*pr; vh=pf*pr*min(1.,H*.4);"+
+    vertexShader:"attribute float s; attribute float hw0; attribute float pf; attribute float sd; attribute float wv; varying float vh; varying vec3 vW,vN; uniform float H; void main(){ vec3 p=position; float a=pow(s,.6), sn=sin(3.14159*a), pr=sn*sn; p.z=sd*(hw0+s*wv); p.y=-.1+H*pf*pr; vh=pf*pr*min(1.3,H*.4);"+
       " float dy=H*pf*sin(6.28318*a)*3.14159*.6*pow(max(s,.03),-.4)/wv; vN=mat3(modelMatrix)*normalize(vec3(0.,1.,-sd*dy)); vW=(modelMatrix*vec4(p,1.)).xyz; gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.); }",
     // same shading chain as the sea shader (maps, distance fades, fresnel, sun glint, foam, haze) so the wave's edge and the sea are the same colour
     fragmentShader:"precision highp float; varying float vh; varying vec3 vW,vN; "+FOAMGLSL+` void main(){ vec3 dv=vW-cameraPosition; float k=length(dv); vec3 d=dv/k; vec2 g; float fm=seaAt(vW.xz+off,k,g);
@@ -643,7 +643,7 @@ function draw(dt,s){
   if(spin&&s.radar) spin.rotation.y+=dt*1.6;
   const gdt=dt*Math.min(s.rate,4);
   const bowX=(made[kind]&&made[kind].bow)||73;
-  { const bw=made[kind]&&made[kind].bw; if(bw){ const rn=Math.min(1,Math.max(0,sp0-3)/27), tn=Math.max(-1,Math.min(1,-heel/.1)); bw.forEach((o,j)=>{ const m=Math.max(.3,Math.min(2,1-.9*(j?1:-1)*tn)); o.visible=rn>.04; o.material.uniforms.H.value=Math.max(.01,Math.min(2.5,2.5*rn*rn*m)); }); } }
+  { const bw=made[kind]&&made[kind].bw; if(bw){ const rn=Math.min(1,Math.max(0,sp0-3)/27), tn=Math.max(-1,Math.min(1,-heel/.1)); bw.forEach((o,j)=>{ const m=Math.max(.3,Math.min(2,1-.9*(j?1:-1)*tn)); o.visible=rn>.04; o.material.uniforms.H.value=Math.max(.01,2.5*rn*rn*m); }); } }
   stepWake(dt*s.rate,Math.min(1,Math.max(0,sp0)/30),kind==="ddg51"?64:82); stepSpray(gdt,sp0,bowX);
   stepFx(gdt,dt,s); stepLand(s); stepUnits(dt,s);
   sunkT=s.sunk?Math.min(40,sunkT+gdt):0; ship.position.y=-sunkT*1.25; // 50 m down: the mastheads go under too
