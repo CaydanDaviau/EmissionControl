@@ -267,7 +267,7 @@ function bowWave(root,F){ const L=44, NU=26, NV=4, out=[];
     void main(){ float f=n(vp.xz*.8+vec2(-t*1.2,0.))*.65+n(vp.xz*2.4+t*.7)*.35; if(f+vh*1.15<.5) discard;
       gl_FragColor=vec4(mix(vec3(.62,.8,.9),vec3(.95,.98,1.),smoothstep(.3,1.,vh*.8+f*.5)),.8); }`});
   for(const side of [-1,1]){ const pos=[], hv=[], ix=[];
-    for(let i=0;i<=NU;i++){ const u=i/NU, x=F.x1-.4-u*L, hw=F.hw(x), h=Math.pow(1-u,1.3), wo=1.6+5*Math.pow(1-u,.8);
+    for(let i=0;i<=NU;i++){ const u=i/NU, x=F.x1-.4-u*L, hw=F.hw(x), h=Math.pow(1-u,1.3), wo=3.2+9*Math.pow(1-u,.8);
       for(let j=0;j<=NV;j++){ const tt=j/NV; pos.push(x,.1+Math.pow(1-tt,1.6)*h,side*(hw-.2+tt*wo)); hv.push(1-tt); } }
     for(let i=0;i<NU;i++) for(let j=0;j<NV;j++){ const a=i*(NV+1)+j, b=a+NV+1; ix.push(a,b,a+1,a+1,b,b+1); }
     const g=new THREE.BufferGeometry(); g.setAttribute("position",new THREE.Float32BufferAttribute(pos,3)); g.setAttribute("hv",new THREE.Float32BufferAttribute(hv,1)); g.setIndex(ix);
