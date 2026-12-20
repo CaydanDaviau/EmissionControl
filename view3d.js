@@ -52,10 +52,6 @@ function shade(sh){ sh.uniforms.sunW=SUNW; sh.uniforms.aoTex={value:null}; sh.un
     vec3 an=pow(abs(normalize(cross(dFdx(vLP),dFdy(vLP)))),vec3(4.)); an/=an.x+an.y+an.z;
     float tx=texture2D(shipTex,vLP.zy*.2).r*an.x+texture2D(shipTex,vLP.xz*.2).r*an.y+texture2D(shipTex,vLP.xy*.2).r*an.z;
     outgoingLight*=1.+(tx-.5)*.7;
-    if(aoOn>.5){ vec3 n=normalize(vSN); if(aoAt(vSP+n*1.6)>.3&&aoAt(vSP-n*1.6)<.1) n=-n; vec3 t=normalize(cross(n,abs(n.y)<.9?vec3(0.,1.,0.):vec3(1.,0.,0.))), b=cross(n,t); float o=0.;
-      vec3 d0=normalize(n+t*.8), d1=normalize(n-t*.8), d2=normalize(n+b*.8), d3=normalize(n-b*.8);
-      o+=aoAt(vSP+n*2.5)+aoAt(vSP+n*5.5)*.7+aoAt(vSP+d0*2.5)+aoAt(vSP+d0*5.5)*.7+aoAt(vSP+d1*2.5)+aoAt(vSP+d1*5.5)*.7+aoAt(vSP+d2*2.5)+aoAt(vSP+d2*5.5)*.7+aoAt(vSP+d3*2.5)+aoAt(vSP+d3*5.5)*.7;
-      outgoingLight*=1.-clamp(o*.1,0.,.5); }
     outgoingLight=mix(vec3(.133,.153,.173),outgoingLight,smoothstep(.85,1.15,vWY)); }
   #include <opaque_fragment>`); }
 const M=c=>{ const m=new THREE.MeshLambertMaterial({color:c,flatShading:true,clippingPlanes:clip,side:THREE.DoubleSide}); m.onBeforeCompile=shade; m.userData.ship=true; return m; };
@@ -271,15 +267,29 @@ function buildAO(root){ root.updateMatrixWorld(true); const inv=new THREE.Matrix
   if(!tris.length) return null; mn.subScalar(4).floor(); mx.addScalar(4).ceil(); const W=mx.x-mn.x, H=mx.y-mn.y, D=mx.z-mn.z, a=new Uint8Array(W*H*D), at=(x,y,z)=>{ const i=Math.floor(x-mn.x), j=Math.floor(y-mn.y), k=Math.floor(z-mn.z); if(i>=0&&j>=0&&k>=0&&i<W&&j<H&&k<D) a[i+W*(j+H*k)]=255; };
   for(const T of tris){ const L=Math.max(Math.hypot(T[3]-T[0],T[4]-T[1],T[5]-T[2]),Math.hypot(T[6]-T[0],T[7]-T[1],T[8]-T[2]),Math.hypot(T[6]-T[3],T[7]-T[4],T[8]-T[5])), n=Math.min(400,Math.ceil(L/.5)+1);
     for(let i=0;i<=n;i++) for(let j=0;j<=n-i;j++){ const u=i/n, w=j/n, c=1-u-w; at(T[0]*c+T[3]*u+T[6]*w,T[1]*c+T[4]*u+T[7]*w,T[2]*c+T[5]*u+T[8]*w); } }
-  const tex=new THREE.Data3DTexture(a,W,H,D); tex.format=THREE.RedFormat; tex.type=THREE.UnsignedByteType; tex.minFilter=tex.magFilter=THREE.LinearFilter; tex.wrapS=tex.wrapT=tex.wrapR=THREE.ClampToEdgeWrapping; tex.unpackAlignment=1; tex.needsUpdate=true;
-  return {tex,mn,sz:new THREE.Vector3(W,H,D)}; }
-function bake(root){ root.updateMatrixWorld(true); const ao=buildAO(root); if(ao) root.traverse(o=>{ if(!o.isMesh||!o.material||!o.material.userData.ship) return; const M0=o.material; o.onBeforeRender=()=>{ const sh=M0.userData.sh; if(!sh) return; sh.uniforms.aoTex.value=ao.tex; sh.uniforms.aoMin.value.copy(ao.mn); sh.uniforms.aoSz.value.copy(ao.sz); sh.uniforms.aoInv.value.copy(root.matrixWorld).invert(); sh.uniforms.aoOn.value=1; }; o.onAfterRender=()=>{ const sh=M0.userData.sh; if(sh) sh.uniforms.aoOn.value=0; }; });
-  bakeShade(root); }
-function bakeShade(root){ root.updateMatrixWorld(true); const nm=new THREE.Matrix3(), v=new THREE.Vector3(), n=new THREE.Vector3(), S=(a,b,x)=>{ const t=Math.max(0,Math.min(1,(x-a)/(b-a))); return t*t*(3-2*t); };
-  root.traverse(o=>{ if(!o.isMesh||!o.material||!o.material.userData.ship) return; let g=o.geometry; if(g.attributes.bk) o.geometry=g=g.clone(); if(!g.attributes.normal) g.computeVertexNormals();
-    const P=g.attributes.position, N=g.attributes.normal, B=new Float32Array(P.count); nm.getNormalMatrix(o.matrixWorld);
+  return {a,mn,W,H,D}; }
+function bake(root){ root.updateMatrixWorld(true); const G=buildAO(root); root.userData.ao=G;
+  bakeShade(root,G); }
+// splits triangles with an edge over MAXE metres so vertex shading has something to interpolate over
+function subdiv(g,MAXE){ g=g.index?g.toNonIndexed():g; const names=Object.keys(g.attributes).filter(k=>g.attributes[k].itemSize===3&&!g.attributes[k].isInterleavedBufferAttribute), nt=g.attributes.position.count/3, out={}; for(const k of names) out[k]=[];
+  const A=g.attributes, el=(t,k,i)=>[A[k].getX(t*3+i),A[k].getY(t*3+i),A[k].getZ(t*3+i)], mid=(a,b)=>[(a[0]+b[0])/2,(a[1]+b[1])/2,(a[2]+b[2])/2], dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2]);
+  const rec=(T,d)=>{ const p=T.position; let e=0,m=0; for(let i=0;i<3;i++){ const L=dist(p[i],p[(i+1)%3]); if(L>e){e=L;m=i;} }
+    if(e<=MAXE||d>6){ for(const k of names) for(const q of T[k]) out[k].push(q[0],q[1],q[2]); return; }
+    const i0=m,i1=(m+1)%3,i2=(m+2)%3, T1={},T2={}; for(const k of names){ const q=T[k], c=mid(q[i0],q[i1]); T1[k]=[q[i0],c,q[i2]]; T2[k]=[c,q[i1],q[i2]]; } rec(T1,d+1); rec(T2,d+1); };
+  for(let t=0;t<nt;t++){ const T={}; for(const k of names) T[k]=[el(t,k,0),el(t,k,1),el(t,k,2)]; rec(T,0); }
+  const r=new THREE.BufferGeometry(); for(const k of names) r.setAttribute(k,new THREE.BufferAttribute(new Float32Array(out[k]),3)); return r; }
+function bakeShade(root,G){ root.updateMatrixWorld(true); const nm=new THREE.Matrix3(), v=new THREE.Vector3(), n=new THREE.Vector3(), S=(a,b,x)=>{ const t=Math.max(0,Math.min(1,(x-a)/(b-a))); return t*t*(3-2*t); };
+  const inv=new THREE.Matrix4().copy(root.matrixWorld).invert(), tn=new THREE.Vector3(), bn=new THREE.Vector3(), DIR=[], DS=[2,4,7], DW=[1,.7,.4];
+  for(const el of [.4,.8]) for(let k=0;k<6;k++){ const az=(k+el*2)/6*Math.PI*2; DIR.push([Math.cos(az)*Math.sqrt(1-el*el),Math.sqrt(1-el*el)*Math.sin(az),el]); } // [t, b, n] components
+  const hit=(x,y,z)=>{ if(!G) return 0; const i=Math.floor(x-G.mn.x), j=Math.floor(y-G.mn.y), k=Math.floor(z-G.mn.z); return i>=0&&j>=0&&k>=0&&i<G.W&&j<G.H&&k<G.D&&G.a[i+G.W*(j+G.H*k)]?1:0; };
+  const occ=(p,nx,ny,nz,sg)=>{ const ref=Math.abs(ny)<.9?[0,1,0]:[1,0,0]; tn.set(ny*ref[2]-nz*ref[1],nz*ref[0]-nx*ref[2],nx*ref[1]-ny*ref[0]).normalize(); bn.set(ny*tn.z-nz*tn.y,nz*tn.x-nx*tn.z,nx*tn.y-ny*tn.x);
+    let s=0,w=0; for(const d of DIR) for(let q=0;q<3;q++){ const L=DS[q], ox=p.x+nx*sg, oy=p.y+ny*sg, oz=p.z+nz*sg; s+=DW[q]*hit(ox+(tn.x*d[0]+bn.x*d[1]+nx*d[2]*sg)*L,oy+(tn.y*d[0]+bn.y*d[1]+ny*d[2]*sg)*L,oz+(tn.z*d[0]+bn.z*d[1]+nz*d[2]*sg)*L); w+=DW[q]; } return s/w; };
+  root.traverse(o=>{ if(!o.isMesh||!o.material||!o.material.userData.ship) return; let g=o.geometry; g=o.geometry=subdiv(g,3); if(!g.attributes.normal) g.computeVertexNormals();
+    const P=g.attributes.position, N=g.attributes.normal, B=new Float32Array(P.count), m=new THREE.Matrix4().multiplyMatrices(inv,o.matrixWorld); nm.getNormalMatrix(o.matrixWorld);
     for(let i=0;i<P.count;i++){ v.fromBufferAttribute(P,i).applyMatrix4(o.matrixWorld); n.fromBufferAttribute(N,i).applyMatrix3(nm).normalize();
-      B[i]=n.y<-.35?Math.min(.6,-n.y*.65):Math.abs(n.y)<.6&&v.y>8?.4*(1-S(9,34,v.y)):0; }
+      let b=n.y<-.35?Math.min(.6,-n.y*.65):Math.abs(n.y)<.6&&v.y>8?.4*(1-S(9,34,v.y)):0;
+      if(G){ v.fromBufferAttribute(P,i).applyMatrix4(m); const nl=n.clone().transformDirection(inv); let f=occ(v,nl.x,nl.y,nl.z,1), f2=occ(v,nl.x,nl.y,nl.z,-1); if(f2<f*.5) { f=f2; } const ao=Math.min(.6,f*.9); b=1-(1-b)*(1-ao); }
+      B[i]=b; }
     g.setAttribute("bk",new THREE.BufferAttribute(B,1)); }); }
 // hull-contact foam: a flat white strip along the waterline contour (cut from the hull triangles at y=.3), wider toward the bow
 // the sea's own foam pattern (same maps and weights as the sea shader), scrolled so it streams aft along the hull
