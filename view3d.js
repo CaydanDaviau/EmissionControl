@@ -368,17 +368,17 @@ const back=new THREE.ShaderMaterial({depthTest:false,depthWrite:false,
   if(run>.02){ float f=n(q*vec2(.3,.3)+t*.6);
     if(l.x<-62.&&l.x>-62.-90.*run&&z<9.+(-62.-l.x)*.09&&f>.2) c*=.8; // dark disturbed water behind the stern
     float hw=l.x>bow-46.?8.*clamp((bow+3.-l.x)/46.,0.,1.):8.;
-    float o=-sign(l.y)*turn, m=clamp(1.+.9*o,.3,2.); // turning: the outer side digs in (more foam), the inner side less
+    float o=-sign(l.y)*turn, m=clamp(1.+1.3*o,.2,2.6); // turning: the outer side digs in (more foam), the inner side less
     if(l.x>-70.&&l.x<70.&&z>hw&&z<hw+7.&&f>.2) c*=1.-.12*run*m; // water pushed aside along the hull
     float bx=l.x-bow; // metres behind the stem
     if(bx<1.&&bx>-75.){ // bow wave: a raised, foaming crest that runs back along the hull and fans out a little, a rolled arc ahead of the stem; bigger with speed and on the outer side of a turn
-      float zz=z, zc=hw+1.6+2.6*run+max(0.,-bx)*.04, wd=1.6+2.2*run*m;
+      float zz=z, zc=hw+1.6+2.6*run+max(0.,-bx)*.04, wd=2.6+4.*run*m;
       float cr=exp(-pow((zz-zc)/wd,2.)), tr=exp(-pow((zz-zc-wd*1.7)/(wd*1.1),2.));
-      float amt=run*m*cr*smoothstep(-75.,-8.,bx)*(1.-smoothstep(-1.,1.,bx));
+      float amt=run*m*cr*smoothstep(-75.,-8.,bx)*(1.-smoothstep(-1.,1.,bx))*1.9;
       float fn=n(q*.55+t*.9)*.65+n(q*1.8-t*1.3)*.45;
       c=mix(c,vec3(.04,.2,.3),clamp(run*m*tr*smoothstep(-70.,-15.,bx)*.35,0.,.4));   // trough outside the crest
-      c+=vec3(.05,.1,.13)*amt;                                                           // raised, lit water
-      c=mix(c,vec3(.93,.97,.99),smoothstep(.45,.8,fn+amt*.75-.15)*clamp(amt*1.4,0.,1.)*.6); }
+      c+=vec3(.1,.17,.2)*amt;                                                           // raised, lit water
+      c=mix(c,vec3(.93,.97,.99),smoothstep(.4,.75,fn+amt*.8-.1)*clamp(amt*1.5,0.,1.)*.85); }
   }
   gl_FragColor=vec4(c,1.); }`});
 // stern wake: points dropped on the water as the ship passes, so it curves through a turn and stays there
@@ -646,7 +646,7 @@ function draw(dt,s){
   if(spin&&s.radar) spin.rotation.y+=dt*1.6;
   const gdt=dt*Math.min(s.rate,4);
   const bowX=(made[kind]&&made[kind].bow)||73;
-  { const bw=made[kind]&&made[kind].bw; if(bw){ const rn=Math.min(1,Math.max(0,sp0-3)/27), tn=Math.max(-1,Math.min(1,-heel/.1)); bw.forEach((o,j)=>{ const m=Math.max(.2,Math.min(1.7,1-1.4*(j?1:-1)*tn)); o.visible=rn>.04; o.scale.y=Math.max(.01,4.5*rn*rn*m); }); } }
+  { const bw=made[kind]&&made[kind].bw; if(bw){ const rn=Math.min(1,Math.max(0,sp0-3)/27), tn=Math.max(-1,Math.min(1,-heel/.1)); bw.forEach((o,j)=>{ const m=Math.max(.2,Math.min(1.7,1-1.4*(j?1:-1)*tn)); o.visible=false; o.scale.y=Math.max(.01,4.5*rn*rn*m); }); } }
   stepWake(dt*s.rate,Math.min(1,Math.max(0,sp0)/30),kind==="ddg51"?64:82); stepSpray(gdt,sp0,bowX,made[kind]&&made[kind].fh);
   stepFx(gdt,dt,s); stepLand(s); stepUnits(dt,s);
   sunkT=s.sunk?Math.min(40,sunkT+gdt):0; ship.position.y=-sunkT*1.25; // 50 m down: the mastheads go under too
