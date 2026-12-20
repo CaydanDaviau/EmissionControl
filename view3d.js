@@ -46,21 +46,17 @@ const SHIPTEX=(()=>{ const N=512, c=document.createElement("canvas"); c.width=c.
     wrap(()=>{ x.strokeStyle=dk?"rgba(0,0,0,"+a+")":"rgba(255,255,255,"+a*.7+")"; x.lineWidth=w; x.beginPath(); x.moveTo(px,py); x.lineTo(px+(r()-.5)*6,py+len); x.stroke(); }); }
   const t=new THREE.CanvasTexture(c); t.wrapS=t.wrapT=THREE.RepeatWrapping; t.anisotropy=4; t.needsUpdate=true; return t; })();
 function shade(sh){ sh.uniforms.sunW=SUNW; sh.uniforms.shipTex={value:SHIPTEX};
-  sh.vertexShader=sh.vertexShader.replace("void main() {","varying float vWY;\nvarying vec3 vWP;\nattribute float bk;\nvarying float vBk;\nvarying vec3 vLP;\nvoid main() {").replace("#include <begin_vertex>","#include <begin_vertex>\nvWP=(modelMatrix*vec4(transformed,1.)).xyz; vWY=vWP.y; vBk=bk; vLP=transformed;");
-  sh.fragmentShader=sh.fragmentShader.replace("void main() {","varying float vWY;\nvarying vec3 vWP;\nvarying float vBk;\nvarying vec3 vLP;\nuniform sampler2D shipTex;\nuniform vec3 sunW;\nvoid main() {").replace("#include <opaque_fragment>",`
-  { vec3 wn=normalize(cross(dFdx(vWP),dFdy(vWP))); if(dot(wn,cameraPosition-vWP)<0.) wn=-wn; float sl=smoothstep(-.05,.55,dot(wn,sunW)); // sun-lit faces warm and bright, shaded faces cool and dark (sky-lit)
-    outgoingLight=diffuseColor.rgb*mix(vec3(.4,.48,.6),vec3(1.32,1.24,1.12),sl)*(.92+.14*wn.y)*(1.-vBk); // matte paint: lighting softened a little, real sun / sky shading otherwise
+  sh.vertexShader=sh.vertexShader.replace("void main() {","varying float vWY;\nattribute float bk;\nvarying float vBk;\nvarying vec3 vLP;\nvoid main() {").replace("#include <begin_vertex>","#include <begin_vertex>\nvWY=(modelMatrix*vec4(transformed,1.)).y; vBk=bk; vLP=transformed;");
+  sh.fragmentShader=sh.fragmentShader.replace("void main() {","varying float vWY;\nvarying float vBk;\nvarying vec3 vLP;\nuniform sampler2D shipTex;\nuniform vec3 sunW;\nvoid main() {").replace("#include <opaque_fragment>",`
+  { outgoingLight=mix(outgoingLight,diffuseColor.rgb*1.15,.25); // matte paint: lighting softened a little, real sun / sky shading otherwise
     vec3 an=pow(abs(normalize(cross(dFdx(vLP),dFdy(vLP)))),vec3(4.)); an/=an.x+an.y+an.z;
     float tx=texture2D(shipTex,vLP.zy*.2).r*an.x+texture2D(shipTex,vLP.xz*.2).r*an.y+texture2D(shipTex,vLP.xy*.2).r*an.z;
     outgoingLight*=1.+(tx-.5)*.7;
-    { vec3 gn=wn, V=normalize(cameraPosition-vWP); // metallic paint: sun glints, broad sheen and sky reflection at grazing angles, broken up by the streak texture
-      float nv=max(dot(gn,V),0.), g=.55+.9*tx, rr=max(dot(reflect(-sunW,gn),V),0.), sp=(pow(rr,70.)*.9+pow(rr,6.)*.3)*g, fr=pow(1.-nv,3.);
-      outgoingLight+=vec3(1.,.96,.88)*sp+mix(vec3(.05,.09,.13),vec3(.5,.62,.75),clamp(gn.y*.5+.5,0.,1.))*fr*.7; }
     outgoingLight=mix(vec3(.133,.153,.173),outgoingLight,smoothstep(.85,1.15,vWY)); }
   #include <opaque_fragment>`); }
 const M=c=>{ const m=new THREE.MeshLambertMaterial({color:c,flatShading:true,clippingPlanes:clip,side:THREE.DoubleSide}); m.onBeforeCompile=shade; m.userData.ship=true; return m; };
 const mastM=new THREE.MeshBasicMaterial({color:0xd6dbde,clippingPlanes:clip,transparent:true,opacity:.8,blending:THREE.NoBlending}), pipeM=M(0x8b807a);
-const hullM=M(0x6f757b), deckM=M(0x45494e), supM=M(0x959ba0), darkM=M(0x4a5157), blackM=M(0x22272c), lightM=M(0xe4e8ea);
+const hullM=M(0x6f757b), deckM=M(0x4a4742), supM=M(0x6f757b), darkM=M(0x4a5157), blackM=M(0x22272c), lightM=M(0xe4e8ea);
 const lineM=new THREE.LineBasicMaterial({color:0x39434b,clippingPlanes:clip,transparent:true,opacity:.8,blending:THREE.NoBlending}), edgeM=new THREE.LineBasicMaterial({color:0x6b7177,clippingPlanes:clip,transparent:true,opacity:.8,blending:THREE.NoBlending});
 function mesh(g,m,x,y,z){ const o=new THREE.Mesh(g,m); o.position.set(x||0,y||0,z||0); o.add(new THREE.LineSegments(new THREE.EdgesGeometry(g,30),edgeM)); ship.add(o); return o; }
 const box=(x,y,z,l,h,w,m)=>mesh(new THREE.BoxGeometry(l,h,w),m||supM,x,y+h/2,z); // y = base height
@@ -216,7 +212,7 @@ function smooth(root){ root.traverse(o=>{ const m=o.isMesh&&o.material; if(!m||!
 // helicopter pad on the Ticonderoga flight deck (plan drawing: outer circle, fore-aft and cross line); height found by dropping a ray onto the deck
 function heliPad(b,cx,cz,r){ b.updateMatrixWorld(true); const rc=new THREE.Raycaster(new THREE.Vector3(cx+r*.95,30,cz+r*.35),new THREE.Vector3(0,-1,0)), h=rc.intersectObject(b,true).find(q=>q.object.isMesh); if(!h) return; const y=h.point.y+.04,
     mat=new THREE.MeshBasicMaterial({color:0xe4e8ea,clippingPlanes:clip,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3}), add=g=>{ g.rotateX(-Math.PI/2); const o=new THREE.Mesh(g,mat); o.position.set(cx,y,cz); b.add(o); };
-  { const pm=M(0x3a3e42); pm.polygonOffset=true; pm.polygonOffsetFactor=pm.polygonOffsetUnits=-2; const g=new THREE.PlaneGeometry(14.8,12); g.rotateX(-Math.PI/2); const o=new THREE.Mesh(g,pm); o.position.set(cx-.15,y-.01,cz); b.add(o); } // non-skid deck, darker than the hull grey
+  { const pm=M(0x4a4742); pm.polygonOffset=true; pm.polygonOffsetFactor=pm.polygonOffsetUnits=-2; const g=new THREE.PlaneGeometry(14.8,12); g.rotateX(-Math.PI/2); const o=new THREE.Mesh(g,pm); o.position.set(cx-.15,y-.01,cz); b.add(o); } // non-skid deck, darker than the hull grey
   add(new THREE.RingGeometry(r-.22,r+.22,72)); add(new THREE.PlaneGeometry(2*r,.3)); add(new THREE.PlaneGeometry(.3,r*1.1)); }
 function panelLines(root){ root.traverse(o=>{ if(o.isLineSegments&&o.parent&&o.parent.isMesh){ o.material=o.material.clone(); o.material.color.set(0x6b7177); } }); }
 function burke(){ const b=buildBurke(THREE).group; smooth(b); panelLines(b); b.traverse(o=>{ if(o.material) o.material.clippingPlanes=clip; }); ship.add(b); mk45(49.3,8.5,1); }
@@ -269,7 +265,7 @@ function bake(root){ root.updateMatrixWorld(true); const nm=new THREE.Matrix3(),
   root.traverse(o=>{ if(!o.isMesh||!o.material||!o.material.userData.ship) return; let g=o.geometry; if(g.attributes.bk) o.geometry=g=g.clone(); if(!g.attributes.normal) g.computeVertexNormals();
     const P=g.attributes.position, N=g.attributes.normal, B=new Float32Array(P.count); nm.getNormalMatrix(o.matrixWorld);
     for(let i=0;i<P.count;i++){ v.fromBufferAttribute(P,i).applyMatrix4(o.matrixWorld); n.fromBufferAttribute(N,i).applyMatrix3(nm).normalize();
-      B[i]=n.y<-.35?Math.min(.45,-n.y*.5):Math.abs(n.y)<.6&&v.y>8?.1*(1-S(9,34,v.y)):0; }
+      B[i]=n.y<-.35?Math.min(.5,-n.y*.55):Math.abs(n.y)<.6&&v.y>8?.24*(1-S(10,26,v.y)):0; }
     g.setAttribute("bk",new THREE.BufferAttribute(B,1)); }); }
 // hull-contact foam: a flat white strip along the waterline contour (cut from the hull triangles at y=.3), wider toward the bow
 // the sea's own foam pattern (same maps and weights as the sea shader), scrolled so it streams aft along the hull
