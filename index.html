@@ -176,7 +176,7 @@ body #thrH{background:var(--g);border:0;box-shadow:none;height:10px;margin-top:-
 body #knob{background:none;border:2px solid var(--line-dim);box-shadow:none}
 body #knob:after{display:none}
 #viewB{position:fixed;left:50%;margin-left:-38px;bottom:calc(env(safe-area-inset-bottom) + 8px);z-index:15;width:76px;min-width:0;height:44px;padding:0;font-size:24px;line-height:44px;color:#e3f3ea;background:#000c;border:1px solid #ffffff66;border-radius:5px}
-body.full #viewB,body.pre #viewB{display:none}
+body.full:not(.hud) #viewB,body.pre #viewB{display:none}
 @media (orientation:landscape){
   body #keys{border-top:0;border-left:1px solid var(--line-dim)}
   body #app.win #keys{padding-top:46px}
@@ -267,13 +267,13 @@ body:has(:is(#shipSel,#loadSel,#shipInfo,#mapSel).show) .ov:not(#shipSel,#loadSe
 #hunitBar{position:absolute;left:6px;right:6px;bottom:46px;z-index:13;display:none;gap:4px;flex-wrap:nowrap;justify-content:center}#hunitBar button{min-width:0;height:30px;padding:0 8px;font-size:11px;white-space:nowrap;background:#000c;border-radius:4px}#hunitBar button:disabled{opacity:.4}
 #fullB{position:absolute;right:6px;bottom:6px;z-index:13;width:32px;min-width:0;height:32px;padding:7px;background:#000c;border-radius:4px;display:none}
 #fullB svg{display:block;width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:1.8}
-#pg0 #fullB,#pg1 #fullB,#pg2 #fullB,#pg3 #fullB{display:block}
+#pg0 #fullB,#pg1 #fullB,#pg2 #fullB,#pg3 #fullB,#pg5 #fullB{display:block}
 #ctrB{position:absolute;right:44px;bottom:6px;z-index:13;width:32px;min-width:0;height:32px;padding:7px;background:#000c;border-radius:4px;display:none}
 #ctrB svg{display:block;width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:1.6}
 #wpnPage #cv,#defPage #cv,body.full #sensPage #cv,body.full #navPage #cv,#airPage #cv{touch-action:none}
 #fullR{display:none;position:absolute;left:6px;bottom:6px;z-index:13;align-items:center;gap:8px;font-size:12px;text-shadow:0 0 4px #000}
 #fullR button{width:40px;height:36px;padding:0;font-size:20px;background:#000c;border-radius:4px}
-body.full #pg0 #fullR,body.full #pg1 #fullR,body.full #pg2 #fullR,body.full #pg3 #fullR{display:flex}
+body.full #pg0 #fullR,body.full #pg1 #fullR,body.full #pg2 #fullR,body.full #pg3 #fullR,body.full #pg5 #fullR{display:flex}
 body.full #side{display:none}
 body.full #navPage #scopeWrap{flex:1;height:auto;min-height:0}
 body.full #sensPage,body.full #wpnPage,body.full #defPage,body.full #airPage{display:flex;flex-direction:column;max-width:none;overflow:hidden}
@@ -422,11 +422,11 @@ body.pre #menu.ov{background:linear-gradient(90deg,rgba(0,0,0,.6),rgba(0,0,0,0) 
 <style id="hud">
 #stName.held{color:var(--g)}
 #v3d .tag,#v3d polyline{display:none!important}
-body:not(.pre):has(.ov.show:not(#endOv,#menu)) #v3d,body.hud:has(.ov.show:not(#endOv)) #top,body.hud:has(.ov.show:not(#endOv)) #viewB,body.hud:has(.ov.show:not(#endOv)) #app{display:none!important}
+body.hud:has(.ov.show:not(#endOv)) #top,body.hud:has(.ov.show:not(#endOv)) #viewB,body.hud:has(.ov.show:not(#endOv)) #app{display:none!important}
 body.pre:has(.ov.show:not(#endOv,#menu)) #v3d{filter:blur(7px) brightness(.55)} /* main-menu pages: the menu scene stays behind, blurred */
 /* pause menu: the 3D view stays behind it, blurred */
-body:not(.pre):has(#menu.show) #v3d{filter:blur(7px) brightness(.55)}
-body:not(.pre):has(#menu.show) #brHud,body:not(.pre):has(#menu.show) #snHud,body:not(.pre):has(#menu.show) #gunHud,body:not(.pre):has(#menu.show) #scpBtns,body:not(.pre):has(#menu.show) #top,body:not(.pre):has(#menu.show) #viewB,body:not(.pre):has(#menu.show) .v3look,body:not(.pre):has(#menu.show) .v3cam,body:not(.pre):has(#menu.show) .v3bar{visibility:hidden}
+body:not(.pre):has(.ov.show:not(#endOv)) #v3d{filter:blur(7px) brightness(.55)}
+body:not(.pre):has(.ov.show:not(#endOv)) #brHud,body:not(.pre):has(.ov.show:not(#endOv)) #snHud,body:not(.pre):has(.ov.show:not(#endOv)) #gunHud,body:not(.pre):has(.ov.show:not(#endOv)) #scpBtns,body:not(.pre):has(.ov.show:not(#endOv)) #top,body:not(.pre):has(.ov.show:not(#endOv)) #viewB,body:not(.pre):has(.ov.show:not(#endOv)) .v3look,body:not(.pre):has(.ov.show:not(#endOv)) .v3cam,body:not(.pre):has(.ov.show:not(#endOv)) .v3bar{visibility:hidden}
 
 /* HD4: bridge controls and compass over the 3D view (hidden while the panel is open) */
 #brHud{display:none}
@@ -771,9 +771,9 @@ function placeScope(){ // one scope: sensors, weapons and defense borrow it
   resize();
 }
 $("viewB").setAttribute("aria-label","External view"); $("viewB").onclick=()=>{ if(document.body.classList.contains("hud")) hudPnl=!hudPnl; else View3d.open(); };
-const pans=[{x:0,y:0},{x:0,y:0},{x:0,y:0},{x:0,y:0}]; let drag=null; // WEAPONS and DEFENSE scopes and expanded SENSORS scope can be dragged; pan is kept in units of R, so it holds through range changes
-const canPan=()=>stIdx===2||stIdx===3||(stIdx===1&&document.body.classList.contains("full"));
-$("fullB").onclick=()=>{ document.body.classList.toggle("full"); pans[0].x=pans[0].y=pans[1].x=pans[1].y=0; resize(); };
+const pans=[{x:0,y:0},{x:0,y:0},{x:0,y:0},{x:0,y:0},{x:0,y:0},{x:0,y:0}]; let drag=null; // WEAPONS and DEFENSE scopes and expanded SENSORS scope can be dragged; pan is kept in units of R, so it holds through range changes
+const canPan=()=>stIdx===2||stIdx===3||((stIdx===1||stIdx===5)&&document.body.classList.contains("full"));
+$("fullB").onclick=()=>{ document.body.classList.toggle("full"); pans.forEach(q=>q.x=q.y=0); resize(); };
 $("ctrB").onclick=()=>{ const p=pans[stIdx]; if(p) p.x=p.y=0; };
 // combat controls are physical keys outside the screen: moved there once, ids and handlers unchanged
 { const put=(k,ids)=>ids.forEach(id=>{ const el=$(id), row=el.parentNode; $("act"+k).appendChild(el); if(!row.children.length) row.remove(); });
@@ -862,7 +862,7 @@ function flown(){ if(!hunitOn||spectating||!ship.cap) return null; const l=hunit
 const flying=()=>stIdx===5?flown():null; // ...and on the aircraft page its controls and scope are the active ones
 const rng=c=>{ const o=flying()||ship; return Math.hypot(TK(c).px-o.x,TK(c).py-o.y); };
 const brg=c=>{ const o=flying()||ship; return Sim.norm(Math.atan2(TK(c).px-o.x,TK(c).py-o.y)*180/Math.PI); };
-function scopeGeom(){ const full=stIdx===2||stIdx===3||(document.body.classList.contains("full")&&stIdx<2), // WEAPONS and DEFENSE are always a rectangle
+function scopeGeom(){ const full=stIdx===2||stIdx===3||(document.body.classList.contains("full")&&(stIdx<2||stIdx===5)), // WEAPONS and DEFENSE are always a rectangle
      R=Math.min(W,H)/2-(full?10:26); // full screen: no circle, the picture reaches the corners
   const p=canPan()&&R>0, pan=pans[stIdx], ox=p?Math.max(-W,Math.min(W,pan.x*R)):0, oy=p?Math.max(-H,Math.min(H,pan.y*R)):0; // the ship can go at most one screen off centre
   return {cx:W/2+ox,cy:H/2+oy,R,full,V:full?Math.hypot(W/2+Math.abs(ox),H/2+Math.abs(oy))+4:R}; } // R = px of the picked range, V = how far out things are drawn
@@ -1880,7 +1880,7 @@ dayUi();
 // ---- external 3D view (view3d.js), opened with ^ ----
 View3d.onHUnit=()=>toggleHUnit(); View3d.onLand=()=>hunitLandToggle();
 View3d.init(()=>({cap:!!ship.cap,hunitCam:(flown()||{}).id||null,hunitAir:hunitAirList().length>0,hunits:(ship.hunits||[]).map(h=>Object.assign({},h,{prog:hunitProg(h)})),land:!!ship.land,units:gVis.map(q=>q.mine&&q.kind==="ship"?Object.assign({},q,{name:shipName(q.type)}):q),type:ship.type||SPO.ship,name:shipName(ship.type||SPO.ship),x:ship.x,y:ship.y,hdg:ship.hdg,spd:ship.sunk?0:ship.spd||0,rate:remote?gTs:S.paused?0:speed,radar:radar.on&&!ship.dead[1],sway:swayOn,
-  close:document.body.classList.contains("pre")||!!document.querySelector(".ov.show:not(#menu)"),
+  close:document.body.classList.contains("pre"),
   // events drawn in the view (only what this player's screen already receives)
   m0s,counters:ship.def.counters.concat(allies.flatMap(a=>a.def.counters),gFoeCounters),allies,hitSeq:ship.hitSeq||0,hitMsg:ship.hitMsg||"",strikeSeq:ship.strikeSeq||0,strikeMsg:ship.strikeMsg||"",
   damage:ship.dead.filter(Boolean).length,sunk:!!ship.sunk,chaff:ship.def.chaff,noise:ship.def.noise,c1:ship.def.c1On,guns:ship.guns||null,gunSeq:ship.gunSeq||0,shells:ship.shells||[],gunImp:ship.gunImp||null,aimNow:ship.aim||null,scope:scpOn?{brg:scpBrg,el:scpEl,fov:32/scpZm,thermal:scpThm,gen:((Sim.SHIPS[ship.type||SPO.ship]||{}).thermal)||1}:null}));
