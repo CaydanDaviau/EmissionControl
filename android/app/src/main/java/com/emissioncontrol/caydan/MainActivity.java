@@ -55,22 +55,41 @@ public class MainActivity extends Activity {
         if (b == null || web.restoreState(b) == null) web.loadUrl("file:///android_asset/index.html");
     }
 
-    /** Crash diagnostic: on launch, show why the previous session ended (Android 11+), once per exit. */
+    /** Crash diagnostic: on launch, a dialog lists how the last sessions ended (Android 11+) and the memory warnings Android sent before that. Shown once per new exit. */
     private void showLastExit() {
         if (android.os.Build.VERSION.SDK_INT < 30) return;
         try {
             ActivityManager am = (ActivityManager) getSystemService(Context.ACTIVITY_SERVICE);
-            java.util.List<ApplicationExitInfo> l = am.getHistoricalProcessExitReasons(null, 0, 1);
+            java.util.List<ApplicationExitInfo> l = am.getHistoricalProcessExitReasons(null, 0, 3);
             if (l.isEmpty()) return;
-            ApplicationExitInfo e = l.get(0);
             SharedPreferences sp = getSharedPreferences("diag", MODE_PRIVATE);
-            if (e.getTimestamp() <= sp.getLong("seen", 0)) return;
-            sp.edit().putLong("seen", e.getTimestamp()).apply();
+            if (l.get(0).getTimestamp() <= sp.getLong("seen", 0)) return;
+            sp.edit().putLong("seen", l.get(0).getTimestamp()).apply();
             String[] names = {"?", "EXIT_SELF", "SIGNALED", "LOW_MEMORY", "CRASH", "CRASH_NATIVE", "ANR", "INITIALIZATION_FAILURE", "PERMISSION_CHANGE", "EXCESSIVE_RESOURCE_USAGE", "USER_REQUESTED", "USER_STOPPED", "DEPENDENCY_DIED", "OTHER", "FREEZER", "PACKAGE_STATE_CHANGE", "PACKAGE_UPDATED"};
-            int r = e.getReason();
-            String msg = "Last exit: " + (r >= 0 && r < names.length ? names[r] : "reason " + r) + ", status " + e.getStatus()
-                + ", rss " + (e.getRss() / 1024) + " MB, " + e.getDescription();
-            Toast.makeText(this, msg, Toast.LENGTH_LONG).show();
+            StringBuilder sb = new StringBuilder();
+            for (ApplicationExitInfo e : l) {
+                int r = e.getReason();
+                sb.append(r >= 0 && r < names.length ? names[r] : "reason " + r).append(" | status ").append(e.getStatus())
+                  .append(" | importance ").append(e.getImportance()).append(" | rss ").append(e.getRss() / 1024).append(" MB, pss ").append(e.getPss() / 1024).append(" MB | ")
+                  .append((System.currentTimeMillis() - e.getTimestamp()) / 60000).append(" min ago\n").append(e.getDescription()).append("\n\n");
+            }
+            sb.append("Memory warnings before: ").append(sp.getString("trim", "none"));
+            new android.app.AlertDialog.Builder(this).setTitle("How the last sessions ended").setMessage(sb.toString()).setPositiveButton("OK", null).show();
+        } catch (Throwable t) { /* diagnostic only */ }
+    }
+
+    /** Remember the last memory warnings Android sent (level, time, whether the game was in the foreground) for the next launch's report. */
+    @Override
+    public void onTrimMemory(int level) {
+        super.onTrimMemory(level);
+        try {
+            SharedPreferences sp = getSharedPreferences("diag", MODE_PRIVATE);
+            String old = sp.getString("trim", "");
+            String line = "level " + level + " at " + new java.text.SimpleDateFormat("HH:mm:ss").format(new java.util.Date());
+            String[] p = old.equals("none") || old.isEmpty() ? new String[0] : old.split("; ");
+            StringBuilder sb = new StringBuilder();
+            for (int i = Math.max(0, p.length - 4); i < p.length; i++) sb.append(p[i]).append("; ");
+            sp.edit().putString("trim", sb.append(line).toString()).apply();
         } catch (Throwable t) { /* diagnostic only */ }
     }
 
