@@ -35,30 +35,29 @@ let ship=null;
 const clip=[new THREE.Plane(new THREE.Vector3(0,1,0),0.2)];
 // ship shading added to every ship material: dark boot stripe at the waterline, darker toward the sea, a sun-side highlight with warm sun / cool shade, and a sky-vs-sea term (faces turned down are darker)
 const SUNW={value:new THREE.Vector3(.5,.8,.6).normalize()};
-// worn paint grain: one tileable map (mottling, fine grain, scratches, a few specks), grey 50% = no change; seeded, built once; mapped on the hull by object-space position (triplanar), 5 m per tile
+// weathered paint: one tileable map (soft mottling, fine grain, faint streaks), grey 50% = no change; seeded, built once; mapped on the hull by object-space position (triplanar), 5 m per tile
 const SHIPTEX=(()=>{ const N=512, c=document.createElement("canvas"); c.width=c.height=N; const x=c.getContext("2d"); let sd=777; const r=()=>(sd=(sd*1664525+1013904223)>>>0)/4294967296;
   x.fillStyle="#808080"; x.fillRect(0,0,N,N);
   const wrap=f=>{ for(let i=-1;i<=1;i++) for(let j=-1;j<=1;j++){ x.save(); x.translate(i*N,j*N); f(); x.restore(); } };
   for(let k=0;k<90;k++){ const px=r()*N, py=r()*N, rd=30+r()*90, v=r()<.5?255:0, a=.03+r()*.04; wrap(()=>{ const g=x.createRadialGradient(px,py,0,px,py,rd); g.addColorStop(0,"rgba("+v+","+v+","+v+","+a+")"); g.addColorStop(1,"rgba("+v+","+v+","+v+",0)"); x.fillStyle=g; x.fillRect(px-rd,py-rd,rd*2,rd*2); }); }
-  const im=x.getImageData(0,0,N,N), d=im.data; for(let i=0;i<d.length;i+=4){ const n=(r()-.5)*24; d[i]+=n; d[i+1]+=n; d[i+2]+=n; } x.putImageData(im,0,0);
-  x.lineCap="round";
-  for(let k=0;k<320;k++){ const px=r()*N, py=r()*N, an=r()<.55?Math.PI/2+(r()-.5)*.9:r()*Math.PI, len=25+Math.pow(r(),2)*260, dx=Math.cos(an)*len, dy=Math.sin(an)*len, lt=r()<.72, a=lt?.12+r()*.33:.12+r()*.2, w=.5+r()*.8;
-    wrap(()=>{ x.strokeStyle=lt?"rgba(255,255,255,"+a+")":"rgba(0,0,0,"+a+")"; x.lineWidth=w; x.beginPath(); x.moveTo(px,py); x.lineTo(px+dx,py+dy); x.stroke(); }); }
-  for(let k=0;k<14;k++){ const px=r()*N, py=r()*N; x.fillStyle="rgba(255,255,255,.45)"; x.beginPath(); x.ellipse(px,py,1.2+r()*1.6,.8+r()*1.2,r()*3,0,6.283); x.fill(); }
+  const im=x.getImageData(0,0,N,N), d=im.data; for(let i=0;i<d.length;i+=4){ const n=(r()-.5)*16; d[i]+=n; d[i+1]+=n; d[i+2]+=n; } x.putImageData(im,0,0);
+  x.lineCap="round"; // faint water / rust streaks, mostly vertical
+  for(let k=0;k<70;k++){ const px=r()*N, py=r()*N, len=60+r()*220, w=1.5+r()*4, a=.04+r()*.07, dk=r()<.8;
+    wrap(()=>{ x.strokeStyle=dk?"rgba(0,0,0,"+a+")":"rgba(255,255,255,"+a*.7+")"; x.lineWidth=w; x.beginPath(); x.moveTo(px,py); x.lineTo(px+(r()-.5)*6,py+len); x.stroke(); }); }
   const t=new THREE.CanvasTexture(c); t.wrapS=t.wrapT=THREE.RepeatWrapping; t.anisotropy=4; t.needsUpdate=true; return t; })();
 function shade(sh){ sh.uniforms.sunW=SUNW; sh.uniforms.shipTex={value:SHIPTEX};
   sh.vertexShader=sh.vertexShader.replace("void main() {","varying float vWY;\nattribute float bk;\nvarying float vBk;\nvarying vec3 vLP;\nvoid main() {").replace("#include <begin_vertex>","#include <begin_vertex>\nvWY=(modelMatrix*vec4(transformed,1.)).y; vBk=bk; vLP=transformed;");
   sh.fragmentShader=sh.fragmentShader.replace("void main() {","varying float vWY;\nvarying float vBk;\nvarying vec3 vLP;\nuniform sampler2D shipTex;\nuniform vec3 sunW;\nvoid main() {").replace("#include <opaque_fragment>",`
-  { outgoingLight=mix(outgoingLight,diffuseColor.rgb*1.15,.6); // matte paint: the lighting only partly shows, so faces and curved plating read as one even colour
+  { outgoingLight=mix(outgoingLight,diffuseColor.rgb*1.15,.25); // matte paint: lighting softened a little, real sun / sky shading otherwise
     vec3 an=pow(abs(normalize(cross(dFdx(vLP),dFdy(vLP)))),vec3(4.)); an/=an.x+an.y+an.z;
     float tx=texture2D(shipTex,vLP.zy*.2).r*an.x+texture2D(shipTex,vLP.xz*.2).r*an.y+texture2D(shipTex,vLP.xy*.2).r*an.z;
-    outgoingLight*=1.+(tx-.5)*1.1;
+    outgoingLight*=1.+(tx-.5)*.7;
     outgoingLight=mix(vec3(.133,.153,.173),outgoingLight,smoothstep(.85,1.15,vWY)); }
   #include <opaque_fragment>`); }
 const M=c=>{ const m=new THREE.MeshLambertMaterial({color:c,flatShading:true,clippingPlanes:clip,side:THREE.DoubleSide}); m.onBeforeCompile=shade; m.userData.ship=true; return m; };
 const mastM=new THREE.MeshBasicMaterial({color:0xd6dbde,clippingPlanes:clip,transparent:true,opacity:.8,blending:THREE.NoBlending}), pipeM=M(0x8b807a);
-const hullM=M(0x929aa1), deckM=M(0x4b5156), supM=M(0x929aa1), darkM=M(0x4a5157), blackM=M(0x22272c), lightM=M(0xe4e8ea);
-const lineM=new THREE.LineBasicMaterial({color:0x39434b,clippingPlanes:clip,transparent:true,opacity:.8,blending:THREE.NoBlending}), edgeM=new THREE.LineBasicMaterial({color:0x5b646b,clippingPlanes:clip,transparent:true,opacity:.8,blending:THREE.NoBlending});
+const hullM=M(0x6f757b), deckM=M(0x4a4742), supM=M(0x6f757b), darkM=M(0x4a5157), blackM=M(0x22272c), lightM=M(0xe4e8ea);
+const lineM=new THREE.LineBasicMaterial({color:0x39434b,clippingPlanes:clip,transparent:true,opacity:.8,blending:THREE.NoBlending}), edgeM=new THREE.LineBasicMaterial({color:0x6b7177,clippingPlanes:clip,transparent:true,opacity:.8,blending:THREE.NoBlending});
 function mesh(g,m,x,y,z){ const o=new THREE.Mesh(g,m); o.position.set(x||0,y||0,z||0); o.add(new THREE.LineSegments(new THREE.EdgesGeometry(g,30),edgeM)); ship.add(o); return o; }
 const box=(x,y,z,l,h,w,m)=>mesh(new THREE.BoxGeometry(l,h,w),m||supM,x,y+h/2,z); // y = base height
 function cyl(x,y,z,r,h,m,r2){ return mesh(new THREE.CylinderGeometry(r2===undefined?r:r2,r,h,8),m||supM,x,y+h/2,z); }
@@ -213,10 +212,11 @@ function smooth(root){ root.traverse(o=>{ const m=o.isMesh&&o.material; if(!m||!
 // helicopter pad on the Ticonderoga flight deck (plan drawing: outer circle, fore-aft and cross line); height found by dropping a ray onto the deck
 function heliPad(b,cx,cz,r){ b.updateMatrixWorld(true); const rc=new THREE.Raycaster(new THREE.Vector3(cx+r*.95,30,cz+r*.35),new THREE.Vector3(0,-1,0)), h=rc.intersectObject(b,true).find(q=>q.object.isMesh); if(!h) return; const y=h.point.y+.04,
     mat=new THREE.MeshBasicMaterial({color:0xe4e8ea,clippingPlanes:clip,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3}), add=g=>{ g.rotateX(-Math.PI/2); const o=new THREE.Mesh(g,mat); o.position.set(cx,y,cz); b.add(o); };
-  { const pm=M(0x4b5156); pm.polygonOffset=true; pm.polygonOffsetFactor=pm.polygonOffsetUnits=-2; const g=new THREE.PlaneGeometry(14.8,12); g.rotateX(-Math.PI/2); const o=new THREE.Mesh(g,pm); o.position.set(cx-.15,y-.01,cz); b.add(o); } // non-skid deck, darker than the hull grey
+  { const pm=M(0x4a4742); pm.polygonOffset=true; pm.polygonOffsetFactor=pm.polygonOffsetUnits=-2; const g=new THREE.PlaneGeometry(14.8,12); g.rotateX(-Math.PI/2); const o=new THREE.Mesh(g,pm); o.position.set(cx-.15,y-.01,cz); b.add(o); } // non-skid deck, darker than the hull grey
   add(new THREE.RingGeometry(r-.22,r+.22,72)); add(new THREE.PlaneGeometry(2*r,.3)); add(new THREE.PlaneGeometry(.3,r*1.1)); }
-function burke(){ const b=buildBurke(THREE).group; smooth(b); b.traverse(o=>{ if(o.material) o.material.clippingPlanes=clip; }); ship.add(b); mk45(49.3,8.5,1); }
-function tico(){ const b=buildTico(THREE).group; smooth(b); heliPad(b,-42.6,0,5.6); b.traverse(o=>{ if(o.material) o.material.clippingPlanes=clip; }); ship.add(b); mk45(53.05,7.5,1); mk45(-72.5,4.1,-1); }
+function panelLines(root){ root.traverse(o=>{ if(o.isLineSegments&&o.parent&&o.parent.isMesh){ o.material=o.material.clone(); o.material.color.set(0x6b7177); } }); }
+function burke(){ const b=buildBurke(THREE).group; smooth(b); panelLines(b); b.traverse(o=>{ if(o.material) o.material.clippingPlanes=clip; }); ship.add(b); mk45(49.3,8.5,1); }
+function tico(){ const b=buildTico(THREE).group; smooth(b); panelLines(b); heliPad(b,-42.6,0,5.6); b.traverse(o=>{ if(o.material) o.material.clippingPlanes=clip; }); ship.add(b); mk45(53.05,7.5,1); mk45(-72.5,4.1,-1); }
 const BUILD={ dd963:spruance, ddg51:burke, cg47:tico, ship:placeholder,
   cargo(){ const t=[], d=[], P=[[-90,12,10,9],[55,14,12,9],[78,8,4,11],[92,.2,.1,13]];
     for(let i=0;i<P.length-1;i++){ const [x0,d0,w0,h0]=P[i], [x1,d1,w1,h1]=P[i+1];
