@@ -243,8 +243,8 @@ function bake(root){ root.updateMatrixWorld(true); const nm=new THREE.Matrix3(),
       B[i]=n.y<-.35?Math.min(.5,-n.y*.55):Math.abs(n.y)<.6&&v.y>8?.24*(1-S(10,26,v.y)):0; }
     g.setAttribute("bk",new THREE.BufferAttribute(B,1)); }); }
 // hull-contact foam: a flat white strip along the waterline contour (cut from the hull triangles at y=.3), wider toward the bow
-function foam(root){ root.updateMatrixWorld(true); const Y0=.3, seg=[], q=[new THREE.Vector3(),new THREE.Vector3(),new THREE.Vector3()]; let x0=1e9, x1=-1e9;
-  root.traverse(o=>{ if(!o.isMesh||!o.material||!o.material.userData.ship) return; const g=o.geometry, P=g.attributes.position, I=g.index, nT=(I?I.count:P.count)/3;
+function foam(root,all){ root.updateMatrixWorld(true); const Y0=.3, seg=[], q=[new THREE.Vector3(),new THREE.Vector3(),new THREE.Vector3()]; let x0=1e9, x1=-1e9;
+  root.traverse(o=>{ if(!o.isMesh||!o.material||!(all||o.material.userData.ship)) return; const g=o.geometry, P=g.attributes.position, I=g.index, nT=(I?I.count:P.count)/3;
     for(let t=0;t<nT;t++){ for(let k=0;k<3;k++) q[k].fromBufferAttribute(P,I?I.getX(t*3+k):t*3+k).applyMatrix4(o.matrixWorld);
       const c=[]; for(let k=0;k<3;k++){ const a=q[k], b=q[(k+1)%3]; if((a.y-Y0)*(b.y-Y0)<0){ const f=(Y0-a.y)/(b.y-a.y); c.push([a.x+(b.x-a.x)*f,a.z+(b.z-a.z)*f]); } }
       if(c.length===2&&(c[0][0]!==c[1][0]||c[0][1]!==c[1][1])){ seg.push(c); x0=Math.min(x0,c[0][0],c[1][0]); x1=Math.max(x1,c[0][0],c[1][0]); } } });
@@ -275,7 +275,7 @@ function bowWave(root,F){ const L=44, NU=26, NV=4, out=[];
   return out; }
 function use(type){
   const k=MODEL(type)||"other";
-  if(!made[k]){ ship=new THREE.Group(); ship.rotation.order="YXZ"; aft=null; (BUILD[k]||placeholder)(); bake(ship); const F=foam(ship); made[k]={g:ship,spin,aft,bow:F&&F.x1,fh:F&&F.hw,bw:F&&bowWave(ship,F)}; scene.add(ship); }
+  if(!made[k]){ ship=new THREE.Group(); ship.rotation.order="YXZ"; aft=null; (BUILD[k]||placeholder)(); bake(ship); const F=foam(ship,k==="ddg51"||k==="cg47"); made[k]={g:ship,spin,aft,bow:F&&F.x1,fh:F&&F.hw,bw:F&&bowWave(ship,F)}; scene.add(ship); }
   for(const n in made) made[n].g.visible=n===k;
   ship=made[k].g; spin=made[k].spin; aft=made[k].aft; return k;
 }
