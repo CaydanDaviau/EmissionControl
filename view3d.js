@@ -53,6 +53,9 @@ function shade(sh){ sh.uniforms.sunW=SUNW; sh.uniforms.shipTex={value:SHIPTEX};
     vec3 an=pow(abs(normalize(cross(dFdx(vLP),dFdy(vLP)))),vec3(4.)); an/=an.x+an.y+an.z;
     float tx=texture2D(shipTex,vLP.zy*.2).r*an.x+texture2D(shipTex,vLP.xz*.2).r*an.y+texture2D(shipTex,vLP.xy*.2).r*an.z;
     outgoingLight*=1.+(tx-.5)*.7;
+    { vec3 gn=wn, V=normalize(cameraPosition-vWP); // metallic paint: sun glints, broad sheen and sky reflection at grazing angles, broken up by the streak texture
+      float nv=max(dot(gn,V),0.), g=.55+.9*tx, rr=max(dot(reflect(-sunW,gn),V),0.), sp=(pow(rr,70.)*.9+pow(rr,6.)*.3)*g, fr=pow(1.-nv,3.);
+      outgoingLight+=vec3(1.,.96,.88)*sp+mix(vec3(.05,.09,.13),vec3(.5,.62,.75),clamp(gn.y*.5+.5,0.,1.))*fr*.7; }
     outgoingLight=mix(vec3(.133,.153,.173),outgoingLight,smoothstep(.85,1.15,vWY)); }
   #include <opaque_fragment>`); }
 const M=c=>{ const m=new THREE.MeshLambertMaterial({color:c,flatShading:true,clippingPlanes:clip,side:THREE.DoubleSide}); m.onBeforeCompile=shade; m.userData.ship=true; return m; };
