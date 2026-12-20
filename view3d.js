@@ -251,8 +251,8 @@ function foam(root){ root.updateMatrixWorld(true); const Y0=.3, seg=[], q=[new T
   if(!seg.length) return; const cx=(x0+x1)/2, pos=[];
   for(const [a,b] of seg){ let dx=b[0]-a[0], dz=b[1]-a[1]; const l=Math.hypot(dx,dz); let nx=-dz/l, nz=dx/l; if(nx*((a[0]+b[0])/2-cx)+nz*(a[1]+b[1])/2<0){ nx=-nx; nz=-nz; }
     const w=k=>.5+1.8*Math.pow(Math.max(0,((k-x0)/(x1-x0)-.6)/.4),1.5), wa=w(a[0]), wb=w(b[0]), y=.12;
-    const ax=Math.min(a[0]+nx*wa,x1+2.5), bx2=Math.min(b[0]+nx*wb,x1+2.5); pos.push(a[0],y,a[1],b[0],y,b[1],ax,y,a[1]+nz*wa, b[0],y,b[1],bx2,y,b[1]+nz*wb,ax,y,a[1]+nz*wa); }
-  { let hT=0; for(const [a,b] of seg) for(const e of [a,b]) if(e[0]>x1-4) hT=Math.max(hT,Math.abs(e[1])); hT+=.8; pos.push(x1-4,.12,hT,x1-4,.12,-hT,x1+2.5,.12,0); } // cap over the stem
+    const ax=Math.min(a[0]+nx*wa,x1+3), bx2=Math.min(b[0]+nx*wb,x1+3); pos.push(a[0],y,a[1],b[0],y,b[1],ax,y,a[1]+nz*wa, b[0],y,b[1],bx2,y,b[1]+nz*wb,ax,y,a[1]+nz*wa); }
+  { let hT=0; for(const [a,b] of seg) for(const e of [a,b]) if(e[0]>x1-6) hT=Math.max(hT,Math.abs(e[1])); hT+=2; pos.push(x1-6,.12,hT,x1-6,.12,-hT,x1+3,.12,0); } // cap over the stem
   const g=new THREE.BufferGeometry(); g.setAttribute("position",new THREE.Float32BufferAttribute(pos,3));
   const m=new THREE.Mesh(g,new THREE.MeshBasicMaterial({color:0xeaf2f5,transparent:true,opacity:.8,blending:THREE.NoBlending,side:THREE.DoubleSide,depthWrite:false})); m.frustumCulled=false; root.add(m);
   const BS=2, hwT=new Float32Array(Math.ceil((x1-x0)/BS)+2); for(const [a,b] of seg) for(const e of [a,b]){ const i=Math.round((e[0]-x0)/BS); hwT[i]=Math.max(hwT[i],Math.abs(e[1])); }
@@ -641,7 +641,7 @@ function draw(dt,s){
   if(spin&&s.radar) spin.rotation.y+=dt*1.6;
   const gdt=dt*Math.min(s.rate,4);
   const bowX=(made[kind]&&made[kind].bow)||73;
-  { const bw=made[kind]&&made[kind].bw; if(bw){ const rn=Math.min(1,Math.max(0,sp0-3)/27), tn=Math.max(-1,Math.min(1,-heel/.1)); bw.forEach((o,j)=>{ const m=Math.max(.2,Math.min(2.6,1-1.4*(j?1:-1)*tn)); o.visible=rn>.04; o.scale.y=Math.max(.01,5.5*rn*rn*m); }); } }
+  { const bw=made[kind]&&made[kind].bw; if(bw){ const rn=Math.min(1,Math.max(0,sp0-3)/27), tn=Math.max(-1,Math.min(1,-heel/.1)); bw.forEach((o,j)=>{ const m=Math.max(.2,Math.min(1.6,1-1.4*(j?1:-1)*tn)); o.visible=rn>.04; o.scale.y=Math.max(.01,11*rn*rn*m); }); } }
   stepWake(dt*s.rate,Math.min(1,Math.max(0,sp0)/30),kind==="ddg51"?64:82); stepSpray(gdt,sp0,bowX,made[kind]&&made[kind].fh);
   stepFx(gdt,dt,s); stepLand(s); stepUnits(dt,s);
   sunkT=s.sunk?Math.min(40,sunkT+gdt):0; ship.position.y=-sunkT*1.25; // 50 m down: the mastheads go under too
