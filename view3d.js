@@ -46,16 +46,16 @@ const SHIPTEX=(()=>{ const N=512, c=document.createElement("canvas"); c.width=c.
     wrap(()=>{ x.strokeStyle=dk?"rgba(0,0,0,"+a+")":"rgba(255,255,255,"+a*.7+")"; x.lineWidth=w; x.beginPath(); x.moveTo(px,py); x.lineTo(px+(r()-.5)*6,py+len); x.stroke(); }); }
   const t=new THREE.CanvasTexture(c); t.wrapS=t.wrapT=THREE.RepeatWrapping; t.anisotropy=4; t.needsUpdate=true; return t; })();
 function shade(sh){ sh.uniforms.sunW=SUNW; sh.uniforms.aoTex={value:null}; sh.uniforms.aoMin={value:new THREE.Vector3()}; sh.uniforms.aoSz={value:new THREE.Vector3(1,1,1)}; sh.uniforms.aoInv={value:new THREE.Matrix4()}; sh.uniforms.aoOn={value:0}; this.userData.sh=sh; sh.uniforms.shipTex={value:SHIPTEX};
-  sh.vertexShader=sh.vertexShader.replace("void main() {","varying float vWY;\nvarying vec3 vSP;\nuniform mat4 aoInv;\nattribute float bk;\nvarying float vBk;\nvarying vec3 vLP;\nvoid main() {").replace("#include <begin_vertex>","#include <begin_vertex>\nvWY=(modelMatrix*vec4(transformed,1.)).y; vSP=(aoInv*modelMatrix*vec4(transformed,1.)).xyz; vBk=bk; vLP=transformed;");
-  sh.fragmentShader=sh.fragmentShader.replace("void main() {","varying float vWY;\nvarying vec3 vSP;\nuniform highp sampler3D aoTex;\nuniform vec3 aoMin;\nuniform vec3 aoSz;\nuniform float aoOn;\nfloat aoAt(vec3 p){ return texture(aoTex,(p-aoMin)/aoSz).r; }\nvarying float vBk;\nvarying vec3 vLP;\nuniform sampler2D shipTex;\nuniform vec3 sunW;\nvoid main() {").replace("#include <opaque_fragment>",`
+  sh.vertexShader=sh.vertexShader.replace("void main() {","varying float vWY;\nvarying vec3 vSP;\nvarying vec3 vSN;\nuniform mat4 aoInv;\nattribute float bk;\nvarying float vBk;\nvarying vec3 vLP;\nvoid main() {").replace("#include <begin_vertex>","#include <begin_vertex>\nvWY=(modelMatrix*vec4(transformed,1.)).y; vSP=(aoInv*modelMatrix*vec4(transformed,1.)).xyz; vSN=mat3(aoInv*modelMatrix)*objectNormal; vBk=bk; vLP=transformed;");
+  sh.fragmentShader=sh.fragmentShader.replace("void main() {","varying float vWY;\nvarying vec3 vSP;\nvarying vec3 vSN;\nuniform highp sampler3D aoTex;\nuniform vec3 aoMin;\nuniform vec3 aoSz;\nuniform float aoOn;\nfloat aoAt(vec3 p){ return texture(aoTex,(p-aoMin)/aoSz).r; }\nvarying float vBk;\nvarying vec3 vLP;\nuniform sampler2D shipTex;\nuniform vec3 sunW;\nvoid main() {").replace("#include <opaque_fragment>",`
   { outgoingLight=mix(outgoingLight,diffuseColor.rgb*1.15,.08); // matte paint: lighting softened a little, real sun / sky shading otherwise
     vec3 an=pow(abs(normalize(cross(dFdx(vLP),dFdy(vLP)))),vec3(4.)); an/=an.x+an.y+an.z;
     float tx=texture2D(shipTex,vLP.zy*.2).r*an.x+texture2D(shipTex,vLP.xz*.2).r*an.y+texture2D(shipTex,vLP.xy*.2).r*an.z;
     outgoingLight*=1.+(tx-.5)*.7;
-    if(aoOn>.5){ vec3 n=normalize(cross(dFdx(vSP),dFdy(vSP))); if(aoAt(vSP+n*.8)>.3) n=-n; vec3 t=normalize(cross(n,abs(n.y)<.9?vec3(0.,1.,0.):vec3(1.,0.,0.))), b=cross(n,t); float o=0.;
+    if(aoOn>.5){ vec3 n=normalize(vSN); if(aoAt(vSP+n*1.6)>.3&&aoAt(vSP-n*1.6)<.1) n=-n; vec3 t=normalize(cross(n,abs(n.y)<.9?vec3(0.,1.,0.):vec3(1.,0.,0.))), b=cross(n,t); float o=0.;
       vec3 d0=normalize(n+t*.8), d1=normalize(n-t*.8), d2=normalize(n+b*.8), d3=normalize(n-b*.8);
-      o+=aoAt(vSP+n*1.4)+aoAt(vSP+n*3.5)*.7+aoAt(vSP+d0*1.4)+aoAt(vSP+d0*3.5)*.7+aoAt(vSP+d1*1.4)+aoAt(vSP+d1*3.5)*.7+aoAt(vSP+d2*1.4)+aoAt(vSP+d2*3.5)*.7+aoAt(vSP+d3*1.4)+aoAt(vSP+d3*3.5)*.7;
-      outgoingLight*=1.-clamp(o*.14,0.,.7); }
+      o+=aoAt(vSP+n*2.5)+aoAt(vSP+n*5.5)*.7+aoAt(vSP+d0*2.5)+aoAt(vSP+d0*5.5)*.7+aoAt(vSP+d1*2.5)+aoAt(vSP+d1*5.5)*.7+aoAt(vSP+d2*2.5)+aoAt(vSP+d2*5.5)*.7+aoAt(vSP+d3*2.5)+aoAt(vSP+d3*5.5)*.7;
+      outgoingLight*=1.-clamp(o*.1,0.,.5); }
     outgoingLight=mix(vec3(.133,.153,.173),outgoingLight,smoothstep(.85,1.15,vWY)); }
   #include <opaque_fragment>`); }
 const M=c=>{ const m=new THREE.MeshLambertMaterial({color:c,flatShading:true,clippingPlanes:clip,side:THREE.DoubleSide}); m.onBeforeCompile=shade; m.userData.ship=true; return m; };
