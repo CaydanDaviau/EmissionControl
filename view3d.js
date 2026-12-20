@@ -288,9 +288,9 @@ const seaTex=(()=>{ const N=256, hv=new Float32Array(N*N), fv=new Float32Array(N
     d[i*4]=Math.max(0,Math.min(255,128+gx*N*1.3)); d[i*4+1]=Math.max(0,Math.min(255,128+gy*N*1.3)); d[i*4+2]=Math.max(0,Math.min(255,fv[i]*130)); d[i*4+3]=hv[i]/mx*255; }
   const t=new THREE.DataTexture(d,N,N,THREE.RGBAFormat); t.wrapS=t.wrapT=THREE.RepeatWrapping; t.magFilter=THREE.LinearFilter; t.minFilter=THREE.LinearMipmapLinearFilter; t.generateMipmaps=true; t.anisotropy=4; t.needsUpdate=true; return t; })();
 const back=new THREE.ShaderMaterial({depthTest:false,depthWrite:false,
- uniforms:{sea:{value:seaTex},inv:{value:new THREE.Matrix4()},eye:{value:new THREE.Vector3()},t:{value:0},off:{value:new THREE.Vector2()},rot:{value:new THREE.Vector2(1,0)},run:{value:0},turn:{value:0}},
+ uniforms:{sea:{value:seaTex},inv:{value:new THREE.Matrix4()},eye:{value:new THREE.Vector3()},t:{value:0},off:{value:new THREE.Vector2()},rot:{value:new THREE.Vector2(1,0)},run:{value:0},turn:{value:0},bow:{value:77}},
  vertexShader:"varying vec2 v; void main(){ v=position.xy; gl_Position=vec4(position.xy,0.,1.); }",
- fragmentShader:`precision highp float; varying vec2 v; uniform sampler2D sea; uniform mat4 inv; uniform vec3 eye; uniform float t,run,turn; uniform vec2 off,rot;
+ fragmentShader:`precision highp float; varying vec2 v; uniform sampler2D sea; uniform mat4 inv; uniform vec3 eye; uniform float t,run,turn,bow; uniform vec2 off,rot;
  float h(vec2 p){ return fract(sin(dot(p,vec2(41.3,289.1)))*43758.5453); }
  float n(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y); }
  vec3 rgb(float r,float g,float b){ return vec3(r,g,b)/255.; }
@@ -346,6 +346,15 @@ const back=new THREE.ShaderMaterial({depthTest:false,depthWrite:false,
     float hw=l.x>30.?8.*clamp((76.-l.x)/46.,0.,1.):8.;
     float o=-sign(l.y)*turn, m=clamp(1.+.9*o,.3,2.); // turning: the outer side digs in (more foam), the inner side less
     if(l.x>-70.&&l.x<70.&&z>hw&&z<hw+7.&&f>.2) c*=1.-.12*run*m; // water pushed aside along the hull
+    float bx=l.x-bow; // metres behind the stem
+    if(bx<7.&&bx>-75.){ // bow wave: a raised, foaming crest that runs back along the hull and fans out a little, a rolled arc ahead of the stem; bigger with speed and on the outer side of a turn
+      float zz=bx>0.?length(vec2(bx*1.2,z)):z, zc=hw+1.6+2.6*run+max(0.,-bx)*.04, wd=1.6+2.2*run*m;
+      float cr=exp(-pow((zz-zc)/wd,2.)), tr=exp(-pow((zz-zc-wd*1.7)/(wd*1.1),2.));
+      float amt=run*m*cr*smoothstep(-75.,-8.,bx)*(1.-smoothstep(3.,7.,bx));
+      float fn=n(q*.55+t*.9)*.65+n(q*1.8-t*1.3)*.45;
+      c=mix(c,vec3(.04,.2,.3),clamp(run*m*tr*smoothstep(-70.,-15.,bx)*.35,0.,.4));   // trough outside the crest
+      c+=vec3(.05,.1,.13)*amt;                                                           // raised, lit water
+      c=mix(c,vec3(.93,.97,.99),smoothstep(.45,.8,fn+amt*.75-.15)*clamp(amt*1.4,0.,1.)*.92); }
   }
   gl_FragColor=vec4(c,1.); }`});
 // stern wake: points dropped on the water as the ship passes, so it curves through a turn and stays there
@@ -375,23 +384,24 @@ function stepWake(gdt,run,st){
     for(let j=0;j<C;j++){ wP.setXYZ(i*C+j,q.x-px+nx*WC[j],0,q.z-pz+nz*WC[j]); wD.setXYZ(i*C+j,d+q.age*4,WC[j],q.run); } }
   wP.needsUpdate=wD.needsUpdate=true; wakeG.setDrawRange(0,(L.length-1)*(C-1)*6);
 }
-// bow foam: a pool of small flat streaks lying along the hull, more of it and further aft with speed (alpha .8 = no dark outline)
-const SN=1100, spray=[], sprayO=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1,1),new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.8,blending:THREE.NoBlending}),SN);
-const sC=[0xf0f6f8,0xd7e7ee,0xb3cfdd].map(c=>new THREE.Color(c));
-sprayO.frustumCulled=false; sprayO.count=0; sprayO.setColorAt(0,sC[0]); scene.add(sprayO);
-const sM=new THREE.Matrix4(), sV=new THREE.Vector3(); let owe=0;
+// bow spray: fine droplets thrown up from the bow wave crest (pixel-sized, ballistic), plus a denser low mist; more of it with speed and on the outer side of a turn (alpha .8 = no dark outline)
+const spray=[], mist=[], sM=new THREE.Matrix4(), sV=new THREE.Vector3(), sC=[0xf4f9fa,0xdcebf1,0xbad3e0].map(c=>new THREE.Color(c)), oweS=[0,0];
+function dots(N,size){ const g=new THREE.BufferGeometry(), P=new THREE.BufferAttribute(new Float32Array(N*3),3).setUsage(THREE.DynamicDrawUsage), C=new THREE.BufferAttribute(new Float32Array(N*3),3).setUsage(THREE.DynamicDrawUsage);
+  g.setAttribute("position",P); g.setAttribute("color",C); const o=new THREE.Points(g,new THREE.PointsMaterial({size,sizeAttenuation:false,vertexColors:true,transparent:true,opacity:.8,blending:THREE.NoBlending})); o.frustumCulled=false; scene.add(o); return {o,P,C,N}; }
+const sprayD=dots(1300,2.4), mistD=dots(2400,1.5);
 function stepSpray(gdt,kn,bow){
-  const run=Math.min(1,Math.max(0,kn-3)/27); owe=Math.min(60,owe+gdt*650*Math.pow(run,.4));
-  const c=Math.cos(yaw), n=Math.sin(yaw), r=Math.random;
-  for(;owe>=1;owe--){ if(spray.length>=SN) continue;
-    const side=r()<.5?-1:1, len=32+run*50, u=Math.pow(r(),1.5), back=u*len, stem=Math.max(0,1-back/14);
-    const lx=bow-back, lz=side*(Math.min(8,back*.16)+.3+r()*(.8+run*1.8)), out=side*(.8+r()*2.6)*(.5+run), fw=kn*.514*(.45+r()*.3);
-    spray.push({x:px+lx*c+lz*n,z:pz-lx*n+lz*c,y:.25,vx:fw*c+out*n,vz:-fw*n+out*c,vy:(.8+r()*2.2+stem*r()*4.2)*(1.25+.3*run),s:(.22+r()*.25)*(.95+.3*run)*(1-.4*u),l:2+r()*2.5,t:sC[r()<.55?0:r()<.7?1:2],a:0}); }
-  let k=0;
-  for(let i=spray.length-1;i>=0;i--){ const q=spray[i]; q.a+=gdt; q.vy-=9.8*gdt; q.x+=q.vx*gdt; q.y+=q.vy*gdt; q.z+=q.vz*gdt;
-    if(q.y<0||q.a>2){ spray.splice(i,1); continue; }
-    const z=q.s*(1+q.a); sM.makeRotationY(yaw).scale(sV.set(z*q.l,z*.5,z*.5)).setPosition(q.x-px,q.y,q.z-pz); sprayO.setMatrixAt(k,sM); sprayO.setColorAt(k++,q.t); }
-  sprayO.count=k; sprayO.instanceMatrix.needsUpdate=sprayO.instanceColor.needsUpdate=true;
+  const run=Math.min(1,Math.max(0,kn-3)/27), c=Math.cos(yaw), n=Math.sin(yaw), r=Math.random, turn=Math.max(-1,Math.min(1,-heel/.1)), v=kn*.514;
+  const emit=(list,D,k,rate,big)=>{ oweS[k]=Math.min(40,oweS[k]+gdt*rate);
+    for(;oweS[k]>=1;oweS[k]--){ if(list.length>=D.N) continue;
+      const side=r()<.5?-1:1, m=Math.max(.3,Math.min(2,1-.9*side*turn)), back=Math.pow(r(),2.2)*(big?30:48), lx=bow-back, hw=lx>30?8*Math.max(0,Math.min(1,(76-lx)/46)):8,
+        lz=side*(hw+1.2+2.6*run+back*.03+r()*1.6), fade=1-back/70, up=(big?2.5+r()*5.5:1+r()*2.5)*(.5+run)*m*fade, out=side*(big?1+r()*3.5:.5+r()*2.2)*(.4+run)*m, fw=v*(.35+r()*.35);
+      list.push({x:px+lx*c+lz*n,z:pz-lx*n+lz*c,y:.4+r()*.5,vx:fw*c+out*n,vz:-fw*n+out*c,vy:up,a:0,l:big?.7+r()*.9:.4+r()*.6,t:r()<.6?0:r()<.7?1:2}); } };
+  emit(spray,sprayD,0,260*Math.pow(run,2.2),true); emit(mist,mistD,1,900*Math.pow(run,1.6),false);
+  for(const [list,D] of [[spray,sprayD],[mist,mistD]]){ let k=0;
+    for(let i=list.length-1;i>=0;i--){ const q=list[i]; q.a+=gdt; q.vy-=9.8*gdt; q.vx*=1-.6*gdt; q.vz*=1-.6*gdt; q.x+=q.vx*gdt; q.y+=q.vy*gdt; q.z+=q.vz*gdt;
+      if(q.y<0||q.a>q.l){ list.splice(i,1); continue; } }
+    for(const q of list){ const col=sC[q.t], f=q.a/q.l*.45; D.P.setXYZ(k,q.x-px,q.y,q.z-pz); D.C.setXYZ(k++,col.r-.2*f,col.g-.12*f,col.b-.05*f); }
+    D.o.geometry.setDrawRange(0,k); D.P.needsUpdate=D.C.needsUpdate=true; }
 }
 // ---- events: launches, smoke, splashes, hits, damage. Read from the state each frame; effects live in world metres ----
 const FN=2200, parts=[], fxM=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1,1),new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.8,blending:THREE.NoBlending}),FN);
@@ -599,7 +609,7 @@ function draw(dt,s){
   const kind=use(s.type); if(!still) T+=dt;
   // position and heading run on locally between sim updates and ease toward the sim's values
   const tx=s.x*1852, tz=-s.y*1852;
-  if(px===null||Math.hypot(tx-px,tz-pz)>600){ wake.length=spray.length=0; reset(); sunkT=s.sunk?40:0; px=tx; pz=tz; hd=s.hdg; sp0=s.spd; heel=0; }
+  if(px===null||Math.hypot(tx-px,tz-pz)>600){ wake.length=spray.length=mist.length=0; reset(); sunkT=s.sunk?40:0; px=tx; pz=tz; hd=s.hdg; sp0=s.spd; heel=0; }
   const dh=(((s.hdg-hd)%360+540)%360-180)*Math.min(1,dt*4); hd+=dh; sp0+=(s.spd-sp0)*Math.min(1,dt*3);
   const v=sp0*.514444*s.rate*dt, r0=hd*Math.PI/180;
   px+=Math.sin(r0)*v; pz-=Math.cos(r0)*v; const e=Math.min(1,dt*.5); px+=(tx-px)*e; pz+=(tz-pz)*e;
@@ -621,7 +631,7 @@ function draw(dt,s){
   scp=s.scope||null; { const th=scp&&scp.thermal?Math.max(1,Math.min(3,scp.gen|0||1)):0; comp.uniforms.th.value=th; dimM.uniforms.a.value=th?(th>2?.72:.6):0; thM.uniforms.th.value=th; thM.uniforms.t.value=T; scene.fog.near=th?1e8:FOG_N; scene.fog.far=th?1e9:FOG_F; thermalOn=th>0; } place(); ship.updateMatrixWorld();
   const U=back.uniforms, wrap=x=>((x%20000)+20000)%20000;
   U.t.value=T%3600; U.off.value.set(wrap(px),wrap(pz)); U.rot.value.set(Math.cos(yaw),Math.sin(yaw));
-  U.run.value=Math.min(1,Math.abs(s.spd)/30); U.turn.value=Math.max(-1,Math.min(1,-heel/.1));
+  U.bow.value=kind==="dd963"?77:kind==="ddg51"?79:kind==="cg47"?76:73; U.run.value=Math.min(1,Math.abs(s.spd)/30); U.turn.value=Math.max(-1,Math.min(1,-heel/.1));
   U.eye.value.copy(cam.position); U.inv.value.multiplyMatrices(cam.matrixWorld,cam.projectionMatrixInverse);
   R.setRenderTarget(rt); R.setClearColor(0,0); R.clear(); R.render(scene,cam);
   const tm=thM.uniforms.th.value>0; R.setRenderTarget(tm?rt2:null); R.clear(); R.render(bg,flat); R.render(sea2,cam); if(dimM.uniforms.a.value>0) R.render(dimS,flat); R.render(top,flat); if(tm){ R.setRenderTarget(null); R.clear(); R.render(thS,flat); }
