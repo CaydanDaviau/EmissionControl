@@ -71,7 +71,7 @@ const PBR=true;
 const ENV=(()=>{ if(!PBR) return null; try{ const es=new THREE.Scene(), mat=new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,uniforms:{sun:{value:SUNW.value}},
     vertexShader:"varying vec3 d; void main(){ d=normalize(position); gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }",
     fragmentShader:`varying vec3 d; uniform vec3 sun; void main(){ float y=d.y; vec3 hor=vec3(.80,.87,.93), zen=vec3(.27,.47,.78), sea=vec3(.07,.17,.24);
-      vec3 c=y>0.?mix(hor,zen,pow(y,.5)):mix(hor,sea,smoothstep(0.,.22,-y)); float s=max(dot(d,sun),0.); c+=vec3(1.,.93,.8)*(pow(s,500.)*70.+pow(s,20.)*.45); gl_FragColor=vec4(c,1.); }`});
+      vec3 c=y>0.?mix(hor,zen,pow(y,.5)):mix(hor,sea,smoothstep(0.,.22,-y)); float s=max(dot(d,sun),0.); c+=vec3(1.,.93,.8)*(pow(s,400.)*220.+pow(s,18.)*.9); gl_FragColor=vec4(c,1.); }`});
   es.add(new THREE.Mesh(new THREE.SphereGeometry(50,32,16),mat)); const pm=new THREE.PMREMGenerator(R), t=pm.fromScene(es,0,.1,100).texture; pm.dispose(); return t; }catch(e){ return null; } })();
 const PBRC=new Map();
 function shadeP(sh){ sh.uniforms.shipTex={value:SHIPTEX};
@@ -82,19 +82,19 @@ uniform sampler2D shipTex;
 float wx(){ vec3 an=pow(abs(normalize(cross(dFdx(vLP),dFdy(vLP)))),vec3(4.)); an/=an.x+an.y+an.z; return texture2D(shipTex,vLP.zy*.2).r*an.x+texture2D(shipTex,vLP.xz*.2).r*an.y+texture2D(shipTex,vLP.xy*.2).r*an.z; }
 void main() {`).replace("#include <roughnessmap_fragment>","#include <roughnessmap_fragment>\n roughnessFactor=clamp(roughnessFactor+(wx()-.5)*.55,.18,1.);").replace("#include <opaque_fragment>",`
   { outgoingLight*=1.+(wx()-.5)*.9;
-    outgoingLight*=.7;
+    outgoingLight=pow(max(outgoingLight,vec3(0.)),vec3(1.35))*1.4;
     outgoingLight=mix(vec3(.10,.115,.13),outgoingLight,smoothstep(.85,1.15,vWY)); }
   #include <opaque_fragment>`); }
 function pbr(root){ if(!PBR) return; root.traverse(o=>{ const m=o.isMesh&&o.material; if(!m||!m.isMeshLambertMaterial||m.transparent) return; let n=PBRC.get(m);
     if(!n){ let l; if(m.vertexColors&&o.geometry.attributes.color){ const c=o.geometry.attributes.color; l=(c.getX(0)+c.getY(0)+c.getZ(0))/3; } else l=(m.color.r+m.color.g+m.color.b)/3; const dark=l<.3;
       n=new THREE.MeshStandardMaterial({color:m.color,vertexColors:m.vertexColors,flatShading:m.flatShading,side:m.side,polygonOffset:m.polygonOffset,polygonOffsetFactor:m.polygonOffsetFactor,polygonOffsetUnits:m.polygonOffsetUnits,clippingPlanes:m.clippingPlanes||clip,
-        roughness:dark?.78:.46,metalness:dark?.12:.4,envMap:ENV,envMapIntensity:dark?.55:.95}); n.userData.ship=true; n.onBeforeCompile=shadeP; PBRC.set(m,n); }
+        roughness:dark?.72:.32,metalness:dark?.18:.6,envMap:ENV,envMapIntensity:dark?1.0:1.7}); n.userData.ship=true; n.onBeforeCompile=shadeP; PBRC.set(m,n); }
     o.material=n; o.castShadow=o.receiveShadow=true; }); }
 const M=c=>{ const m=new THREE.MeshLambertMaterial({color:c,flatShading:true,clippingPlanes:clip,side:THREE.DoubleSide}); m.onBeforeCompile=shade; m.userData.ship=true; return m; };
 const mastM=new THREE.MeshBasicMaterial({color:0xd6dbde,clippingPlanes:clip,transparent:true,opacity:.8,blending:THREE.NoBlending}), pipeM=M(0x7a7f84);
 const hullM=M(0x6f757b), deckM=M(0x34383b), supM=M(0x6f757b), darkM=M(0x4a5157), blackM=M(0x22272c), lightM=M(0xe4e8ea);
 const lineM=new THREE.LineBasicMaterial({color:0x39434b,clippingPlanes:clip,transparent:true,opacity:.8,blending:THREE.NoBlending}), edgeM=new THREE.LineBasicMaterial({color:0x6b7177,clippingPlanes:clip,transparent:true,opacity:.8,blending:THREE.NoBlending});
-function mesh(g,m,x,y,z){ const o=new THREE.Mesh(g,m); o.position.set(x||0,y||0,z||0); o.add(new THREE.LineSegments(new THREE.EdgesGeometry(g,30),edgeM)); ship.add(o); return o; }
+function mesh(g,m,x,y,z){ const o=new THREE.Mesh(g,m); o.position.set(x||0,y||0,z||0); ship.add(o); return o; }
 const box=(x,y,z,l,h,w,m)=>mesh(new THREE.BoxGeometry(l,h,w),m||supM,x,y+h/2,z); // y = base height
 function cyl(x,y,z,r,h,m,r2){ return mesh(new THREE.CylinderGeometry(r2===undefined?r:r2,r,h,8),m||supM,x,y+h/2,z); }
 function lines(pts){ const g=new THREE.BufferGeometry().setFromPoints(pts.map(p=>new THREE.Vector3(...p))); ship.add(new THREE.LineSegments(g,lineM)); }
@@ -250,7 +250,7 @@ function heliPad(b,cx,cz,r){ b.updateMatrixWorld(true); const rc=new THREE.Rayca
     mat=new THREE.MeshBasicMaterial({color:0xe4e8ea,clippingPlanes:clip,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3}), add=g=>{ g.rotateX(-Math.PI/2); const o=new THREE.Mesh(g,mat); o.position.set(cx,y,cz); b.add(o); };
   { const pm=M(0x34383b); pm.polygonOffset=true; pm.polygonOffsetFactor=pm.polygonOffsetUnits=-2; const g=new THREE.PlaneGeometry(14.8,12); g.rotateX(-Math.PI/2); const o=new THREE.Mesh(g,pm); o.position.set(cx-.15,y-.01,cz); b.add(o); } // non-skid deck, darker than the hull grey
   add(new THREE.RingGeometry(r-.22,r+.22,72)); add(new THREE.PlaneGeometry(2*r,.3)); add(new THREE.PlaneGeometry(.3,r*1.1)); }
-function panelLines(root){ root.traverse(o=>{ if(o.isLineSegments&&o.parent&&o.parent.isMesh){ o.material=o.material.clone(); o.material.color.set(0x6b7177); } }); }
+function panelLines(root){ root.traverse(o=>{ if(o.isLineSegments&&o.parent&&o.parent.isMesh){ o.visible=false; } }); }
 function burke(){ const b=buildBurke(THREE).group; smooth(b); panelLines(b); b.traverse(o=>{ if(o.material) o.material.clippingPlanes=clip; }); ship.add(b); mk45(49.3,8.5,1); }
 function tico(){ const b=buildTico(THREE).group; smooth(b); panelLines(b); heliPad(b,-42.6,0,5.6); b.traverse(o=>{ if(o.material) o.material.clippingPlanes=clip; }); ship.add(b); mk45(53.05,7.5,1); mk45(-72.5,4.1,-1); }
 const BUILD={ dd963:spruance, ddg51:burke, cg47:tico, ship:placeholder,
