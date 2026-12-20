@@ -39,14 +39,13 @@ function shade(sh){ sh.uniforms.sunW=SUNW;
   sh.vertexShader=sh.vertexShader.replace("void main() {","varying float vWY;\nattribute float bk;\nvarying float vBk;\nvoid main() {").replace("#include <begin_vertex>","#include <begin_vertex>\nvWY=(modelMatrix*vec4(transformed,1.)).y; vBk=bk;");
   sh.fragmentShader=sh.fragmentShader.replace("void main() {","varying float vWY;\nvarying float vBk;\nuniform vec3 sunW;\nvoid main() {").replace("#include <opaque_fragment>",`
   { float sd=max(dot(normal,normalize((viewMatrix*vec4(sunW,0.)).xyz)),0.), up=dot(normal,normalize((viewMatrix*vec4(0.,1.,0.,0.)).xyz))*.5+.5;
-    outgoingLight*=mix(vec3(.93,.97,1.04),vec3(1.05,1.01,.95),sd)*mix(.78,1.08,up);
-    outgoingLight+=diffuseColor.rgb*.28*smoothstep(.5,1.,sd);
-    outgoingLight*=mix(.58,1.,smoothstep(0.,9.,vWY))*(1.-vBk);
+    outgoingLight*=mix(.9,1.05,up)*mix(.95,1.05,sd); // matte paint: one even colour, only a faint sun / sky difference between faces, no tint, no height gradient, no glow
+    outgoingLight*=(1.-vBk);
     outgoingLight=mix(vec3(.133,.153,.173),outgoingLight,smoothstep(.85,1.15,vWY)); }
   #include <opaque_fragment>`); }
 const M=c=>{ const m=new THREE.MeshLambertMaterial({color:c,flatShading:true,clippingPlanes:clip,side:THREE.DoubleSide}); m.onBeforeCompile=shade; m.userData.ship=true; return m; };
 const mastM=new THREE.MeshBasicMaterial({color:0xd6dbde,clippingPlanes:clip,transparent:true,opacity:.8,blending:THREE.NoBlending}), pipeM=M(0x8b807a);
-const hullM=M(0x929aa1), deckM=M(0x676e73), supM=M(0x929aa1), darkM=M(0x4a5157), blackM=M(0x22272c), lightM=M(0xe4e8ea);
+const hullM=M(0x929aa1), deckM=M(0x4b5156), supM=M(0x929aa1), darkM=M(0x4a5157), blackM=M(0x22272c), lightM=M(0xe4e8ea);
 const lineM=new THREE.LineBasicMaterial({color:0x39434b,clippingPlanes:clip,transparent:true,opacity:.8,blending:THREE.NoBlending}), edgeM=new THREE.LineBasicMaterial({color:0x5b646b,clippingPlanes:clip,transparent:true,opacity:.8,blending:THREE.NoBlending});
 function mesh(g,m,x,y,z){ const o=new THREE.Mesh(g,m); o.position.set(x||0,y||0,z||0); o.add(new THREE.LineSegments(new THREE.EdgesGeometry(g,30),edgeM)); ship.add(o); return o; }
 const box=(x,y,z,l,h,w,m)=>mesh(new THREE.BoxGeometry(l,h,w),m||supM,x,y+h/2,z); // y = base height
@@ -199,8 +198,13 @@ function smooth(root){ root.traverse(o=>{ const m=o.isMesh&&o.material; if(!m||!
     for(let i=0;i<n;i++){ const f=(i/3)|0, c=P.getY(i)<9?hi:lo; let x=0, y=0, z=0; for(const q of map.get(key[i])){ if(!ar[q]) continue; const d=fn[f*3]*fn[q*3]+fn[f*3+1]*fn[q*3+1]+fn[f*3+2]*fn[q*3+2]; if(d>c||q===f){ x+=fn[q*3]*ar[q]; y+=fn[q*3+1]*ar[q]; z+=fn[q*3+2]*ar[q]; } }
       const l=Math.hypot(x,y,z)||1; N[i*3]=x/l; N[i*3+1]=y/l; N[i*3+2]=z/l; }
     g.setAttribute("normal",new THREE.BufferAttribute(N,3)); m.flatShading=false; m.needsUpdate=true; }); }
+// helicopter pad on the Ticonderoga flight deck (plan drawing: outer circle, fore-aft and cross line); height found by dropping a ray onto the deck
+function heliPad(b,cx,cz,r){ b.updateMatrixWorld(true); const rc=new THREE.Raycaster(new THREE.Vector3(cx+r*.95,30,cz+r*.35),new THREE.Vector3(0,-1,0)), h=rc.intersectObject(b,true).find(q=>q.object.isMesh); if(!h) return; const y=h.point.y+.04,
+    mat=new THREE.MeshBasicMaterial({color:0xe4e8ea,clippingPlanes:clip,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3}), add=g=>{ g.rotateX(-Math.PI/2); const o=new THREE.Mesh(g,mat); o.position.set(cx,y,cz); b.add(o); };
+  { const pm=M(0x4b5156); pm.polygonOffset=true; pm.polygonOffsetFactor=pm.polygonOffsetUnits=-2; const g=new THREE.PlaneGeometry(14.8,12); g.rotateX(-Math.PI/2); const o=new THREE.Mesh(g,pm); o.position.set(cx-.15,y-.01,cz); b.add(o); } // non-skid deck, darker than the hull grey
+  add(new THREE.RingGeometry(r-.22,r+.22,72)); add(new THREE.PlaneGeometry(2*r,.3)); add(new THREE.PlaneGeometry(.3,r*1.1)); }
 function burke(){ const b=buildBurke(THREE).group; smooth(b); b.traverse(o=>{ if(o.material) o.material.clippingPlanes=clip; }); ship.add(b); mk45(49.3,8.5,1); }
-function tico(){ const b=buildTico(THREE).group; smooth(b); b.traverse(o=>{ if(o.material) o.material.clippingPlanes=clip; }); ship.add(b); mk45(53.05,7.5,1); mk45(-72.5,4.1,-1); }
+function tico(){ const b=buildTico(THREE).group; smooth(b); heliPad(b,-42.6,0,5.6); b.traverse(o=>{ if(o.material) o.material.clippingPlanes=clip; }); ship.add(b); mk45(53.05,7.5,1); mk45(-72.5,4.1,-1); }
 const BUILD={ dd963:spruance, ddg51:burke, cg47:tico, ship:placeholder,
   cargo(){ const t=[], d=[], P=[[-90,12,10,9],[55,14,12,9],[78,8,4,11],[92,.2,.1,13]];
     for(let i=0;i<P.length-1;i++){ const [x0,d0,w0,h0]=P[i], [x1,d1,w1,h1]=P[i+1];
