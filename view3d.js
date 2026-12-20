@@ -45,19 +45,19 @@ const SHIPTEX=(()=>{ const N=512, c=document.createElement("canvas"); c.width=c.
   for(let k=0;k<70;k++){ const px=r()*N, py=r()*N, len=60+r()*220, w=1.5+r()*4, a=.04+r()*.07, dk=r()<.8;
     wrap(()=>{ x.strokeStyle=dk?"rgba(0,0,0,"+a+")":"rgba(255,255,255,"+a*.7+")"; x.lineWidth=w; x.beginPath(); x.moveTo(px,py); x.lineTo(px+(r()-.5)*6,py+len); x.stroke(); }); }
   const t=new THREE.CanvasTexture(c); t.wrapS=t.wrapT=THREE.RepeatWrapping; t.anisotropy=4; t.needsUpdate=true; return t; })();
-function shade(sh){ sh.uniforms.sunW=SUNW; sh.uniforms.aoTex={value:null}; sh.uniforms.aoMin={value:new THREE.Vector3()}; sh.uniforms.aoSz={value:new THREE.Vector3(1,1,1)}; sh.uniforms.aoInv={value:new THREE.Matrix4()}; sh.uniforms.aoOn={value:0}; this.userData.sh=sh; sh.uniforms.shipTex={value:SHIPTEX};
-  sh.vertexShader=sh.vertexShader.replace("void main() {","varying float vWY;\nvarying vec3 vSP;\nvarying vec3 vSN;\nuniform mat4 aoInv;\nattribute float bk;\nvarying float vBk;\nvarying vec3 vLP;\nvoid main() {").replace("#include <begin_vertex>","#include <begin_vertex>\nvWY=(modelMatrix*vec4(transformed,1.)).y; vSP=(aoInv*modelMatrix*vec4(transformed,1.)).xyz; vSN=mat3(aoInv*modelMatrix)*objectNormal; vBk=bk; vLP=transformed;");
-  sh.fragmentShader=sh.fragmentShader.replace("void main() {","varying float vWY;\nvarying vec3 vSP;\nvarying vec3 vSN;\nuniform highp sampler3D aoTex;\nuniform vec3 aoMin;\nuniform vec3 aoSz;\nuniform float aoOn;\nfloat aoAt(vec3 p){ return texture(aoTex,(p-aoMin)/aoSz).r; }\nvarying float vBk;\nvarying vec3 vLP;\nuniform sampler2D shipTex;\nuniform vec3 sunW;\nvoid main() {").replace("#include <opaque_fragment>",`
-  { outgoingLight=mix(outgoingLight,diffuseColor.rgb*1.15,.08); // matte paint: lighting softened a little, real sun / sky shading otherwise
+function shade(sh){ sh.uniforms.sunW=SUNW; sh.uniforms.shipTex={value:SHIPTEX};
+  sh.vertexShader=sh.vertexShader.replace("void main() {","varying float vWY;\nvarying vec3 vWP;\nattribute float bk;\nvarying float vBk;\nvarying vec3 vLP;\nvoid main() {").replace("#include <begin_vertex>","#include <begin_vertex>\nvWP=(modelMatrix*vec4(transformed,1.)).xyz; vWY=vWP.y; vBk=bk; vLP=transformed;");
+  sh.fragmentShader=sh.fragmentShader.replace("void main() {","varying float vWY;\nvarying vec3 vWP;\nvarying float vBk;\nvarying vec3 vLP;\nuniform sampler2D shipTex;\nuniform vec3 sunW;\nvoid main() {").replace("#include <opaque_fragment>",`
+  { vec3 wn=normalize(cross(dFdx(vWP),dFdy(vWP))); if(dot(wn,cameraPosition-vWP)<0.) wn=-wn; float sl=smoothstep(-.05,.55,dot(wn,sunW)); // sun-lit faces warm and bright, shaded faces cool and dark (sky-lit)
+    outgoingLight=diffuseColor.rgb*mix(vec3(.4,.48,.6),vec3(1.32,1.24,1.12),sl)*(.92+.14*wn.y)*(1.-vBk); // matte paint: lighting softened a little, real sun / sky shading otherwise
     vec3 an=pow(abs(normalize(cross(dFdx(vLP),dFdy(vLP)))),vec3(4.)); an/=an.x+an.y+an.z;
     float tx=texture2D(shipTex,vLP.zy*.2).r*an.x+texture2D(shipTex,vLP.xz*.2).r*an.y+texture2D(shipTex,vLP.xy*.2).r*an.z;
     outgoingLight*=1.+(tx-.5)*.7;
-    outgoingLight*=1.-clamp(vBk,0.,.8);
     outgoingLight=mix(vec3(.133,.153,.173),outgoingLight,smoothstep(.85,1.15,vWY)); }
   #include <opaque_fragment>`); }
 const M=c=>{ const m=new THREE.MeshLambertMaterial({color:c,flatShading:true,clippingPlanes:clip,side:THREE.DoubleSide}); m.onBeforeCompile=shade; m.userData.ship=true; return m; };
 const mastM=new THREE.MeshBasicMaterial({color:0xd6dbde,clippingPlanes:clip,transparent:true,opacity:.8,blending:THREE.NoBlending}), pipeM=M(0x8b807a);
-const hullM=M(0x6f757b), deckM=M(0x45494e), supM=M(0x6f757b), darkM=M(0x4a5157), blackM=M(0x22272c), lightM=M(0xe4e8ea);
+const hullM=M(0x6f757b), deckM=M(0x45494e), supM=M(0x959ba0), darkM=M(0x4a5157), blackM=M(0x22272c), lightM=M(0xe4e8ea);
 const lineM=new THREE.LineBasicMaterial({color:0x39434b,clippingPlanes:clip,transparent:true,opacity:.8,blending:THREE.NoBlending}), edgeM=new THREE.LineBasicMaterial({color:0x6b7177,clippingPlanes:clip,transparent:true,opacity:.8,blending:THREE.NoBlending});
 function mesh(g,m,x,y,z){ const o=new THREE.Mesh(g,m); o.position.set(x||0,y||0,z||0); o.add(new THREE.LineSegments(new THREE.EdgesGeometry(g,30),edgeM)); ship.add(o); return o; }
 const box=(x,y,z,l,h,w,m)=>mesh(new THREE.BoxGeometry(l,h,w),m||supM,x,y+h/2,z); // y = base height
@@ -262,35 +262,11 @@ function cycleLook(step){
   setLook(L[(L.indexOf(look)+step+L.length)%L.length]); }
 const made={};
 // baked shading (a vertex attribute, 0 = none): undersides of decks and overhangs, and the lower walls of the superstructure, are darker
-function buildAO(root){ root.updateMatrixWorld(true); const inv=new THREE.Matrix4().copy(root.matrixWorld).invert(), tris=[], v=new THREE.Vector3(), mn=new THREE.Vector3(1e9,1e9,1e9), mx=new THREE.Vector3(-1e9,-1e9,-1e9);
-  root.traverse(o=>{ if(!o.isMesh||!o.material||!o.material.userData.ship) return; const g=o.geometry, P=g.attributes.position, I=g.index, nT=(I?I.count:P.count)/3, m=new THREE.Matrix4().multiplyMatrices(inv,o.matrixWorld);
-    for(let t=0;t<nT;t++){ const T=[]; for(let k=0;k<3;k++){ v.fromBufferAttribute(P,I?I.getX(t*3+k):t*3+k).applyMatrix4(m); T.push(v.x,v.y,v.z); mn.min(v); mx.max(v); } tris.push(T); } });
-  if(!tris.length) return null; mn.subScalar(4).floor(); mx.addScalar(4).ceil(); const W=mx.x-mn.x, H=mx.y-mn.y, D=mx.z-mn.z, a=new Uint8Array(W*H*D), at=(x,y,z)=>{ const i=Math.floor(x-mn.x), j=Math.floor(y-mn.y), k=Math.floor(z-mn.z); if(i>=0&&j>=0&&k>=0&&i<W&&j<H&&k<D) a[i+W*(j+H*k)]=255; };
-  for(const T of tris){ const L=Math.max(Math.hypot(T[3]-T[0],T[4]-T[1],T[5]-T[2]),Math.hypot(T[6]-T[0],T[7]-T[1],T[8]-T[2]),Math.hypot(T[6]-T[3],T[7]-T[4],T[8]-T[5])), n=Math.min(400,Math.ceil(L/.5)+1);
-    for(let i=0;i<=n;i++) for(let j=0;j<=n-i;j++){ const u=i/n, w=j/n, c=1-u-w; at(T[0]*c+T[3]*u+T[6]*w,T[1]*c+T[4]*u+T[7]*w,T[2]*c+T[5]*u+T[8]*w); } }
-  return {a,mn,W,H,D}; }
-function bake(root){ root.updateMatrixWorld(true); const G=buildAO(root); root.userData.ao=G;
-  bakeShade(root,G); }
-// splits triangles with an edge over MAXE metres so vertex shading has something to interpolate over
-function subdiv(g,MAXE){ g=g.index?g.toNonIndexed():g; const names=Object.keys(g.attributes).filter(k=>g.attributes[k].itemSize===3&&!g.attributes[k].isInterleavedBufferAttribute), nt=g.attributes.position.count/3, out={}; for(const k of names) out[k]=[];
-  const A=g.attributes, el=(t,k,i)=>[A[k].getX(t*3+i),A[k].getY(t*3+i),A[k].getZ(t*3+i)], mid=(a,b)=>[(a[0]+b[0])/2,(a[1]+b[1])/2,(a[2]+b[2])/2], dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2]);
-  const rec=(T,d)=>{ const p=T.position; let e=0,m=0; for(let i=0;i<3;i++){ const L=dist(p[i],p[(i+1)%3]); if(L>e){e=L;m=i;} }
-    if(e<=MAXE||d>6){ for(const k of names) for(const q of T[k]) out[k].push(q[0],q[1],q[2]); return; }
-    const i0=m,i1=(m+1)%3,i2=(m+2)%3, T1={},T2={}; for(const k of names){ const q=T[k], c=mid(q[i0],q[i1]); T1[k]=[q[i0],c,q[i2]]; T2[k]=[c,q[i1],q[i2]]; } rec(T1,d+1); rec(T2,d+1); };
-  for(let t=0;t<nt;t++){ const T={}; for(const k of names) T[k]=[el(t,k,0),el(t,k,1),el(t,k,2)]; rec(T,0); }
-  const r=new THREE.BufferGeometry(); for(const k of names) r.setAttribute(k,new THREE.BufferAttribute(new Float32Array(out[k]),3)); return r; }
-function bakeShade(root,G){ root.updateMatrixWorld(true); const nm=new THREE.Matrix3(), v=new THREE.Vector3(), n=new THREE.Vector3(), S=(a,b,x)=>{ const t=Math.max(0,Math.min(1,(x-a)/(b-a))); return t*t*(3-2*t); };
-  const inv=new THREE.Matrix4().copy(root.matrixWorld).invert(), tn=new THREE.Vector3(), bn=new THREE.Vector3(), DIR=[], DS=[2,4,7], DW=[1,.7,.4];
-  for(const el of [.4,.8]) for(let k=0;k<6;k++){ const az=(k+el*2)/6*Math.PI*2; DIR.push([Math.cos(az)*Math.sqrt(1-el*el),Math.sqrt(1-el*el)*Math.sin(az),el]); } // [t, b, n] components
-  const hit=(x,y,z)=>{ if(!G) return 0; const i=Math.floor(x-G.mn.x), j=Math.floor(y-G.mn.y), k=Math.floor(z-G.mn.z); return i>=0&&j>=0&&k>=0&&i<G.W&&j<G.H&&k<G.D&&G.a[i+G.W*(j+G.H*k)]?1:0; };
-  const occ=(p,nx,ny,nz,sg)=>{ const ref=Math.abs(ny)<.9?[0,1,0]:[1,0,0]; tn.set(ny*ref[2]-nz*ref[1],nz*ref[0]-nx*ref[2],nx*ref[1]-ny*ref[0]).normalize(); bn.set(ny*tn.z-nz*tn.y,nz*tn.x-nx*tn.z,nx*tn.y-ny*tn.x);
-    let s=0,w=0; for(const d of DIR) for(let q=0;q<3;q++){ const L=DS[q], ox=p.x+nx*sg, oy=p.y+ny*sg, oz=p.z+nz*sg; s+=DW[q]*hit(ox+(tn.x*d[0]+bn.x*d[1]+nx*d[2]*sg)*L,oy+(tn.y*d[0]+bn.y*d[1]+ny*d[2]*sg)*L,oz+(tn.z*d[0]+bn.z*d[1]+nz*d[2]*sg)*L); w+=DW[q]; } return s/w; };
-  root.traverse(o=>{ if(!o.isMesh||!o.material||!o.material.userData.ship) return; let g=o.geometry; g=o.geometry=subdiv(g,3); if(!g.attributes.normal) g.computeVertexNormals();
-    const P=g.attributes.position, N=g.attributes.normal, B=new Float32Array(P.count), m=new THREE.Matrix4().multiplyMatrices(inv,o.matrixWorld); nm.getNormalMatrix(o.matrixWorld);
+function bake(root){ root.updateMatrixWorld(true); const nm=new THREE.Matrix3(), v=new THREE.Vector3(), n=new THREE.Vector3(), S=(a,b,x)=>{ const t=Math.max(0,Math.min(1,(x-a)/(b-a))); return t*t*(3-2*t); };
+  root.traverse(o=>{ if(!o.isMesh||!o.material||!o.material.userData.ship) return; let g=o.geometry; if(g.attributes.bk) o.geometry=g=g.clone(); if(!g.attributes.normal) g.computeVertexNormals();
+    const P=g.attributes.position, N=g.attributes.normal, B=new Float32Array(P.count); nm.getNormalMatrix(o.matrixWorld);
     for(let i=0;i<P.count;i++){ v.fromBufferAttribute(P,i).applyMatrix4(o.matrixWorld); n.fromBufferAttribute(N,i).applyMatrix3(nm).normalize();
-      let b=n.y<-.35?Math.min(.6,-n.y*.65):Math.abs(n.y)<.6&&v.y>8?.4*(1-S(9,34,v.y)):0;
-      if(G){ v.fromBufferAttribute(P,i).applyMatrix4(m); const nl=n.clone().transformDirection(inv); let f=occ(v,nl.x,nl.y,nl.z,1), f2=occ(v,nl.x,nl.y,nl.z,-1); if(f2<f*.5) { f=f2; } const ao=Math.min(.6,f*.9); b=1-(1-b)*(1-ao); }
-      B[i]=b; }
+      B[i]=n.y<-.35?Math.min(.45,-n.y*.5):Math.abs(n.y)<.6&&v.y>8?.1*(1-S(9,34,v.y)):0; }
     g.setAttribute("bk",new THREE.BufferAttribute(B,1)); }); }
 // hull-contact foam: a flat white strip along the waterline contour (cut from the hull triangles at y=.3), wider toward the bow
 // the sea's own foam pattern (same maps and weights as the sea shader), scrolled so it streams aft along the hull
@@ -354,7 +330,7 @@ function use(type){
   for(const n in made){ made[n].g.visible=n===k; made[n].wg.visible=n===k; }
   ship=made[k].g; spin=made[k].spin; aft=made[k].aft; return k;
 }
-scene.add(new THREE.HemisphereLight(0xffffff,0x6d7884,2.4)); const sun=new THREE.DirectionalLight(0xfff6e8,2.6); sun.position.set(.5,.8,.6); scene.add(sun);
+scene.add(new THREE.HemisphereLight(0xffffff,0x6d7884,3.0)); const sun=new THREE.DirectionalLight(0xfff6e8,2.0); sun.position.set(.5,.8,.6); scene.add(sun);
 R.localClippingEnabled=true;
 const cam=new THREE.PerspectiveCamera(32,1,2,70000);
 const V={q:[.72,.2,280],s:[Math.PI/2,.07,300],t:[Math.PI/2,1.25,420],b:[.12,.1,270]};
