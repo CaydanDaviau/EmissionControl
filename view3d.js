@@ -190,8 +190,17 @@ function placeholder(){
 // ---- other units (V5): everything in the view's `units` list, at its real size and place ----
 const protos={}, others=new Map();
 const MODEL=t=>t==="dd963"||t==="ddg51"||t==="cg47"?t:null; // hulls with their own model
-function burke(){ const b=buildBurke(THREE).group; b.traverse(o=>{ if(o.material) o.material.clippingPlanes=clip; }); ship.add(b); mk45(49.3,8.5,1); }
-function tico(){ const b=buildTico(THREE).group; b.traverse(o=>{ if(o.material) o.material.clippingPlanes=clip; }); ship.add(b); mk45(53.05,7.5,1); mk45(-72.5,4.1,-1); }
+// imported hulls are flat shaded, which shows every bow plate as its own triangle: average the normals of neighbouring faces that meet at a shallow angle (steeper below the deck line, 30 deg above), sharp edges stay sharp
+function smooth(root){ root.traverse(o=>{ const m=o.isMesh&&o.material; if(!m||!m.isMeshLambertMaterial||!m.flatShading||o.geometry.index) return; const g=o.geometry, P=g.attributes.position, n=P.count, F=n/3, fn=new Float32Array(F*3), ar=new Float32Array(F), key=new Float64Array(n), map=new Map();
+    for(let f=0;f<F;f++){ const i=f*3, ax=P.getX(i), ay=P.getY(i), az=P.getZ(i), ux=P.getX(i+1)-ax, uy=P.getY(i+1)-ay, uz=P.getZ(i+1)-az, vx=P.getX(i+2)-ax, vy=P.getY(i+2)-ay, vz=P.getZ(i+2)-az, cx=uy*vz-uz*vy, cy=uz*vx-ux*vz, cz=ux*vy-uy*vx, l=Math.hypot(cx,cy,cz);
+      if(l>0){ fn[i]=cx/l; fn[i+1]=cy/l; fn[i+2]=cz/l; ar[f]=l; }
+      for(let k=0;k<3;k++){ const kk=((Math.round(P.getX(i+k)*100)+32768)*65536+(Math.round(P.getY(i+k)*100)+32768))*65536+(Math.round(P.getZ(i+k)*100)+32768); key[i+k]=kk; const a=map.get(kk); if(a) a.push(f); else map.set(kk,[f]); } }
+    const N=new Float32Array(n*3), lo=Math.cos(30*Math.PI/180), hi=Math.cos(50*Math.PI/180);
+    for(let i=0;i<n;i++){ const f=(i/3)|0, c=P.getY(i)<9?hi:lo; let x=0, y=0, z=0; for(const q of map.get(key[i])){ if(!ar[q]) continue; const d=fn[f*3]*fn[q*3]+fn[f*3+1]*fn[q*3+1]+fn[f*3+2]*fn[q*3+2]; if(d>c||q===f){ x+=fn[q*3]*ar[q]; y+=fn[q*3+1]*ar[q]; z+=fn[q*3+2]*ar[q]; } }
+      const l=Math.hypot(x,y,z)||1; N[i*3]=x/l; N[i*3+1]=y/l; N[i*3+2]=z/l; }
+    g.setAttribute("normal",new THREE.BufferAttribute(N,3)); m.flatShading=false; m.needsUpdate=true; }); }
+function burke(){ const b=buildBurke(THREE).group; smooth(b); b.traverse(o=>{ if(o.material) o.material.clippingPlanes=clip; }); ship.add(b); mk45(49.3,8.5,1); }
+function tico(){ const b=buildTico(THREE).group; smooth(b); b.traverse(o=>{ if(o.material) o.material.clippingPlanes=clip; }); ship.add(b); mk45(53.05,7.5,1); mk45(-72.5,4.1,-1); }
 const BUILD={ dd963:spruance, ddg51:burke, cg47:tico, ship:placeholder,
   cargo(){ const t=[], d=[], P=[[-90,12,10,9],[55,14,12,9],[78,8,4,11],[92,.2,.1,13]];
     for(let i=0;i<P.length-1;i++){ const [x0,d0,w0,h0]=P[i], [x1,d1,w1,h1]=P[i+1];
@@ -657,7 +666,7 @@ function draw(dt,s){
   if(spin&&s.radar) spin.rotation.y+=dt*1.6;
   const gdt=dt*Math.min(s.rate,4);
   const bowX=(made[kind]&&made[kind].bow)||73;
-  { const bw=made[kind]&&made[kind].bw; if(bw){ const wg=made[kind].wg; wg.position.set(ship.position.x,0,ship.position.z); wg.rotation.set(0,ship.rotation.y,0); wg.visible=sunkT<1; const rn=Math.min(1,Math.max(0,sp0-3)/27), tn=Math.max(-1,Math.min(1,-heel/.1)); const rl=ship.rotation.x; if(made[kind].strip){ made[kind].strip.visible=rn>.04; made[kind].F.sel(rl); } bw.forEach((o,j)=>{ const m=Math.max(.3,Math.min(2,1-.9*(j?1:-1)*tn)); o.visible=rn>.04; o.material.uniforms.H.value=Math.max(.01,2.5*rn*rn*m); if(o.visible) o.userData.upd(rl); }); } }
+  { const bw=made[kind]&&made[kind].bw; if(bw){ const wg=made[kind].wg; wg.position.set(ship.position.x,0,ship.position.z); wg.rotation.set(0,ship.rotation.y,0); wg.visible=sunkT<1; const rn=Math.min(1,Math.max(0,sp0-3)/27), tn=Math.max(-1,Math.min(1,-heel/.1)); const rl=ship.rotation.x; if(made[kind].strip){ made[kind].strip.visible=rn<.25; made[kind].F.sel(rl); } bw.forEach((o,j)=>{ const m=Math.max(.3,Math.min(2,1-.9*(j?1:-1)*tn)); o.visible=rn>.04; o.material.uniforms.H.value=Math.max(.01,2.5*rn*rn*m); if(o.visible) o.userData.upd(rl); }); } }
   stepWake(dt*s.rate,Math.min(1,Math.max(0,sp0)/30),kind==="ddg51"?64:82); stepSpray(gdt,sp0,bowX,made[kind]&&made[kind].F,ship.rotation.x);
   stepFx(gdt,dt,s); stepLand(s); stepUnits(dt,s);
   sunkT=s.sunk?Math.min(40,sunkT+gdt):0; ship.position.y=-sunkT*1.25; // 50 m down: the mastheads go under too
