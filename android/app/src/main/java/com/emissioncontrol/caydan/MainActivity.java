@@ -1,6 +1,10 @@
 package com.emissioncontrol.caydan;
 
 import android.app.Activity;
+import android.app.ActivityManager;
+import android.app.ApplicationExitInfo;
+import android.content.Context;
+import android.content.SharedPreferences;
 import android.graphics.Color;
 import android.os.Bundle;
 import android.view.View;
@@ -22,6 +26,8 @@ public class MainActivity extends Activity {
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE);
         getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Color.BLACK));
+
+        showLastExit();
 
         web = new WebView(this);
         web.setBackgroundColor(Color.BLACK);
@@ -47,6 +53,25 @@ public class MainActivity extends Activity {
         setContentView(web);
 
         if (b == null || web.restoreState(b) == null) web.loadUrl("file:///android_asset/index.html");
+    }
+
+    /** Crash diagnostic: on launch, show why the previous session ended (Android 11+), once per exit. */
+    private void showLastExit() {
+        if (android.os.Build.VERSION.SDK_INT < 30) return;
+        try {
+            ActivityManager am = (ActivityManager) getSystemService(Context.ACTIVITY_SERVICE);
+            java.util.List<ApplicationExitInfo> l = am.getHistoricalProcessExitReasons(null, 0, 1);
+            if (l.isEmpty()) return;
+            ApplicationExitInfo e = l.get(0);
+            SharedPreferences sp = getSharedPreferences("diag", MODE_PRIVATE);
+            if (e.getTimestamp() <= sp.getLong("seen", 0)) return;
+            sp.edit().putLong("seen", e.getTimestamp()).apply();
+            String[] names = {"?", "EXIT_SELF", "SIGNALED", "LOW_MEMORY", "CRASH", "CRASH_NATIVE", "ANR", "INITIALIZATION_FAILURE", "PERMISSION_CHANGE", "EXCESSIVE_RESOURCE_USAGE", "USER_REQUESTED", "USER_STOPPED", "DEPENDENCY_DIED", "OTHER", "FREEZER", "PACKAGE_STATE_CHANGE", "PACKAGE_UPDATED"};
+            int r = e.getReason();
+            String msg = "Last exit: " + (r >= 0 && r < names.length ? names[r] : "reason " + r) + ", status " + e.getStatus()
+                + ", rss " + (e.getRss() / 1024) + " MB, " + e.getDescription();
+            Toast.makeText(this, msg, Toast.LENGTH_LONG).show();
+        } catch (Throwable t) { /* diagnostic only */ }
     }
 
     @Override
