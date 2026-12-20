@@ -245,9 +245,9 @@ function bake(root){ root.updateMatrixWorld(true); const nm=new THREE.Matrix3(),
 // hull-contact foam: a flat white strip along the waterline contour (cut from the hull triangles at y=.3), wider toward the bow
 // the sea's own foam pattern (same maps and weights as the sea shader), scrolled so it streams aft along the hull
 const FOAMGLSL=`uniform sampler2D sea; uniform float t; uniform vec2 off;
- float seaAt(vec2 q,out vec2 g){ vec4 ta=texture2D(sea,q/170.+vec2(t*.024,t*.014)); vec2 wp=(ta.xy-.5)*.05;
+ float seaAt(vec2 q,float k,out vec2 g){ vec4 ta=texture2D(sea,q/170.+vec2(t*.024,t*.014)); vec2 wp=(ta.xy-.5)*.05;
   vec4 tb=texture2D(sea,q/52.+vec2(-t*.055,t*.04)+wp), tc=texture2D(sea,q/15.+vec2(t*.12,-t*.095)-wp*2.);
-  g=(ta.xy-.5)*3.4+(tb.xy-.5)*3.+(tc.xy-.5)*2.; return tb.z*.6+tc.z*.55+(ta.w-.5)*.9+(tb.w-.5)*.5; }`;
+  g=((ta.xy-.5)*3.4+(tb.xy-.5)*3.*(1.-smoothstep(300.,2500.,k))+(tc.xy-.5)*2.*(1.-smoothstep(120.,1200.,k)))*(1.-.5*smoothstep(1500.,6000.,k)); return tb.z*.6+tc.z*.55+(ta.w-.5)*.9+(tb.w-.5)*.5; }`;
 function foam(root){ root.updateMatrixWorld(true); const Y0=.3, seg=[], q=[new THREE.Vector3(),new THREE.Vector3(),new THREE.Vector3()]; let x0=1e9, x1=-1e9;
   root.traverse(o=>{ if(!o.isMesh||!o.material||!o.material.userData.ship) return; const g=o.geometry, P=g.attributes.position, I=g.index, nT=(I?I.count:P.count)/3;
     for(let t=0;t<nT;t++){ for(let k=0;k<3;k++) q[k].fromBufferAttribute(P,I?I.getX(t*3+k):t*3+k).applyMatrix4(o.matrixWorld);
@@ -260,24 +260,28 @@ function foam(root){ root.updateMatrixWorld(true); const Y0=.3, seg=[], q=[new T
   const g=new THREE.BufferGeometry(); g.setAttribute("position",new THREE.Float32BufferAttribute(pos,3)); g.setAttribute("fo",new THREE.Float32BufferAttribute(fo,1));
   const m=new THREE.Mesh(g,new THREE.ShaderMaterial({side:THREE.DoubleSide,uniforms:{sea:back.uniforms.sea,t:back.uniforms.t,off:back.uniforms.off},
     vertexShader:"attribute float fo; varying float vf; varying vec2 vp; void main(){ vf=fo; vp=(modelMatrix*vec4(position,1.)).xz; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }",
-    fragmentShader:"precision highp float; varying float vf; varying vec2 vp; "+FOAMGLSL+" void main(){ vec2 g; float fm=seaAt(vp+off,g); if(fm+(1.-vf)*.62<1.2) discard; gl_FragColor=vec4(.9,.95,.97,1.); }"})); m.frustumCulled=false; root.add(m);
+    fragmentShader:"precision highp float; varying float vf; varying vec2 vp; "+FOAMGLSL+" void main(){ vec2 g; float fm=seaAt(vp+off,0.,g); if(fm+(1.-vf)*.62<1.2) discard; gl_FragColor=vec4(.9,.95,.97,1.); }"})); m.frustumCulled=false; root.add(m);
   const BS=2, hwT=new Float32Array(Math.ceil((x1-x0)/BS)+2); for(const [a,b] of seg) for(const e of [a,b]){ const i=Math.round((e[0]-x0)/BS); hwT[i]=Math.max(hwT[i],Math.abs(e[1])); }
   return {x0,x1,hw:x=>{ const i=Math.max(0,Math.min(hwT.length-1,Math.round((x-x0)/BS))); let k=i; while(k>0&&!hwT[k]) k--; return hwT[k]; }}; }
 // bow wave: a raised sheet of white water on each side, climbing the hull at the stem and falling away aft; its height follows speed and the turn (scale.y, set every frame)
-function bowWave(root,F){ const NU=52, NV=12, out=[], X1=F.x1,
+function bowWave(root,F){ const L=F.x1-F.x0, NU=96, NV=12, out=[], X1=F.x1, DM=L*1.1,
   mk=()=>new THREE.ShaderMaterial({side:THREE.DoubleSide,uniforms:{sea:back.uniforms.sea,t:back.uniforms.t,off:back.uniforms.off,H:{value:1}},
-    // arch profile across the wave: sea level at the hull, a crest a few metres out, back to sea level further out (the crest does not touch the hull)
-    vertexShader:"attribute float s; attribute float hw0; attribute float pf; attribute float sd; varying float vh; varying vec3 vW,vN; uniform float H; void main(){ vec3 p=position; float W=(4.+3.*H*pf)*(.45+.55*pf), a=pow(s,.6), pr=sin(3.14159*a); p.z=sd*(hw0+s*W); p.y=-.1+H*pf*pr; vh=pf*pr;"+
-      " float dy=H*pf*cos(3.14159*a)*3.14159*.6*pow(max(s,.03),-.4)/W; vN=mat3(modelMatrix)*normalize(vec3(0.,1.,-sd*dy)); vW=(modelMatrix*vec4(p,1.)).xyz; gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.); }",
-    fragmentShader:"precision highp float; varying float vh; varying vec3 vW,vN; "+FOAMGLSL+` void main(){ vec2 g; float fm=seaAt(vW.xz+off,g); vec3 d=normalize(vW-cameraPosition);
-      g=g*.55-vN.xz/(max(vN.y,.2)*.9); vec3 N=normalize(vec3(-g.x*.9,1.,-g.y*.9)); float nv=clamp(dot(N,-d),0.,1.), fr=clamp(.03+pow(1.-nv,4.)*.97,0.,1.);
+    // arch profile across the wave (zero slope at both edges): sea level at the hull, a crest a few metres out, back to sea level further out. Runs the whole ship length, widening gradually aft.
+    vertexShader:"attribute float s; attribute float hw0; attribute float pf; attribute float sd; attribute float wv; varying float vh; varying vec3 vW,vN; uniform float H; void main(){ vec3 p=position; float a=pow(s,.6), sn=sin(3.14159*a), pr=sn*sn; p.z=sd*(hw0+s*wv); p.y=-.1+H*pf*pr; vh=pf*pr*min(1.,H*.25);"+
+      " float dy=H*pf*sin(6.28318*a)*3.14159*.6*pow(max(s,.03),-.4)/wv; vN=mat3(modelMatrix)*normalize(vec3(0.,1.,-sd*dy)); vW=(modelMatrix*vec4(p,1.)).xyz; gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.); }",
+    // same shading chain as the sea shader (maps, distance fades, fresnel, sun glint, foam, haze) so the wave's edge and the sea are the same colour
+    fragmentShader:"precision highp float; varying float vh; varying vec3 vW,vN; "+FOAMGLSL+` void main(){ vec3 dv=vW-cameraPosition; float k=length(dv); vec3 d=dv/k; vec2 g; float fm=seaAt(vW.xz+off,k,g);
+      g+=-vN.xz*2.6/(max(vN.y,.2)*.9); vec3 N=normalize(vec3(-g.x*.9,1.,-g.y*.9)); float hi=smoothstep(70.,320.,cameraPosition.y), nv=clamp(dot(N,-d),0.,1.), fr=clamp(.03+pow(1.-nv,4.)*.97,0.,1.);
       vec3 wc=mix(vec3(.015,.11,.2),vec3(.04,.27,.41),clamp(.5+g.x*.5+g.y*.35,0.,1.)), c=mix(wc,vec3(.42,.58,.72),fr*.7);
-      float k=1.1*vh*vh; c=mix(c,vec3(.9,.95,.97),smoothstep(1.17-k,1.32-k,fm)*.8); c*=.9+.2*clamp(dot(g,vec2(.5,.8))*.5+.5,0.,1.); gl_FragColor=vec4(c,1.); }`});
-  for(const side of [-1,1]){ const pos=[], sv=[], hv=[], pv=[], dv=[], ix=[];
-    for(let i=0;i<=NU;i++){ const dd=-5+i/NU*51, x=X1-dd, hw=dd<0?F.hw(X1)*Math.max(0,1+dd/5):F.hw(x), t1=Math.max(0,Math.min(1,(dd+5)/7)), t2=Math.max(0,Math.min(1,(dd-4)/42)), pf=t1*t1*(3-2*t1)*(1-t2*t2*(3-2*t2));
-      for(let j=0;j<=NV;j++){ pos.push(x,0,0); sv.push(j/NV); hv.push(hw); pv.push(pf); dv.push(side); } }
+      vec3 L=normalize(vec3(.5,.8,.6)), Rf=reflect(d,N); c+=vec3(1.,.95,.85)*pow(max(dot(Rf,L),0.),500.)*.8*(1.-smoothstep(1500.,8000.,k))*(1.-.7*hi);
+      c+=vec3(.05,.1,.12)*vh; float kf=1.15*vh*vh; c=mix(c,vec3(.9,.95,.97),smoothstep(1.17-kf,1.32-kf,fm)*.8*(1.-smoothstep(200.,1600.,k))*(1.-.4*hi));
+      c*=.9+.2*clamp(dot(g,vec2(.5,.8))*.5+.5,0.,1.); c=mix(c,vec3(.8,.87,.92),smoothstep(400.,6000.,k)*.8); gl_FragColor=vec4(c,1.); }`});
+  for(const side of [-1,1]){ const pos=[], sv=[], hv=[], pv=[], dv=[], wv=[], ix=[];
+    for(let i=0;i<=NU;i++){ const dd=-5+i/NU*(DM+5), x=X1-dd, hw=dd<0?F.hw(X1)*Math.max(0,1+dd/5):F.hw(x), t1=Math.max(0,Math.min(1,(dd+5)/7)), sm=(a,b,v)=>{ const u=Math.max(0,Math.min(1,(v-a)/(b-a))); return u*u*(3-2*u); },
+        pf=t1*t1*(3-2*t1)*(1-.7*sm(3,L*.9,dd))*(1-sm(L*.9,DM,dd)), w=2.5+7*sm(-5,L*.8,dd);
+      for(let j=0;j<=NV;j++){ pos.push(x,0,0); sv.push(j/NV); hv.push(hw); pv.push(pf); dv.push(side); wv.push(w); } }
     for(let i=0;i<NU;i++) for(let j=0;j<NV;j++){ const a=i*(NV+1)+j, b=a+NV+1; ix.push(a,b,a+1,a+1,b,b+1); }
-    const g=new THREE.BufferGeometry(); g.setAttribute("position",new THREE.Float32BufferAttribute(pos,3)); g.setAttribute("s",new THREE.Float32BufferAttribute(sv,1)); g.setAttribute("hw0",new THREE.Float32BufferAttribute(hv,1)); g.setAttribute("pf",new THREE.Float32BufferAttribute(pv,1)); g.setAttribute("sd",new THREE.Float32BufferAttribute(dv,1)); g.setIndex(ix);
+    const g=new THREE.BufferGeometry(); g.setAttribute("position",new THREE.Float32BufferAttribute(pos,3)); g.setAttribute("s",new THREE.Float32BufferAttribute(sv,1)); g.setAttribute("hw0",new THREE.Float32BufferAttribute(hv,1)); g.setAttribute("pf",new THREE.Float32BufferAttribute(pv,1)); g.setAttribute("sd",new THREE.Float32BufferAttribute(dv,1)); g.setAttribute("wv",new THREE.Float32BufferAttribute(wv,1)); g.setIndex(ix);
     const m=new THREE.Mesh(g,mk()); m.frustumCulled=false; m.visible=false; root.add(m); out.push(m); }
   return out; }
 function use(type){
