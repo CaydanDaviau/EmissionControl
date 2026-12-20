@@ -45,18 +45,22 @@ const SHIPTEX=(()=>{ const N=512, c=document.createElement("canvas"); c.width=c.
   for(let k=0;k<70;k++){ const px=r()*N, py=r()*N, len=60+r()*220, w=1.5+r()*4, a=.04+r()*.07, dk=r()<.8;
     wrap(()=>{ x.strokeStyle=dk?"rgba(0,0,0,"+a+")":"rgba(255,255,255,"+a*.7+")"; x.lineWidth=w; x.beginPath(); x.moveTo(px,py); x.lineTo(px+(r()-.5)*6,py+len); x.stroke(); }); }
   const t=new THREE.CanvasTexture(c); t.wrapS=t.wrapT=THREE.RepeatWrapping; t.anisotropy=4; t.needsUpdate=true; return t; })();
-function shade(sh){ sh.uniforms.sunW=SUNW; sh.uniforms.shipTex={value:SHIPTEX};
-  sh.vertexShader=sh.vertexShader.replace("void main() {","varying float vWY;\nattribute float bk;\nvarying float vBk;\nvarying vec3 vLP;\nvoid main() {").replace("#include <begin_vertex>","#include <begin_vertex>\nvWY=(modelMatrix*vec4(transformed,1.)).y; vBk=bk; vLP=transformed;");
-  sh.fragmentShader=sh.fragmentShader.replace("void main() {","varying float vWY;\nvarying float vBk;\nvarying vec3 vLP;\nuniform sampler2D shipTex;\nuniform vec3 sunW;\nvoid main() {").replace("#include <opaque_fragment>",`
+function shade(sh){ sh.uniforms.sunW=SUNW; sh.uniforms.aoTex={value:null}; sh.uniforms.aoMin={value:new THREE.Vector3()}; sh.uniforms.aoSz={value:new THREE.Vector3(1,1,1)}; sh.uniforms.aoInv={value:new THREE.Matrix4()}; sh.uniforms.aoOn={value:0}; this.userData.sh=sh; sh.uniforms.shipTex={value:SHIPTEX};
+  sh.vertexShader=sh.vertexShader.replace("void main() {","varying float vWY;\nvarying vec3 vSP;\nuniform mat4 aoInv;\nattribute float bk;\nvarying float vBk;\nvarying vec3 vLP;\nvoid main() {").replace("#include <begin_vertex>","#include <begin_vertex>\nvWY=(modelMatrix*vec4(transformed,1.)).y; vSP=(aoInv*modelMatrix*vec4(transformed,1.)).xyz; vBk=bk; vLP=transformed;");
+  sh.fragmentShader=sh.fragmentShader.replace("void main() {","varying float vWY;\nvarying vec3 vSP;\nuniform highp sampler3D aoTex;\nuniform vec3 aoMin;\nuniform vec3 aoSz;\nuniform float aoOn;\nfloat aoAt(vec3 p){ return texture(aoTex,(p-aoMin)/aoSz).r; }\nvarying float vBk;\nvarying vec3 vLP;\nuniform sampler2D shipTex;\nuniform vec3 sunW;\nvoid main() {").replace("#include <opaque_fragment>",`
   { outgoingLight=mix(outgoingLight,diffuseColor.rgb*1.15,.08); // matte paint: lighting softened a little, real sun / sky shading otherwise
     vec3 an=pow(abs(normalize(cross(dFdx(vLP),dFdy(vLP)))),vec3(4.)); an/=an.x+an.y+an.z;
     float tx=texture2D(shipTex,vLP.zy*.2).r*an.x+texture2D(shipTex,vLP.xz*.2).r*an.y+texture2D(shipTex,vLP.xy*.2).r*an.z;
     outgoingLight*=1.+(tx-.5)*.7;
+    if(aoOn>.5){ vec3 n=normalize(cross(dFdx(vSP),dFdy(vSP))); if(aoAt(vSP+n*.8)>.3) n=-n; vec3 t=normalize(cross(n,abs(n.y)<.9?vec3(0.,1.,0.):vec3(1.,0.,0.))), b=cross(n,t); float o=0.;
+      vec3 d0=normalize(n+t*.8), d1=normalize(n-t*.8), d2=normalize(n+b*.8), d3=normalize(n-b*.8);
+      o+=aoAt(vSP+n*1.4)+aoAt(vSP+n*3.5)*.7+aoAt(vSP+d0*1.4)+aoAt(vSP+d0*3.5)*.7+aoAt(vSP+d1*1.4)+aoAt(vSP+d1*3.5)*.7+aoAt(vSP+d2*1.4)+aoAt(vSP+d2*3.5)*.7+aoAt(vSP+d3*1.4)+aoAt(vSP+d3*3.5)*.7;
+      outgoingLight*=1.-clamp(o*.14,0.,.7); }
     outgoingLight=mix(vec3(.133,.153,.173),outgoingLight,smoothstep(.85,1.15,vWY)); }
   #include <opaque_fragment>`); }
 const M=c=>{ const m=new THREE.MeshLambertMaterial({color:c,flatShading:true,clippingPlanes:clip,side:THREE.DoubleSide}); m.onBeforeCompile=shade; m.userData.ship=true; return m; };
 const mastM=new THREE.MeshBasicMaterial({color:0xd6dbde,clippingPlanes:clip,transparent:true,opacity:.8,blending:THREE.NoBlending}), pipeM=M(0x8b807a);
-const hullM=M(0x6f757b), deckM=M(0x565b60), supM=M(0x6f757b), darkM=M(0x4a5157), blackM=M(0x22272c), lightM=M(0xe4e8ea);
+const hullM=M(0x6f757b), deckM=M(0x45494e), supM=M(0x6f757b), darkM=M(0x4a5157), blackM=M(0x22272c), lightM=M(0xe4e8ea);
 const lineM=new THREE.LineBasicMaterial({color:0x39434b,clippingPlanes:clip,transparent:true,opacity:.8,blending:THREE.NoBlending}), edgeM=new THREE.LineBasicMaterial({color:0x6b7177,clippingPlanes:clip,transparent:true,opacity:.8,blending:THREE.NoBlending});
 function mesh(g,m,x,y,z){ const o=new THREE.Mesh(g,m); o.position.set(x||0,y||0,z||0); o.add(new THREE.LineSegments(new THREE.EdgesGeometry(g,30),edgeM)); ship.add(o); return o; }
 const box=(x,y,z,l,h,w,m)=>mesh(new THREE.BoxGeometry(l,h,w),m||supM,x,y+h/2,z); // y = base height
@@ -212,7 +216,7 @@ function smooth(root){ root.traverse(o=>{ const m=o.isMesh&&o.material; if(!m||!
 // helicopter pad on the Ticonderoga flight deck (plan drawing: outer circle, fore-aft and cross line); height found by dropping a ray onto the deck
 function heliPad(b,cx,cz,r){ b.updateMatrixWorld(true); const rc=new THREE.Raycaster(new THREE.Vector3(cx+r*.95,30,cz+r*.35),new THREE.Vector3(0,-1,0)), h=rc.intersectObject(b,true).find(q=>q.object.isMesh); if(!h) return; const y=h.point.y+.04,
     mat=new THREE.MeshBasicMaterial({color:0xe4e8ea,clippingPlanes:clip,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3}), add=g=>{ g.rotateX(-Math.PI/2); const o=new THREE.Mesh(g,mat); o.position.set(cx,y,cz); b.add(o); };
-  { const pm=M(0x4a4f54); pm.polygonOffset=true; pm.polygonOffsetFactor=pm.polygonOffsetUnits=-2; const g=new THREE.PlaneGeometry(14.8,12); g.rotateX(-Math.PI/2); const o=new THREE.Mesh(g,pm); o.position.set(cx-.15,y-.01,cz); b.add(o); } // non-skid deck, darker than the hull grey
+  { const pm=M(0x3a3e42); pm.polygonOffset=true; pm.polygonOffsetFactor=pm.polygonOffsetUnits=-2; const g=new THREE.PlaneGeometry(14.8,12); g.rotateX(-Math.PI/2); const o=new THREE.Mesh(g,pm); o.position.set(cx-.15,y-.01,cz); b.add(o); } // non-skid deck, darker than the hull grey
   add(new THREE.RingGeometry(r-.22,r+.22,72)); add(new THREE.PlaneGeometry(2*r,.3)); add(new THREE.PlaneGeometry(.3,r*1.1)); }
 function panelLines(root){ root.traverse(o=>{ if(o.isLineSegments&&o.parent&&o.parent.isMesh){ o.material=o.material.clone(); o.material.color.set(0x6b7177); } }); }
 function burke(){ const b=buildBurke(THREE).group; smooth(b); panelLines(b); b.traverse(o=>{ if(o.material) o.material.clippingPlanes=clip; }); ship.add(b); mk45(49.3,8.5,1); }
@@ -261,7 +265,17 @@ function cycleLook(step){
   setLook(L[(L.indexOf(look)+step+L.length)%L.length]); }
 const made={};
 // baked shading (a vertex attribute, 0 = none): undersides of decks and overhangs, and the lower walls of the superstructure, are darker
-function bake(root){ root.updateMatrixWorld(true); const nm=new THREE.Matrix3(), v=new THREE.Vector3(), n=new THREE.Vector3(), S=(a,b,x)=>{ const t=Math.max(0,Math.min(1,(x-a)/(b-a))); return t*t*(3-2*t); };
+function buildAO(root){ root.updateMatrixWorld(true); const inv=new THREE.Matrix4().copy(root.matrixWorld).invert(), tris=[], v=new THREE.Vector3(), mn=new THREE.Vector3(1e9,1e9,1e9), mx=new THREE.Vector3(-1e9,-1e9,-1e9);
+  root.traverse(o=>{ if(!o.isMesh||!o.material||!o.material.userData.ship) return; const g=o.geometry, P=g.attributes.position, I=g.index, nT=(I?I.count:P.count)/3, m=new THREE.Matrix4().multiplyMatrices(inv,o.matrixWorld);
+    for(let t=0;t<nT;t++){ const T=[]; for(let k=0;k<3;k++){ v.fromBufferAttribute(P,I?I.getX(t*3+k):t*3+k).applyMatrix4(m); T.push(v.x,v.y,v.z); mn.min(v); mx.max(v); } tris.push(T); } });
+  if(!tris.length) return null; mn.subScalar(4).floor(); mx.addScalar(4).ceil(); const W=mx.x-mn.x, H=mx.y-mn.y, D=mx.z-mn.z, a=new Uint8Array(W*H*D), at=(x,y,z)=>{ const i=Math.floor(x-mn.x), j=Math.floor(y-mn.y), k=Math.floor(z-mn.z); if(i>=0&&j>=0&&k>=0&&i<W&&j<H&&k<D) a[i+W*(j+H*k)]=255; };
+  for(const T of tris){ const L=Math.max(Math.hypot(T[3]-T[0],T[4]-T[1],T[5]-T[2]),Math.hypot(T[6]-T[0],T[7]-T[1],T[8]-T[2]),Math.hypot(T[6]-T[3],T[7]-T[4],T[8]-T[5])), n=Math.min(400,Math.ceil(L/.5)+1);
+    for(let i=0;i<=n;i++) for(let j=0;j<=n-i;j++){ const u=i/n, w=j/n, c=1-u-w; at(T[0]*c+T[3]*u+T[6]*w,T[1]*c+T[4]*u+T[7]*w,T[2]*c+T[5]*u+T[8]*w); } }
+  const tex=new THREE.Data3DTexture(a,W,H,D); tex.format=THREE.RedFormat; tex.type=THREE.UnsignedByteType; tex.minFilter=tex.magFilter=THREE.LinearFilter; tex.wrapS=tex.wrapT=tex.wrapR=THREE.ClampToEdgeWrapping; tex.unpackAlignment=1; tex.needsUpdate=true;
+  return {tex,mn,sz:new THREE.Vector3(W,H,D)}; }
+function bake(root){ root.updateMatrixWorld(true); const ao=buildAO(root); if(ao) root.traverse(o=>{ if(!o.isMesh||!o.material||!o.material.userData.ship) return; const M0=o.material; o.onBeforeRender=()=>{ const sh=M0.userData.sh; if(!sh) return; sh.uniforms.aoTex.value=ao.tex; sh.uniforms.aoMin.value.copy(ao.mn); sh.uniforms.aoSz.value.copy(ao.sz); sh.uniforms.aoInv.value.copy(root.matrixWorld).invert(); sh.uniforms.aoOn.value=1; }; o.onAfterRender=()=>{ const sh=M0.userData.sh; if(sh) sh.uniforms.aoOn.value=0; }; });
+  bakeShade(root); }
+function bakeShade(root){ root.updateMatrixWorld(true); const nm=new THREE.Matrix3(), v=new THREE.Vector3(), n=new THREE.Vector3(), S=(a,b,x)=>{ const t=Math.max(0,Math.min(1,(x-a)/(b-a))); return t*t*(3-2*t); };
   root.traverse(o=>{ if(!o.isMesh||!o.material||!o.material.userData.ship) return; let g=o.geometry; if(g.attributes.bk) o.geometry=g=g.clone(); if(!g.attributes.normal) g.computeVertexNormals();
     const P=g.attributes.position, N=g.attributes.normal, B=new Float32Array(P.count); nm.getNormalMatrix(o.matrixWorld);
     for(let i=0;i<P.count;i++){ v.fromBufferAttribute(P,i).applyMatrix4(o.matrixWorld); n.fromBufferAttribute(N,i).applyMatrix3(nm).normalize();
