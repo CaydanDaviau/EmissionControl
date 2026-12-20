@@ -259,16 +259,15 @@ function foam(root,all){ root.updateMatrixWorld(true); const Y0=.3, seg=[], q=[n
   return {x0,x1,hw:x=>{ const i=Math.max(0,Math.min(hwT.length-1,Math.round((x-x0)/BS))); let k=i; while(k>0&&!hwT[k]) k--; return hwT[k]; }}; }
 // bow wave: a raised sheet of white water on each side, climbing the hull at the stem and falling away aft; its height follows speed and the turn (scale.y, set every frame)
 function bowWave(root,F){ const L=70, NU=40, NV=5, out=[], x1=F.x1;
-  const mat=new THREE.ShaderMaterial({side:THREE.DoubleSide,transparent:true,blending:THREE.NoBlending,uniforms:{t:back.uniforms.t},
+  const mat=new THREE.ShaderMaterial({side:THREE.DoubleSide,transparent:false,uniforms:{t:back.uniforms.t},
     vertexShader:"attribute vec2 hv; varying vec3 vp; varying vec2 vh; void main(){ vp=position; vh=hv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }",
     fragmentShader:`precision highp float; varying vec3 vp; varying vec2 vh; uniform float t;
     float h(vec2 p){ return fract(sin(dot(p,vec2(41.3,289.1)))*43758.5453); }
     float n(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y); }
     void main(){ float f=n(vp.xz*.8+vec2(-t*1.2,0.))*.65+n(vp.xz*2.4+t*.7)*.35; float c=vh.x, w=vh.y; // c: 1 at the hull, 0 at the outer edge; w: 1 at the stem, fading aft
-      if(c<.12&&f<.55) discard;
-      float fm=clamp(c*.7+w*.9+f*.5-.45,0.,1.);
-      vec3 water=mix(vec3(.30,.55,.62),vec3(.5,.74,.8),c);
-      gl_FragColor=vec4(mix(water,vec3(.97,.99,1.),smoothstep(.35,.7,fm)),.85); }`});
+      float fm=clamp(c*c*.9+w*.6+f*.6-.62,0.,1.);
+      vec3 water=mix(vec3(.07,.25,.37),vec3(.36,.62,.72),pow(c,1.5)); water*=.85+.3*n(vp.xz*.5-vec2(t*.8,0.));
+      gl_FragColor=vec4(mix(water,vec3(.95,.98,1.),smoothstep(.3,.6,fm)),1.); }`});
   const hwS=x=>(F.hw(x-2)+F.hw(x)+F.hw(x+2))/3;
   for(const side of [-1,1]){ const pos=[], hv=[], ix=[];
     for(let i=0;i<=NU;i++){ const a=L*(1-i/NU), x=x1-a, hw=hwS(x), d=(hwS(x+4)-hwS(x-4))/8, nl=Math.hypot(d,1), nx=-d/nl, nz=side/nl; // a: metres behind the stem; (nx,nz): outward normal
@@ -371,10 +370,10 @@ const back=new THREE.ShaderMaterial({depthTest:false,depthWrite:false,
     float o=-sign(l.y)*turn, m=clamp(1.+1.3*o,.2,2.6); // turning: the outer side digs in (more foam), the inner side less
     if(l.x>-70.&&l.x<70.&&z>hw&&z<hw+7.&&f>.2) c*=1.-.12*run*m; // water pushed aside along the hull
     float bx=l.x-bow; // metres behind the stem
-    if(bx<1.&&bx>-75.){ // bow wave: a raised, foaming crest that runs back along the hull and fans out a little, a rolled arc ahead of the stem; bigger with speed and on the outer side of a turn
-      float zz=z, zc=hw+1.6+2.6*run+max(0.,-bx)*.04, wd=2.6+4.*run*m;
+    if(bx<9.&&bx>-75.){ // bow wave: a raised, foaming crest that runs back along the hull and fans out a little, a rolled arc ahead of the stem; bigger with speed and on the outer side of a turn
+      float zz=bx>0.?length(vec2(bx*1.4,z)):z, zc=hw+1.6+2.6*run+max(0.,-bx)*.04, wd=2.6+4.*run*m;
       float cr=exp(-pow((zz-zc)/wd,2.)), tr=exp(-pow((zz-zc-wd*1.7)/(wd*1.1),2.));
-      float amt=run*m*cr*smoothstep(-75.,-8.,bx)*(1.-smoothstep(-1.,1.,bx))*1.9;
+      float amt=run*m*cr*smoothstep(-75.,-8.,bx)*(1.-smoothstep(1.,9.,bx))*1.9;
       float fn=n(q*.55+t*.9)*.65+n(q*1.8-t*1.3)*.45;
       c=mix(c,vec3(.04,.2,.3),clamp(run*m*tr*smoothstep(-70.,-15.,bx)*.35,0.,.4));   // trough outside the crest
       c+=vec3(.1,.17,.2)*amt;                                                           // raised, lit water
@@ -646,7 +645,7 @@ function draw(dt,s){
   if(spin&&s.radar) spin.rotation.y+=dt*1.6;
   const gdt=dt*Math.min(s.rate,4);
   const bowX=(made[kind]&&made[kind].bow)||73;
-  { const bw=made[kind]&&made[kind].bw; if(bw){ const rn=Math.min(1,Math.max(0,sp0-3)/27), tn=Math.max(-1,Math.min(1,-heel/.1)); bw.forEach((o,j)=>{ const m=Math.max(.2,Math.min(1.7,1-1.4*(j?1:-1)*tn)); o.visible=false; o.scale.y=Math.max(.01,4.5*rn*rn*m); }); } }
+  { const bw=made[kind]&&made[kind].bw; if(bw){ const rn=Math.min(1,Math.max(0,sp0-3)/27), tn=Math.max(-1,Math.min(1,-heel/.1)); bw.forEach((o,j)=>{ const m=Math.max(.2,Math.min(1.7,1-1.4*(j?1:-1)*tn)); o.visible=rn>.04; o.scale.y=Math.max(.01,4.5*rn*rn*m); }); } }
   stepWake(dt*s.rate,Math.min(1,Math.max(0,sp0)/30),kind==="ddg51"?64:82); stepSpray(gdt,sp0,bowX,made[kind]&&made[kind].fh);
   stepFx(gdt,dt,s); stepLand(s); stepUnits(dt,s);
   sunkT=s.sunk?Math.min(40,sunkT+gdt):0; ship.position.y=-sunkT*1.25; // 50 m down: the mastheads go under too
