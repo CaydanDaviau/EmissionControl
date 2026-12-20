@@ -257,7 +257,7 @@ function foam(root){ root.updateMatrixWorld(true); const Y0=.3, tri=[], v=new TH
         if((a-Y0)*(b-Y0)<0){ const f=(Y0-a)/(b-a), y=T[k*3+1]+(T[k2*3+1]-T[k*3+1])*f, z=T[k*3+2]+(T[k2*3+2]-T[k*3+2])*f; c.push([T[k*3]+(T[k2*3]-T[k*3])*f, z*c0+y*s0]); } }
       if(c.length===2&&(c[0][0]!==c[1][0]||c[0][1]!==c[1][1])) seg.push(c); } return seg; };
   const s0=cut(0); if(!s0.length) return; let x0=1e9, x1=-1e9; for(const [a,b] of s0){ x0=Math.min(x0,a[0],b[0]); x1=Math.max(x1,a[0],b[0]); }
-  const cx=(x0+x1)/2, BS=2, nB=Math.ceil((x1-x0)/BS)+2, PM=.18, N=25, ST=2*PM/(N-1), strip=new THREE.Group(), TP=[], TN=[], ms=[];
+  const cx=(x0+x1)/2, nB=Math.ceil((x1-x0)/2)+1, BS=(x1-x0)/(nB-1), PM=.18, N=25, ST=2*PM/(N-1), strip=new THREE.Group(), TP=[], TN=[], ms=[];
   const mat=new THREE.ShaderMaterial({side:THREE.DoubleSide,uniforms:{sea:back.uniforms.sea,t:back.uniforms.t,off:back.uniforms.off},
     vertexShader:"attribute float fo; varying float vf; varying vec2 vp; void main(){ vf=fo; vp=(modelMatrix*vec4(position,1.)).xz; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }",
     fragmentShader:"precision highp float; varying float vf; varying vec2 vp; "+FOAMGLSL+" void main(){ vec2 g; float fm=seaAt(vp+off,0.,g); if(fm+(1.-vf)*.62<1.2) discard; gl_FragColor=vec4(.9,.95,.97,1.); }"});
@@ -266,12 +266,14 @@ function foam(root){ root.updateMatrixWorld(true); const Y0=.3, tri=[], v=new TH
     for(const [a,b] of seg){ let dx=b[0]-a[0], dz=b[1]-a[1]; const l=Math.hypot(dx,dz); let nx=-dz/l, nz=dx/l; if(nx*((a[0]+b[0])/2-cx)+nz*(a[1]+b[1])/2<0){ nx=-nx; nz=-nz; }
       const w=k=>.5+1.8*Math.pow(Math.max(0,((k-x0)/(x1-x0)-.6)/.4),1.5), wa=w(a[0]), wb=w(b[0]), y=.12;
       pos.push(a[0],y,a[1],b[0],y,b[1],a[0]+nx*wa,y,a[1]+nz*wa, b[0],y,b[1],b[0]+nx*wb,y,b[1]+nz*wb,a[0]+nx*wa,y,a[1]+nz*wa); fo.push(0,0,1,0,1,1);
-      for(const e of [a,b]){ const i=Math.max(0,Math.min(nB-1,Math.round((e[0]-x0)/BS))); if(e[1]>0) tp[i]=Math.max(tp[i],e[1]); else tn[i]=Math.max(tn[i],-e[1]); } }
+      const xa=Math.min(a[0],b[0]), xb=Math.max(a[0],b[0]); // exact half-width at each station x where the contour crosses it
+      if(xb>xa) for(let i=Math.max(0,Math.ceil((xa-x0)/BS)), xi; i<nB&&(xi=x0+i*BS)<=xb; i++){ const z=a[1]+(b[1]-a[1])*(xi-a[0])/(b[0]-a[0]); if(z>0) tp[i]=Math.max(tp[i],z); else tn[i]=Math.max(tn[i],-z); } }
+    for(const A of [tp,tn]){ A[nB-1]=0; let k0=-1; for(let i=0;i<nB-1;i++) if(A[i]>0){ k0=i; break; } if(k0<0) continue; for(let i=0;i<k0;i++) A[i]=A[k0]; for(let i=k0+1;i<nB-1;i++) if(!A[i]) A[i]=A[i-1]; } // stem = 0 at x1, gaps filled
     TP.push(tp); TN.push(tn);
     const g=new THREE.BufferGeometry(); g.setAttribute("position",new THREE.Float32BufferAttribute(pos,3)); g.setAttribute("fo",new THREE.Float32BufferAttribute(fo,1));
     const m=new THREE.Mesh(g,mat); m.frustumCulled=false; m.position.y=-.09; m.visible=false; strip.add(m); ms.push(m); } // level frame, at the water
   let cur=-1; const sel=ph=>{ const i=Math.max(0,Math.min(N-1,Math.round((ph+PM)/ST))); if(i!==cur){ if(cur>=0) ms[cur].visible=false; ms[i].visible=true; cur=i; } };
-  const q=(A,x)=>{ let k=Math.max(0,Math.min(nB-1,Math.round((x-x0)/BS))); while(k>0&&!A[k]) k--; return A[k]; };
+  const q=(A,x)=>{ const u=Math.max(0,Math.min(nB-1,(x-x0)/BS)), i=Math.floor(u), j=Math.min(nB-1,i+1), f=u-i; return A[i]*(1-f)+A[j]*f; };
   return {x0,x1,strip,sel,hw:(x,ph,sd)=>{ const u=Math.max(0,Math.min(N-1,(ph+PM)/ST)), i=Math.floor(u), j=Math.min(N-1,i+1), f=u-i, A=sd>0?TP:TN; return q(A[i],x)*(1-f)+q(A[j],x)*f; }}; }
 // bow wave: a raised sheet of white water on each side, climbing the hull at the stem and falling away aft; its height follows speed and the turn (scale.y, set every frame)
 function bowWave(root,F){ const L=F.x1-F.x0, NU=96, NV=12, out=[], X1=F.x1, DM=L*1.1,
@@ -293,7 +295,7 @@ function bowWave(root,F){ const L=F.x1-F.x0, NU=96, NV=12, out=[], X1=F.x1, DM=L
       for(let j=0;j<=NV;j++){ pos.push(x,0,0); sv.push(j/NV); hv.push(0); pv.push(pf); dv.push(side); wv.push(w); tv.push(tp); } }
     for(let i=0;i<NU;i++) for(let j=0;j<NV;j++){ const a=i*(NV+1)+j, b=a+NV+1; ix.push(a,b,a+1,a+1,b,b+1); }
     const g=new THREE.BufferGeometry(); g.setAttribute("position",new THREE.Float32BufferAttribute(pos,3)); g.setAttribute("s",new THREE.Float32BufferAttribute(sv,1)); g.setAttribute("hw0",new THREE.Float32BufferAttribute(hv,1)); g.setAttribute("pf",new THREE.Float32BufferAttribute(pv,1)); g.setAttribute("sd",new THREE.Float32BufferAttribute(dv,1)); g.setAttribute("wv",new THREE.Float32BufferAttribute(wv,1)); g.setAttribute("tip",new THREE.Float32BufferAttribute(tv,1)); g.setIndex(ix);
-    const ha=g.attributes.hw0, upd=ph=>{ for(let i=0;i<=NU;i++){ const h=F.hw(xs[i],ph,side)*ks[i]; for(let j=0;j<=NV;j++) ha.array[i*(NV+1)+j]=h; } ha.needsUpdate=true; }; // wave starts at the real waterline of the rolled hull
+    const ha=g.attributes.hw0, upd=ph=>{ for(let i=0;i<=NU;i++){ const h=Math.max(0,F.hw(xs[i],ph,side)*ks[i]-.25); for(let j=0;j<=NV;j++) ha.array[i*(NV+1)+j]=h; } ha.needsUpdate=true; }; // wave starts at the real waterline of the rolled hull
     const m=new THREE.Mesh(g,mk()); m.userData.upd=upd; upd(0); m.frustumCulled=false; m.visible=false; root.add(m); out.push(m); }
   return out; }
 function use(type){
@@ -422,12 +424,12 @@ const spray=[], mist=[], sM=new THREE.Matrix4(), sV=new THREE.Vector3(), sC=[0xf
 function dots(N,size){ const g=new THREE.BufferGeometry(), P=new THREE.BufferAttribute(new Float32Array(N*3),3).setUsage(THREE.DynamicDrawUsage), C=new THREE.BufferAttribute(new Float32Array(N*3),3).setUsage(THREE.DynamicDrawUsage);
   g.setAttribute("position",P); g.setAttribute("color",C); const o=new THREE.Points(g,new THREE.PointsMaterial({size,sizeAttenuation:false,vertexColors:true,transparent:true,opacity:.8,blending:THREE.NoBlending})); o.frustumCulled=false; scene.add(o); return {o,P,C,N}; }
 const sprayD=dots(1300,2.4), mistD=dots(2400,1.5);
-function stepSpray(gdt,kn,bow){
+function stepSpray(gdt,kn,bow,F,roll){
   const run=Math.min(1,Math.max(0,kn-3)/27), c=Math.cos(yaw), n=Math.sin(yaw), r=Math.random, turn=Math.max(-1,Math.min(1,-heel/.1)), v=kn*.514;
   const emit=(list,D,k,rate,big)=>{ oweS[k]=Math.min(40,oweS[k]+gdt*rate);
     for(;oweS[k]>=1;oweS[k]--){ if(list.length>=D.N) continue;
-      const side=r()<.5?-1:1, m=Math.max(.3,Math.min(2,1-.9*side*turn)), back=Math.pow(r(),2.2)*(big?30:48), lx=bow-back, hw=lx>30?8*Math.max(0,Math.min(1,(76-lx)/46)):8,
-        lz=side*(hw+1.2+2.6*run+back*.03+r()*1.6), fade=1-back/70, up=(big?2.5+r()*5.5:1+r()*2.5)*(.5+run)*m*fade, out=side*(big?1+r()*3.5:.5+r()*2.2)*(.4+run)*m, fw=v*(.35+r()*.35);
+      const side=r()<.5?-1:1, m=Math.max(.3,Math.min(2,1-.9*side*turn)), back=Math.pow(r(),2.2)*(big?30:48), lx=bow-back, hw=F?F.hw(lx,roll,side):(lx>30?8*Math.max(0,Math.min(1,(76-lx)/46)):8), sw=u=>{ u=Math.max(0,Math.min(1,(u+3)/123)); return u*u*(3-2*u); },
+        lz=side*(hw+.35*(1.1+8.4*sw(back))+r()*1.2), fade=1-back/70, up=(big?2.5+r()*5.5:1+r()*2.5)*(.5+run)*m*fade, out=side*(big?1+r()*3.5:.5+r()*2.2)*(.4+run)*m, fw=v*(.35+r()*.35);
       list.push({x:px+lx*c+lz*n,z:pz-lx*n+lz*c,y:.4+r()*.5,vx:fw*c+out*n,vz:-fw*n+out*c,vy:up,a:0,l:big?.7+r()*.9:.4+r()*.6,t:r()<.6?0:r()<.7?1:2}); } };
   emit(spray,sprayD,0,260*Math.pow(run,2.2),true); emit(mist,mistD,1,900*Math.pow(run,1.6),false);
   for(const [list,D] of [[spray,sprayD],[mist,mistD]]){ let k=0;
@@ -656,7 +658,7 @@ function draw(dt,s){
   const gdt=dt*Math.min(s.rate,4);
   const bowX=(made[kind]&&made[kind].bow)||73;
   { const bw=made[kind]&&made[kind].bw; if(bw){ const wg=made[kind].wg; wg.position.set(ship.position.x,0,ship.position.z); wg.rotation.set(0,ship.rotation.y,0); wg.visible=sunkT<1; const rn=Math.min(1,Math.max(0,sp0-3)/27), tn=Math.max(-1,Math.min(1,-heel/.1)); const rl=ship.rotation.x; if(made[kind].strip){ made[kind].strip.visible=rn>.04; made[kind].F.sel(rl); } bw.forEach((o,j)=>{ const m=Math.max(.3,Math.min(2,1-.9*(j?1:-1)*tn)); o.visible=rn>.04; o.material.uniforms.H.value=Math.max(.01,2.5*rn*rn*m); if(o.visible) o.userData.upd(rl); }); } }
-  stepWake(dt*s.rate,Math.min(1,Math.max(0,sp0)/30),kind==="ddg51"?64:82); stepSpray(gdt,sp0,bowX);
+  stepWake(dt*s.rate,Math.min(1,Math.max(0,sp0)/30),kind==="ddg51"?64:82); stepSpray(gdt,sp0,bowX,made[kind]&&made[kind].F,ship.rotation.x);
   stepFx(gdt,dt,s); stepLand(s); stepUnits(dt,s);
   sunkT=s.sunk?Math.min(40,sunkT+gdt):0; ship.position.y=-sunkT*1.25; // 50 m down: the mastheads go under too
   if(s.sunk) ship.rotation.set(0,yaw,0); ship.updateMatrixWorld();
