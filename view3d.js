@@ -52,7 +52,7 @@ function shade(sh){ sh.uniforms.sunW=SUNW; sh.uniforms.shipTex={value:SHIPTEX};
     float sd=max(dot(normal,Lv),0.), up=dot(normal,Uv)*.5+.5, nv=clamp(dot(normal,Vv),0.,1.);
     // own lighting: sky ambient + sun, more contrast between lit and shaded faces than the scene lights give; metal sheen (sun highlight, sky at grazing angles) on light paint only, dark decks stay matte
     float lum=dot(diffuseColor.rgb,vec3(.333));
-    outgoingLight=diffuseColor.rgb*(mix(.42,.72,up)*vec3(.95,.99,1.06)*(.84+.16*smoothstep(1.,22.,vWY))+1.08*sd*vec3(1.07,1.,.92));
+    outgoingLight=diffuseColor.rgb*(mix(.42,.72,up)*vec3(.95,.99,1.06)*(.95+.05*smoothstep(1.,22.,vWY))+1.08*sd*vec3(1.07,1.,.92));
     outgoingLight*=1.-.24*smoothstep(.85,.97,up)*(1.-smoothstep(.65,.8,lum)); // decks and flat tops a step darker than the walls
     // cheap analytic environment: reflection vector looks up a sky gradient above the horizon and dark sea below; paint is semi-gloss, so reflectance grows at grazing angles, tinted by the paint colour; dark decks stay mostly matte
     vec3 Rv=reflect(-Vv,normal); float ry=dot(Rv,Uv);
@@ -60,14 +60,15 @@ function shade(sh){ sh.uniforms.sunW=SUNW; sh.uniforms.shipTex={value:SHIPTEX};
     float gl=smoothstep(.1,.34,lum), rf=(.08+.40*pow(1.-nv,3.))*(.35+.65*gl)*(1.-.85*smoothstep(.72,.95,up));
     env=mix(env,vec3(dot(env,vec3(.333))),.65);
     outgoingLight=mix(outgoingLight,env*(.3+diffuseColor.rgb*1.1)*(.55+.9*sd*.5+.35),rf*.85*(1.-.8*smoothstep(.6,.8,lum)));
-    float nh=max(dot(normal,normalize(Lv+Vv)),0.), sp=(pow(nh,48.)*.85+pow(nh,7.)*.24)*(.45+.55*gl);
-    outgoingLight+=vec3(1.,.93,.78)*(sp*.8+pow(1.-nv,3.)*sd*.22)*(1.-.8*smoothstep(.6,.8,lum));
+    vec3 Gn=normalize(normal+Uv*.3*(1.-abs(dot(normal,Uv)))); float nh=max(dot(Gn,normalize(Lv+Vv)),0.), sp=(pow(nh,30.)*.4+pow(nh,4.)*.22)*(.45+.55*gl);
+    outgoingLight+=vec3(1.,.93,.78)*(sp*.8+pow(1.-nv,3.)*sd*.15+(.07+.14*sd)*(1.-smoothstep(3.,13.,vWY)))*(1.-.8*smoothstep(.6,.8,lum))*(1.-smoothstep(.85,.97,up));
     vec3 an=pow(abs(normalize(cross(dFdx(vLP),dFdy(vLP)))),vec3(4.)); an/=an.x+an.y+an.z;
     float tx=texture2D(shipTex,vLP.zy*.2).r*an.x+texture2D(shipTex,vLP.xz*.2).r*an.y+texture2D(shipTex,vLP.xy*.2).r*an.z;
     // weathered steel, no plate grid: cloudy blotches, fine grain and faint run-off streaks. Hull and superstructure walls only (not decks, white parts or the masts above 22 m)
     { float side=(1.-smoothstep(.75,.9,abs(dot(normal,Uv))))*(1.-smoothstep(.65,.8,lum))*(1.-smoothstep(21.5,22.5,vWY)), u=an.x>an.z?vLP.z:vLP.x, y=vLP.y;
       vec2 q=vec2(u,y);
       float big=texture2D(shipTex,q*.045+.31).r-.5, mid=texture2D(shipTex,q.yx*.13+.67).r-.5, fine=texture2D(shipTex,q*.55).r-.5, run=texture2D(shipTex,vec2(u*.3,y*.045)).r-.5;
+      vec3 over=max(outgoingLight-.56,0.); outgoingLight=mix(outgoingLight,min(outgoingLight,vec3(.56))+over/(1.+over*2.6),side);
       outgoingLight*=1.+side*(big*1.25+mid*1.0+fine*.75+min(run,0.)*.9);
     }
     outgoingLight=mix(vec3(.07,.08,.09),outgoingLight,smoothstep(1.05,1.25,vWY)); outgoingLight=mix(vec3(.33,.07,.06),outgoingLight,smoothstep(.3,.45,vWY)); }
