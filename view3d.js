@@ -71,6 +71,12 @@ function shade(sh){ sh.uniforms.sunW=SUNW; sh.uniforms.shipTex={value:SHIPTEX};
       vec3 over=max(outgoingLight-.56,0.); outgoingLight=mix(outgoingLight,min(outgoingLight,vec3(.56))+over/(1.+over*2.6),side);
       outgoingLight*=1.+side*(big*1.25+mid*1.0+fine*.75+min(run,0.)*.9);
     }
+    // non-skid deck: matte charcoal with coarse grit, worn blotches, fore-and-aft scuffs and faint strip joints (flat tops only, white parts keep their paint)
+    { float deck=smoothstep(.85,.97,up)*(1.-smoothstep(.65,.8,lum));
+      float grit=texture2D(shipTex,vLP.xz*.9).r-.5, wear=texture2D(shipTex,vLP.xz*.06+.43).r-.5, scuff=texture2D(shipTex,vec2(vLP.z*.33,vLP.x*.012)).r-.5;
+      float wz=fwidth(vLP.z), joint=(1.-smoothstep(.04,.04+wz*1.2,abs(fract(vLP.z/2.4+.5)-.5)*2.4))*clamp(.15/max(wz,.001),0.,1.);
+      vec3 dk=vec3(.245,.245,.248)*(.85+.3*sd)*(1.+grit*1.3+wear*1.1+min(scuff,0.)*.9-joint*.22);
+      outgoingLight=mix(outgoingLight,dk,deck); }
     outgoingLight=mix(vec3(.07,.08,.09),outgoingLight,smoothstep(1.05,1.25,vWY)); outgoingLight=mix(vec3(.33,.07,.06),outgoingLight,smoothstep(.3,.45,vWY)); }
   #include <opaque_fragment>`); }
 const M=c=>{ const m=new THREE.MeshLambertMaterial({color:c,flatShading:true,clippingPlanes:clip,side:THREE.DoubleSide}); m.onBeforeCompile=shade; m.userData.ship=true; return m; };
