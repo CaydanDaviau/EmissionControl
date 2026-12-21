@@ -182,7 +182,8 @@
       rcs: 15000, counterReload: 7, lrReload: 12,
       guns: [{ cls: "close", idle: 0, lim: 150, rate: 30, twin: true, elMin: -5, elMax: 80, elIdle: 7, ammo: 40 }, { cls: "close", idle: 180, lim: 150, rate: 30, twin: true, elMin: -5, elMax: 80, elIdle: 7, ammo: 40 }] }, // guns: AK-130 fore, AK-130 aft (build order in view3d sov)
     pr11551: { nation: "RU", thermal: 1, hunit: { type: "hr1", count: 2 }, radar: 60, md: 6, pq: 0.7, tq: 0.65, kt: 29, tubes: 8, rt: "RT-B", rtRange: 27, ld: [8, 0, 64, 0],
-      rcs: 13000, counterReload: 7, lrReload: 12, },
+      rcs: 13000, counterReload: 7, lrReload: 12,
+      guns: [{ cls: "close", idle: 0, lim: 150, rate: 35, elMin: -10, elMax: 85, elIdle: 7, ammo: 40 }, { cls: "close", idle: 0, lim: 150, rate: 35, elMin: -10, elMax: 85, elIdle: 7, ammo: 40 }] }, // guns: two AK-100 on the forecastle (build order in view3d udaloy)
     pr1164: { nation: "RU", thermal: 2, hunit: { type: "hr1", count: 1 }, radar: 70, md: 7, pq: 0.8, tq: 0.75, kt: 32, tubes: 10, ld: [0, 16, 40, 64],
       rcs: 20000, counterReload: 6.5, lrReload: 11, h1Cost: 4, salvoCap: 8, def: { h1: 8, counter: 24, lrcounter: 64 } },
     t052c: { nation: "CN", thermal: 1, hunit: { type: "hc1", count: 1 }, radar: 60, md: 6, pq: 0.7, tq: 0.65, kt: 29, tubes: 6, ld: [0, 8, 0, 48],

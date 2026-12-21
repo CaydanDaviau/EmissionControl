@@ -10,6 +10,7 @@
 //   "waterline":"min"|<y in source units after scale>, "draft":0,   // y=0 at the lowest kept vertex (+draft metres below it shifts up)
 //   "centerX":"mid"|"none",                  // centre the kept parts on x (default mid)
 //   "weld":0.02,                             // metres; vertices snapped to this grid, degenerate triangles dropped (simplify: raise to 0.3-0.5)
+//   "extract":[{"name":"gun","box":[x0,x1,y0,y1,z0,z1],"origin":[x,y,z]}],  // pull loose pieces out as parts.gun (no name = delete)
 //   "cut":true,                              // clip away everything below the waterline
 //   "deck":[{"color":"8a3d36","maxY":12}],   // near-horizontal faces take the first matching colour (minX/maxX/minY/maxY in game metres)
 //   "marks":[{"color":"e4e8ea","y":9.65,"ring":[x,z,r,width]}], // flat paint: "ring" or "bar":[x,z,length,width]
@@ -121,19 +122,26 @@ for(const m of cfg.marks||[]){ const arr=groups[m.color.replace('#','')+'!']||(g
   if(m.bar){ const [x,z,l,w]=m.bar; quad([[x-l/2,z-w/2],[x+l/2,z-w/2],[x+l/2,z+w/2],[x-l/2,z+w/2]]); } }
 const b64=a=>Buffer.from(new Int16Array(a).buffer).toString('base64');
 const fn=cfg.fn||'buildHull', title=cfg.title||'Hull', creditLine=cfg.credit?`Based on ${cfg.credit}. Modified: simplified, recoloured.`:'';
-const body=Object.entries(groups).filter(([,a])=>a.length).map(([k,a])=>`"${k}": "${b64(a)}"`).join(',\n');
+// "extract": connected pieces lying wholly inside a box [x0,x1,y0,y1,z0,z1] leave the hull and become their own part (turrets), relative to "origin"
+const ext_={};
+if(cfg.extract){ const T=[]; for(const [k,a] of Object.entries(groups)) if(!k.endsWith('!')) for(let i=0;i<a.length;i+=9) T.push({k,t:a.slice(i,i+9)});
+  const up=T.map((_,i)=>i), find=i=>{ while(up[i]!==i) i=up[i]=up[up[i]]; return i; }, at=new Map();
+  T.forEach((q,i)=>{ for(let j=0;j<3;j++){ const v=q.t.slice(j*3,j*3+3).join(); if(at.has(v)) up[find(i)]=find(at.get(v)); else at.set(v,i); } });
+  const bb=new Map(); T.forEach((q,i)=>{ const r=find(i), b=bb.get(r)||[1e9,-1e9,1e9,-1e9,1e9,-1e9]; q.t.forEach((v,j)=>{ const c=j%3; b[c*2]=Math.min(b[c*2],v/100); b[c*2+1]=Math.max(b[c*2+1],v/100); }); bb.set(r,b); });
+  for(const k of Object.keys(groups)) if(!k.endsWith('!')) groups[k]=[];
+  T.forEach((q,i)=>{ const b=bb.get(find(i)), e=cfg.extract.find(e=>[0,2,4].every(c=>b[c]>=e.box[c]&&b[c+1]<=e.box[c+1]));
+    if(!e){ groups[q.k].push(...q.t); return; } if(!e.name) return; const g=ext_[e.name]||(ext_[e.name]={}); (g[q.k]||(g[q.k]=[])).push(...q.t.map((v,j)=>v-Math.round((e.origin||[0,0,0])[j%3]*100))); }); }
+const enc=o=>Object.entries(o).filter(([,a])=>a.length).map(([k,a])=>`"${k}": "${b64(a)}"`).join(',\n');
 const js=`// ${title} for EMCON.${creditLine?' '+creditLine:''}${cfg.url?'\n// '+cfg.url:''}
 // 1 unit = 1 m, bow +x, starboard +z, water y = 0. Positions are int16 centimetres; key = colour, "!" = flat marking (drawn over the deck).
 function ${fn}(THREE){
-const D={${body}}, g=new THREE.Group(), E=new THREE.LineBasicMaterial({color:0x3b454d,transparent:true,opacity:.55});
-for(const c in D){const s=atob(D[c]),b=new Uint8Array(s.length);for(let i=0;i<s.length;i++)b[i]=s.charCodeAt(i);
+const D={${enc(groups)}}, X={${Object.entries(ext_).map(([n,o])=>`${n}:{${enc(o)}}`).join(',\n')}}, E=new THREE.LineBasicMaterial({color:0x3b454d,transparent:true,opacity:.55});
+const make=D=>{ const g=new THREE.Group(); for(const c in D){const s=atob(D[c]),b=new Uint8Array(s.length);for(let i=0;i<s.length;i++)b[i]=s.charCodeAt(i);
  const p=Float32Array.from(new Int16Array(b.buffer),v=>v/100),q=new THREE.BufferGeometry();q.setAttribute("position",new THREE.BufferAttribute(p,3));q.computeVertexNormals();
- const k=parseInt(c,16),col=new Float32Array(p.length);
- for(let i=0;i<p.length;i+=3){col[i]=(k>>16)/255;col[i+1]=(k>>8&255)/255;col[i+2]=(k&255)/255;}
- q.setAttribute("color",new THREE.BufferAttribute(col,3));
- const m=new THREE.Mesh(q,new THREE.MeshLambertMaterial({vertexColors:true,flatShading:true,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:1,polygonOffsetUnits:1}));
- if(!c.endsWith("!"))m.add(new THREE.LineSegments(new THREE.EdgesGeometry(q,32),E));g.add(m);}
-return {group:g,spin:new THREE.Group()};
+ const mk=c.endsWith("!"),m=new THREE.Mesh(q,new THREE.MeshLambertMaterial({color:parseInt(c,16),flatShading:true,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:mk?-3:1,polygonOffsetUnits:mk?-3:1}));
+ if(!mk)m.add(new THREE.LineSegments(new THREE.EdgesGeometry(q,32),E));g.add(m);} return g; };
+const parts={}; for(const n in X) parts[n]=make(X[n]);
+return {group:make(D),spin:new THREE.Group(),parts};
 }
 `;
 fs.writeFileSync(out,js);

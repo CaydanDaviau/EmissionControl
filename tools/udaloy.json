@@ -1,0 +1,111 @@
+{
+ "fn": "buildUdaloy",
+ "title": "Pr. 1155.1 Udaloy hull",
+ "up": "y",
+ "fwd": "+z",
+ "length": 163,
+ "weld": 0.05,
+ "waterline": 10.9,
+ "cut": true,
+ "deck": [
+  {
+   "color": "8a3d36",
+   "maxY": 12.2,
+   "minArea": 25,
+   "fallback": "6f757b"
+  },
+  {
+   "color": "8a3d36",
+   "minY": 12.2,
+   "maxY": 14.5,
+   "minX": -36,
+   "maxX": 30,
+   "minArea": 25,
+   "fallback": "6f757b"
+  }
+ ],
+ "marks": [
+  {
+   "color": "e4e8ea",
+   "y": 9.66,
+   "ring": [
+    -69,
+    0,
+    6.5,
+    0.5
+   ]
+  },
+  {
+   "color": "e4e8ea",
+   "y": 9.66,
+   "bar": [
+    -69,
+    0,
+    15,
+    0.4
+   ]
+  },
+  {
+   "color": "e4e8ea",
+   "y": 9.66,
+   "bar": [
+    -69,
+    0,
+    0.4,
+    11
+   ]
+  }
+ ],
+ "parts": [
+  {
+   "node": ".",
+   "color": "6f757b"
+  }
+ ],
+ "credit": "\"UDALOY-1 DESTROYER SHIP\" by nazidefenseforceofficial, CC-BY-4.0",
+ "url": "https://sketchfab.com/3d-models/udaloy-1-destroyer-ship-8cb72ce27b8a4cfcacd7dbc7825206af",
+ "extract": [
+  {
+   "name": "turret",
+   "box": [
+    32,
+    38.2,
+    11.6,
+    15.3,
+    -2.3,
+    2.3
+   ],
+   "origin": [
+    35.2,
+    11.7,
+    0
+   ]
+  },
+  {
+   "name": "barrel",
+   "box": [
+    36.4,
+    41.2,
+    13.4,
+    14.8,
+    -0.5,
+    0.5
+   ],
+   "origin": [
+    36.7,
+    13.95,
+    0
+   ]
+  },
+  {
+   "box": [
+    41.9,
+    48.1,
+    10.85,
+    14.5,
+    -2.3,
+    2.3
+   ]
+  }
+ ]
+}
