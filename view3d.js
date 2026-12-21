@@ -80,7 +80,7 @@ function shade(sh){ sh.uniforms.sunW=SUNW; sh.uniforms.aoTex=AOU; sh.uniforms.sh
       outgoingLight*=1.+side*(big*1.25+mid*1.0+fine*.75+min(run,0.)*.9);
     }
     // non-skid deck: matte charcoal with coarse grit, worn blotches, fore-and-aft scuffs and faint strip joints (flat tops only, white parts keep their paint)
-    { float deck=smoothstep(.85,.97,up)*(1.-smoothstep(.65,.8,lum));
+    { float deck=smoothstep(.85,.97,up)*(1.-smoothstep(.65,.8,lum))*step(-.5,vBk);
       float grit=texture2D(shipTex,vLP.xz*.9).r-.5, wear=texture2D(shipTex,vLP.xz*.06+.43).r-.5, scuff=texture2D(shipTex,vec2(vLP.z*.33,vLP.x*.012)).r-.5;
       float wz=fwidth(vLP.z), joint=(1.-smoothstep(.04,.04+wz*1.2,abs(fract(vLP.z/2.4+.5)-.5)*2.4))*clamp(.15/max(wz,.001),0.,1.);
       vec3 dk=vec3(.245,.245,.248)*(.85+.3*sd)*(1.+grit*1.3+wear*1.1+min(scuff,0.)*.9-joint*.22);
@@ -103,7 +103,7 @@ function solid(tris,m){ const g=new THREE.BufferGeometry(); g.setAttribute("posi
 let spin=null, aft=null;
 // shared Mk 45 gun (faceted shield + barrel), used by every hull with one; x, y in metres on the deck, dir -1 = faces aft. Its turret is driven by s.guns[i], in build order.
 function mk45(x,y,dir){
- const g=new THREE.Group(); g.position.set(x,y,0); if(dir<0) g.rotation.y=Math.PI; ship.add(g); let P=g;
+ const g=new THREE.Group(); g.position.set(x,y,0); if(dir<0) g.rotation.y=Math.PI; g.userData.gun=true; ship.add(g); let P=g;
  const mesh=(geo,m,edges=true)=>{ const o=new THREE.Mesh(geo,m); if(edges) o.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo,30),edgeM)); P.add(o); return o; };
  const solid=(t,m)=>{ const q=new THREE.BufferGeometry(); q.setAttribute("position",new THREE.Float32BufferAttribute(t,3)); q.computeVertexNormals(); return mesh(q,m); };
  let o=mesh(new THREE.CylinderGeometry(2,2.2,.55,12),supM); o.position.y=.275;
@@ -303,10 +303,10 @@ const made={};
 // baked shading (a vertex attribute, 0 = none): undersides of decks and overhangs, and the lower walls of the superstructure, are darker
 function bake(root){ root.updateMatrixWorld(true); const nm=new THREE.Matrix3(), v=new THREE.Vector3(), n=new THREE.Vector3(), S=(a,b,x)=>{ const t=Math.max(0,Math.min(1,(x-a)/(b-a))); return t*t*(3-2*t); };
   root.traverse(o=>{ if(!o.isMesh||!o.material||!o.material.userData.ship) return; let g=o.geometry; if(g.attributes.bk) o.geometry=g=g.clone(); if(!g.attributes.normal) g.computeVertexNormals();
-    const P=g.attributes.position, N=g.attributes.normal, B=new Float32Array(P.count); nm.getNormalMatrix(o.matrixWorld);
+    const P=g.attributes.position, N=g.attributes.normal, B=new Float32Array(P.count); nm.getNormalMatrix(o.matrixWorld); let gun=false; for(let q=o;q;q=q.parent) gun=gun||!!q.userData.gun;
     for(let i=0;i<P.count;i++){ v.fromBufferAttribute(P,i).applyMatrix4(o.matrixWorld); n.fromBufferAttribute(N,i).applyMatrix3(nm).normalize();
       B[i]=n.y<-.35?Math.min(.5,-n.y*.55):Math.abs(n.y)<.6&&v.y>8?.24*(1-S(10,26,v.y)):0; }
-    g.setAttribute("bk",new THREE.BufferAttribute(B,1)); }); }
+    if(gun) B.fill(-1); g.setAttribute("bk",new THREE.BufferAttribute(B,1)); }); }
 // hull-contact foam: a flat white strip along the waterline contour (cut from the hull triangles at y=.3), wider toward the bow
 // the sea's own foam pattern (same maps and weights as the sea shader), scrolled so it streams aft along the hull
 const FOAMGLSL=`uniform sampler2D sea; uniform float t; uniform vec2 off;

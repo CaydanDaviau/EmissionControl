@@ -1,5 +1,8 @@
 # Bakes ambient occlusion for one hull: in = JSON list of per-mesh triangle soups (ship frame, metres), out = a .js file with the AO atlas and per-corner UVs.
+# node tools/export-hull.js dd963 hull.json
 # pip install xatlas trimesh embreex numpy pillow scipy ; python3 tools/bake-ao.py hull.json dd963 ao-dd963.js
+# Re-bake whenever the hull geometry changes (the game skips a bake whose triangle counts no longer match).
+# A new hull also needs its ao-*.js in index.html, android/app/build.gradle and the android workflow paths.
 import sys, json, base64, io, numpy as np, xatlas, trimesh
 from PIL import Image
 from scipy import ndimage
