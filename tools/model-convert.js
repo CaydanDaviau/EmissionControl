@@ -10,6 +10,10 @@
 //   "waterline":"min"|<y in source units after scale>, "draft":0,   // y=0 at the lowest kept vertex (+draft metres below it shifts up)
 //   "centerX":"mid"|"none",                  // centre the kept parts on x (default mid)
 //   "weld":0.02,                             // metres; vertices snapped to this grid, degenerate triangles dropped (simplify: raise to 0.3-0.5)
+//   "cut":true,                              // clip away everything below the waterline
+//   "deck":[{"color":"8a3d36","maxY":12}],   // near-horizontal faces take the first matching colour (minX/maxX/minY/maxY in game metres)
+//   "marks":[{"color":"e4e8ea","y":9.65,"ring":[x,z,r,width]}], // flat paint: "ring" or "bar":[x,z,length,width]
+//   "texture":[{"sample":"hex","color":"hex"}], // palette for rules with "texture":true: colour by nearest texture sample (PNG only)
 //   "default":"drop"|"keep",                 // parts no rule matches (default drop)
 //   "parts":[ {"node":"regex"|"material":"regex", "color":"bcc2c5"|"material", "edges":false, "drop":true, "mirror":true} ] }
 // First matching rule wins. "color":"material" keeps the material colour. "edges":false adds "!" to the key (flat marking, no outline).
@@ -18,6 +22,14 @@ const fs=require('fs'), path=require('path');
 const [src,cfgPath,out]=process.argv.slice(2);
 if(!src){ console.error('usage: model-convert.js <model> <config.json|--list> <out.js>'); process.exit(1); }
 
+function decodePng(b){ const zlib=require('zlib'); let o=8,W,H,bd,ct,pal=null,idat=[];
+  while(o<b.length){ const len=b.readUInt32BE(o),ty=b.toString('latin1',o+4,o+8),d=b.subarray(o+8,o+8+len); if(ty==='IHDR'){ W=d.readUInt32BE(0);H=d.readUInt32BE(4);bd=d[8];ct=d[9]; if(d[12]) throw new Error('interlaced PNG not supported'); } else if(ty==='PLTE') pal=d; else if(ty==='IDAT') idat.push(d); o+=12+len; }
+  if(bd!==8) throw new Error('only 8-bit PNG textures are supported');
+  const ch={0:1,2:3,3:1,4:2,6:4}[ct], raw=zlib.inflateSync(Buffer.concat(idat)), st=W*ch, px=Buffer.alloc(H*st), bpp=ch;
+  for(let y=0;y<H;y++){ const f=raw[y*(st+1)]; for(let x=0;x<st;x++){ const v=raw[y*(st+1)+1+x], a=x>=bpp?px[y*st+x-bpp]:0, u=y?px[(y-1)*st+x]:0, c=x>=bpp&&y?px[(y-1)*st+x-bpp]:0;
+    px[y*st+x]=(f===0?v:f===1?v+a:f===2?v+u:f===3?v+((a+u)>>1):(()=>{ const pp=a+u-c,pa=Math.abs(pp-a),pb=Math.abs(pp-u),pc=Math.abs(pp-c); return v+(pa<=pb&&pa<=pc?a:pb<=pc?u:c); })())&255; } }
+  const rgb=Buffer.alloc(W*H*3); for(let i=0;i<W*H;i++){ if(ct===3){ const k=px[i]*3; rgb[i*3]=pal[k];rgb[i*3+1]=pal[k+1];rgb[i*3+2]=pal[k+2]; } else if(ct===0||ct===4){ rgb[i*3]=rgb[i*3+1]=rgb[i*3+2]=px[i*ch]; } else { rgb[i*3]=px[i*ch];rgb[i*3+1]=px[i*ch+1];rgb[i*3+2]=px[i*ch+2]; } }
+  return {W,H,rgb}; }
 // ---------- loaders: return [{node,material,color:[r,g,b],tris:Float64Array(9n)}] in source space ----------
 function mulM(a,b){ const o=new Array(16).fill(0); for(let c=0;c<4;c++)for(let r=0;r<4;r++)for(let k=0;k<4;k++)o[c*4+r]+=a[k*4+r]*b[c*4+k]; return o; }
 function trsM(t=[0,0,0],q=[0,0,0,1],s=[1,1,1]){ const [x,y,z,w]=q;
@@ -35,10 +47,12 @@ function loadGltf(file){
   const mats=json.materials||[], parts=[], scene=json.scenes[json.scene||0];
   function walk(ni,P,names){ const n=json.nodes[ni], M=mulM(P,n.matrix||trsM(n.translation,n.rotation,n.scale)), nm=names.concat(n.name||('node'+ni));
     if(n.mesh!==undefined){ const m=json.meshes[n.mesh]; m.primitives.forEach((pr,pi)=>{ if(pr.mode!==undefined&&pr.mode!==4) return;
-      const P0=acc(pr.attributes.POSITION), I=pr.indices!==undefined?acc(pr.indices):null, cnt=I?I.length:P0.length/3, t=new Float64Array(cnt*3);
-      for(let i=0;i<cnt;i++){ const v=I?I[i]:i, p=xf(M,P0[v*3],P0[v*3+1],P0[v*3+2]); t[i*3]=p[0];t[i*3+1]=p[1];t[i*3+2]=p[2]; }
+      const P0=acc(pr.attributes.POSITION), I=pr.indices!==undefined?acc(pr.indices):null, cnt=I?I.length:P0.length/3, t=new Float64Array(cnt*3), U0=pr.attributes.TEXCOORD_0!==undefined?acc(pr.attributes.TEXCOORD_0):null, uv=U0?new Float64Array(cnt*2):null;
+      for(let i=0;i<cnt;i++){ const v=I?I[i]:i, p=xf(M,P0[v*3],P0[v*3+1],P0[v*3+2]); t[i*3]=p[0];t[i*3+1]=p[1];t[i*3+2]=p[2]; if(U0){ uv[i*2]=U0[v*2]; uv[i*2+1]=U0[v*2+1]; } }
       const mt=mats[pr.material], f=(mt&&mt.pbrMetallicRoughness&&mt.pbrMetallicRoughness.baseColorFactor)||[.8,.8,.8,1];
-      parts.push({node:nm.join('/'),material:(mt&&mt.name)||('mat'+(pr.material??'none')),color:f.slice(0,3).map(c=>c<=.0031308?c*12.92:1.055*Math.pow(c,1/2.4)-.055),tris:t}); }); }
+      const ti=mt&&mt.pbrMetallicRoughness&&mt.pbrMetallicRoughness.baseColorTexture, im=ti!==undefined&&ti!==null?json.images[json.textures[ti.index].source]:null;
+      let png=null; if(im) png=()=>decodePng(im.bufferView!==undefined?(()=>{ const v=json.bufferViews[im.bufferView]; return bufs[v.buffer].subarray(v.byteOffset||0,(v.byteOffset||0)+v.byteLength); })():im.uri.startsWith('data:')?Buffer.from(im.uri.split(',')[1],'base64'):fs.readFileSync(path.join(path.dirname(file),decodeURIComponent(im.uri))));
+      parts.push({uv,png,node:nm.join('/'),material:(mt&&mt.name)||('mat'+(pr.material??'none')),color:f.slice(0,3).map(c=>c<=.0031308?c*12.92:1.055*Math.pow(c,1/2.4)-.055),tris:t}); }); }
     (n.children||[]).forEach(c=>walk(c,M,nm)); }
   const I4=[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]; scene.nodes.forEach(n=>walk(n,I4,[]));
   return parts; }
@@ -70,6 +84,13 @@ const R=[an(fwd),an(up),an(right)], S=[sg(fwd),sg(up),sg(right)]; // game x,y,z 
 const rules=cfg.parts||[]; const kept=[];
 for(const p of parts){ let rule=null; for(const r of rules){ const t=r.node!==undefined?p.node:r.material!==undefined?p.material:null; if(t===null) continue; if(new RegExp(r.node??r.material,'i').test(t)){ rule=r; break; } }
   if(!rule){ if(cfg.default==='keep') rule={color:'material'}; else continue; } if(rule.drop) continue;
+  if(rule.texture){ // split by texture colour: each triangle takes the nearest entry of cfg.texture ([{sample:"hex seen in the texture", color:"hex used", edges?:false}])
+    if(!p.png||!p.uv) throw new Error('part "'+p.node+'" has no texture/UVs'); const tx=p.png(), pal=cfg.texture||[]; if(!pal.length) throw new Error('config "texture" palette is empty');
+    const nrm=(r,g,b)=>{ const m=r+g+b+30; return [r/m,g/m,b/m,(r+g+b)/765]; }, ref=pal.map(e=>{ const v=parseInt(e.sample,16); return nrm(v>>16,v>>8&255,v&255); }), bins=pal.map(()=>[]);
+    for(let i=0;i<p.tris.length;i+=9){ const n=i/3, u=(p.uv[n*2]+p.uv[n*2+2]+p.uv[n*2+4])/3, v=(p.uv[n*2+1]+p.uv[n*2+3]+p.uv[n*2+5])/3, x=Math.min(tx.W-1,Math.floor((((u%1)+1)%1)*tx.W)), y=Math.min(tx.H-1,Math.floor((((v%1)+1)%1)*tx.H)), k=(y*tx.W+x)*3, q=nrm(tx.rgb[k],tx.rgb[k+1],tx.rgb[k+2]);
+      let best=0,bd=1e9; ref.forEach((e,j)=>{ const d=(q[0]-e[0])**2+(q[1]-e[1])**2+(q[2]-e[2])**2+.15*(q[3]-e[3])**2; if(d<bd){ bd=d; best=j; } }); for(let j=0;j<9;j++) bins[best].push(p.tris[i+j]); }
+    pal.forEach((e,j)=>{ if(!bins[j].length) return; const t=Float64Array.from(bins[j]), tt=new Float64Array(t.length); for(let i=0;i<t.length;i+=3) for(let c=0;c<3;c++) tt[i+c]=S[c]*t[i+R[c]];
+      const inv=(R[0]>R[1])+(R[0]>R[2])+(R[1]>R[2]); kept.push({rule:{...rule,edges:e.edges},color:e.color.replace('#',''),t:tt,flip:S[0]*S[1]*S[2]*(inv%2?-1:1)<0}); }); continue; }
   const t=new Float64Array(p.tris.length); for(let i=0;i<t.length;i+=3) for(let c=0;c<3;c++) t[i+c]=S[c]*p.tris[i+R[c]];
   // mirror flips handedness of the frame transform; fix winding if the axis map is a reflection
   const inv=(R[0]>R[1])+(R[0]>R[2])+(R[1]>R[2]), det=S[0]*S[1]*S[2]*(inv%2?-1:1);
@@ -79,15 +100,28 @@ let mn=[1e9,1e9,1e9],mx=[-1e9,-1e9,-1e9]; for(const k of kept) for(let i=0;i<k.t
 const sc=cfg.scale||(cfg.length?cfg.length/(mx[0]-mn[0]):1), cx=cfg.centerX==='none'?0:(mn[0]+mx[0])/2, wl=cfg.waterline==='min'||cfg.waterline===undefined?mn[1]:cfg.waterline/sc, draft=cfg.draft||0, weld=cfg.weld??.02;
 const groups={}; let tris=0, dropped=0, clipped=0;
 for(const k of kept){ const key=k.color+(k.rule.edges===false?'!':''), arr=groups[key]||(groups[key]=[]);
-  const emit=(mir)=>{ for(let i=0;i<k.t.length;i+=9){ const v=[0,1,2].map(j=>{ const x=(k.t[i+j*3]-cx)*sc, y=(k.t[i+j*3+1]-wl)*sc+draft, z=k.t[i+j*3+2]*sc*(mir?-1:1); return [x,y,z].map(a=>Math.round(a/weld)*weld); });
-      if((v[0].join()===v[1].join())||(v[1].join()===v[2].join())||(v[0].join()===v[2].join())){ dropped++; continue; }
-      const ar=[v[1][0]-v[0][0],v[1][1]-v[0][1],v[1][2]-v[0][2]], br=[v[2][0]-v[0][0],v[2][1]-v[0][1],v[2][2]-v[0][2]], cr=[ar[1]*br[2]-ar[2]*br[1],ar[2]*br[0]-ar[0]*br[2],ar[0]*br[1]-ar[1]*br[0]]; if(Math.hypot(...cr)<1e-9){ dropped++; continue; }
-      if(k.flip!==!!mir) v.reverse(); for(const p of v) for(const a of p){ const c=Math.round(a*100); if(Math.abs(c)>32767){ clipped++; arr.push(Math.sign(c)*32767); } else arr.push(c); } tris++; } };
+  const emit=(mir)=>{ for(let i=0;i<k.t.length;i+=9){ let poly=[0,1,2].map(j=>[(k.t[i+j*3]-cx)*sc,(k.t[i+j*3+1]-wl)*sc+draft,k.t[i+j*3+2]*sc*(mir?-1:1)]);
+      if(cfg.cut){ const c=[]; for(let j=0;j<poly.length;j++){ const A=poly[j],B=poly[(j+1)%poly.length]; if(A[1]>=0) c.push(A); if((A[1]>=0)!==(B[1]>=0)){ const f=A[1]/(A[1]-B[1]); c.push(A.map((a,m)=>a+(B[m]-a)*f)); } } poly=c; }
+      for(let f=1;f+1<poly.length;f++){ const v=[poly[0],poly[f],poly[f+1]].map(q=>q.map(a=>Math.round(a/weld)*weld));
+        if((v[0].join()===v[1].join())||(v[1].join()===v[2].join())||(v[0].join()===v[2].join())){ dropped++; continue; }
+        const ar=[0,1,2].map(m=>v[1][m]-v[0][m]), br=[0,1,2].map(m=>v[2][m]-v[0][m]), cr=[ar[1]*br[2]-ar[2]*br[1],ar[2]*br[0]-ar[0]*br[2],ar[0]*br[1]-ar[1]*br[0]], len=Math.hypot(...cr); if(len<1e-9){ dropped++; continue; }
+        if(k.flip!==!!mir) v.reverse();
+        const cy=(v[0][1]+v[1][1]+v[2][1])/3, cxm=(v[0][0]+v[1][0]+v[2][0])/3, dk=Math.abs(cr[1])/len>.9&&[].concat(cfg.deck||[]).find(q=>cy>=(q.minY??-1e9)&&cy<=(q.maxY??1e9)&&cxm>=(q.minX??-1e9)&&cxm<=(q.maxX??1e9)), d=dk?dk.color.replace('#',''):null, to=d?(groups[d]||(groups[d]=[])):arr;
+        for(const p of v) for(const a of p){ const c=Math.round(a*100); if(Math.abs(c)>32767){ clipped++; to.push(Math.sign(c)*32767); } else to.push(c); } tris++; } } };
   emit(false); if(k.rule.mirror) emit(true); }
 if(clipped) console.warn('WARNING:',clipped,'coordinates beyond +-327 m were clamped; check "length"/"scale"');
+// deck entries with "minArea": connected patches smaller than that (m2), e.g. tops of launchers and mounts, go back to "fallback" colour
+for(const q of [].concat(cfg.deck||[])){ if(!q.minArea) continue; const key=q.color.replace('#',''), a=groups[key]; if(!a) continue; const n=a.length/9, up=[...Array(n).keys()], find=i=>{ while(up[i]!==i) i=up[i]=up[up[i]]; return i; }, at=new Map(), area=new Array(n).fill(0);
+  for(let i=0;i<n;i++) for(let j=0;j<3;j++){ const v=a.slice(i*9+j*3,i*9+j*3+3).join(); if(at.has(v)) up[find(i)]=find(at.get(v)); else at.set(v,i); }
+  for(let i=0;i<n;i++){ const t=a.slice(i*9,i*9+9); area[find(i)]+=Math.abs((t[5]-t[2])*(t[6]-t[0])-(t[3]-t[0])*(t[8]-t[2]))/2/1e4; }
+  const fb=q.fallback.replace('#',''), to=groups[fb]||(groups[fb]=[]), keep=[]; for(let i=0;i<n;i++) (area[find(i)]<q.minArea?to:keep).push(...a.slice(i*9,i*9+9)); groups[key]=keep; }
+// flat painted markings in game metres: {"color":"e4e8ea","y":9.1,"ring":[x,z,radius,width]} or {"color":..,"y":..,"bar":[x,z,length,width]}
+for(const m of cfg.marks||[]){ const arr=groups[m.color.replace('#','')+'!']||(groups[m.color.replace('#','')+'!']=[]), quad=(q)=>{ for(const i of [0,1,2,0,2,3]){ arr.push(Math.round(q[i][0]*100),Math.round(m.y*100),Math.round(q[i][1]*100)); } tris+=2; };
+  if(m.ring){ const [x,z,r,w]=m.ring, pt=(k,d)=>[x+d*Math.cos(k/32*2*Math.PI),z+d*Math.sin(k/32*2*Math.PI)]; for(let k=0;k<32;k++) quad([pt(k,r),pt(k+1,r),pt(k+1,r-w),pt(k,r-w)]); }
+  if(m.bar){ const [x,z,l,w]=m.bar; quad([[x-l/2,z-w/2],[x+l/2,z-w/2],[x+l/2,z+w/2],[x-l/2,z+w/2]]); } }
 const b64=a=>Buffer.from(new Int16Array(a).buffer).toString('base64');
 const fn=cfg.fn||'buildHull', title=cfg.title||'Hull', creditLine=cfg.credit?`Based on ${cfg.credit}. Modified: simplified, recoloured.`:'';
-const body=Object.entries(groups).map(([k,a])=>`"${k}": "${b64(a)}"`).join(',\n');
+const body=Object.entries(groups).filter(([,a])=>a.length).map(([k,a])=>`"${k}": "${b64(a)}"`).join(',\n');
 const js=`// ${title} for EMCON.${creditLine?' '+creditLine:''}${cfg.url?'\n// '+cfg.url:''}
 // 1 unit = 1 m, bow +x, starboard +z, water y = 0. Positions are int16 centimetres; key = colour, "!" = flat marking (drawn over the deck).
 function ${fn}(THREE){
