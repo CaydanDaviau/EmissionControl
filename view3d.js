@@ -390,7 +390,9 @@ try{ follow=localStorage.getItem("emcon.cam3d")==="follow"; }catch(e){}
 const aim=new THREE.Vector3(0,11,0); let hm=false; // hm: camera follows the hunit being flown
 let scp=null; // aim scope (HD6): the camera sits above the bridge and looks along the aim bearing / elevation through a narrow lens
 function place(){ const u=look!==null&&others.get(look);
-  if(scp){ if(cam.fov!==scp.fov){ cam.fov=scp.fov; cam.updateProjectionMatrix(); } const b=scp.brg*Math.PI/180, e=scp.el*Math.PI/180; cam.position.set(0,40,0); cam.lookAt(Math.sin(b)*Math.cos(e)*1000,40+Math.sin(e)*1000,-Math.cos(b)*Math.cos(e)*1000); cam.updateMatrixWorld(); return; }
+  if(scp){ if(cam.fov!==scp.fov){ cam.fov=scp.fov; cam.updateProjectionMatrix(); } const b=scp.brg*Math.PI/180, e=scp.el*Math.PI/180, d=dist*Math.max(1,1.45/cam.aspect), a=follow?az-yaw:az; // binoculars: from where the normal camera sits, looking along the aim bearing / elevation
+    cam.position.set(aim.x+d*Math.cos(ev)*Math.cos(a),aim.y+d*Math.sin(ev),aim.z+d*Math.cos(ev)*Math.sin(a)); if(window.Terrain&&tiles.size) cam.position.y=Math.max(cam.position.y,window.Terrain.height((px+cam.position.x)/NM,-(pz+cam.position.z)/NM)+15);
+    cam.lookAt(cam.position.x+Math.sin(b)*Math.cos(e)*1000,cam.position.y+Math.sin(e)*1000,cam.position.z-Math.cos(b)*Math.cos(e)*1000); cam.updateMatrixWorld(); return; }
   if(look!==null&&(!u||!u.g.visible)) look=null;
   const fov=look!==null?32/zoom:32; if(cam.fov!==fov){ cam.fov=fov; cam.updateProjectionMatrix(); }
   if(look!==null){ cam.position.set(0,48,0); if(window.Terrain&&tiles.size) cam.position.y=Math.max(48,window.Terrain.height(px/NM,-pz/NM)+15);
@@ -629,7 +631,7 @@ function stepFx(gdt,dt,s){
       if(t&&t.tw){ t.el.localToWorld(d.set(1,0,0)); t.el.getWorldPosition(v); d.sub(v).normalize(); for(const z of [-t.tw,t.tw]){ const p=t.el.localToWorld(new THREE.Vector3(5.4,-.05,z)); flash(p.x+px,p.y,p.z+pz,d,1); } } // twin barrels: one flash at each muzzle, thrown along the barrel
       else{ if(t) t.mz.getWorldPosition(v); else v.set(0,12,0); d.set(b[0],.15,b[1]).normalize(); flash(v.x+px,v.y,v.z+pz,d,2.2); }
     }
-    { const NP=20, TAIL=450, WID=1.8, now=new Set(), pos=(e,f)=>{ const w=Math.max(0,1-f*Math.hypot(e.tx-e.sx,e.ty-e.sy)*1852/120); return [(e.sx+(e.tx-e.sx)*f)*1852-px+e.ox*w,4*f*(1-f)*e.pk+12+e.oy*w,-(e.sy+(e.ty-e.sy)*f)*1852-pz+e.oz*w]; }; // the first 120 m run on from the muzzle, not from the ship's centre // streak = tapered ribbon facing the camera, TAIL m long behind a shell (steel body, brass-coloured tip)
+    { const NP=20, TAIL=450, WID=1.8, now=new Set(), pos=(e,f)=>{ const w=Math.max(0,1-f*Math.hypot(e.tx-e.sx,e.ty-e.sy)*1852/35); return [(e.sx+(e.tx-e.sx)*f)*1852-px+e.ox*w,4*f*(1-f)*e.pk+12+e.oy*w,-(e.sy+(e.ty-e.sy)*f)*1852-pz+e.oz*w]; }; // a straight run from the muzzle onto the track over the first 35 m // streak = tapered ribbon facing the camera, TAIL m long behind a shell (steel body, brass-coloured tip)
       for(const q of s.shells||[]){ now.add(q.id); let e=shots.get(q.id); if(!e){ const g=new THREE.BufferGeometry(); g.setAttribute("position",new THREE.BufferAttribute(new Float32Array((NP+1)*6),3)); const ix=[]; for(let k=0;k<NP;k++){ const i=k*2; ix.push(i,i+1,i+2,i+1,i+3,i+2); } g.setIndex(ix);
           const l=new THREE.Mesh(g,new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.9,depthWrite:false,fog:false,side:THREE.DoubleSide})); l.frustumCulled=false; scene.add(l);
           const m=new THREE.Group(); const body=new THREE.Mesh(new THREE.CylinderGeometry(1.2,1.2,6,10),new THREE.MeshBasicMaterial({color:0x7d858c})), tip=new THREE.Mesh(new THREE.ConeGeometry(1.2,3.5,10),new THREE.MeshBasicMaterial({color:0xc9a24a})); tip.position.y=4.75; m.add(body,tip); m.frustumCulled=false; scene.add(m);
@@ -844,5 +846,5 @@ function open(){
 function close(){ cancelAnimationFrame(raf); raf=0;
   if(gl){ gl.dispose(); gl=null; } // give the WebGL context and its memory back while the 2D screens are up
   if(el){ el.remove(); el=null; } }
-window.View3d={init(f){ get=f; }, quality:()=>lv, setQuality(i){ lv=Math.max(0,Math.min(2,i|0)); try{ localStorage.setItem("emcon.pix",String(lv)); }catch(e){} if(gl) gl.setQ(); }, open, close, menu, isOpen:()=>!!raf};
+window.View3d={init(f){ get=f; }, quality:()=>lv, setQuality(i){ lv=Math.max(0,Math.min(2,i|0)); try{ localStorage.setItem("emcon.pix",String(lv)); }catch(e){} if(gl) gl.setQ(); }, open, close, menu, isOpen:()=>!!raf, camView(){ if(!raf) return null; const w=new THREE.Vector3(); cam.getWorldDirection(w); return {brg:(Math.atan2(w.x,-w.z)*180/Math.PI+360)%360, el:Math.asin(Math.max(-1,Math.min(1,w.y)))*180/Math.PI}; }};
 })();

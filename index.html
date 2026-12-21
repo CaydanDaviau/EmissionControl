@@ -2015,7 +2015,7 @@ const scpGunEl=()=>{ const R=(Sim.CFG.GUNS&&Sim.CFG.GUNS.RANGE&&Sim.CFG.GUNS.RAN
 const scpSend=()=>{ cmdr({type:"aim_guns",brg:scpBrg,el:scpGunEl()}); };
 let scpZm=2, scpZoomV=19; const scpZset=()=>{ scpZm=Math.pow(40,scpZoomV/100); $("scpZv").textContent=(scpZm<10?scpZm.toFixed(1):Math.round(scpZm))+"x"; };
 const scpClose=()=>{ if(!scpOn) return; scpOn=false; scpThm=false; scpDrag=null; cmdr({type:"aim_stop"}); };
-$("hAim").onclick=()=>{ if(!(ship.guns&&ship.guns.length)||!holdsStn(2)||(ship.dead&&ship.dead[2])) return; scpOn=true; scpThm=false; scpBrg=Sim.norm(Math.round(ship.hdg||0)); scpEl=-0.5; scpZreset(); scpSend(); };
+$("hAim").onclick=()=>{ if(!(ship.guns&&ship.guns.length)||!holdsStn(2)||(ship.dead&&ship.dead[2])) return; scpOn=true; scpThm=false; { const cv=window.View3d&&View3d.camView&&View3d.camView(); scpBrg=Sim.norm(Math.round(cv?cv.brg:ship.hdg||0)); scpEl=cv?Math.max(-15,Math.min(10,Math.round(cv.el*10)/10)):-0.5; } // start where the normal camera is looking scpZreset(); scpSend(); };
 $("scpX").onclick=scpClose; { const zt=$("scpZt"), zk=$("scpZk"); let zp=null; const zv=v=>{ v=Math.max(0,Math.min(100,v)); zk.style.top=(100-v)+"%"; scpZoomV=v; scpZset(); };
   const mv=e=>{ const r=zt.getBoundingClientRect(); zv(100*(1-(e.clientY-r.top)/r.height)); };
   zt.onpointerdown=e=>{ e.stopPropagation(); zp=e.pointerId; zt.setPointerCapture(zp); mv(e); }; zt.onpointermove=e=>{ if(e.pointerId===zp){ e.stopPropagation(); mv(e); } }; zt.onpointerup=zt.onpointercancel=e=>{ if(e.pointerId===zp){ e.stopPropagation(); zp=null; } }; window.scpZreset=()=>zv(19); }
