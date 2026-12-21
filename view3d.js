@@ -60,8 +60,9 @@ function shade(sh){ sh.uniforms.sunW=SUNW; sh.uniforms.aoTex=AOU; sh.uniforms.sh
     float sd=max(dot(normal,Lv),0.), up=dot(normal,Uv)*.5+.5, nv=clamp(dot(normal,Vv),0.,1.);
     // own lighting: sky ambient + sun, more contrast between lit and shaded faces than the scene lights give; metal sheen (sun highlight, sky at grazing angles) on light paint only, dark decks stay matte
     float lum=dot(diffuseColor.rgb,vec3(.333));
+    if(abs(lum-.218)<.02&&vBk>-1.5){ diffuseColor.rgb=vec3(.435,.459,.482); lum=.459; } // only real decks are dark: roofs the models paint deck grey get hull paint
     outgoingLight=diffuseColor.rgb*(mix(.42,.72,up)*vec3(.95,.99,1.06)*(.95+.05*smoothstep(1.,22.,vWY))+1.08*sd*vec3(1.07,1.,.92));
-    outgoingLight*=1.-.24*smoothstep(.85,.97,up)*(1.-smoothstep(.65,.8,lum)); // decks and flat tops a step darker than the walls
+    outgoingLight*=1.-.1*smoothstep(.85,.97,up)*(1.-smoothstep(.65,.8,lum)); // decks and flat tops a step darker than the walls
     // cheap analytic environment: reflection vector looks up a sky gradient above the horizon and dark sea below; paint is semi-gloss, so reflectance grows at grazing angles, tinted by the paint colour; dark decks stay mostly matte
     vec3 Rv=reflect(-Vv,normal); float ry=dot(Rv,Uv);
     vec3 env=mix(vec3(.20,.29,.35),mix(vec3(.82,.88,.93),vec3(.42,.58,.78),smoothstep(.0,.9,ry)),smoothstep(-.12,.1,ry));
@@ -80,10 +81,9 @@ function shade(sh){ sh.uniforms.sunW=SUNW; sh.uniforms.aoTex=AOU; sh.uniforms.sh
       outgoingLight*=1.+side*(big*1.25+mid*1.0+fine*.75+min(run,0.)*.9);
     }
     // non-skid deck: matte charcoal with coarse grit, worn blotches, fore-and-aft scuffs and faint strip joints (flat tops only, white parts keep their paint)
-    { float deck=smoothstep(.85,.97,up)*(1.-smoothstep(.65,.8,lum))*step(-.5,vBk);
-      float grit=texture2D(shipTex,vLP.xz*.9).r-.5, wear=texture2D(shipTex,vLP.xz*.06+.43).r-.5, scuff=texture2D(shipTex,vec2(vLP.z*.33,vLP.x*.012)).r-.5;
-      float wz=fwidth(vLP.z), joint=(1.-smoothstep(.04,.04+wz*1.2,abs(fract(vLP.z/2.4+.5)-.5)*2.4))*clamp(.15/max(wz,.001),0.,1.);
-      vec3 dk=vec3(.245,.245,.248)*(.85+.3*sd)*(1.+grit*1.3+wear*1.1+min(scuff,0.)*.9-joint*.22);
+    { float deck=step(vBk,-1.5)*smoothstep(.85,.97,up);
+      float grit=texture2D(shipTex,vLP.xz*.9).r-.5, wear=texture2D(shipTex,vLP.xz*.06+.43).r-.5;
+      vec3 dk=vec3(.245,.245,.248)*(.85+.3*sd)*(1.+grit*1.3+wear*1.1);
       outgoingLight=mix(outgoingLight,dk,deck); }
     if(vAo.x+vAo.y>0.) outgoingLight*=mix(1.,texture2D(aoTex,vAo).r,.7);
     outgoingLight=mix(vec3(.07,.08,.09),outgoingLight,smoothstep(1.05,1.25,vWY)); outgoingLight=mix(vec3(.33,.07,.06),outgoingLight,smoothstep(.3,.45,vWY)); }
@@ -103,7 +103,7 @@ function solid(tris,m){ const g=new THREE.BufferGeometry(); g.setAttribute("posi
 let spin=null, aft=null;
 // shared Mk 45 gun (faceted shield + barrel), used by every hull with one; x, y in metres on the deck, dir -1 = faces aft. Its turret is driven by s.guns[i], in build order.
 function mk45(x,y,dir){
- const g=new THREE.Group(); g.position.set(x,y,0); if(dir<0) g.rotation.y=Math.PI; g.userData.gun=true; ship.add(g); let P=g;
+ const g=new THREE.Group(); g.position.set(x,y,0); if(dir<0) g.rotation.y=Math.PI; ship.add(g); let P=g;
  const mesh=(geo,m,edges=true)=>{ const o=new THREE.Mesh(geo,m); if(edges) o.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo,30),edgeM)); P.add(o); return o; };
  const solid=(t,m)=>{ const q=new THREE.BufferGeometry(); q.setAttribute("position",new THREE.Float32BufferAttribute(t,3)); q.computeVertexNormals(); return mesh(q,m); };
  let o=mesh(new THREE.CylinderGeometry(2,2.2,.55,12),supM); o.position.y=.275;
@@ -301,12 +301,22 @@ function cycleLook(step){
   setLook(L[(L.indexOf(look)+step+L.length)%L.length]); }
 const made={};
 // baked shading (a vertex attribute, 0 = none): undersides of decks and overhangs, and the lower walls of the superstructure, are darker
+// the decks are the big low flat areas: upward triangles below 11.5 m, joined by shared corners, over 150 m2 in all. VLS hatches, launchers, boxes and roofs stay in hull paint. Flag: bk = -2
+function markDeck(root){ const up=[], par=[], at=new Map(), a=new THREE.Vector3(), b=new THREE.Vector3(), c=new THREE.Vector3(), n=new THREE.Vector3(), e=new THREE.Vector3();
+  const find=i=>{ while(par[i]!==i) i=par[i]=par[par[i]]; return i; };
+  root.traverse(o=>{ if(!o.isMesh||!o.material||!o.material.userData.ship) return; const g=o.geometry, P=g.attributes.position, I=g.index, nT=(I?I.count:P.count)/3;
+    for(let t=0;t<nT;t++){ const v=[0,1,2].map(k=>I?I.getX(t*3+k):t*3+k); a.fromBufferAttribute(P,v[0]).applyMatrix4(o.matrixWorld); b.fromBufferAttribute(P,v[1]).applyMatrix4(o.matrixWorld); c.fromBufferAttribute(P,v[2]).applyMatrix4(o.matrixWorld);
+      n.subVectors(b,a).cross(e.subVectors(c,a)); const L=n.length(); if(L<1e-6||Math.abs(n.y)/L<.9||Math.max(a.y,b.y,c.y)>11.5) continue;
+      const id=up.length; up.push({g,v,area:L/2}); par.push(id);
+      for(const q of [a,b,c]){ const key=q.x.toFixed(1)+","+q.y.toFixed(1)+","+q.z.toFixed(1), j=at.get(key); if(j===undefined) at.set(key,id); else par[find(id)]=find(j); } } });
+  const area=[]; up.forEach((t,i)=>{ const r=find(i); area[r]=(area[r]||0)+t.area; });
+  up.forEach((t,i)=>{ if(area[find(i)]>150) for(const k of t.v) t.g.attributes.bk.setX(k,-2); }); }
 function bake(root){ root.updateMatrixWorld(true); const nm=new THREE.Matrix3(), v=new THREE.Vector3(), n=new THREE.Vector3(), S=(a,b,x)=>{ const t=Math.max(0,Math.min(1,(x-a)/(b-a))); return t*t*(3-2*t); };
   root.traverse(o=>{ if(!o.isMesh||!o.material||!o.material.userData.ship) return; let g=o.geometry; if(g.attributes.bk) o.geometry=g=g.clone(); if(!g.attributes.normal) g.computeVertexNormals();
-    const P=g.attributes.position, N=g.attributes.normal, B=new Float32Array(P.count); nm.getNormalMatrix(o.matrixWorld); let gun=false; for(let q=o;q;q=q.parent) gun=gun||!!q.userData.gun;
+    const P=g.attributes.position, N=g.attributes.normal, B=new Float32Array(P.count); nm.getNormalMatrix(o.matrixWorld);
     for(let i=0;i<P.count;i++){ v.fromBufferAttribute(P,i).applyMatrix4(o.matrixWorld); n.fromBufferAttribute(N,i).applyMatrix3(nm).normalize();
       B[i]=n.y<-.35?Math.min(.5,-n.y*.55):Math.abs(n.y)<.6&&v.y>8?.24*(1-S(10,26,v.y)):0; }
-    if(gun) B.fill(-1); g.setAttribute("bk",new THREE.BufferAttribute(B,1)); }); }
+    g.setAttribute("bk",new THREE.BufferAttribute(B,1)); }); markDeck(root); }
 // hull-contact foam: a flat white strip along the waterline contour (cut from the hull triangles at y=.3), wider toward the bow
 // the sea's own foam pattern (same maps and weights as the sea shader), scrolled so it streams aft along the hull
 const FOAMGLSL=`uniform sampler2D sea; uniform float t; uniform vec2 off;
@@ -463,14 +473,14 @@ const WN=140, WC=[-205,-28,-9,0,9,28,205], wake=[];
 const wakeG=new THREE.BufferGeometry(), wAt=(n,k)=>{ const a=new THREE.BufferAttribute(new Float32Array(WN*WC.length*k),k).setUsage(THREE.DynamicDrawUsage); wakeG.setAttribute(n,a); return a; };
 const wP=wAt("position",3), wD=wAt("wk",3);
 { const ix=[], C=WC.length; for(let i=0;i<WN-1;i++) for(let j=0;j<C-1;j++){ const a=i*C+j, b=a+C; ix.push(a,b,a+1,a+1,b,b+1); } wakeG.setIndex(ix); }
-const wakeM=new THREE.ShaderMaterial({depthTest:false,depthWrite:false,side:THREE.DoubleSide,uniforms:{t:back.uniforms.t,off:back.uniforms.off},
+const wakeM=new THREE.ShaderMaterial({transparent:true,depthTest:false,depthWrite:false,side:THREE.DoubleSide,uniforms:{sea:back.uniforms.sea,t:back.uniforms.t,off:back.uniforms.off},
  vertexShader:"attribute vec3 wk; varying vec3 k; varying vec2 p; void main(){ k=wk; p=position.xz; gl_Position=projectionMatrix*viewMatrix*vec4(position,1.); }",
- fragmentShader:`precision highp float; varying vec3 k; varying vec2 p; uniform float t; uniform vec2 off;
- float h(vec2 p){ return fract(sin(dot(p,vec2(41.3,289.1)))*43758.5453); }
- float n(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y); }
- void main(){ float run=k.z; if(run<.02) discard; float u=k.x/run, z=abs(k.y), f=n((p+off)*.3+t*.6);
-  if(z<6.+u*.07*run&&f>.3+u/650.) gl_FragColor=vec4(vec3(232.,241.,244.)/255.,1.);
-  else discard; }`});
+ fragmentShader:"precision highp float; varying vec3 k; varying vec2 p; "+FOAMGLSL+` void main(){ float run=k.z; if(run<.02) discard; float u=k.x/run, z=abs(k.y), w=6.+u*.07*run;
+  vec2 g; float fm=seaAt(p+off,0.,g);
+  float edge=1.-smoothstep(w*.45,w*1.5,z+(fm-.9)*5.), age=1.-smoothstep(20.,430.,u), d=edge*age*smoothstep(.02,.35,run), kf=.4*d;
+  float foam=smoothstep(1.12-kf,1.55-kf,fm)*.86*smoothstep(0.,.25,d), churn=.3*d;
+  float a=foam+churn*(1.-foam); if(a<.01) discard;
+  gl_FragColor=vec4(mix(vec3(.16,.42,.52),vec3(.9,.95,.97),foam/a),a); }`});
 const wakeO=new THREE.Mesh(wakeG,wakeM); wakeO.frustumCulled=false;
 const sea2=new THREE.Scene(); sea2.add(wakeO);
 function stepWake(gdt,run,st){
@@ -524,6 +534,41 @@ function mount(s,o,p){ let u=s, bd=1e9; for(const v of [s,...(s.allies||[])]){ c
   if(u.type==="cg47") p=p===AFT?[-59,8,0]:p===VLS?[41.6,8,0]:p; // VLS decks
   if(u===s){ const w=ship.localToWorld(new THREE.Vector3(...p)); return {x:w.x+px,y:w.y,z:w.z+pz,ox:wx(u),oz:wz(u)}; }
   const h=hv(u.hdg); return {x:wx(u)+h[0]*p[0],y:p[1],z:wz(u)+h[1]*p[0],ox:wx(u),oz:wz(u)}; }
+// soft sprites (chaff bloom and foil, decoy bubbles): world-sized, alpha blended
+const SN=2400, soft=[], softG=new THREE.BufferGeometry(), sAt=(n,k)=>{ const a=new THREE.BufferAttribute(new Float32Array(SN*k),k).setUsage(THREE.DynamicDrawUsage); softG.setAttribute(n,a); return a; };
+const softP=sAt("position",3), softD=sAt("d",4); // d = size m, opacity, kind (0 cloud, 1 foil glint), seed
+const softM=new THREE.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{k:{value:500}},
+ vertexShader:"attribute vec4 d; uniform float k; varying vec4 q; void main(){ q=d; vec4 m=viewMatrix*vec4(position,1.); gl_Position=projectionMatrix*m; gl_PointSize=clamp(d.x*k/max(-m.z,1.),d.z>.5?1.5:1.,256.); }",
+ fragmentShader:`precision highp float; varying vec4 q; float h(vec2 p){ return fract(sin(dot(p,vec2(41.3,289.1)))*43758.5453); }
+ float n(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y); }
+ void main(){ vec2 c=gl_PointCoord*2.-1.; float r=length(c); if(r>1.) discard;
+  if(q.z>.5){ gl_FragColor=vec4(vec3(.93,.95,.98),q.y); return; }
+  float t=n(c*2.3+q.w*31.)*.65+n(c*5.+q.w*17.)*.35, a=q.y*(1.-smoothstep(.25,1.,r+(.5-t)*.7)); if(a<.01) discard;
+  gl_FragColor=vec4(mix(vec3(.55,.6,.66),vec3(.9,.91,.92),clamp(.55-c.y*.45+(t-.5)*.6,0.,1.)),a); }`});
+const softO=new THREE.Points(softG,softM); softO.frustumCulled=false; scene.add(softO);
+function mote(x,y,z,o){ if(soft.length>=SN) soft.shift(); soft.push(Object.assign({x,y,z,vx:0,vy:0,vz:0,a:0,seed:Math.random()},o)); }
+// noisemaker: a patch of boiling water, drawn flat on the sea with the sea's own foam pattern
+const decoys=[], discG=new THREE.CircleGeometry(1,32); discG.rotateX(-Math.PI/2);
+function decoy(x,z){ const m=new THREE.Mesh(discG,new THREE.ShaderMaterial({transparent:true,depthTest:false,depthWrite:false,side:THREE.DoubleSide,uniforms:{sea:back.uniforms.sea,t:back.uniforms.t,off:back.uniforms.off,f:{value:0}},
+  vertexShader:"varying vec2 p,c; void main(){ c=position.xz; vec4 w=modelMatrix*vec4(position,1.); p=w.xz; gl_Position=projectionMatrix*viewMatrix*w; }",
+  fragmentShader:"precision highp float; varying vec2 p,c; uniform float f; "+FOAMGLSL+` void main(){ vec2 g; float fm=seaAt((p+off)*1.6,0.,g), r=length(c)+(fm-.9)*.22, d=(1.-smoothstep(.35,1.,r))*f;
+   float foam=smoothstep(1.15-1.1*d,1.5-1.1*d,fm)*.9*smoothstep(0.,.2,d), churn=.4*d, a=foam+churn*(1.-foam); if(a<.01) discard;
+   gl_FragColor=vec4(mix(vec3(.2,.5,.58),vec3(.9,.95,.97),foam/a),a); }`}));
+  m.frustumCulled=false; sea2.add(m); decoys.push({x,z,a:0,m}); }
+const dropDecoy=d=>{ sea2.remove(d.m); d.m.material.dispose(); };
+function stepSoft(gdt){
+  for(let i=decoys.length-1;i>=0;i--){ const d=decoys[i]; d.a+=gdt; if(d.a>30){ dropDecoy(d); decoys.splice(i,1); continue; }
+    const r=7+22*Math.sqrt(d.a/30); d.m.position.set(d.x-px,0,d.z-pz); d.m.scale.set(r,1,r); d.m.material.uniforms.f.value=Math.min(1,d.a*2)*(1-Math.max(0,(d.a-14)/16));
+    if(d.a<16) for(let k=Math.random()<gdt*30?1:0;k>0;k--) mote(d.x+rnd(-5,5),.4,d.z+rnd(-5,5),{vy:rnd(3,8),g:12,s:rnd(.8,2),grow:1.5,o:.7,life:1.1,kind:0}); }
+  let n=0;
+  for(let i=0;i<soft.length;i++){ const q=soft[i]; q.a+=gdt; if(q.a>q.life||q.y<0) continue;
+    q.vy-=q.g*gdt; const drag=Math.max(0,1-(q.drag||0)*gdt); q.vx*=drag; q.vz*=drag; if(q.drag&&q.vy<-q.sink) q.vy=-q.sink; else if(q.drag) q.vy*=drag;
+    q.x+=q.vx*gdt; q.y+=q.vy*gdt; q.z+=q.vz*gdt; soft[n]=q;
+    const fade=Math.min(1,q.a*6)*Math.min(1,(q.life-q.a)/(q.life*.45)), tw=q.kind?Math.pow(Math.max(0,Math.sin(q.a*9+q.seed*60)),6)*.85+.15:1;
+    softP.setXYZ(n,q.x-px,q.y,q.z-pz); softD.setXYZW(n,q.s*(1+q.grow*Math.sqrt(q.a)),q.o*fade*tw,q.kind,q.seed); n++; }
+  soft.length=n; softG.setDrawRange(0,n); softP.needsUpdate=softD.needsUpdate=true;
+  softM.uniforms.k.value=rt.height/(2*Math.tan(cam.fov*Math.PI/360));
+}
 const shots=new Map(), flying=new Map(); let counters=[], gone=[], seen=null, chaffT=0;
 const ARC=1200, PEAK=170, XAXIS=new THREE.Vector3(1,0,0), DIR=new THREE.Vector3(); // vertical launch: ARC = metres until it settles to cruise
 // nose along the path since the last frame (unchanged while paused); returns the direction
@@ -532,8 +577,9 @@ const HGT={m1:70,h1:100,rt:180}, wx=o=>o.x*1852, wz=o=>-o.y*1852, hv=h=>{ const 
 function trail(f,x,y,z,pal,r,life){ const d=Math.hypot(x-f.x,y-f.y,z-f.z); if(d<6) return; const n=d>800?0:Math.min(40,Math.ceil(d/9));
   for(let i=0;i<n;i++){ const k=i/n; puff(f.x+(x-f.x)*k,f.y+(y-f.y)*k,f.z+(z-f.z)*k,1,pal,r,{life,grow:.35,spread:1,side:.6,up:.8}); }
   f.x=x; f.y=y; f.z=z; }
-function reset(){ for(const e of shots.values()){ scene.remove(e.l,e.m); e.l.geometry.dispose(); } shots.clear(); for(const f of flying.values()) if(f.mesh) scene.remove(f.mesh); for(const q of counters) scene.remove(q.mesh); flying.clear(); counters=[]; gone=[]; parts.length=0; seen=null; }
+function reset(){ for(const e of shots.values()){ scene.remove(e.l,e.m); e.l.geometry.dispose(); } shots.clear(); for(const f of flying.values()) if(f.mesh) scene.remove(f.mesh); for(const q of counters) scene.remove(q.mesh); flying.clear(); counters=[]; gone=[]; parts.length=0; soft.length=0; decoys.forEach(dropDecoy); decoys.length=0; chaffT=0; seen=null; }
 function stepFx(gdt,dt,s){
+  stepSoft(gdt);
   const ships=[s,...(s.allies||[])], nearShip=o=>ships.some(u=>Math.hypot(o.x-u.x,o.y-u.y)<.5), first=!seen;
   const launch=(x,y,z)=>{ puff(x,y,z,30,SMOKE,3,{side:9,up:7,life:5,grow:.5,spread:4}); puff(x,y+1,z,12,FIRE,2,{side:5,up:12,life:.6}); };
   // m0s and torpedoes
@@ -588,11 +634,15 @@ function stepFx(gdt,dt,s){
       if(u){ const [x,z]=onShip(u); if(/HIT/.test(s.hitMsg)) explode(x,9,z); else splash(x+rnd(30,70),z+rnd(30,70)); } }
     if(s.strikeSeq!==seen.strike){ const g=gone.pop(); if(g){ if(/HIT/.test(s.strikeMsg)) explode(g.f.x,9,g.f.z); else splash(g.f.x,g.f.z); } }
     if(s.chaff<seen.chaff){ chaffT=2; }
-    if(s.noise<seen.noise){ const h=hv(s.hdg); puff(wx(s)-h[0]*120,0,wz(s)-h[1]*120,70,FOAM,1.8,{side:7,up:5,g:3,life:9,spread:8}); }
+    if(s.noise<seen.noise){ const h=hv(s.hdg); const x=wx(s)-h[0]*120, z=wz(s)-h[1]*120; decoy(x,z); for(let i=0;i<60;i++) mote(x+rnd(-3,3),.5,z+rnd(-3,3),{vx:rnd(-5,5),vz:rnd(-5,5),vy:rnd(6,18),g:12,s:rnd(1,2.6),grow:1.2,o:.8,life:2.6,kind:0}); }
   }
   seen={gun:s.gunSeq||0,imp:s.gunImp?s.gunImp.seq:0,hit:s.hitSeq,strike:s.strikeSeq,chaff:s.chaff,noise:s.noise};
   const h=hv(s.hdg);
-  if(chaffT>0&&gdt){ chaffT-=gdt; for(const [k,m] of [[-1,0],[1,0],[0,-1],[0,1]]) puff(wx(s)-h[1]*90*k+h[0]*120*m,150,wz(s)+h[0]*90*k+h[1]*120*m,3,SMOKE,2.2,{side:7,up:12,g:.6,life:9,spread:14}); }
+  // chaff: each round bursts into a soft grey bloom, then a cloud of foil that glints as it sinks
+  if(chaffT>0&&gdt){ const first=chaffT===2; chaffT-=gdt;
+    for(const [k,m] of [[-1,0],[1,0],[0,-1],[0,1]]){ const x=wx(s)-h[1]*90*k+h[0]*120*m, z=wz(s)+h[0]*90*k+h[1]*120*m, spread=(y,o)=>{ const a=rnd(0,6.283), v=rnd(0,o.v); mote(x+rnd(-4,4),y+rnd(-4,4),z+rnd(-4,4),Object.assign(o,{vx:Math.cos(a)*v,vz:Math.sin(a)*v})); };
+      if(first){ for(let i=0;i<14;i++) spread(150,{v:16,vy:rnd(-5,9),g:.5,drag:1.1,sink:1.2,s:rnd(7,13),grow:.7,o:.5,life:rnd(9,13),kind:0}); }
+      const c=gdt*110; for(let i=Math.floor(c+Math.random());i>0;i--) spread(150,{v:30,vy:rnd(-8,14),g:2,drag:1.2,sink:rnd(2,4),s:rnd(.45,.9),grow:0,o:.95,life:rnd(7,12),kind:1}); } }
   // close-in gun: tracers toward the engaged m0
   const tg=s.c1!=null&&flying.get(s.c1);
   if(tg&&!tg.dead&&gdt){ const x=wx(s)+h[0]*30, z=wz(s)+h[1]*30, dx=tg.x-x, dy=tg.y-18, dz=tg.z-z, d=Math.hypot(dx,dy,dz)||1, v=900;
