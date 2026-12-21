@@ -180,7 +180,7 @@
       guns: [{ cls: "close", idle: 0, lim: 150, rate: 25, elMin: -10, elMax: 65, elIdle: 7, ammo: 40 }, { cls: "close", idle: 180, lim: 150, rate: 25, elMin: -10, elMax: 65, elIdle: 7, ammo: 40 }] }, // guns: Mk 45 fore, Mk 45 aft (build order in view3d tico)
     pr956: { nation: "RU", thermal: 1, hunit: { type: "hr1", count: 1 }, radar: 50, md: 4, pq: 0.4, tq: 0.4, kt: 32.7, tubes: 4, ld: [8, 0, 48, 0],
       rcs: 15000, counterReload: 7, lrReload: 12,
-      guns: [{ cls: "close", idle: 0, lim: 150, rate: 30, elMin: -5, elMax: 80, elIdle: 7, ammo: 40 }, { cls: "close", idle: 180, lim: 150, rate: 30, elMin: -5, elMax: 80, elIdle: 7, ammo: 40 }] }, // guns: AK-130 fore, AK-130 aft (build order in view3d sov)
+      guns: [{ cls: "close", idle: 0, lim: 150, rate: 30, twin: true, elMin: -5, elMax: 80, elIdle: 7, ammo: 40 }, { cls: "close", idle: 180, lim: 150, rate: 30, twin: true, elMin: -5, elMax: 80, elIdle: 7, ammo: 40 }] }, // guns: AK-130 fore, AK-130 aft (build order in view3d sov)
     pr11551: { nation: "RU", thermal: 1, hunit: { type: "hr1", count: 2 }, radar: 60, md: 6, pq: 0.7, tq: 0.65, kt: 29, tubes: 8, rt: "RT-B", rtRange: 27, ld: [8, 0, 64, 0],
       rcs: 13000, counterReload: 7, lrReload: 12, },
     pr1164: { nation: "RU", thermal: 2, hunit: { type: "hr1", count: 1 }, radar: 70, md: 7, pq: 0.8, tq: 0.75, kt: 32, tubes: 10, ld: [0, 16, 40, 64],
@@ -416,8 +416,9 @@
     if (u.aim.el <= 0) return { ok: false, msg: "Aim above the horizon." };
     if (Math.abs(d180(st.brg - (u.aim.brg - u.hdg))) > C.ALIGN || Math.abs(st.el - u.aim.el) > C.ALIGN) return { ok: false, msg: "Turning." };
     const d = gunReach(g, u.aim.el), a = u.aim.brg * Math.PI / 180;
-    st.ammo--; st.cd = C.RELOAD; u.gunSeq = (u.gunSeq || 0) + 1;
-    (u.shells || (u.shells = [])).push({ id: (u.shellId = (u.shellId || 0) + 1), i, sx: u.x, sy: u.y, tx: u.x + Math.sin(a) * d, ty: u.y + Math.cos(a) * d, left: d / C.SPEED, total: d / C.SPEED, pk: d * 1852 * Math.tan(u.aim.el * Math.PI / 180) / 4 });
+    const n = g.twin ? Math.min(2, st.ammo) : 1; // twin mount: both barrels fire together, 2 rounds per shot
+    st.ammo -= n; st.cd = C.RELOAD; u.gunSeq = (u.gunSeq || 0) + 1;
+    for (let k = 0; k < n; k++) (u.shells || (u.shells = [])).push({ id: (u.shellId = (u.shellId || 0) + 1), i, b: g.twin ? k : undefined, sx: u.x, sy: u.y, tx: u.x + Math.sin(a) * d, ty: u.y + Math.cos(a) * d, left: d / C.SPEED, total: d / C.SPEED, pk: d * 1852 * Math.tan(u.aim.el * Math.PI / 180) / 4 });
     return { ok: true, msg: "Fired." }; }
   const shellAlt = q => { const f = 1 - q.left / q.total; return 4 * f * (1 - f) * q.pk + 12; }; // m, parabola from the elevation (peak = range * tan(el) / 4)
   function shellStep(u, U, dt) { const sh = u.shells; if (!sh || !sh.length) return; const C = CFG.GUNS;
