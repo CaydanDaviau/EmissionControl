@@ -235,11 +235,11 @@ function placeholder(){
 const protos={}, others=new Map();
 const MODEL=t=>t==="dd963"||t==="ddg51"||t==="cg47"||t==="pr956"?t:null; // hulls with their own model
 // imported hulls are flat shaded, which shows every bow plate as its own triangle: average the normals of neighbouring faces that meet at a shallow angle (steeper below the deck line, 30 deg above), sharp edges stay sharp
-function smooth(root){ root.traverse(o=>{ const m=o.isMesh&&o.material; if(!m||!m.isMeshLambertMaterial||!m.flatShading||o.geometry.index) return; const g=o.geometry, P=g.attributes.position, n=P.count, F=n/3, fn=new Float32Array(F*3), ar=new Float32Array(F), key=new Float64Array(n), map=new Map();
+function smooth(root,deg){ root.traverse(o=>{ const m=o.isMesh&&o.material; if(!m||!m.isMeshLambertMaterial||!m.flatShading||o.geometry.index) return; const g=o.geometry, P=g.attributes.position, n=P.count, F=n/3, fn=new Float32Array(F*3), ar=new Float32Array(F), key=new Float64Array(n), map=new Map();
     for(let f=0;f<F;f++){ const i=f*3, ax=P.getX(i), ay=P.getY(i), az=P.getZ(i), ux=P.getX(i+1)-ax, uy=P.getY(i+1)-ay, uz=P.getZ(i+1)-az, vx=P.getX(i+2)-ax, vy=P.getY(i+2)-ay, vz=P.getZ(i+2)-az, cx=uy*vz-uz*vy, cy=uz*vx-ux*vz, cz=ux*vy-uy*vx, l=Math.hypot(cx,cy,cz);
       if(l>0){ fn[i]=cx/l; fn[i+1]=cy/l; fn[i+2]=cz/l; ar[f]=l; }
       for(let k=0;k<3;k++){ const kk=((Math.round(P.getX(i+k)*100)+32768)*65536+(Math.round(P.getY(i+k)*100)+32768))*65536+(Math.round(P.getZ(i+k)*100)+32768); key[i+k]=kk; const a=map.get(kk); if(a) a.push(f); else map.set(kk,[f]); } }
-    const N=new Float32Array(n*3), lo=Math.cos(30*Math.PI/180), hi=Math.cos(50*Math.PI/180);
+    const N=new Float32Array(n*3), lo=Math.cos((deg||30)*Math.PI/180), hi=Math.cos((deg||50)*Math.PI/180);
     for(let i=0;i<n;i++){ const f=(i/3)|0, c=P.getY(i)<9?hi:lo; let x=0, y=0, z=0; for(const q of map.get(key[i])){ if(!ar[q]) continue; const d=fn[f*3]*fn[q*3]+fn[f*3+1]*fn[q*3+1]+fn[f*3+2]*fn[q*3+2]; if(d>c||q===f){ x+=fn[q*3]*ar[q]; y+=fn[q*3+1]*ar[q]; z+=fn[q*3+2]*ar[q]; } }
       const l=Math.hypot(x,y,z)||1; N[i*3]=x/l; N[i*3+1]=y/l; N[i*3+2]=z/l; }
     g.setAttribute("normal",new THREE.BufferAttribute(N,3)); m.flatShading=false; m.needsUpdate=true; }); }
@@ -257,7 +257,7 @@ function recolor(root){ root.traverse(o=>{ if(!o.isMesh) return; const g=o.geome
       const h=high?0xe4e8ea:flat?0x6f757b:0; if(h) for(let k=0;k<3;k++){ col[(i+k)*3]=(h>>16)/255; col[(i+k)*3+1]=(h>>8&255)/255; col[(i+k)*3+2]=(h&255)/255; } } }); }
 function burke(){ const b=buildBurke(THREE).group; recolor(b); smooth(b); panelLines(b); b.traverse(o=>{ if(o.material) o.material.clippingPlanes=clip; }); ship.add(b); mk45(49.3,8.5,1); }
 function tico(){ const b=buildTico(THREE).group; smooth(b); panelLines(b); heliPad(b,-42.6,0,5.6); b.traverse(o=>{ if(o.material) o.material.clippingPlanes=clip; }); ship.add(b); mk45(53.05,7.5,1); mk45(-72.5,4.1,-1); }
-function sov(){ const b=buildSov(THREE).group; smooth(b); panelLines(b); ship.add(b); buildAK130(THREE,ship,49.6,9.99,1); buildAK130(THREE,ship,-56.57,6.92,-1); ship.traverse(o=>{ if(o.material) o.material.clippingPlanes=clip; }); } // two AK-130 (ak130.js), faceted like the Mk 45
+function sov(){ const b=buildSov(THREE).group; smooth(b); panelLines(b); ship.add(b); buildAK130(THREE,ship,49.6,9.99,1); buildAK130(THREE,ship,-56.57,6.92,-1); ship.userData.tur.slice(-2).forEach(t=>smooth(t.g,70)); ship.traverse(o=>{ if(o.material) o.material.clippingPlanes=clip; }); } // two AK-130 (ak130.js), smoothed
 const BUILD={ dd963:spruance, ddg51:burke, cg47:tico, pr956:sov, ship:placeholder,
   cargo(){ const t=[], d=[], P=[[-90,12,10,9],[55,14,12,9],[78,8,4,11],[92,.2,.1,13]];
     for(let i=0;i<P.length-1;i++){ const [x0,d0,w0,h0]=P[i], [x1,d1,w1,h1]=P[i+1];
@@ -305,7 +305,7 @@ const made={};
 // the decks are the big low flat areas: upward triangles below 11.5 m, joined by shared corners, over 150 m2 in all. VLS hatches, launchers, boxes and roofs stay in hull paint. Flag: bk = -2
 function markDeck(root){ const up=[], par=[], at=new Map(), a=new THREE.Vector3(), b=new THREE.Vector3(), c=new THREE.Vector3(), n=new THREE.Vector3(), e=new THREE.Vector3();
   const find=i=>{ while(par[i]!==i) i=par[i]=par[par[i]]; return i; };
-  root.traverse(o=>{ if(!o.isMesh||!o.material||!o.material.userData.ship) return; const g=o.geometry, P=g.attributes.position, I=g.index, nT=(I?I.count:P.count)/3;
+  root.traverse(o=>{ if(!o.isMesh||!o.material||!o.material.userData.ship||o.material.color.getHex()===0x8a3d36) return; const g=o.geometry, P=g.attributes.position, I=g.index, nT=(I?I.count:P.count)/3; // red-painted tops (Pr. 956 helipad) are not deck
     for(let t=0;t<nT;t++){ const v=[0,1,2].map(k=>I?I.getX(t*3+k):t*3+k); a.fromBufferAttribute(P,v[0]).applyMatrix4(o.matrixWorld); b.fromBufferAttribute(P,v[1]).applyMatrix4(o.matrixWorld); c.fromBufferAttribute(P,v[2]).applyMatrix4(o.matrixWorld);
       n.subVectors(b,a).cross(e.subVectors(c,a)); const L=n.length(); if(L<1e-6||Math.abs(n.y)/L<.9||Math.max(a.y,b.y,c.y)>11.5) continue;
       const id=up.length; up.push({g,v,area:L/2}); par.push(id);
@@ -528,14 +528,14 @@ const splash=(x,z)=>{ puff(x,0,z,60,FOAM,2.2,{side:5,up:38,g:14,life:4,spread:3}
 function m0Mesh(){ const g=new THREE.Group(), b=(l,h,w,m,x)=>{ const o=new THREE.Mesh(new THREE.BoxGeometry(l,h,w),m); o.position.x=x; g.add(o); };
   const body=new THREE.MeshLambertMaterial({color:0xe4e8ea}), dark=new THREE.MeshLambertMaterial({color:0x4a5157});
   b(5,.6,.6,body,0); b(.8,.45,.45,dark,2.9); b(1,.08,2.4,dark,-1.9); b(1,2.4,.08,dark,-1.9); scene.add(g); return g; }
-const VLS=[41,8.6,0], AFT=[-60.7,10.2,0];
+const VLS=[41,8.6,0], AFT=[-60.7,10.2,0]; let sovSide=1;
 // world position of a point on the deck of the ship nearest to o, and that ship's own position
 function mount(s,o,p){ let u=s, bd=1e9; for(const v of [s,...(s.allies||[])]){ const d=Math.hypot(o.x-v.x,o.y-v.y); if(d<bd){ bd=d; u=v; } }
   if(p===AFT&&u.type==="ddg51") p=[-38.8,7.4,0]; // aft launcher block
   if(u.type==="cg47") p=p===AFT?[-59,8,0]:p===VLS?[41.6,8,0]:p; // VLS decks
-  if(u.type==="pr956") p=p===AFT?[-30,11,0]:p===VLS?[22,12,0]:p; // aft launcher on the hangar roof, canisters abreast the bridge
-  if(u===s){ const w=ship.localToWorld(new THREE.Vector3(...p)); return {x:w.x+px,y:w.y,z:w.z+pz,ox:wx(u),oz:wz(u)}; }
-  const h=hv(u.hdg); return {x:wx(u)+h[0]*p[0],y:p[1],z:wz(u)+h[1]*p[0],ox:wx(u),oz:wz(u)}; }
+  let L=null; if(u.type==="pr956"){ if(p===VLS){ p=[26,10.6,(sovSide=-sovSide)*6.3]; const h=hv(u.hdg), c=Math.cos(.44); L=[h[0]*c,Math.sin(.44),h[1]*c]; } else if(p===AFT) p=[-30,11,0]; } // aft launcher on the hangar roof; P-270 canisters abreast the bridge, alternating sides, 25 deg up toward the bow
+  if(u===s){ const w=ship.localToWorld(new THREE.Vector3(...p)); return {x:w.x+px,y:w.y,z:w.z+pz,ox:wx(u),oz:wz(u),L}; }
+  const h=hv(u.hdg); return {x:wx(u)+h[0]*p[0]-h[1]*p[2],y:p[1],z:wz(u)+h[1]*p[0]+h[0]*p[2],ox:wx(u),oz:wz(u),L}; }
 // soft sprites (chaff bloom and foil, decoy bubbles): world-sized, alpha blended
 const SN=2400, soft=[], softG=new THREE.BufferGeometry(), sAt=(n,k)=>{ const a=new THREE.BufferAttribute(new Float32Array(SN*k),k).setUsage(THREE.DynamicDrawUsage); softG.setAttribute(n,a); return a; };
 const softP=sAt("position",3), softD=sAt("d",4); // d = size m, opacity, kind (0 cloud, 1 foil glint), seed
@@ -592,9 +592,9 @@ function stepFx(gdt,dt,s){
     if(m.state==="dead"){ if(!f.dead){ f.dead=true; explode(f.x,f.y,f.z); } if(f.mesh){ scene.remove(f.mesh); f.mesh=null; } continue; }
     const tor=m.w==="tor", cruise=HGT[m.w]||20; let x=wx(m), z=wz(m), y=tor?.3:cruise;
     if(f.from&&!tor){ const a0=f.from, ox=x-a0.ox, oz=z-a0.oz, d=Math.hypot(ox,oz), u=d/ARC; // climbs straight up first, then tips over toward the target
-      if(u<1){ const k=u*(2-u)*u, a=d?k*ARC/d:0; x=a0.x+(a0.ox-a0.x)*u+ox*a; z=a0.z+(a0.oz-a0.z)*u+oz*a; y=a0.y+(cruise-a0.y)*u+PEAK*Math.sin(Math.PI*Math.sqrt(u))**2; } else f.from=null; }
+      if(u<1){ const k=u*(2-u)*u, a=d?k*ARC/d:0; x=a0.x+(a0.ox-a0.x)*u+ox*a; z=a0.z+(a0.oz-a0.z)*u+oz*a; y=a0.y+(cruise-a0.y)*u; const L=a0.L; if(L){ const e=4050*u*(1-u)*(1-u); x+=L[0]*e; y+=L[1]*e; z+=L[2]*e; } else y+=PEAK*Math.sin(Math.PI*Math.sqrt(u))**2; } else f.from=null; } // canister launch: leaves along the launcher axis, eases onto the track; vertical cells climb straight up first
     if(tor) trail(f,x,y,z,FOAM,1.1,14);
-    else{ if(!f.mesh){ f.mesh=m0Mesh(); const h=hv(m.hdg); f.mesh.quaternion.setFromUnitVectors(XAXIS,DIR.set(h[0],0,h[1])); if(f.from) f.mesh.quaternion.setFromUnitVectors(XAXIS,DIR.set(0,1,0)); }
+    else{ if(!f.mesh){ f.mesh=m0Mesh(); const h=hv(m.hdg); f.mesh.quaternion.setFromUnitVectors(XAXIS,DIR.set(h[0],0,h[1])); if(f.from) f.mesh.quaternion.setFromUnitVectors(XAXIS,f.from.L?DIR.set(...f.from.L):DIR.set(0,1,0)); }
       const v=point(f,x,y,z); f.mesh.scale.setScalar(thermalOn?3.5:1);
       if(gdt){ puff(x-v.x*4,y-v.y*4,z-v.z*4,thermalOn?6:2,FIRE,thermalOn?2.2:.9,{life:thermalOn?.3:.12,spread:.4}); trail(f,x,y,z,SMOKE,1.4,5); } } }
   for(const [id,f] of flying) if(!live.has(id)){ if(!f.dead) gone.push({f,t:0}); if(f.mesh) scene.remove(f.mesh); flying.delete(id); }
