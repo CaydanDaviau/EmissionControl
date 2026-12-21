@@ -233,7 +233,7 @@ function placeholder(){
 }
 // ---- other units (V5): everything in the view's `units` list, at its real size and place ----
 const protos={}, others=new Map();
-const MODEL=t=>t==="dd963"||t==="ddg51"||t==="cg47"?t:null; // hulls with their own model
+const MODEL=t=>t==="dd963"||t==="ddg51"||t==="cg47"||t==="pr956"?t:null; // hulls with their own model
 // imported hulls are flat shaded, which shows every bow plate as its own triangle: average the normals of neighbouring faces that meet at a shallow angle (steeper below the deck line, 30 deg above), sharp edges stay sharp
 function smooth(root){ root.traverse(o=>{ const m=o.isMesh&&o.material; if(!m||!m.isMeshLambertMaterial||!m.flatShading||o.geometry.index) return; const g=o.geometry, P=g.attributes.position, n=P.count, F=n/3, fn=new Float32Array(F*3), ar=new Float32Array(F), key=new Float64Array(n), map=new Map();
     for(let f=0;f<F;f++){ const i=f*3, ax=P.getX(i), ay=P.getY(i), az=P.getZ(i), ux=P.getX(i+1)-ax, uy=P.getY(i+1)-ay, uz=P.getZ(i+1)-az, vx=P.getX(i+2)-ax, vy=P.getY(i+2)-ay, vz=P.getZ(i+2)-az, cx=uy*vz-uz*vy, cy=uz*vx-ux*vz, cz=ux*vy-uy*vx, l=Math.hypot(cx,cy,cz);
@@ -257,7 +257,8 @@ function recolor(root){ root.traverse(o=>{ if(!o.isMesh) return; const g=o.geome
       const h=high?0xe4e8ea:flat?0x6f757b:0; if(h) for(let k=0;k<3;k++){ col[(i+k)*3]=(h>>16)/255; col[(i+k)*3+1]=(h>>8&255)/255; col[(i+k)*3+2]=(h&255)/255; } } }); }
 function burke(){ const b=buildBurke(THREE).group; recolor(b); smooth(b); panelLines(b); b.traverse(o=>{ if(o.material) o.material.clippingPlanes=clip; }); ship.add(b); mk45(49.3,8.5,1); }
 function tico(){ const b=buildTico(THREE).group; smooth(b); panelLines(b); heliPad(b,-42.6,0,5.6); b.traverse(o=>{ if(o.material) o.material.clippingPlanes=clip; }); ship.add(b); mk45(53.05,7.5,1); mk45(-72.5,4.1,-1); }
-const BUILD={ dd963:spruance, ddg51:burke, cg47:tico, ship:placeholder,
+function sov(){ const b=buildSov(THREE).group; smooth(b); panelLines(b); ship.add(b); buildAK130(THREE,ship,49.6,9.99,1); buildAK130(THREE,ship,-56.57,6.92,-1); ship.traverse(o=>{ if(o.material) o.material.clippingPlanes=clip; }); } // two AK-130 (ak130.js), faceted like the Mk 45
+const BUILD={ dd963:spruance, ddg51:burke, cg47:tico, pr956:sov, ship:placeholder,
   cargo(){ const t=[], d=[], P=[[-90,12,10,9],[55,14,12,9],[78,8,4,11],[92,.2,.1,13]];
     for(let i=0;i<P.length-1;i++){ const [x0,d0,w0,h0]=P[i], [x1,d1,w1,h1]=P[i+1];
       for(const s of [1,-1]) quad(t,[x0,-1,s*w0],[x1,-1,s*w1],[x1,h1,s*d1],[x0,h0,s*d0]);
@@ -532,6 +533,7 @@ const VLS=[41,8.6,0], AFT=[-60.7,10.2,0];
 function mount(s,o,p){ let u=s, bd=1e9; for(const v of [s,...(s.allies||[])]){ const d=Math.hypot(o.x-v.x,o.y-v.y); if(d<bd){ bd=d; u=v; } }
   if(p===AFT&&u.type==="ddg51") p=[-38.8,7.4,0]; // aft launcher block
   if(u.type==="cg47") p=p===AFT?[-59,8,0]:p===VLS?[41.6,8,0]:p; // VLS decks
+  if(u.type==="pr956") p=p===AFT?[-30,11,0]:p===VLS?[22,12,0]:p; // aft launcher on the hangar roof, canisters abreast the bridge
   if(u===s){ const w=ship.localToWorld(new THREE.Vector3(...p)); return {x:w.x+px,y:w.y,z:w.z+pz,ox:wx(u),oz:wz(u)}; }
   const h=hv(u.hdg); return {x:wx(u)+h[0]*p[0],y:p[1],z:wz(u)+h[1]*p[0],ox:wx(u),oz:wz(u)}; }
 // soft sprites (chaff bloom and foil, decoy bubbles): world-sized, alpha blended
@@ -790,7 +792,7 @@ function draw(dt,s){
   const tm=thM.uniforms.th.value>0; R.setRenderTarget(tm?rt2:null); R.clear(); R.render(bg,flat); R.render(sea2,cam); if(dimM.uniforms.a.value>0) R.render(dimS,flat); R.render(top,flat); if(tm){ R.setRenderTarget(null); R.clear(); R.render(thS,flat); }
   { const u=look!==null&&others.get(look), t=u?(u.q.mine&&u.q.name?u.q.name+" \u00b7 ":"")+"BRG "+String(Math.round(brgOf(u))%360).padStart(3,"0")+" \u00b7 "+Math.round(zoom)+"\u00d7":"Own ship", e=$(".who"); if(e.textContent!==t) e.textContent=t; }
   const sp=kind==="dd963", t1=$(".t1"); if(t1.textContent!==s.name) t1.textContent=s.name;
-  tag(t1,lines2[0],sp?[25.1,38.5,0]:kind==="ddg51"?[16,43,0]:kind==="cg47"?[22.5,35,0]:[12,33,0],-70,-30,!s.sunk&&look===null&&!hm); tag($(".t2"),lines2[1],sp?[-4.6,39.5,0]:kind==="ddg51"?[17,32,0]:kind==="cg47"?[-5,47,0]:[-10,19,0],170,-30,s.radar&&!s.sunk&&look===null&&!hm);
+  tag(t1,lines2[0],sp?[25.1,38.5,0]:kind==="ddg51"?[16,43,0]:kind==="cg47"?[22.5,35,0]:kind==="pr956"?[28,22,0]:[12,33,0],-70,-30,!s.sunk&&look===null&&!hm); tag($(".t2"),lines2[1],sp?[-4.6,39.5,0]:kind==="ddg51"?[17,32,0]:kind==="cg47"?[-5,47,0]:kind==="pr956"?[-17,37,0]:[-10,19,0],170,-30,s.radar&&!s.sunk&&look===null&&!hm);
 }
 const P=new Map(); let gap=0;
 const clampD=d=>Math.max(hm?25:150,Math.min(hm?800:3000,d));
