@@ -45,9 +45,17 @@ const SHIPTEX=(()=>{ const N=512, c=document.createElement("canvas"); c.width=c.
   for(let k=0;k<70;k++){ const px=r()*N, py=r()*N, len=60+r()*220, w=1.5+r()*4, a=.04+r()*.07, dk=r()<.8;
     wrap(()=>{ x.strokeStyle=dk?"rgba(0,0,0,"+a+")":"rgba(255,255,255,"+a*.7+")"; x.lineWidth=w; x.beginPath(); x.moveTo(px,py); x.lineTo(px+(r()-.5)*6,py+len); x.stroke(); }); }
   const t=new THREE.CanvasTexture(c); t.wrapS=t.wrapT=THREE.RepeatWrapping; t.anisotropy=4; t.needsUpdate=true; return t; })();
-function shade(sh){ sh.uniforms.sunW=SUNW; sh.uniforms.shipTex={value:SHIPTEX};
-  sh.vertexShader=sh.vertexShader.replace("void main() {","varying float vWY;\nattribute float bk;\nvarying float vBk;\nvarying vec3 vLP;\nvoid main() {").replace("#include <begin_vertex>","#include <begin_vertex>\nvWY=(modelMatrix*vec4(transformed,1.)).y; vBk=bk; vLP=transformed;");
-  sh.fragmentShader=sh.fragmentShader.replace("void main() {","varying float vWY;\nvarying float vBk;\nvarying vec3 vLP;\nuniform sampler2D shipTex;\nuniform vec3 sunW;\nvoid main() {").replace("#include <opaque_fragment>",`
+// ambient occlusion baked offline (tools/bake-ao.py, ao-*.js); only one hull is drawn at a time, so one shared slot
+const AOU={value:null}, aoMaps={};
+function baked(root,k){ const d=window.AO&&window.AO[k]; if(!d) return; const list=[]; root.traverse(o=>{ if(o.isMesh&&o.material&&o.material.userData.ship) list.push(o); });
+  const n=o=>(o.geometry.index||o.geometry.attributes.position).count/3;
+  if(list.length!==d.counts.length||list.some((o,i)=>n(o)!==d.counts[i])){ console.warn("AO bake is out of date for "+k); return; }
+  const b=atob(d.uv), u=new Uint16Array(Uint8Array.from(b,c=>c.charCodeAt(0)).buffer); let at=0;
+  for(const o of list){ let g=o.geometry; g=o.geometry=g.index?g.toNonIndexed():g.clone(); const len=g.attributes.position.count*2; g.setAttribute("aouv",new THREE.BufferAttribute(u.slice(at,at+len),2,true)); at+=len; }
+  const t=aoMaps[k]=new THREE.TextureLoader().load(d.png); t.flipY=false; }
+function shade(sh){ sh.uniforms.sunW=SUNW; sh.uniforms.aoTex=AOU; sh.uniforms.shipTex={value:SHIPTEX};
+  sh.vertexShader=sh.vertexShader.replace("void main() {","varying float vWY;\nattribute vec2 aouv;\nvarying vec2 vAo;\nattribute float bk;\nvarying float vBk;\nvarying vec3 vLP;\nvoid main() {").replace("#include <begin_vertex>","#include <begin_vertex>\nvAo=aouv; vWY=(modelMatrix*vec4(transformed,1.)).y; vBk=bk; vLP=transformed;");
+  sh.fragmentShader=sh.fragmentShader.replace("void main() {","varying float vWY;\nvarying vec2 vAo;\nuniform sampler2D aoTex;\nvarying float vBk;\nvarying vec3 vLP;\nuniform sampler2D shipTex;\nuniform vec3 sunW;\nvoid main() {").replace("#include <opaque_fragment>",`
   { vec3 Lv=normalize((viewMatrix*vec4(sunW,0.)).xyz), Uv=normalize((viewMatrix*vec4(0.,1.,0.,0.)).xyz), Vv=normalize(vViewPosition);
     float sd=max(dot(normal,Lv),0.), up=dot(normal,Uv)*.5+.5, nv=clamp(dot(normal,Vv),0.,1.);
     // own lighting: sky ambient + sun, more contrast between lit and shaded faces than the scene lights give; metal sheen (sun highlight, sky at grazing angles) on light paint only, dark decks stay matte
@@ -77,6 +85,7 @@ function shade(sh){ sh.uniforms.sunW=SUNW; sh.uniforms.shipTex={value:SHIPTEX};
       float wz=fwidth(vLP.z), joint=(1.-smoothstep(.04,.04+wz*1.2,abs(fract(vLP.z/2.4+.5)-.5)*2.4))*clamp(.15/max(wz,.001),0.,1.);
       vec3 dk=vec3(.245,.245,.248)*(.85+.3*sd)*(1.+grit*1.3+wear*1.1+min(scuff,0.)*.9-joint*.22);
       outgoingLight=mix(outgoingLight,dk,deck); }
+    if(vAo.x+vAo.y>0.) outgoingLight*=mix(1.,texture2D(aoTex,vAo).r,.7);
     outgoingLight=mix(vec3(.07,.08,.09),outgoingLight,smoothstep(1.05,1.25,vWY)); outgoingLight=mix(vec3(.33,.07,.06),outgoingLight,smoothstep(.3,.45,vWY)); }
   #include <opaque_fragment>`); }
 const M=c=>{ const m=new THREE.MeshLambertMaterial({color:c,flatShading:true,clippingPlanes:clip,side:THREE.DoubleSide}); m.onBeforeCompile=shade; m.userData.ship=true; return m; };
@@ -356,9 +365,9 @@ function bowWave(root,F){ const L=F.x1-F.x0, NU=96, NV=12, out=[], X1=F.x1, DM=L
   return out; }
 function use(type){
   const k=MODEL(type)||"other";
-  if(!made[k]){ ship=new THREE.Group(); ship.rotation.order="YXZ"; aft=null; (BUILD[k]||placeholder)(); ship.traverse(o=>{ const m=o.isMesh&&o.material; if(m&&m.isMeshLambertMaterial&&!m.transparent&&!m.userData.ship){ m.userData.ship=true; m.onBeforeCompile=shade; } }); bake(ship); const F=foam(ship); const wg=new THREE.Group(); scene.add(wg); if(F) wg.add(F.strip); made[k]={g:ship,spin,aft,wg,strip:F&&F.strip,F,bow:F&&F.x1,bw:F&&bowWave(wg,F)}; scene.add(ship); }
+  if(!made[k]){ ship=new THREE.Group(); ship.rotation.order="YXZ"; aft=null; (BUILD[k]||placeholder)(); ship.traverse(o=>{ const m=o.isMesh&&o.material; if(m&&m.isMeshLambertMaterial&&!m.transparent&&!m.userData.ship){ m.userData.ship=true; m.onBeforeCompile=shade; } }); bake(ship); baked(ship,k); const F=foam(ship); const wg=new THREE.Group(); scene.add(wg); if(F) wg.add(F.strip); made[k]={g:ship,spin,aft,wg,strip:F&&F.strip,F,bow:F&&F.x1,bw:F&&bowWave(wg,F)}; scene.add(ship); }
   for(const n in made){ made[n].g.visible=n===k; made[n].wg.visible=n===k; }
-  ship=made[k].g; spin=made[k].spin; aft=made[k].aft; return k;
+  AOU.value=aoMaps[k]||null; ship=made[k].g; spin=made[k].spin; aft=made[k].aft; return k;
 }
 scene.add(new THREE.HemisphereLight(0xffffff,0x6d7884,3.0)); const sun=new THREE.DirectionalLight(0xfff6e8,2.0); sun.position.set(.5,.8,.6); scene.add(sun);
 R.localClippingEnabled=true;
