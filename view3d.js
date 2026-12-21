@@ -507,7 +507,8 @@ function stepSpray(gdt,kn,bow,F,roll){
     for(;oweS[k]>=1;oweS[k]--){ if(list.length>=D.N) continue;
       const side=r()<.5?-1:1, m=Math.max(.3,Math.min(2,1-.9*side*turn)), back=Math.pow(r(),2.2)*(big?30:48), lx=bow-back, hw=F?F.hw(lx,roll,side):(lx>30?8*Math.max(0,Math.min(1,(76-lx)/46)):8), sw=u=>{ u=Math.max(0,Math.min(1,(u+3)/123)); return u*u*(3-2*u); },
         lz=side*(hw+.35*(1.1+8.4*sw(back))+r()*1.2), fade=1-back/70, up=(big?2.5+r()*5.5:1+r()*2.5)*(.5+run)*m*fade, out=side*(big?1+r()*3.5:.5+r()*2.2)*(.4+run)*m, fw=v*(.35+r()*.35);
-      list.push({x:px+lx*c+lz*n,z:pz-lx*n+lz*c,y:.4+r()*.5,vx:fw*c+out*n,vz:-fw*n+out*c,vy:up,a:0,l:big?.7+r()*.9:.4+r()*.6,t:r()<.6?0:r()<.7?1:2}); } };
+      const q={x:px+lx*c+lz*n,z:pz-lx*n+lz*c,y:.4+r()*.5,vx:fw*c+out*n,vz:-fw*n+out*c,vy:up,a:0,l:big?.7+r()*.9:.4+r()*.6,t:r()<.6?0:r()<.7?1:2}; list.push(q);
+      if(big&&r()<.5) mote(q.x,q.y+.2,q.z,{vx:q.vx,vy:q.vy*.8,vz:q.vz,g:9,s:1.3+r()*2.6*(.5+run),grow:.9,o:.5,life:.7+r()*.9,kind:4,drag:.5}); } }; // a spray sprite for every other droplet
   emit(spray,sprayD,0,260*Math.pow(run,2.2),true); emit(mist,mistD,1,900*Math.pow(run,1.6),false);
   for(const [list,D] of [[spray,sprayD],[mist,mistD]]){ let k=0;
     for(let i=list.length-1;i>=0;i--){ const q=list[i]; q.a+=gdt; q.vy-=9.8*gdt; q.vx*=1-.6*gdt; q.vz*=1-.6*gdt; q.x+=q.vx*gdt; q.y+=q.vy*gdt; q.z+=q.vz*gdt;
@@ -521,9 +522,13 @@ const col=h=>new THREE.Color(h), SMOKE=[col(0xd9dde0),col(0xb4babf),col(0x8d949a
 fxM.frustumCulled=false; fxM.count=0; fxM.setColorAt(0,FOAM[0]); scene.add(fxM);
 const rnd=(a,b)=>a+Math.random()*(b-a);
 // n particles around (x,y,z): pal = colours, r = size, spread = start scatter, side/up = speeds, life in s, g = gravity (negative rises), grow per s
-function puff(x,y,z,n,pal,r,o){ for(let i=0;i<n;i++){ if(parts.length>=FN) parts.shift(); const a=rnd(0,6.283), h=rnd(0,o.side||0), k=o.spread||0;
-  parts.push({x:x+rnd(-k,k),y:y+rnd(-k,k)*.4,z:z+rnd(-k,k),vx:Math.cos(a)*h+(o.vx||0),vy:rnd(.4,1)*(o.up||0),vz:Math.sin(a)*h+(o.vz||0),s:r*rnd(.6,1.3),g:o.g||0,grow:o.grow||0,a:0,life:o.life*rnd(.7,1.2),c:pal[(Math.random()*pal.length)|0]}); } }
-const explode=(x,y,z)=>{ puff(x,y,z,45,FIRE,3.5,{side:22,up:20,life:1.1,grow:.8}); puff(x,y,z,35,BLACK,4,{side:9,up:11,life:7,grow:.35,spread:6}); puff(x,y,z,18,SMOKE,.8,{side:35,up:30,g:9.8,life:3}); };
+const SOFT=new Map([[SMOKE,{k:0,o:.5,d:.7}],[BLACK,{k:3,o:.8,d:.35}],[FIRE,{k:2,o:1,d:0}]]); // smoke and fire are soft sprites; o.ico keeps the old solid blobs (tracers, debris)
+function puff(x,y,z,n,pal,r,o){ const S=o.ico?null:SOFT.get(pal);
+  for(let i=0;i<n;i++){ const a=rnd(0,6.283), h=rnd(0,o.side||0), k=o.spread||0;
+    if(S){ mote(x+rnd(-k,k),y+rnd(-k,k)*.4,z+rnd(-k,k),{vx:Math.cos(a)*h+(o.vx||0),vy:rnd(.4,1)*(o.up||0)+(o.vy||0),vz:Math.sin(a)*h+(o.vz||0),s:2*r*rnd(.7,1.3),g:(o.g||0)-(S.k===2?0:.4),grow:(o.grow||0)*1.5,o:o.o||S.o,life:o.life*rnd(.7,1.2),kind:S.k,drag:o.drag!==undefined?o.drag:S.d}); continue; }
+    if(parts.length>=FN) parts.shift();
+    parts.push({x:x+rnd(-k,k),y:y+rnd(-k,k)*.4,z:z+rnd(-k,k),vx:Math.cos(a)*h+(o.vx||0),vy:rnd(.4,1)*(o.up||0),vz:Math.sin(a)*h+(o.vz||0),s:r*rnd(.6,1.3),g:o.g||0,grow:o.grow||0,a:0,life:o.life*rnd(.7,1.2),c:pal[(Math.random()*pal.length)|0]}); } }
+const explode=(x,y,z)=>{ puff(x,y,z,45,FIRE,3.5,{side:22,up:20,life:1.1,grow:.8}); puff(x,y,z,35,BLACK,4,{side:9,up:11,life:7,grow:.35,spread:6}); puff(x,y,z,18,SMOKE,.8,{side:35,up:30,g:9.8,life:3,ico:true}); };
 const splash=(x,z)=>{ puff(x,0,z,60,FOAM,2.2,{side:5,up:38,g:14,life:4,spread:3}); puff(x,.3,z,30,FOAM,2.5,{side:12,life:4,grow:.4}); };
 function m0Mesh(){ const g=new THREE.Group(), b=(l,h,w,m,x)=>{ const o=new THREE.Mesh(new THREE.BoxGeometry(l,h,w),m); o.position.x=x; g.add(o); };
   const body=new THREE.MeshLambertMaterial({color:0xe4e8ea}), dark=new THREE.MeshLambertMaterial({color:0x4a5157});
@@ -537,16 +542,19 @@ function mount(s,o,p){ let u=s, bd=1e9; for(const v of [s,...(s.allies||[])]){ c
   if(u===s){ const w=ship.localToWorld(new THREE.Vector3(...p)); return {x:w.x+px,y:w.y,z:w.z+pz,ox:wx(u),oz:wz(u),L}; }
   const h=hv(u.hdg); return {x:wx(u)+h[0]*p[0]-h[1]*p[2],y:p[1],z:wz(u)+h[1]*p[0]+h[0]*p[2],ox:wx(u),oz:wz(u),L}; }
 // soft sprites (chaff bloom and foil, decoy bubbles): world-sized, alpha blended
-const SN=2400, soft=[], softG=new THREE.BufferGeometry(), sAt=(n,k)=>{ const a=new THREE.BufferAttribute(new Float32Array(SN*k),k).setUsage(THREE.DynamicDrawUsage); softG.setAttribute(n,a); return a; };
+const SN=9000, soft=[], softG=new THREE.BufferGeometry(), sAt=(n,k)=>{ const a=new THREE.BufferAttribute(new Float32Array(SN*k),k).setUsage(THREE.DynamicDrawUsage); softG.setAttribute(n,a); return a; };
 const softP=sAt("position",3), softD=sAt("d",4); // d = size m, opacity, kind (0 cloud, 1 foil glint), seed
 const softM=new THREE.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{k:{value:500}},
  vertexShader:"attribute vec4 d; uniform float k; varying vec4 q; void main(){ q=d; vec4 m=viewMatrix*vec4(position,1.); gl_Position=projectionMatrix*m; gl_PointSize=clamp(d.x*k/max(-m.z,1.),d.z>.5?1.5:1.,256.); }",
  fragmentShader:`precision highp float; varying vec4 q; float h(vec2 p){ return fract(sin(dot(p,vec2(41.3,289.1)))*43758.5453); }
  float n(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y); }
- void main(){ vec2 c=gl_PointCoord*2.-1.; float r=length(c); if(r>1.) discard;
-  if(q.z>.5){ gl_FragColor=vec4(vec3(.93,.95,.98),q.y); return; }
-  float t=n(c*2.3+q.w*31.)*.65+n(c*5.+q.w*17.)*.35, a=q.y*(1.-smoothstep(.25,1.,r+(.5-t)*.7)); if(a<.01) discard;
-  gl_FragColor=vec4(mix(vec3(.55,.6,.66),vec3(.9,.91,.92),clamp(.55-c.y*.45+(t-.5)*.6,0.,1.)),a); }`});
+ void main(){ vec2 c=gl_PointCoord*2.-1.; float r=length(c); if(r>1.) discard; float kd=q.z; // kind: 0 grey smoke, 1 foil glint, 2 flame, 3 dark smoke, 4 water spray
+  if(kd>.5&&kd<1.5){ gl_FragColor=vec4(vec3(.93,.95,.98),q.y); return; }
+  float t=n(c*2.3+q.w*31.)*.5+n(c*5.+q.w*17.)*.3+n(c*11.+q.w*7.)*.2, e=r+(.5-t)*.8;
+  if(kd>1.5&&kd<2.5){ float a=q.y*(1.-smoothstep(.15,1.,e)); if(a<.01) discard; gl_FragColor=vec4(mix(vec3(1.,.5,.1),vec3(1.,.95,.7),1.-smoothstep(0.,.6,e)),a); return; }
+  float a=q.y*(1.-smoothstep(.2,1.,e)), lit=clamp(.55-c.y*.45+(t-.5)*.6,0.,1.); if(a<.01) discard;
+  vec3 col=kd>3.5?mix(vec3(.74,.84,.9),vec3(1.),lit):kd>2.5?mix(vec3(.06,.065,.07),vec3(.28,.29,.31),lit):mix(vec3(.5,.55,.6),vec3(.92,.93,.94),lit);
+  gl_FragColor=vec4(col,a); }`});
 const softO=new THREE.Points(softG,softM); softO.frustumCulled=false; scene.add(softO);
 function mote(x,y,z,o){ if(soft.length>=SN) soft.shift(); soft.push(Object.assign({x,y,z,vx:0,vy:0,vz:0,a:0,seed:Math.random()},o)); }
 // noisemaker: a patch of boiling water, drawn flat on the sea with the sea's own foam pattern
@@ -566,7 +574,7 @@ function stepSoft(gdt){
   for(let i=0;i<soft.length;i++){ const q=soft[i]; q.a+=gdt; if(q.a>q.life||q.y<0) continue;
     q.vy-=q.g*gdt; const drag=Math.max(0,1-(q.drag||0)*gdt); q.vx*=drag; q.vz*=drag; if(q.drag&&q.vy<-q.sink) q.vy=-q.sink; else if(q.drag) q.vy*=drag;
     q.x+=q.vx*gdt; q.y+=q.vy*gdt; q.z+=q.vz*gdt; soft[n]=q;
-    const fade=Math.min(1,q.a*6)*Math.min(1,(q.life-q.a)/(q.life*.45)), tw=q.kind?Math.pow(Math.max(0,Math.sin(q.a*9+q.seed*60)),6)*.85+.15:1;
+    const fade=Math.min(1,q.a*6)*Math.min(1,(q.life-q.a)/(q.life*.45)), tw=q.kind===1?Math.pow(Math.max(0,Math.sin(q.a*9+q.seed*60)),6)*.85+.15:1;
     softP.setXYZ(n,q.x-px,q.y,q.z-pz); softD.setXYZW(n,q.s*(1+q.grow*Math.sqrt(q.a)),q.o*fade*tw,q.kind,q.seed); n++; }
   soft.length=n; softG.setDrawRange(0,n); softP.needsUpdate=softD.needsUpdate=true;
   softM.uniforms.k.value=rt.height/(2*Math.tan(cam.fov*Math.PI/360));
@@ -577,17 +585,19 @@ const ARC=1200, PEAK=170, XAXIS=new THREE.Vector3(1,0,0), DIR=new THREE.Vector3(
 function point(f,x,y,z){ if(f.p){ DIR.set(x-f.p[0],y-f.p[1],z-f.p[2]); if(DIR.lengthSq()>.01) f.mesh.quaternion.setFromUnitVectors(XAXIS,DIR.normalize()); } f.p=[x,y,z]; f.mesh.position.set(x-px,y,z-pz); return DIR.set(1,0,0).applyQuaternion(f.mesh.quaternion); }
 const HGT={m1:70,h1:100,rt:180}, wx=o=>o.x*1852, wz=o=>-o.y*1852, hv=h=>{ const r=(h||0)*Math.PI/180; return [Math.sin(r),-Math.cos(r)]; };
 function trail(f,x,y,z,pal,r,life){ const d=Math.hypot(x-f.x,y-f.y,z-f.z); if(d<6) return; const n=d>800?0:Math.min(40,Math.ceil(d/9));
-  for(let i=0;i<n;i++){ const k=i/n; puff(f.x+(x-f.x)*k,f.y+(y-f.y)*k,f.z+(z-f.z)*k,1,pal,r,{life,grow:.35,spread:1,side:.6,up:.8}); }
+  for(let i=0;i<n;i++){ const k=i/n; puff(f.x+(x-f.x)*k,f.y+(y-f.y)*k,f.z+(z-f.z)*k,1,pal,r,{life,grow:.35,spread:1,side:.6,up:.8,o:pal===SMOKE?.4:undefined}); }
   f.x=x; f.y=y; f.z=z; }
 function reset(){ for(const e of shots.values()){ scene.remove(e.l,e.m); e.l.geometry.dispose(); } shots.clear(); for(const f of flying.values()) if(f.mesh) scene.remove(f.mesh); for(const q of counters) scene.remove(q.mesh); flying.clear(); counters=[]; gone=[]; parts.length=0; soft.length=0; decoys.forEach(dropDecoy); decoys.length=0; chaffT=0; seen=null; }
 function stepFx(gdt,dt,s){
   stepSoft(gdt);
   const ships=[s,...(s.allies||[])], nearShip=o=>ships.some(u=>Math.hypot(o.x-u.x,o.y-u.y)<.5), first=!seen;
-  const launch=(x,y,z)=>{ puff(x,y,z,30,SMOKE,3,{side:9,up:7,life:5,grow:.5,spread:4}); puff(x,y+1,z,12,FIRE,2,{side:5,up:12,life:.6}); };
+  const launch=(x,y,z,L)=>{ const a=L||[0,1,0]; // booster blast along the launch axis, backblast, and a smoke cloud that hangs and drifts
+    puff(x,y,z,14,FIRE,1.5,{side:1.5,life:.4,vx:a[0]*28,vy:a[1]*28,vz:a[2]*28,spread:.6}); puff(x,y,z,8,FIRE,1.2,{side:2,life:.3,vx:-a[0]*14,vy:-a[1]*14+2,vz:-a[2]*14,spread:.6});
+    puff(x,y,z,26,SMOKE,2.4,{side:5,up:2,life:8,grow:.4,spread:3,vx:a[0]*9,vy:a[1]*9,vz:a[2]*9,drag:.6}); puff(x,y,z,10,SMOKE,3.2,{side:3,life:10,grow:.35,spread:5,vx:-a[0]*4,vz:-a[2]*4,drag:.4}); };
   // m0s and torpedoes
   const live=new Set();
   for(const m of s.m0s||[]){ live.add(m.uid); let f=flying.get(m.uid);
-    if(!f){ const born=!first&&nearShip(m); f={age:born?0:9,dead:m.state==="dead",x:wx(m),y:0,z:wz(m)}; f.y=m.w==="tor"?.3:HGT[m.w]||20; flying.set(m.uid,f); if(born){ if(m.w==="tor") splash(f.x,f.z); else{ const a=f.from=mount(s,m,VLS); f.x=a.x; f.y=a.y; f.z=a.z; launch(a.x,a.y,a.z); } } }
+    if(!f){ const born=!first&&nearShip(m); f={age:born?0:9,dead:m.state==="dead",x:wx(m),y:0,z:wz(m)}; f.y=m.w==="tor"?.3:HGT[m.w]||20; flying.set(m.uid,f); if(born){ if(m.w==="tor") splash(f.x,f.z); else{ const a=f.from=mount(s,m,VLS); f.x=a.x; f.y=a.y; f.z=a.z; launch(a.x,a.y,a.z,a.L); } } }
     f.m=m; f.age+=gdt;
     if(m.state==="dead"){ if(!f.dead){ f.dead=true; explode(f.x,f.y,f.z); } if(f.mesh){ scene.remove(f.mesh); f.mesh=null; } continue; }
     const tor=m.w==="tor", cruise=HGT[m.w]||20; let x=wx(m), z=wz(m), y=tor?.3:cruise;
@@ -596,7 +606,7 @@ function stepFx(gdt,dt,s){
     if(tor) trail(f,x,y,z,FOAM,1.1,14);
     else{ if(!f.mesh){ f.mesh=m0Mesh(); const h=hv(m.hdg); f.mesh.quaternion.setFromUnitVectors(XAXIS,DIR.set(h[0],0,h[1])); if(f.from) f.mesh.quaternion.setFromUnitVectors(XAXIS,f.from.L?DIR.set(...f.from.L):DIR.set(0,1,0)); }
       const v=point(f,x,y,z); f.mesh.scale.setScalar(thermalOn?3.5:1);
-      if(gdt){ puff(x-v.x*4,y-v.y*4,z-v.z*4,thermalOn?6:2,FIRE,thermalOn?2.2:.9,{life:thermalOn?.3:.12,spread:.4}); trail(f,x,y,z,SMOKE,1.4,5); } } }
+      if(gdt){ puff(x-v.x*4,y-v.y*4,z-v.z*4,thermalOn?6:2,FIRE,thermalOn?2.2:.9,{life:thermalOn?.3:.12,spread:.4,ico:true}); trail(f,x,y,z,SMOKE,1.4,5); } } }
   for(const [id,f] of flying) if(!live.has(id)){ if(!f.dead) gone.push({f,t:0}); if(f.mesh) scene.remove(f.mesh); flying.delete(id); }
   gone=gone.filter(g=>(g.t+=dt)<1.5);
   // interceptors (no stable id between updates: matched by position)
@@ -615,8 +625,10 @@ function stepFx(gdt,dt,s){
   if(aft){ const q=[...(s.counters||[])].reverse().find(q=>!q.lr&&Math.hypot(q.x-s.x,q.y-s.y)<25); const want=q?(90-q.hdg)*Math.PI/180-yaw:Math.PI;
     aft.rotation.y+=Math.atan2(Math.sin(want-aft.rotation.y),Math.cos(want-aft.rotation.y))*Math.min(1,dt*4); }
   // gun fire (HD7): muzzle flash on a new shot, a bright shell on an arc, splash or burst at the impact point
-  { const g=s.gunSeq||0; if(seen&&seen.gun!==undefined&&g!==seen.gun&&s.aimNow){ const sh=(s.shells||[])[(s.shells||[]).length-1], t=ship.userData.tur&&ship.userData.tur[sh?sh.i:0]; ship.updateMatrixWorld(true); const v=new THREE.Vector3(), d=new THREE.Vector3(); if(t){ t.mz.getWorldPosition(v); t.mz.getWorldDirection(d); } else v.set(0,12,0); const X=v.x+px, Y=v.y, Z=v.z+pz, b=hv(s.aimNow.brg);
-      puff(X,Y,Z,22,FIRE,2,{side:5,up:3,life:.5,vx:b[0]*14,vz:b[1]*14}); puff(X,Y+.5,Z,18,SMOKE,2.6,{side:5,up:4,life:3.5,grow:.5,vx:b[0]*10,vz:b[1]*10,spread:1.5}); }
+  { const g=s.gunSeq||0; if(seen&&seen.gun!==undefined&&g!==seen.gun&&s.aimNow){ const sh=(s.shells||[])[(s.shells||[]).length-1], t=ship.userData.tur&&ship.userData.tur[sh?sh.i:0]; ship.updateMatrixWorld(true); const v=new THREE.Vector3(), d=new THREE.Vector3(); const b=hv(s.aimNow.brg), flash=(X,Y,Z,d,k)=>{ puff(X,Y,Z,7,FIRE,.7*k,{side:1,life:.16,vx:d.x*30,vy:d.y*30,vz:d.z*30}); puff(X,Y,Z,1,FIRE,1.5*k,{life:.09}); puff(X+d.x,Y+d.y,Z+d.z,9,SMOKE,1*k,{side:1.5,life:4,grow:.6,vx:d.x*9,vy:d.y*9+.6,vz:d.z*9,drag:1.2,spread:.5}); };
+      if(t&&t.tw){ t.el.localToWorld(d.set(1,0,0)); t.el.getWorldPosition(v); d.sub(v).normalize(); for(const z of [-t.tw,t.tw]){ const p=t.el.localToWorld(new THREE.Vector3(5.4,-.05,z)); flash(p.x+px,p.y,p.z+pz,d,1); } } // twin barrels: one flash at each muzzle, thrown along the barrel
+      else{ if(t) t.mz.getWorldPosition(v); else v.set(0,12,0); d.set(b[0],.15,b[1]).normalize(); flash(v.x+px,v.y,v.z+pz,d,2.2); }
+    }
     { const NP=20, TAIL=450, WID=1.8, now=new Set(), pos=(e,f)=>[(e.sx+(e.tx-e.sx)*f)*1852-px,4*f*(1-f)*e.pk+12,-(e.sy+(e.ty-e.sy)*f)*1852-pz]; // streak = tapered ribbon facing the camera, TAIL m long behind a shell (steel body, brass-coloured tip)
       for(const q of s.shells||[]){ now.add(q.id); let e=shots.get(q.id); if(!e){ const g=new THREE.BufferGeometry(); g.setAttribute("position",new THREE.BufferAttribute(new Float32Array((NP+1)*6),3)); const ix=[]; for(let k=0;k<NP;k++){ const i=k*2; ix.push(i,i+1,i+2,i+1,i+3,i+2); } g.setIndex(ix);
           const l=new THREE.Mesh(g,new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.9,depthWrite:false,fog:false,side:THREE.DoubleSide})); l.frustumCulled=false; scene.add(l);
@@ -648,10 +660,10 @@ function stepFx(gdt,dt,s){
   // close-in gun: tracers toward the engaged m0
   const tg=s.c1!=null&&flying.get(s.c1);
   if(tg&&!tg.dead&&gdt){ const x=wx(s)+h[0]*30, z=wz(s)+h[1]*30, dx=tg.x-x, dy=tg.y-18, dz=tg.z-z, d=Math.hypot(dx,dy,dz)||1, v=900;
-    for(let i=0;i<3;i++){ const k=rnd(0,40); puff(x+dx/d*k,18+dy/d*k,z+dz/d*k,1,FIRE,.6,{vx:dx/d*v+rnd(-8,8),vz:dz/d*v+rnd(-8,8),life:Math.min(1.6,d/v)}); const q=parts[parts.length-1]; q.vy=dy/d*v+rnd(-8,8); } }
+    for(let i=0;i<3;i++){ const k=rnd(0,40); puff(x+dx/d*k,18+dy/d*k,z+dz/d*k,1,FIRE,.6,{vx:dx/d*v+rnd(-8,8),vz:dz/d*v+rnd(-8,8),life:Math.min(1.6,d/v),ico:true}); const q=parts[parts.length-1]; q.vy=dy/d*v+rnd(-8,8); } }
   // damage on own ship: a fire per lost station, heavy smoke when sinking
   const spots=s.sunk?(sunkT<12?[30,5,-20,-55]:[]):[20,-28,45,-60].slice(0,s.damage||0);
-  for(const k of spots) if(gdt){ const x=wx(s)+h[0]*k, z=wz(s)+h[1]*k; if(Math.random()<gdt*14) puff(x,13,z,1,BLACK,3,{up:6,side:1.5,vx:3,life:9,grow:.45}); if(Math.random()<gdt*18) puff(x,11,z,1,FIRE,1.6,{up:5,side:1,life:.5,spread:2}); }
+  for(const k of spots) if(gdt){ const x=wx(s)+h[0]*k, z=wz(s)+h[1]*k; if(Math.random()<gdt*14) puff(x,13,z,1,BLACK,2.6,{up:5,side:1.2,vx:3,life:12,grow:.5,drag:.25}); if(Math.random()<gdt*18) puff(x,11,z,1,FIRE,1.6,{up:5,side:1,life:.5,spread:2}); }
   // move and draw
   let n=0;
   for(let i=0;i<parts.length;i++){ const q=parts[i]; q.a+=gdt; if(q.a>q.life||q.y<-1) continue; q.vy-=q.g*gdt; q.x+=q.vx*gdt; q.y+=q.vy*gdt; q.z+=q.vz*gdt; parts[n]=q;
@@ -776,7 +788,7 @@ function draw(dt,s){
   const gdt=dt*Math.min(s.rate,4);
   const bowX=(made[kind]&&made[kind].bow)||73;
   { const bw=made[kind]&&made[kind].bw; if(bw){ const wg=made[kind].wg; wg.position.set(ship.position.x,0,ship.position.z); wg.rotation.set(0,ship.rotation.y,0); wg.visible=sunkT<1; const rn=Math.min(1,Math.max(0,sp0-3)/27), tn=Math.max(-1,Math.min(1,-heel/.1)); const rl=ship.rotation.x; if(made[kind].strip){ made[kind].strip.visible=rn<.25; made[kind].F.sel(rl); } bw.forEach((o,j)=>{ const m=Math.max(.3,Math.min(2,1-.9*(j?1:-1)*tn)); o.visible=rn>.04; o.material.uniforms.H.value=Math.max(.01,2.5*rn*rn*m); if(o.visible) o.userData.upd(rl); }); } }
-  stepWake(dt*s.rate,Math.min(1,Math.max(0,sp0)/30),kind==="ddg51"?64:82); stepSpray(gdt,sp0,bowX,made[kind]&&made[kind].F,ship.rotation.x);
+  stepWake(dt*s.rate,Math.min(1,Math.max(0,sp0)/30),kind==="ddg51"?64:kind==="pr956"?74:82); stepSpray(gdt,sp0,bowX,made[kind]&&made[kind].F,ship.rotation.x);
   stepFx(gdt,dt,s); stepLand(s); stepUnits(dt,s);
   sunkT=s.sunk?Math.min(40,sunkT+gdt):0; ship.position.y=-sunkT*1.25; // 50 m down: the mastheads go under too
   if(s.sunk) ship.rotation.set(0,yaw,0); ship.updateMatrixWorld();

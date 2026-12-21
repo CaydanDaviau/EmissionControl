@@ -11,5 +11,5 @@ const g=new THREE.Group(); g.position.set(x,y,0); if(dir<0) g.rotation.y=Math.PI
 g.add(new THREE.Mesh(geo(MNT),M(0x6f757b)));
 const el=new THREE.Group(); el.position.set(1.73,1.82,0); g.add(el); el.add(new THREE.Mesh(geo(BAR),M(0x22272c)));
 const mz=new THREE.Object3D(); mz.position.set(5.29,0,0); el.add(mz);
-(ship.userData.tur||(ship.userData.tur=[])).push({g,el,mz});
+(ship.userData.tur||(ship.userData.tur=[])).push({g,el,mz,tw:.41}); // tw = half the gap between the two barrels (muzzle flash on each)
 }

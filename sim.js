@@ -179,7 +179,8 @@
       rcs: 14000, counterReload: 5.5, lrReload: 9.5,
       guns: [{ cls: "close", idle: 0, lim: 150, rate: 25, elMin: -10, elMax: 65, elIdle: 7, ammo: 40 }, { cls: "close", idle: 180, lim: 150, rate: 25, elMin: -10, elMax: 65, elIdle: 7, ammo: 40 }] }, // guns: Mk 45 fore, Mk 45 aft (build order in view3d tico)
     pr956: { nation: "RU", thermal: 1, hunit: { type: "hr1", count: 1 }, radar: 50, md: 4, pq: 0.4, tq: 0.4, kt: 32.7, tubes: 4, ld: [8, 0, 48, 0],
-      rcs: 15000, counterReload: 7, lrReload: 12, },
+      rcs: 15000, counterReload: 7, lrReload: 12,
+      guns: [{ cls: "close", idle: 0, lim: 150, rate: 30, elMin: -5, elMax: 80, elIdle: 7, ammo: 40 }, { cls: "close", idle: 180, lim: 150, rate: 30, elMin: -5, elMax: 80, elIdle: 7, ammo: 40 }] }, // guns: AK-130 fore, AK-130 aft (build order in view3d sov)
     pr11551: { nation: "RU", thermal: 1, hunit: { type: "hr1", count: 2 }, radar: 60, md: 6, pq: 0.7, tq: 0.65, kt: 29, tubes: 8, rt: "RT-B", rtRange: 27, ld: [8, 0, 64, 0],
       rcs: 13000, counterReload: 7, lrReload: 12, },
     pr1164: { nation: "RU", thermal: 2, hunit: { type: "hr1", count: 1 }, radar: 70, md: 7, pq: 0.8, tq: 0.75, kt: 32, tubes: 10, ld: [0, 16, 40, 64],
