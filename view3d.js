@@ -47,7 +47,7 @@ const SHIPTEX=(()=>{ const N=512, c=document.createElement("canvas"); c.width=c.
   const t=new THREE.CanvasTexture(c); t.wrapS=t.wrapT=THREE.RepeatWrapping; t.anisotropy=4; t.needsUpdate=true; return t; })();
 function shade(sh){ sh.uniforms.sunW=SUNW; sh.uniforms.shipTex={value:SHIPTEX};
   sh.vertexShader=sh.vertexShader.replace("void main() {","varying float vWY;\nattribute float bk;\nvarying float vBk;\nvarying vec3 vLP;\nvoid main() {").replace("#include <begin_vertex>","#include <begin_vertex>\nvWY=(modelMatrix*vec4(transformed,1.)).y; vBk=bk; vLP=transformed;");
-  sh.fragmentShader=sh.fragmentShader.replace("void main() {","varying float vWY;\nvarying float vBk;\nvarying vec3 vLP;\nuniform sampler2D shipTex;\nuniform vec3 sunW;\nfloat seam(float v,float p){ float d=abs(fract(v/p+.5)-.5)*p, w=fwidth(v); return (1.-smoothstep(.04,.04+w*1.2,d))*clamp(.12/max(w,.001),0.,1.); }\nvoid main() {").replace("#include <opaque_fragment>",`
+  sh.fragmentShader=sh.fragmentShader.replace("void main() {","varying float vWY;\nvarying float vBk;\nvarying vec3 vLP;\nuniform sampler2D shipTex;\nuniform vec3 sunW;\nvoid main() {").replace("#include <opaque_fragment>",`
   { vec3 Lv=normalize((viewMatrix*vec4(sunW,0.)).xyz), Uv=normalize((viewMatrix*vec4(0.,1.,0.,0.)).xyz), Vv=normalize(vViewPosition);
     float sd=max(dot(normal,Lv),0.), up=dot(normal,Uv)*.5+.5, nv=clamp(dot(normal,Vv),0.,1.);
     // own lighting: sky ambient + sun, more contrast between lit and shaded faces than the scene lights give; metal sheen (sun highlight, sky at grazing angles) on light paint only, dark decks stay matte
@@ -64,12 +64,11 @@ function shade(sh){ sh.uniforms.sunW=SUNW; sh.uniforms.shipTex={value:SHIPTEX};
     outgoingLight+=vec3(1.,.93,.78)*(sp*.8+pow(1.-nv,3.)*sd*.22)*(1.-.8*smoothstep(.6,.8,lum));
     vec3 an=pow(abs(normalize(cross(dFdx(vLP),dFdy(vLP)))),vec3(4.)); an/=an.x+an.y+an.z;
     float tx=texture2D(shipTex,vLP.zy*.2).r*an.x+texture2D(shipTex,vLP.xz*.2).r*an.y+texture2D(shipTex,vLP.xy*.2).r*an.z;
-    { float side=(1.-smoothstep(.75,.9,abs(dot(normal,Uv))))*(1.-smoothstep(.65,.8,lum)), u=an.x>an.z?vLP.z:vLP.x, y=vLP.y;
-      float row=floor(y/1.1), bu=u+row*1.3;
-      float h=fract(sin(dot(vec2(floor(bu/2.6),row),vec2(12.9898,78.233)))*43758.5453), fade=1.-smoothstep(.25,.8,fwidth(u));
-      float sm=max(seam(y,1.1),seam(bu,2.6)*.8), lip=seam(y+.09,1.1);
-      float mot=texture2D(shipTex,vec2(u*.09,y*.13)).r-.5;
-      outgoingLight*=1.+side*((h-.5)*.13*fade+lip*.07-sm*.17+(tx-.5)*.8+mot*.55);
+    // weathered steel, no plate grid: cloudy blotches, fine grain and faint run-off streaks. Hull and superstructure walls only (not decks, white parts or the masts above 22 m)
+    { float side=(1.-smoothstep(.75,.9,abs(dot(normal,Uv))))*(1.-smoothstep(.65,.8,lum))*(1.-smoothstep(21.5,22.5,vWY)), u=an.x>an.z?vLP.z:vLP.x, y=vLP.y;
+      vec2 q=vec2(u,y);
+      float big=texture2D(shipTex,q*.045+.31).r-.5, mid=texture2D(shipTex,q.yx*.13+.67).r-.5, fine=texture2D(shipTex,q*.55).r-.5, run=texture2D(shipTex,vec2(u*.3,y*.045)).r-.5;
+      outgoingLight*=1.+side*(big*1.25+mid*1.0+fine*.75+min(run,0.)*.9);
     }
     outgoingLight=mix(vec3(.07,.08,.09),outgoingLight,smoothstep(1.05,1.25,vWY)); outgoingLight=mix(vec3(.33,.07,.06),outgoingLight,smoothstep(.3,.45,vWY)); }
   #include <opaque_fragment>`); }
