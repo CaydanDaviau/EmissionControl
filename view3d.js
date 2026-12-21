@@ -390,9 +390,7 @@ try{ follow=localStorage.getItem("emcon.cam3d")==="follow"; }catch(e){}
 const aim=new THREE.Vector3(0,11,0); let hm=false; // hm: camera follows the hunit being flown
 let scp=null; // aim scope (HD6): the camera sits above the bridge and looks along the aim bearing / elevation through a narrow lens
 function place(){ const u=look!==null&&others.get(look);
-  if(scp){ if(cam.fov!==scp.fov){ cam.fov=scp.fov; cam.updateProjectionMatrix(); } const b=scp.brg*Math.PI/180, e=scp.el*Math.PI/180, d=dist*Math.max(1,1.45/cam.aspect), a=follow?az-yaw:az; // binoculars: from where the normal camera sits, looking along the aim bearing / elevation
-    cam.position.set(aim.x+d*Math.cos(ev)*Math.cos(a),aim.y+d*Math.sin(ev),aim.z+d*Math.cos(ev)*Math.sin(a)); if(window.Terrain&&tiles.size) cam.position.y=Math.max(cam.position.y,window.Terrain.height((px+cam.position.x)/NM,-(pz+cam.position.z)/NM)+15);
-    cam.lookAt(cam.position.x+Math.sin(b)*Math.cos(e)*1000,cam.position.y+Math.sin(e)*1000,cam.position.z-Math.cos(b)*Math.cos(e)*1000); cam.updateMatrixWorld(); return; }
+  if(scp){ if(cam.fov!==scp.fov){ cam.fov=scp.fov; cam.updateProjectionMatrix(); } const b=scp.brg*Math.PI/180, e=scp.el*Math.PI/180; cam.position.set(0,40,0); cam.lookAt(Math.sin(b)*Math.cos(e)*1000,40+Math.sin(e)*1000,-Math.cos(b)*Math.cos(e)*1000); cam.updateMatrixWorld(); return; }
   if(look!==null&&(!u||!u.g.visible)) look=null;
   const fov=look!==null?32/zoom:32; if(cam.fov!==fov){ cam.fov=fov; cam.updateProjectionMatrix(); }
   if(look!==null){ cam.position.set(0,48,0); if(window.Terrain&&tiles.size) cam.position.y=Math.max(48,window.Terrain.height(px/NM,-pz/NM)+15);
