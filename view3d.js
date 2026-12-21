@@ -641,10 +641,10 @@ function stepLand(s){
 }
 const full=new THREE.PlaneGeometry(2,2), flat=new THREE.OrthographicCamera(-1,1,1,-1,0,1);
 const bg=new THREE.Scene(); bg.add(new THREE.Mesh(full,back));
-const rt=new THREE.WebGLRenderTarget(4,4,{samples:2,minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter});
-const comp=new THREE.ShaderMaterial({transparent:true,blending:THREE.CustomBlending,blendSrc:THREE.OneFactor,blendDst:THREE.OneMinusSrcAlphaFactor,depthTest:false,depthWrite:false,uniforms:{m:{value:rt.texture},px:{value:new THREE.Vector2()},th:{value:0}},
+const rt=new THREE.WebGLRenderTarget(4,4,{samples:2,minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter,depthTexture:new THREE.DepthTexture(4,4,THREE.UnsignedIntType)});
+const comp=new THREE.ShaderMaterial({transparent:true,blending:THREE.CustomBlending,blendSrc:THREE.OneFactor,blendDst:THREE.OneMinusSrcAlphaFactor,depthTest:false,depthWrite:false,uniforms:{m:{value:rt.texture},dp:{value:rt.depthTexture},ao:{value:new THREE.Vector3(2,70000,1000)},px:{value:new THREE.Vector2()},th:{value:0}},
  vertexShader:"varying vec2 v; void main(){ v=uv; gl_Position=vec4(position.xy,0.,1.); }",
- fragmentShader:"precision highp float; varying vec2 v; uniform sampler2D m; uniform vec2 px; uniform float th; void main(){ vec4 c=texture2D(m,v); if(th<.5){ gl_FragColor=c; return; } if(c.a>.5){ if(th>0.){ float l=dot(c.rgb,vec3(.3,.59,.11)); gl_FragColor=vec4(vec3(min(1.,(th>2.5?.62:.5)+l*(th>2.5?.5:.4))),1.); return; } gl_FragColor=vec4(floor(c.rgb*24.+.5)/24.,1.); return; } float a=max(max(texture2D(m,v+vec2(px.x,0.)).a,texture2D(m,v-vec2(px.x,0.)).a),max(texture2D(m,v+vec2(0.,px.y)).a,texture2D(m,v-vec2(0.,px.y)).a)); if(a<.9) discard; gl_FragColor=vec4(.07,.1,.13,1.); }"});
+ fragmentShader:"precision highp float; varying vec2 v; uniform sampler2D m; uniform vec2 px; uniform float th; uniform highp sampler2D dp; uniform vec3 ao;\n// inverse view distance: affine across any flat face on screen, so two opposite samples predict the middle one exactly unless the surface bends\nfloat iz(vec2 q){ return (ao.y-texture2D(dp,q).r*(ao.y-ao.x))/(ao.x*ao.y); }\n// darkening only where the middle sits behind the line joining its two neighbours (an inner corner); outer edges bulge toward the eye and open edges have a far neighbour, both give nothing\nfloat inner(){ float i0=iz(v), z=1./i0; if(z>1500.) return 1.; float occ=0.; for(int k=0;k<3;k++){ float r=k==0?.45:k==1?1.1:2.2, rp=max(r*ao.z/z,float(k)+1.); for(int j=0;j<4;j++){ float a=float(j)*.785+float(k)*.26; vec2 o=vec2(cos(a),sin(a))*rp*px; float z1=1./iz(v+o), z2=1./iz(v-o); if(abs(z1-z)>r*2.5||abs(z2-z)>r*2.5) continue; float d=z-2./(1./z1+1./z2); occ+=smoothstep(.06*r,.6*r,d); } } return 1.-.55*clamp(occ/4.5,0.,1.); }\nvoid main(){ vec4 c=texture2D(m,v); if(th<.5){ if(c.a>.99) c.rgb*=inner(); gl_FragColor=c; return; } if(c.a>.5){ if(th>0.){ float l=dot(c.rgb,vec3(.3,.59,.11)); gl_FragColor=vec4(vec3(min(1.,(th>2.5?.62:.5)+l*(th>2.5?.5:.4))),1.); return; } gl_FragColor=vec4(floor(c.rgb*24.+.5)/24.,1.); return; } float a=max(max(texture2D(m,v+vec2(px.x,0.)).a,texture2D(m,v-vec2(px.x,0.)).a),max(texture2D(m,v+vec2(0.,px.y)).a,texture2D(m,v-vec2(0.,px.y)).a)); if(a<.9) discard; gl_FragColor=vec4(.07,.1,.13,1.); }"});
 const top=new THREE.Scene(); top.add(new THREE.Mesh(full,comp));
 const rt2=new THREE.WebGLRenderTarget(4,4,{minFilter:THREE.NearestFilter,magFilter:THREE.NearestFilter});
 const thM=new THREE.ShaderMaterial({depthTest:false,depthWrite:false,uniforms:{m:{value:rt2.texture},th:{value:1},t:{value:0},res:{value:new THREE.Vector2(360,200)}},
@@ -653,7 +653,7 @@ const thM=new THREE.ShaderMaterial({depthTest:false,depthWrite:false,uniforms:{m
 const dimM=new THREE.ShaderMaterial({transparent:true,depthTest:false,depthWrite:false,uniforms:{a:{value:0}},vertexShader:"void main(){ gl_Position=vec4(position.xy,0.,1.); }",fragmentShader:"precision highp float; uniform float a; void main(){ gl_FragColor=vec4(0.,0.,0.,a); }"}), dimS=new THREE.Scene(); dimS.add(new THREE.Mesh(full,dimM));
 let W=1,H=1;
 function size(){ const r=el.getBoundingClientRect(); if(!r.width||!r.height) return; W=r.width; H=r.height; const short=Math.min(LV[lv][1],Math.min(W,H)*(window.devicePixelRatio||1)), k=short/Math.min(W,H);
-  const w=Math.round(W*k), h=Math.round(H*k); R.setSize(w,h,false); rt.setSize(w,h); rt2.setSize(w,h); thM.uniforms.res.value.set(w,h); comp.uniforms.px.value.set(1/w,1/h); cam.aspect=W/H; cam.updateProjectionMatrix();
+  const w=Math.round(W*k), h=Math.round(H*k); R.setSize(w,h,false); rt.setSize(w,h); rt2.setSize(w,h); thM.uniforms.res.value.set(w,h); comp.uniforms.px.value.set(1/w,1/h); rtH=h; cam.aspect=W/H; cam.updateProjectionMatrix();
  }
 const ro=new ResizeObserver(size); ro.observe(el);
 const lines2=el.querySelectorAll("polyline");
@@ -691,6 +691,7 @@ function stepHUnits(dt,s){ const live=new Set(); ship.updateMatrixWorld();
     const w=q.state==="starting"?Math.pow(q.prog||0,2)*32:(q.state==="air"||q.state==="returning")?32:0, d=g.userData; d.ang+=dt*w; d.rot.rotation.y=d.ang; d.tr.rotation.z=d.ang*3; g.visible=true; }
   for(const [id,g] of hunits) if(!live.has(id)){ scene.remove(g); hunits.delete(id); } }
 let sunkT=0, T=0, px=null, pz=0, hd=0, sp0=0, heel=0;
+let rtH=1; const H0=()=>rtH;
 function draw(dt,s){
   const kind=use(s.type); if(!still) T+=dt;
   // position and heading run on locally between sim updates and ease toward the sim's values
@@ -720,7 +721,7 @@ function draw(dt,s){
   const U=back.uniforms, wrap=x=>((x%20000)+20000)%20000;
   U.t.value=T%3600; U.off.value.set(wrap(px),wrap(pz)); U.rot.value.set(Math.cos(yaw),Math.sin(yaw));
   U.bow.value=bowX; U.run.value=Math.min(1,Math.abs(s.spd)/30); U.turn.value=Math.max(-1,Math.min(1,-heel/.1));
-  U.eye.value.copy(cam.position); U.inv.value.multiplyMatrices(cam.matrixWorld,cam.projectionMatrixInverse);
+  comp.uniforms.ao.value.set(cam.near,cam.far,H0()/(2*Math.tan(cam.fov*Math.PI/360))); U.eye.value.copy(cam.position); U.inv.value.multiplyMatrices(cam.matrixWorld,cam.projectionMatrixInverse);
   R.setRenderTarget(rt); R.setClearColor(0,0); R.clear(); R.render(scene,cam);
   const tm=thM.uniforms.th.value>0; R.setRenderTarget(tm?rt2:null); R.clear(); R.render(bg,flat); R.render(sea2,cam); if(dimM.uniforms.a.value>0) R.render(dimS,flat); R.render(top,flat); if(tm){ R.setRenderTarget(null); R.clear(); R.render(thS,flat); }
   { const u=look!==null&&others.get(look), t=u?(u.q.mine&&u.q.name?u.q.name+" \u00b7 ":"")+"BRG "+String(Math.round(brgOf(u))%360).padStart(3,"0")+" \u00b7 "+Math.round(zoom)+"\u00d7":"Own ship", e=$(".who"); if(e.textContent!==t) e.textContent=t; }
