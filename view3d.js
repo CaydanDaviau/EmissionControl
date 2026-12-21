@@ -499,8 +499,8 @@ function stepWake(gdt,run,st){
 // bow spray: fine droplets thrown up from the bow wave crest (pixel-sized, ballistic), plus a denser low mist; more of it with speed and on the outer side of a turn (alpha .8 = no dark outline)
 const spray=[], mist=[], sM=new THREE.Matrix4(), sV=new THREE.Vector3(), sC=[0xf4f9fa,0xdcebf1,0xbad3e0].map(c=>new THREE.Color(c)), oweS=[0,0];
 function dots(N,size){ const g=new THREE.BufferGeometry(), P=new THREE.BufferAttribute(new Float32Array(N*3),3).setUsage(THREE.DynamicDrawUsage), C=new THREE.BufferAttribute(new Float32Array(N*3),3).setUsage(THREE.DynamicDrawUsage);
-  g.setAttribute("position",P); g.setAttribute("color",C); const o=new THREE.Points(g,new THREE.PointsMaterial({size,sizeAttenuation:false,vertexColors:true,transparent:true,opacity:.8,blending:THREE.NoBlending})); o.frustumCulled=false; scene.add(o); return {o,P,C,N}; }
-const sprayD=dots(1300,2.4), mistD=dots(2400,1.5);
+  g.setAttribute("position",P); g.setAttribute("color",C); const o=new THREE.Points(g,new THREE.PointsMaterial({size,sizeAttenuation:true,vertexColors:true,transparent:true,opacity:.8,blending:THREE.NoBlending})); o.frustumCulled=false; scene.add(o); return {o,P,C,N}; }
+const sprayD=dots(1300,.34), mistD=dots(2400,.2); // size in metres: droplets shrink with distance
 function stepSpray(gdt,kn,bow,F,roll){
   const run=Math.min(1,Math.max(0,kn-3)/27), c=Math.cos(yaw), n=Math.sin(yaw), r=Math.random, turn=Math.max(-1,Math.min(1,-heel/.1)), v=kn*.514;
   const emit=(list,D,k,rate,big)=>{ oweS[k]=Math.min(40,oweS[k]+gdt*rate);
@@ -629,11 +629,12 @@ function stepFx(gdt,dt,s){
       if(t&&t.tw){ t.el.localToWorld(d.set(1,0,0)); t.el.getWorldPosition(v); d.sub(v).normalize(); for(const z of [-t.tw,t.tw]){ const p=t.el.localToWorld(new THREE.Vector3(5.4,-.05,z)); flash(p.x+px,p.y,p.z+pz,d,1); } } // twin barrels: one flash at each muzzle, thrown along the barrel
       else{ if(t) t.mz.getWorldPosition(v); else v.set(0,12,0); d.set(b[0],.15,b[1]).normalize(); flash(v.x+px,v.y,v.z+pz,d,2.2); }
     }
-    { const NP=20, TAIL=450, WID=1.8, now=new Set(), pos=(e,f)=>[(e.sx+(e.tx-e.sx)*f)*1852-px,4*f*(1-f)*e.pk+12,-(e.sy+(e.ty-e.sy)*f)*1852-pz]; // streak = tapered ribbon facing the camera, TAIL m long behind a shell (steel body, brass-coloured tip)
+    { const NP=20, TAIL=450, WID=1.8, now=new Set(), pos=(e,f)=>{ const w=Math.max(0,1-f*Math.hypot(e.tx-e.sx,e.ty-e.sy)*1852/120); return [(e.sx+(e.tx-e.sx)*f)*1852-px+e.ox*w,4*f*(1-f)*e.pk+12+e.oy*w,-(e.sy+(e.ty-e.sy)*f)*1852-pz+e.oz*w]; }; // the first 120 m run on from the muzzle, not from the ship's centre // streak = tapered ribbon facing the camera, TAIL m long behind a shell (steel body, brass-coloured tip)
       for(const q of s.shells||[]){ now.add(q.id); let e=shots.get(q.id); if(!e){ const g=new THREE.BufferGeometry(); g.setAttribute("position",new THREE.BufferAttribute(new Float32Array((NP+1)*6),3)); const ix=[]; for(let k=0;k<NP;k++){ const i=k*2; ix.push(i,i+1,i+2,i+1,i+3,i+2); } g.setIndex(ix);
           const l=new THREE.Mesh(g,new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.9,depthWrite:false,fog:false,side:THREE.DoubleSide})); l.frustumCulled=false; scene.add(l);
           const m=new THREE.Group(); const body=new THREE.Mesh(new THREE.CylinderGeometry(1.2,1.2,6,10),new THREE.MeshBasicMaterial({color:0x7d858c})), tip=new THREE.Mesh(new THREE.ConeGeometry(1.2,3.5,10),new THREE.MeshBasicMaterial({color:0xc9a24a})); tip.position.y=4.75; m.add(body,tip); m.frustumCulled=false; scene.add(m);
-          e={l,m,f:q.f,qf:q.f,err:0,fade:0}; shots.set(q.id,e); }
+          e={l,m,f:q.f,qf:q.f,err:0,fade:0,ox:0,oy:0,oz:0}; shots.set(q.id,e);
+          const t=ship.userData.tur&&ship.userData.tur[q.i]; if(t){ ship.updateMatrixWorld(true); const p=new THREE.Vector3(); if(t.tw){ t.alt=!t.alt; p.set(5.4,-.05,t.alt?t.tw:-t.tw); t.el.localToWorld(p); } else t.mz.getWorldPosition(p); e.ox=p.x-(q.sx*1852-px); e.oy=p.y-12; e.oz=p.z-(-q.sy*1852-pz); } }
         Object.assign(e,{sx:q.sx,sy:q.sy,tx:q.tx,ty:q.ty,pk:q.pk}); if(q.f!==e.qf){ e.qf=q.f; e.err=q.f-e.f; } e.f=Math.min(1,e.f+gdt*q.r); { const c=e.err*Math.min(1,dt*4); e.f+=c; e.err-=c; } } // runs on between host samples; each new sample's error fades out instead of snapping
       for(const [id,e] of shots){ if(!now.has(id)){ e.f=1; e.fade+=dt; e.m.visible=false; e.l.material.opacity=.9*Math.max(0,1-e.fade/.8); if(e.fade>=.8){ scene.remove(e.l,e.m); e.l.geometry.dispose(); shots.delete(id); continue; } }
         const D=Math.hypot(e.tx-e.sx,e.ty-e.sy)*1852||1, f1=e.f, f0=Math.max(0,f1-TAIL/D), a=e.l.geometry.attributes.position, P=[]; for(let k=0;k<=NP;k++) P.push(pos(e,f0+(f1-f0)*k/NP));
