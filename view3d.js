@@ -635,7 +635,7 @@ function stepFx(gdt,dt,s){
       if(t&&t.tw){ t.el.localToWorld(d.set(1,0,0)); t.el.getWorldPosition(v); d.sub(v).normalize(); for(const z of [-t.tw,t.tw]){ const p=t.el.localToWorld(new THREE.Vector3(5.4,-.05,z)); flash(p.x+px,p.y,p.z+pz,d,1); } } // twin barrels: one flash at each muzzle, thrown along the barrel
       else{ if(t) t.mz.getWorldPosition(v); else v.set(0,12,0); d.set(b[0],.15,b[1]).normalize(); flash(v.x+px,v.y,v.z+pz,d,2.2); }
     }
-    { const NP=20, TAIL=450, WID=1.8, now=new Set(), pos=(e,f)=>{ const w=Math.max(0,1-f*Math.hypot(e.tx-e.sx,e.ty-e.sy)*1852/35); return [(e.sx+(e.tx-e.sx)*f)*1852-px+e.ox*w,4*f*(1-f)*e.pk+12+e.oy*w,-(e.sy+(e.ty-e.sy)*f)*1852-pz+e.oz*w]; }; // a straight run from the muzzle onto the track over the first 35 m // streak = tapered ribbon facing the camera, TAIL m long behind a shell (steel body, brass-coloured tip)
+    { const NP=20, TAIL=450, WID=1.8, now=new Set(), pos=(e,f)=>{ const w=Math.max(0,1-f); return [(e.sx+(e.tx-e.sx)*f)*1852-px+e.ox*w,4*f*(1-f)*e.pk+12+e.oy*w,-(e.sy+(e.ty-e.sy)*f)*1852-pz+e.oz*w]; }; // straight from the muzzle to the impact point: the muzzle offset fades out over the whole flight // streak = tapered ribbon facing the camera, TAIL m long behind a shell (steel body, brass-coloured tip)
       for(const q of s.shells||[]){ now.add(q.id); let e=shots.get(q.id); if(!e){ const g=new THREE.BufferGeometry(); g.setAttribute("position",new THREE.BufferAttribute(new Float32Array((NP+1)*6),3)); const ix=[]; for(let k=0;k<NP;k++){ const i=k*2; ix.push(i,i+1,i+2,i+1,i+3,i+2); } g.setIndex(ix);
           const l=new THREE.Mesh(g,new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.9,depthWrite:false,fog:false,side:THREE.DoubleSide})); l.frustumCulled=false; scene.add(l);
           const m=new THREE.Group(); const body=new THREE.Mesh(new THREE.CylinderGeometry(1.2,1.2,6,10),new THREE.MeshBasicMaterial({color:0x7d858c})), tip=new THREE.Mesh(new THREE.ConeGeometry(1.2,3.5,10),new THREE.MeshBasicMaterial({color:0xc9a24a})); tip.position.y=4.75; m.add(body,tip); m.frustumCulled=false; scene.add(m);
@@ -803,6 +803,7 @@ function draw(dt,s){
     const hb=$(".hc"), t=s.hunitAir?(hm?"Ship":"{{huT}}"):""; hb.hidden=!t||!s.cap; if(t&&hb.textContent!==t) hb.textContent=t;
     const fq=hm&&(s.hunits||[]).find(q=>q.id===s.hunitCam), lb=$(".ld"), lt=fq?(fq.state==="returning"?"Cancel land":"Land"):""; lb.hidden=!lt||!s.cap; if(lt&&lb.textContent!==lt) lb.textContent=lt; stepWp(s,fq); }
   scp=s.scope||null; { const th=scp&&scp.thermal?Math.max(1,Math.min(3,scp.gen|0||1)):0; comp.uniforms.th.value=th; dimM.uniforms.a.value=th?(th>2?.72:.6):0; thM.uniforms.th.value=th; thM.uniforms.t.value=T; scene.fog.near=th?1e8:FOG_N; scene.fog.far=th?1e9:FOG_F; thermalOn=th>0; } place(); ship.updateMatrixWorld();
+  if(!scp){ const w=cam.getWorldDirection(new THREE.Vector3()); camDir={brg:(Math.atan2(w.x,-w.z)*180/Math.PI+360)%360, el:Math.asin(Math.max(-1,Math.min(1,w.y)))*180/Math.PI}; } // where the normal camera looks, for the binoculars
   const U=back.uniforms, wrap=x=>((x%20000)+20000)%20000;
   U.t.value=T%3600; U.off.value.set(wrap(px),wrap(pz)); U.rot.value.set(Math.cos(yaw),Math.sin(yaw));
   U.bow.value=bowX; U.run.value=Math.min(1,Math.abs(s.spd)/30); U.turn.value=Math.max(-1,Math.min(1,-heel/.1));
@@ -834,6 +835,7 @@ let menuF=null, mS=null;
 function menuState(dt){ const t=menuF()||"dd963"; if(!mS) mS={menu:true,type:t,name:t,x:0,y:0,hdg:80,spd:15,rate:1,sway:true,radar:false,land:false,close:false,sunk:false,cap:false,hunitAir:false,hunits:[],units:[],counters:[],m0s:[],allies:[],shells:[],guns:null,damage:0,noise:0,chaff:0,c1:null,hitSeq:0,hitMsg:"",strikeSeq:0,strikeMsg:"",gunSeq:0,gunImp:null,aimNow:null,scope:null,hunitCam:null};
   mS.type=mS.name=t; const r=mS.hdg*Math.PI/180; mS.x+=Math.sin(r)*mS.spd/3600*dt; mS.y+=Math.cos(r)*mS.spd/3600*dt; return mS; }
 function menu(on,f){ if(on){ if(menuF){ menuF=f||menuF; return; } if(raf) close(); menuF=f; mS=null; open(); if(el) el.classList.add("menu"); } else if(menuF){ menuF=null; mS=null; close(); } }
+let camDir=null; // set by draw()
 let last=0;
 function frame(ms){
   raf=requestAnimationFrame(frame); if(ms-last<11) return; /* 60 fps (90 on a 90 Hz screen) */ const dt=Math.min(.1,(ms-last)/1000); last=ms;
@@ -850,5 +852,5 @@ function open(){
 function close(){ cancelAnimationFrame(raf); raf=0;
   if(gl){ gl.dispose(); gl=null; } // give the WebGL context and its memory back while the 2D screens are up
   if(el){ el.remove(); el=null; } }
-window.View3d={init(f){ get=f; }, quality:()=>lv, setQuality(i){ lv=Math.max(0,Math.min(2,i|0)); try{ localStorage.setItem("emcon.pix",String(lv)); }catch(e){} if(gl) gl.setQ(); }, open, close, menu, isOpen:()=>!!raf, camView(){ if(!raf) return null; const w=new THREE.Vector3(); cam.getWorldDirection(w); return {brg:(Math.atan2(w.x,-w.z)*180/Math.PI+360)%360, el:Math.asin(Math.max(-1,Math.min(1,w.y)))*180/Math.PI}; }};
+window.View3d={init(f){ get=f; }, quality:()=>lv, setQuality(i){ lv=Math.max(0,Math.min(2,i|0)); try{ localStorage.setItem("emcon.pix",String(lv)); }catch(e){} if(gl) gl.setQ(); }, open, close, menu, isOpen:()=>!!raf, camView:()=>raf?camDir:null };
 })();
