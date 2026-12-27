@@ -55,13 +55,13 @@ function baked(root,k){ const d=window.AO&&window.AO[k]; if(!d) return; const li
   const t=aoMaps[k]=new THREE.TextureLoader().load(d.png); t.flipY=false; }
 function shade(sh){ sh.uniforms.sunW=SUNW; sh.uniforms.aoTex=AOU; sh.uniforms.shipTex={value:SHIPTEX};
   sh.vertexShader=sh.vertexShader.replace("void main() {","varying float vWY;\nattribute vec2 aouv;\nvarying vec2 vAo;\nattribute float bk;\nvarying float vBk;\nvarying vec3 vLP;\nvoid main() {").replace("#include <begin_vertex>","#include <begin_vertex>\nvAo=aouv; vWY=(modelMatrix*vec4(transformed,1.)).y; vBk=bk; vLP=transformed;");
-  sh.fragmentShader=sh.fragmentShader.replace("void main() {","varying float vWY;\nvarying vec2 vAo;\nuniform sampler2D aoTex;\nvarying float vBk;\nvarying vec3 vLP;\nuniform sampler2D shipTex;\nuniform vec3 sunW;\nvoid main() {").replace("#include <opaque_fragment>",`
+  sh.fragmentShader=sh.fragmentShader.replace("void main() {","varying float vWY;\nvarying vec2 vAo;\nuniform sampler2D aoTex;\nvarying float vBk;\nvarying vec3 vLP;\nuniform sampler2D shipTex;\nuniform vec3 sunW;\nvoid main() {").replace("#include <shadowmap_pars_fragment>","#include <shadowmap_pars_fragment>\n#include <shadowmask_pars_fragment>").replace("#include <opaque_fragment>",`
   { vec3 Lv=normalize((viewMatrix*vec4(sunW,0.)).xyz), Uv=normalize((viewMatrix*vec4(0.,1.,0.,0.)).xyz), Vv=normalize(vViewPosition);
-    float sd=max(dot(normal,Lv),0.), up=dot(normal,Uv)*.5+.5, nv=clamp(dot(normal,Vv),0.,1.);
+    float lit=getShadowMask(), sd=max(dot(normal,Lv),0.), up=dot(normal,Uv)*.5+.5, nv=clamp(dot(normal,Vv),0.,1.);
     // own lighting: sky ambient + sun, more contrast between lit and shaded faces than the scene lights give; metal sheen (sun highlight, sky at grazing angles) on light paint only, dark decks stay matte
     float lum=dot(diffuseColor.rgb,vec3(.333));
     if(abs(lum-.218)<.02&&vBk>-1.5){ diffuseColor.rgb=vec3(.435,.459,.482); lum=.459; } // only real decks are dark: roofs the models paint deck grey get hull paint
-    outgoingLight=diffuseColor.rgb*(mix(.34,.64,up)*vec3(.92,.99,1.09)*(.88+.12*smoothstep(1.,22.,vWY))+1.22*sd*vec3(1.1,1.,.87)); // stronger sun, deeper cool shade
+    outgoingLight=diffuseColor.rgb*(mix(.45,.72,up)*vec3(.93,.99,1.08)*(.9+.1*smoothstep(1.,22.,vWY))+1.35*sd*lit*vec3(1.12,1.,.82)); // warm sun, cool shade, cast shadows
     outgoingLight*=1.-.1*smoothstep(.85,.97,up)*(1.-smoothstep(.65,.8,lum)); // decks and flat tops a step darker than the walls
     // cheap analytic environment: reflection vector looks up a sky gradient above the horizon and dark sea below; paint is semi-gloss, so reflectance grows at grazing angles, tinted by the paint colour; dark decks stay mostly matte
     vec3 Rv=reflect(-Vv,normal); float ry=dot(Rv,Uv);
@@ -77,13 +77,13 @@ function shade(sh){ sh.uniforms.sunW=SUNW; sh.uniforms.aoTex=AOU; sh.uniforms.sh
     { float side=(1.-smoothstep(.75,.9,abs(dot(normal,Uv))))*(1.-smoothstep(.65,.8,lum))*(1.-smoothstep(21.5,22.5,vWY)), u=an.x>an.z?vLP.z:vLP.x, y=vLP.y;
       vec2 q=vec2(u,y);
       float big=texture2D(shipTex,q*.045+.31).r-.5, mid=texture2D(shipTex,q.yx*.13+.67).r-.5, fine=texture2D(shipTex,q*.55).r-.5, run=texture2D(shipTex,vec2(u*.3,y*.045)).r-.5;
-      vec3 over=max(outgoingLight-.56,0.); outgoingLight=mix(outgoingLight,min(outgoingLight,vec3(.56))+over/(1.+over*2.6),side);
+      vec3 over=max(outgoingLight-.68,0.); outgoingLight=mix(outgoingLight,min(outgoingLight,vec3(.68))+over/(1.+over*2.6),side);
       outgoingLight*=1.+side*(big*1.25+mid*1.0+fine*.75+min(run,0.)*.9);
     }
     // non-skid deck: matte charcoal with coarse grit, worn blotches, fore-and-aft scuffs and faint strip joints (flat tops only, white parts keep their paint)
     { float deck=step(vBk,-1.5)*smoothstep(.85,.97,up);
       float grit=texture2D(shipTex,vLP.xz*.9).r-.5, wear=texture2D(shipTex,vLP.xz*.06+.43).r-.5;
-      vec3 dk=vec3(.245,.245,.248)*(.85+.3*sd)*(1.+grit*1.3+wear*1.1);
+      vec3 dk=vec3(.245,.245,.248)*(.85+.6*sd*lit)*(1.+grit*1.3+wear*1.1);
       outgoingLight=mix(outgoingLight,dk,deck); }
     if(vAo.x+vAo.y>0.) outgoingLight*=mix(1.,texture2D(aoTex,vAo).r,.7);
     outgoingLight=mix(vec3(.07,.08,.09),outgoingLight,smoothstep(1.05,1.25,vWY)); outgoingLight=mix(vec3(.33,.07,.06),outgoingLight,smoothstep(.3,.45,vWY)); }
@@ -91,7 +91,7 @@ function shade(sh){ sh.uniforms.sunW=SUNW; sh.uniforms.aoTex=AOU; sh.uniforms.sh
 const M=c=>{ const m=new THREE.MeshLambertMaterial({color:c,flatShading:true,clippingPlanes:clip,side:THREE.DoubleSide}); m.onBeforeCompile=shade; m.userData.ship=true; return m; };
 const mastM=new THREE.MeshBasicMaterial({color:0x6e767d,clippingPlanes:clip,transparent:true,opacity:.8,blending:THREE.NoBlending}), pipeM=M(0x7a7f84);
 const hullM=M(0x6f757b), deckM=M(0x34383b), supM=M(0x6f757b), darkM=M(0x4a5157), blackM=M(0x22272c), lightM=M(0xe4e8ea);
-const lineM=new THREE.LineBasicMaterial({color:0x39434b,clippingPlanes:clip,transparent:true,opacity:.8,blending:THREE.NoBlending}), edgeM=new THREE.LineBasicMaterial({color:0x6b7177,clippingPlanes:clip,transparent:true,opacity:.8,blending:THREE.NoBlending});
+const lineM=new THREE.LineBasicMaterial({color:0x39434b,clippingPlanes:clip,transparent:true,opacity:.8,blending:THREE.NoBlending}), edgeM=new THREE.LineBasicMaterial({visible:false,clippingPlanes:clip,transparent:true,opacity:.8,blending:THREE.NoBlending});
 function mesh(g,m,x,y,z){ const o=new THREE.Mesh(g,m); o.position.set(x||0,y||0,z||0); ship.add(o); return o; }
 const box=(x,y,z,l,h,w,m)=>mesh(new THREE.BoxGeometry(l,h,w),m||supM,x,y+h/2,z); // y = base height
 function cyl(x,y,z,r,h,m,r2){ return mesh(new THREE.CylinderGeometry(r2===undefined?r:r2,r,h,8),m||supM,x,y+h/2,z); }
@@ -381,12 +381,12 @@ function bowWave(root,F){ const L=F.x1-F.x0, NU=96, NV=12, out=[], X1=F.x1, DM=L
   return out; }
 function use(type){
   const k=MODEL(type)||"other";
-  if(!made[k]){ ship=new THREE.Group(); ship.rotation.order="YXZ"; aft=null; (BUILD[k]||placeholder)(); ship.traverse(o=>{ const m=o.isMesh&&o.material; if(m&&m.isMeshLambertMaterial&&!m.transparent&&!m.userData.ship){ m.userData.ship=true; m.onBeforeCompile=shade; } }); bake(ship); baked(ship,k); const F=foam(ship); const wg=new THREE.Group(); scene.add(wg); if(F) wg.add(F.strip); made[k]={g:ship,spin,aft,wg,strip:F&&F.strip,F,bow:F&&F.x1,bw:F&&bowWave(wg,F)}; scene.add(ship); }
+  if(!made[k]){ ship=new THREE.Group(); ship.rotation.order="YXZ"; aft=null; (BUILD[k]||placeholder)(); ship.traverse(o=>{ const m=o.isMesh&&o.material; if(m&&!m.transparent) o.castShadow=o.receiveShadow=true; if(m&&m.isMeshLambertMaterial&&!m.transparent&&!m.userData.ship){ m.userData.ship=true; m.onBeforeCompile=shade; } }); bake(ship); baked(ship,k); const F=foam(ship); const wg=new THREE.Group(); scene.add(wg); if(F) wg.add(F.strip); made[k]={g:ship,spin,aft,wg,strip:F&&F.strip,F,bow:F&&F.x1,bw:F&&bowWave(wg,F)}; scene.add(ship); }
   for(const n in made){ made[n].g.visible=n===k; made[n].wg.visible=n===k; }
   AOU.value=aoMaps[k]||null; ship=made[k].g; spin=made[k].spin; aft=made[k].aft; return k;
 }
 scene.add(new THREE.HemisphereLight(0xffffff,0x6d7884,3.0)); const sun=new THREE.DirectionalLight(0xfff6e8,2.0); sun.position.set(.5,.8,.6); scene.add(sun);
-R.localClippingEnabled=true;
+R.localClippingEnabled=true; R.shadowMap.enabled=true; R.shadowMap.type=THREE.PCFSoftShadowMap;
 sun.castShadow=true; sun.position.set(.5,.8,.6).normalize().multiplyScalar(250); sun.shadow.mapSize.set(2048,2048); { const c=sun.shadow.camera; c.left=c.bottom=-95; c.right=c.top=95; c.near=100; c.far=420; } sun.shadow.bias=-.0004; sun.shadow.normalBias=.25;
 const cam=new THREE.PerspectiveCamera(32,1,2,70000);
 const V={q:[.72,.2,280],s:[Math.PI/2,.07,300],t:[Math.PI/2,1.25,420],b:[.12,.1,270]};
