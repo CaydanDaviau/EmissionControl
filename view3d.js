@@ -61,13 +61,13 @@ function shade(sh){ sh.uniforms.sunW=SUNW; sh.uniforms.aoTex=AOU; sh.uniforms.sh
     // own lighting: sky ambient + sun, more contrast between lit and shaded faces than the scene lights give; metal sheen (sun highlight, sky at grazing angles) on light paint only, dark decks stay matte
     float lum=dot(diffuseColor.rgb,vec3(.333));
     if(abs(lum-.218)<.02&&vBk>-1.5){ diffuseColor.rgb=vec3(.435,.459,.482); lum=.459; } // only real decks are dark: roofs the models paint deck grey get hull paint
-    outgoingLight=diffuseColor.rgb*(mix(.45,.72,up)*vec3(.93,.99,1.08)*(.9+.1*smoothstep(1.,22.,vWY))+1.35*sd*lit*vec3(1.12,1.,.82)); // warm sun, cool shade, cast shadows
+    outgoingLight=diffuseColor.rgb*(mix(.45,.72,up)*vec3(.99,.99,1.01)*(.9+.1*smoothstep(1.,22.,vWY))+1.35*sd*lit*vec3(1.12,1.,.82)); // warm sun, cool shade, cast shadows
     outgoingLight*=1.-.1*smoothstep(.85,.97,up)*(1.-smoothstep(.65,.8,lum)); // decks and flat tops a step darker than the walls
     // cheap analytic environment: reflection vector looks up a sky gradient above the horizon and dark sea below; paint is semi-gloss, so reflectance grows at grazing angles, tinted by the paint colour; dark decks stay mostly matte
     vec3 Rv=reflect(-Vv,normal); float ry=dot(Rv,Uv);
     vec3 env=mix(vec3(.20,.29,.35),mix(vec3(.82,.88,.93),vec3(.42,.58,.78),smoothstep(.0,.9,ry)),smoothstep(-.12,.1,ry));
     float gl=smoothstep(.1,.34,lum), rf=(.08+.40*pow(1.-nv,3.))*(.35+.65*gl)*(1.-.85*smoothstep(.72,.95,up));
-    env=mix(env,vec3(dot(env,vec3(.333))),.65);
+    env=mix(env,vec3(dot(env,vec3(.333))),.92);
     outgoingLight=mix(outgoingLight,env*(.3+diffuseColor.rgb*1.1)*(.55+.9*sd*.5+.35),rf*.85*(1.-.8*smoothstep(.6,.8,lum)));
     vec3 Gn=normalize(normal+Uv*.3*(1.-abs(dot(normal,Uv)))); float nh=max(dot(Gn,normalize(Lv+Vv)),0.), sp=(pow(nh,30.)*.4+pow(nh,4.)*.22)*(.45+.55*gl);
     outgoingLight+=vec3(1.,.93,.78)*(sp*.8+pow(1.-nv,3.)*sd*.15+(.07+.14*sd)*(1.-smoothstep(3.,13.,vWY)))*(1.-.8*smoothstep(.6,.8,lum))*(1.-smoothstep(.85,.97,up));
@@ -386,7 +386,7 @@ function use(type){
   AOU.value=aoMaps[k]||null; ship=made[k].g; spin=made[k].spin; aft=made[k].aft; return k;
 }
 scene.add(new THREE.HemisphereLight(0xffffff,0x6d7884,3.0)); const sun=new THREE.DirectionalLight(0xfff6e8,2.0); sun.position.set(.5,.8,.6); scene.add(sun);
-R.localClippingEnabled=true; R.shadowMap.enabled=true; R.shadowMap.type=THREE.PCFSoftShadowMap;
+R.localClippingEnabled=true; R.shadowMap.enabled=false;
 sun.castShadow=true; sun.position.set(.5,.8,.6).normalize().multiplyScalar(250); sun.shadow.mapSize.set(2048,2048); { const c=sun.shadow.camera; c.left=c.bottom=-95; c.right=c.top=95; c.near=100; c.far=420; } sun.shadow.bias=-.0004; sun.shadow.normalBias=.25;
 const cam=new THREE.PerspectiveCamera(32,1,2,70000);
 const V={q:[.72,.2,280],s:[Math.PI/2,.07,300],t:[Math.PI/2,1.25,420],b:[.12,.1,270]};
