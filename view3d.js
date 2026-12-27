@@ -367,7 +367,7 @@ function bowWave(root,F){ const L=F.x1-F.x0, NU=96, NV=12, out=[], X1=F.x1, DM=L
       g+=-vN.xz*2.6/(max(vN.y,.2)*.9); vec3 N=normalize(vec3(-g.x*.9,1.,-g.y*.9)); float hi=smoothstep(70.,320.,cameraPosition.y), nv=clamp(dot(N,-d),0.,1.), fr=clamp(.03+pow(1.-nv,4.)*.97,0.,1.);
       vec3 wc=mix(vec3(.015,.11,.2),vec3(.04,.27,.41),clamp(.5+g.x*.5+g.y*.35,0.,1.)), c=mix(wc,vec3(.42,.58,.72),fr*.7);
       vec3 L=normalize(vec3(.5,.8,.6)), Rf=reflect(d,N); c+=vec3(1.,.95,.85)*pow(max(dot(Rf,L),0.),500.)*.8*(1.-smoothstep(1500.,8000.,k))*(1.-.7*hi);
-      c+=vec3(.05,.1,.12)*vh; float kf=1.15*vh*vh; c=mix(c,vec3(.9,.95,.97),smoothstep(1.17-kf,1.32-kf,fm)*.8*(1.-smoothstep(200.,1600.,k))*(1.-.4*hi));
+      c+=vec3(.05,.1,.12)*vh; c*=vec3(.52,.63,.62); float kf=1.15*vh*vh; c=mix(c,vec3(.9,.95,.97),smoothstep(1.17-kf,1.32-kf,fm)*.8*(1.-smoothstep(200.,1600.,k))*(1.-.4*hi));
       c*=.9+.2*clamp(dot(g,vec2(.5,.8))*.5+.5,0.,1.); c=mix(c,vec3(.8,.87,.92),smoothstep(400.,6000.,k)*.8); gl_FragColor=vec4(c,1.); }`});
   for(const side of [-1,1]){ const pos=[], sv=[], hv=[], pv=[], dv=[], wv=[], tv=[], ix=[], xs=[], ks=[];
     for(let i=0;i<=NU;i++){ const dd=-1.6+i/NU*(DM+1.6), x=X1-dd, t1=dd<0?Math.max(0,1+dd/1.6):1, sm=(a,b,v)=>{ const u=Math.max(0,Math.min(1,(v-a)/(b-a))); return u*u*(3-2*u); },
@@ -444,7 +444,11 @@ const back=new THREE.ShaderMaterial({depthTest:false,depthWrite:false,
  void main(){
   vec4 w=inv*vec4(v,1.,1.); vec3 d=normalize(w.xyz/w.w-eye);
   if(d.y>-0.0015){ float y=d.y, a=atan(d.z,d.x);
-    vec3 c=mix(vec3(.8,.87,.92),vec3(.34,.56,.82),smoothstep(0.,.5,y)); float cl=n(vec2(a*6.+t*.004,y*30.)); c=mix(c,vec3(.96,.98,1.),smoothstep(.6,.85,cl)*smoothstep(.04,.22,y)*.5);
+    vec3 c=mix(vec3(.8,.85,.87),vec3(.36,.54,.73),smoothstep(0.,.45,y)); // hazy horizon, deeper blue above
+    vec2 s=d.xz/(max(y,0.)+.12)+vec2(t*.002,0.); // cloud layer seen in perspective: flatter and smaller toward the horizon
+    float cl=n(s*1.3)*.5+n(s*2.9+7.)*.27+n(s*6.3+3.)*.15+n(s*13.+11.)*.08;
+    float cv=smoothstep(.48,.74,cl)*smoothstep(.015,.14,y);
+    c=mix(c,mix(vec3(.72,.77,.82),vec3(.97,.97,.96),smoothstep(.55,.85,cl)),cv*.85);
     gl_FragColor=vec4(c,1.); return; }
   float k=-eye.y/d.y; vec2 p=(eye+d*k).xz;      // metres from own ship, world axes
   vec2 q=p+off;                                 // fixed to the water
@@ -461,7 +465,7 @@ const back=new THREE.ShaderMaterial({depthTest:false,depthWrite:false,
   vec3 c=mix(wc,vec3(.42,.58,.72),fr*.7);
   vec3 L=normalize(vec3(.5,.8,.6)), Rf=reflect(d,N); float sp=pow(max(dot(Rf,L),0.),500.)*.8;
   c+=vec3(1.,.95,.85)*sp*(1.-smoothstep(1500.,8000.,k))*(1.-.7*hi);
-  c*=vec3(.55,.58,.64); // darker water; foam below stays white
+  c*=vec3(.52,.63,.62); // darker, greener water; foam below stays white. Same factor in the bow wave and wake churn
   float fm=tb.z*.6+tc.z*.55+(ta.w-.5)*.9+(tb.w-.5)*.5; // crests of the bigger swell carry the foam
   c=mix(c,vec3(.9,.95,.97),smoothstep(1.17,1.32,fm)*.8*(1.-smoothstep(200.,1600.,k))*(1.-.4*hi));
   c*=.9+.2*clamp(dot(g,vec2(.5,.8))*.5+.5,0.,1.); // slope shading moves with the waves
@@ -487,7 +491,7 @@ const wakeM=new THREE.ShaderMaterial({transparent:true,depthTest:false,depthWrit
   float edge=1.-smoothstep(w*.45,w*1.5,z+(fm-.9)*5.), age=1.-smoothstep(20.,430.,u), d=edge*age*smoothstep(.02,.35,run), kf=.4*d;
   float foam=smoothstep(1.12-kf,1.55-kf,fm)*.86*smoothstep(0.,.25,d), churn=.3*d;
   float a=foam+churn*(1.-foam); if(a<.01) discard;
-  gl_FragColor=vec4(mix(vec3(.16,.42,.52),vec3(.9,.95,.97),foam/a),a); }`});
+  gl_FragColor=vec4(mix(vec3(.16,.42,.52)*vec3(.52,.63,.62),vec3(.9,.95,.97),foam/a),a); }`});
 const wakeO=new THREE.Mesh(wakeG,wakeM); wakeO.frustumCulled=false;
 const sea2=new THREE.Scene(); sea2.add(wakeO);
 function stepWake(gdt,run,st){
