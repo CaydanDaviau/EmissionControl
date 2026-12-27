@@ -461,6 +461,7 @@ const back=new THREE.ShaderMaterial({depthTest:false,depthWrite:false,
   vec3 c=mix(wc,vec3(.42,.58,.72),fr*.7);
   vec3 L=normalize(vec3(.5,.8,.6)), Rf=reflect(d,N); float sp=pow(max(dot(Rf,L),0.),500.)*.8;
   c+=vec3(1.,.95,.85)*sp*(1.-smoothstep(1500.,8000.,k))*(1.-.7*hi);
+  c*=vec3(.55,.58,.64); // darker water; foam below stays white
   float fm=tb.z*.6+tc.z*.55+(ta.w-.5)*.9+(tb.w-.5)*.5; // crests of the bigger swell carry the foam
   c=mix(c,vec3(.9,.95,.97),smoothstep(1.17,1.32,fm)*.8*(1.-smoothstep(200.,1600.,k))*(1.-.4*hi));
   c*=.9+.2*clamp(dot(g,vec2(.5,.8))*.5+.5,0.,1.); // slope shading moves with the waves
