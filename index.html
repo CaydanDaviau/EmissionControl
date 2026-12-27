@@ -732,6 +732,24 @@ body.onDC #keys{display:none}
 <div class="ov" id="settings" data-p=""><h1>SETTINGS</h1><div class="sp_" id="setNav"><button data-p="vis">VISUAL</button><button data-p="aud">AUDIO</button><button data-p="lang">LANGUAGES</button></div><div class="sp_" id="setVis"><div class="row"><span class="lbl">Radar sweep</span><button id="sweepB" style="width:100px">On</button></div><div class="row"><span class="lbl">Pixels</span><button id="pixB" style="width:100px"></button></div><div class="row"><span class="lbl">Ship motion</span><button id="swayB" style="width:100px">On</button></div><div class="row"><span class="lbl">Time of day</span><button id="dayB" style="width:120px;white-space:nowrap;letter-spacing:0"></button><input id="dayIn" inputmode="numeric" maxlength="5" placeholder="HH:MM" autocomplete="off"></div></div><div class="sp_" id="setAud"><div class="row"><span class="lbl">Ambient</span><input type="range" class="vol" data-k="ambient" min="0" max="100" step="5" aria-label="Ambient"><b></b></div><div class="row"><span class="lbl">Engine</span><input type="range" class="vol" data-k="engine" min="0" max="100" step="5" aria-label="Engine"><b></b></div><div class="row"><span class="lbl">Firing</span><input type="range" class="vol" data-k="firing" min="0" max="100" step="5" aria-label="Firing"><b></b></div><div class="row"><span class="lbl">Alarms</span><input type="range" class="vol" data-k="alarms" min="0" max="100" step="5" aria-label="Alarms"><b></b></div></div><div class="sp_" id="setLang"><button data-l="en">English</button><button data-l="pt">Português</button></div><button id="backB">BACK</button></div>
 <div class="ov" id="tech" style="justify-content:flex-start;overflow:auto;padding:18px 0;gap:10px"><h1>TECH TREE</h1><div id="techPts"></div><div id="techBody"><div id="techTabs"></div><div id="techTree"></div></div><button id="techBack">BACK</button></div>
 <div class="ov" id="shipInfo"><div id="siCard"><div id="siShip"></div><div id="siName"></div><div id="siYear"></div><div id="siText"></div><div id="siStats"></div><div id="siBtns"><button id="siUnlock"></button><button id="siClose">CLOSE</button></div></div></div>
+<style>
+/* out-of-match screens fit without scrolling on short (landscape phone) screens */
+#credits select{width:min(90vw,420px);padding:8px;font-size:16px}
+@media (max-height:500px){
+ .ov:not(#menu){gap:6px!important;padding:6px 0!important}
+ .ov:not(#menu) h1{font-size:24px!important;margin:0!important}
+ .ov:not(#menu,#room) button{padding-top:5px!important;padding-bottom:5px!important;margin-top:0;margin-bottom:0}
+ #sp .spw{gap:2px}#sp .spr{min-height:36px;padding:2px 10px}
+ #lsList{gap:2px!important}#lsList>div{padding:1px 8px!important}
+ #mapSel #mapPrev{width:auto!important;height:calc(100vh - 140px)!important}
+ #mp{gap:4px!important}#mp .mpw{gap:3px}#mp .mpi{padding:4px}#mpLog{min-height:0!important}#mpLog:empty{display:none}
+ #mp #mpP_create{width:min(94%,680px);display:grid;grid-template-columns:1fr 1fr;column-gap:14px}
+ #mp .mpr{padding:0 6px}
+ #shipInfo.ov{padding:0!important}#shipInfo #siStats{font-size:11px;line-height:1.15}#shipInfo #siStats>*{padding-top:0;padding-bottom:0;margin:0}
+ #settings .sp_{gap:4px}#settings .row{padding:2px 10px;margin:0}
+}
+@media (orientation:portrait){#mp{gap:6px!important;padding:8px 0!important}}
+</style>
 <script src="text.js"></script>
 <script src="i18n.js"></script>
 <script src="shipnames.js"></script>
@@ -749,6 +767,12 @@ body.onDC #keys{display:none}
 <script src="ao-cg47.js"></script>
 <script src="ao-pr956.js"></script>
 <script src="view3d.js"></script>
+<script>
+// credits: one model at a time, picked in a dropdown, so the screen never scrolls
+(()=>{ const box=document.querySelector("#credits>div"), parts=box.innerHTML.split("<br><br>"), sel=document.createElement("select"); sel.setAttribute("aria-label","CREDITS");
+  parts.forEach((h,i)=>{ const d=document.createElement("div"); d.innerHTML=h; const b=d.querySelector("b"); sel.add(new Option(b?b.textContent:d.textContent.slice(0,40),i)); });
+  box.before(sel); sel.onchange=()=>{ box.innerHTML=parts[sel.value]; }; sel.onchange(); })();
+</script>
 <script src="audio.js"></script>
 <script>
 "use strict";
@@ -1733,7 +1757,7 @@ function roomCrew(rm,host){ const body=$("rmBody"), me=rm.you, nameOf=id=>{ cons
         else { row.className="slot free"+(host&&selP?" tap":""); row.textContent="- free -"; if(host&&selP) row.onclick=()=>{ roomAct({a:"assign",id:selP.id,team:t,ship:i}); rmSel=null; }; }
         drop.appendChild(row); }
       if(!crew.length){ const n=document.createElement("div"); n.className="none"; n.textContent="No crew: this ship is AI-controlled"; drop.appendChild(n); }
-      else { const ro=document.createElement("div"); ro.className="roles"; Lobby.ROLES.forEach((rn,k)=>{ const b=document.createElement("button"); b.textContent=rn.slice(0,4)+": "+(sh.roles[k]?nameOf(sh.roles[k]):"random"); b.disabled=!mgr;
+      else { const ro=document.createElement("div"); ro.className="roles"; Lobby.ROLES.forEach((rn,k)=>{ const b=document.createElement("button"); b.textContent=rn+": "+(sh.roles[k]?nameOf(sh.roles[k]):"random"); b.disabled=!mgr;
           b.onclick=()=>{ const ids=[null].concat(crew.map(p=>p.id)), nx=ids[(ids.indexOf(sh.roles[k])+1)%ids.length]; roomAct({a:"role",team:t,ship:i,stn:k,id:nx}); }; ro.appendChild(b); }); drop.appendChild(ro);
         const c=document.createElement("div"); c.className="ctl";
         if(mgr){ const b=document.createElement("button"); b.textContent="SHIP"; b.onclick=()=>{ rmShip={team:t,idx:i}; shipSelShow(rm); }; c.appendChild(b); const l=document.createElement("button"); l.textContent="LOADOUT"; l.onclick=()=>loadShow(sh.load,sh.type,n=>({a:"load",team:t,ship:i,item:n.item,n:n.n})); c.appendChild(l); }
